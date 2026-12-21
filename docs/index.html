@@ -57,131 +57,64 @@ function legacyStudy(){
 legacyStudy();
 window.addEventListener('hashchange',legacyStudy);
 </script>
-<div class="shell lead">
+<style>
+.launch{background:radial-gradient(ellipse at 83% 60%,#d1f5de,transparent 48%),var(--paper)}
+.launch .lead{grid-template-columns:44% 52%;gap:4%;padding-block:clamp(48px,6vw,96px)}
+.launch h1{font-size:clamp(62px,7vw,98px);line-height:.99;letter-spacing:-.068em}
+.launch p{max-width:39ch;margin-bottom:0}
+.launch .release{font-size:12px}
+.launch .actions{margin-top:25px}
+.launch .actions a{gap:14px;padding:13px 17px}
+.launch .note{display:block;color:var(--muted);margin-top:18px;font-size:14px}
+.studio{position:relative;min-width:0;padding:12px}
+.studio:before{content:"";position:absolute;inset:-24px -4% 0;background:radial-gradient(#33876566 1px,transparent 1.3px) 0 0/16px 16px;mask-image:linear-gradient(115deg,transparent,#000 60%)}
+.studio .sample{position:relative;box-shadow:0 28px 55px -25px #00392677}
+.studio .file{padding:15px 20px}
+.studio pre,.studio textarea{display:block;width:100%;margin:0;padding:22px 20px;color:#e8f8ef;font:clamp(13px,1.13vw,16px)/1.85 var(--mono);border:0;background:transparent;white-space:pre;overflow:auto;resize:vertical}
+.studio pre{resize:none}
+.studio [hidden]{display:none}
+.studio textarea:focus{outline:2px solid var(--mint);outline-offset:-3px}
+.studio .runbar{display:flex;align-items:center;gap:12px;border-top:1px solid #ffffff26;padding:15px 20px;background:#031611}
+.studio #compile{background:var(--mint);color:var(--night);font-weight:bold;white-space:nowrap;border:0;padding:11px 16px}
+.studio #compile:disabled{opacity:.65;cursor:wait}
+.studio output{font:13px/1.5 var(--mono);color:#bfdece;overflow-wrap:anywhere;max-height:9em;overflow:auto}
+.studio details{border-top:1px solid #ffffff26;padding:12px 20px;color:var(--mint);font:14px var(--mono)}
+.studio details pre{max-height:240px;padding:12px 0}
+@media(max-width:1000px){.studio{padding:0}.launch .actions a{padding:11px;gap:6px;font-size:14px}.studio pre,.studio textarea{font-size:12px;padding:16px 12px}}
+@media(max-width:800px){.launch .lead{grid-template-columns:100%;gap:36px;padding-block:38px 46px}.launch h1{font-size:clamp(54px,12vw,80px)}.launch p{max-width:50ch}.studio:before{inset:-18px -3%}.studio .file,.studio .runbar{padding:12px}.studio output{font-size:12px}.studio pre,.studio textarea{font-size:clamp(11px,3vw,15px)}}
+</style>
+<div class="launch"><div class="shell lead">
 <div>
-<a class="release" href="https://github.com/SrMessiSOL/rootbit/blob/main/CHANGELOG.md"><b></b> Rootbit v3.5 <span>Release notes ↗</span></a>
-<h1>Write Solana<br>programs<br><em>in Rootbit.</em></h1>
-<p>An open-source language that compiles directly to sBPF. Check account constraints, prove arithmetic properties and trace the cost of each instruction.</p>
+<a class="release" href="https://github.com/SrMessiSOL/rootbit/blob/main/CHANGELOG.md"><b></b> Rootbit v3.5.0 <span>Release notes ↗</span></a>
+<h1>Write it.<br>Prove it.<br><em>Run it.</em></h1>
+<p>Rootbit is a verification-first language for Solana. Prove arithmetic properties, compile directly to sBPF and trace instruction costs.</p>
 <div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/">Open playground <span>↗</span></a></div>
+<small class="note">Open source · MIT · Experimental and unaudited</small>
 </div>
-<div class="art">
-<a href="#compiler" aria-label="Explore the compiler example"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" fill="none" stroke="#092f27" stroke-linejoin="round">
-<defs>
-<pattern id="grid" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 0L48 24M48 0L0 24" stroke="#bed1c6" stroke-width=".7"/></pattern>
-<linearGradient id="mint" x2=".8" y2="1"><stop stop-color="#ccffdf"/><stop offset="1" stop-color="#61efab"/></linearGradient>
-<linearGradient id="edge"><stop stop-color="#2ca97c"/><stop offset="1" stop-color="#087458"/></linearGradient>
-<radialGradient id="fade"><stop offset=".53" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
-<mask id="m"><ellipse cx="300" cy="232" rx="305" ry="230" fill="url(#fade)" stroke="none"/></mask>
-<path id="tile" d="M300 0L500 100 300 200 100 100Z"/>
-<path id="rim" d="M100 100L300 200 500 100 500 115 300 215 100 115Z"/>
-</defs>
-<rect width="600" height="460" fill="url(#grid)" mask="url(#m)" stroke="none"/>
-<path d="M100 147v161M300 246v158M500 147v161M300 46v158" stroke-dasharray="3 4"/>
-<use href="#tile" y="218" fill="#0c4336" opacity=".12"/>
-<g transform="translate(0 190)" stroke-width="1.6"><use href="#rim" fill="#0f3930"/><path d="M300 200v15"/><use href="#tile" fill="#174c3f"/>
-<path d="M115 110.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#82ffc1" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M150 110l26 -13h40l84 -42 M450 110l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M168 119l26 -13h40l84 -42 M432 119l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M186 128l26 -13h40l84 -42 M414 128l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M204 137l26 -13h40l84 -42 M396 137l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M222 146l26 -13h40l84 -42 M378 146l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M240 155l26 -13h40l84 -42 M360 155l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M258 164l26 -13h40l84 -42 M342 164l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-</g>
-<g transform="translate(0 120)" stroke-width="1.6"><use href="#rim" fill="#c3d8ca"/><path d="M300 200v15"/><use href="#tile" fill="#f4f8f3"/>
-<path d="M115 110.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#0d4438" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M150 110l26 -13h40l84 -42 M450 110l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M168 119l26 -13h40l84 -42 M432 119l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M186 128l26 -13h40l84 -42 M414 128l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M204 137l26 -13h40l84 -42 M396 137l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M222 146l26 -13h40l84 -42 M378 146l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M240 155l26 -13h40l84 -42 M360 155l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M258 164l26 -13h40l84 -42 M342 164l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-</g>
-<g transform="translate(0 42)" stroke-width="1.6"><use href="#rim" fill="url(#edge)"/><path d="M300 200v15"/><use href="#tile" fill="url(#mint)"/>
-<path d="M115 110.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#bdfbda" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M146 100l154 -77 154 77 -154 77Z" stroke="#31916b" stroke-dasharray="3 4"/>
-<g transform="matrix(1.12 .56 -1.12 .56 284 23)" fill="#073d30" stroke="none">
-  <path d="M0 57h20l10 19L57 17h64l13 25-24 32H98l30 36h-25L73 74H59l9-17h34l11-16-5-8H68L31 112Z"/>
-  <path d="M125 0h15v15h-15z"/>
-</g>
-</g>
-<g font-family="monospace" font-size="13" letter-spacing="1" fill="#083c30" stroke="none">
-<text x="496" y="62">.root</text><text x="31" y="181">IR</text><text x="500" y="368">sBPF</text></g>
-<path d="M440 116l48-48h58M153 193l-22-22H55M439 338l37 37h65"/>
-<g fill="#082d24"><circle cx="440" cy="116" r="4"/><circle cx="153" cy="193" r="4"/><circle cx="439" cy="338" r="4"/></g></svg>
-</a>
-<fieldset class="pipeline" aria-label="Compiler stages">
-<label><input type="radio" name="stage" value="0" checked aria-describedby="step0">.root</label><label><input type="radio" name="stage" value="1" aria-describedby="step1">IR</label><label><input type="radio" name="stage" value="2" aria-describedby="step2">sBPF</label>
-<p id="step0">Declare inputs, account constraints and state changes.</p><p id="step1">Inspect the intermediate representation before code generation.</p><p id="step2">Trace the instructions that run on Solana.</p>
-</fieldset>
+<div class="studio">
+<div class="sample">
+<div class="file"><img src="/mark.svg" width="24" height="20" alt="">fees.root <button id="editRoot">Edit code</button></div>
+<pre id="highlight"><code><b>program</b> fees
+<b>type</b> <i>Bps</i> = <i>u64</i> <strong>0..10000</strong>
+<b>input</b> requested:<i>u64</i>
+<b>account</b> config mut owned fee:<i>Bps</i>
+<b>let</b> rate:<i>Bps</i> = <i>Bps</i>(requested)
+config.fee = rate
+<b>accept</b></code></pre>
+<textarea id="rootSource" aria-label="Rootbit source code" rows="7" spellcheck="false" wrap="off" hidden></textarea>
+<div class="runbar"><button id="compile">▶ Compile</button><output id="buildStatus" aria-live="polite">Build sBPF in your browser</output></div>
+<details id="listing" hidden><summary>Inspect sBPF</summary><pre tabindex="0" id="assembly"></pre></details>
 </div>
 </div>
+</div></div>
 <div class="rail"><div class="shell">
-<a href="/docs/#types"><span>01</span><div><strong>Language guide</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span>02</span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span>03</span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
+<a href="/docs/#types"><span>01</span><div><strong>Learn the language</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span>02</span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span>03</span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
 </div></div>
 <section class="workbench wrap" aria-labelledby="demo-title">
 <div>
-<div class="eyebrow">Interactive example</div>
+<div class="eyebrow">Range simulation · Original fees.root</div>
 <h2 id="demo-title">Set a limit.<br>Test the edge.</h2>
-<p>One basis point is 0.01%. The <code>Bps</code> type allows fees from 0 to 100%. Try 10,000, then add one to see where the program rejects the write.</p>
+<p>One basis point is 0.01%. The <code>Bps</code> type allows fees from 0 to 100%. Try 10,000, then add one. This simulation uses the original limits even if you edit the code above.</p>
 <a href="/playground/#fees">Trace this program →</a>
 </div>
 <div class="sample">
@@ -245,6 +178,61 @@ if r0 &lt; 0 goto error_13
 </div>
 </div></section><script>
 const get=id=>document.getElementById(id);
+const source=get('rootSource'), original=get('highlight'), compile=get('compile');
+const statusLine=get('buildStatus'), listing=get('listing');
+source.value=original.textContent;
+let worker,ready=false,timer;
+function resetBuild(){
+ listing.hidden=true;
+ listing.open=false;
+ statusLine.textContent='Build sBPF in your browser';
+}
+source.oninput=resetBuild;
+get('editRoot').onclick=function(){
+ if(!source.hidden && source.value!==original.textContent && !confirm('Discard edits and restore fees.root?'))return;
+ source.hidden=!source.hidden;
+ original.hidden=!source.hidden;
+ this.textContent=source.hidden?'Edit code':'Reset';
+ if(source.hidden){source.value=original.textContent;resetBuild()}
+ else source.focus();
+};
+function finishBuild(message){
+ clearTimeout(timer);
+ compile.disabled=source.readOnly=get('editRoot').disabled=false;
+ statusLine.textContent=message;
+}
+function unavailable(){
+ worker?.terminate();
+ worker=null;
+ ready=false;
+ finishBuild('Compiler unavailable. Check your connection and retry.');
+}
+function build(){
+ statusLine.textContent='Compiling…';
+ worker.postMessage({id:1,source:source.value,fixture:'',compact:false});
+}
+compile.onclick=()=>{
+ resetBuild();
+ compile.disabled=source.readOnly=get('editRoot').disabled=true;
+ timer=setTimeout(unavailable,90000);
+ if(ready)return build();
+ statusLine.textContent='Loading Python and Rootbit…';
+ try{
+  worker=new Worker('/compiler.js?v=34');
+  worker.onerror=unavailable;
+  worker.onmessage=({data})=>{
+   if(data.ready){ready=true;build();return}
+   if(!ready)return unavailable();
+   if(data.error)return finishBuild(String(data.error));
+   try{
+    const result=JSON.parse(data.result);
+    get('assembly').textContent=typeof result.assembly==='string'?result.assembly:JSON.stringify(result.assembly,null,2);
+    listing.hidden=false;
+    finishBuild('Compiled · '+result.profile.elf_bytes+' bytes (ELF)');
+   }catch{unavailable()}
+  };
+ }catch{unavailable()}
+};
 const choices=document.querySelectorAll('.switcher button');
 for (const choice of choices) choice.onclick=()=>{
  for (const item of choices){
