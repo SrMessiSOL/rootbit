@@ -109,3 +109,21 @@ jobs:
             } finally {console.log('Browser errors',errors)}
           } finally {await browser.close()}
           JS
+
+  collector:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Confirm the private dashboard and D1 write path
+        run: |
+          url=https://rootbit-adoption.gamesol-shared-limiter-local.workers.dev
+          curl --max-time 20 -fsS "$url/" -o /tmp/dashboard
+          grep -q 'Dashboard key' /tmp/dashboard || { head -c 100 /tmp/dashboard; exit 1; }
+          echo 'Dashboard login active'
+          test "$(curl --max-time 20 -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://rootbit.org' --data invalid "$url/event")" = 400
+          curl --max-time 20 -fsSL https://rootbit.org/docs/ -o /tmp/guide
+          grep -q 'cloudflareinsights.com/beacon.min.js' /tmp/guide
+          status=$(curl --max-time 20 -sS -o /dev/null -w '%{http_code}' -H 'Origin: https://rootbit.org' -H 'Content-Type: text/plain' --data docs_view "$url/event")
+          echo "Documentation event HTTP $status"
+          test "$status" = 204
