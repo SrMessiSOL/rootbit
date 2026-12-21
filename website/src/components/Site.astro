@@ -46,6 +46,23 @@ const repo = 'https://github.com/SrMessiSOL/rootbit'
 <meta name="twitter:image:alt" content={alt}/>
 <meta name="twitter:image" content={card.href}/>
 <slot name="head"/>
+<style is:inline>
+body:is(.index,.guide,.verification,.benchmarks,.playground){--paper:#fcf8ef;--ink:#003c2c;--line:#d4dbce;background-color:var(--paper);color:var(--ink)}
+body .top,body .top #navigation{background:var(--paper);border-color:var(--line);color:var(--ink)}
+body .top .shell{max-width:1240px}
+body .top .shell a,body .top button,body .top #searchOpen kbd{color:var(--ink)}
+body .top button,body .top #searchOpen kbd{background:transparent;border-color:#afbeb2}
+body .top .brandlink img{filter:brightness(0) saturate(100%) invert(18%) sepia(28%) saturate(1327%) hue-rotate(111deg)}
+body .top #navigation a{padding:7px 0;border-bottom:2px solid transparent;font-weight:600}
+body .top #navigation a:is([aria-current],:hover){border-color:#009665;color:#006748}
+body .top button:hover,body .top #toggle[aria-expanded=true]{background:#dff7e9}
+body .top :focus-visible{outline:3px solid #00754f;outline-offset:3px}
+.guide article>.eyebrow:before,.proof-guide>.eyebrow:before,.run .eyebrow:before{content:"";display:inline-block;width:13px;height:13px;transform:scaleY(.52) rotate(45deg);background:#8fffc0;border:1px solid #006748;box-shadow:3px 3px 0 #fcf8ef,6px 6px 0 #006748;margin-right:13px;vertical-align:-1px}
+body.guide .manual article h1,body.verification .proof-guide h1:first-of-type,body.benchmarks .run .studytitle,body.playground .studio h1{font-size:clamp(36px,4.5vw,64px);line-height:1.06;letter-spacing:-.055em}
+@media(max-width:760px){body .top:has(#toggle[aria-expanded=true]) #navigation{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;padding:12px 5% 18px;box-shadow:0 14px 22px #00291b14;border-bottom:1px solid var(--line)}body .top #navigation a{padding:11px 0}}
+@media(prefers-reduced-motion:no-preference){.top a,.top button,main button,main select{transition:color .16s,background-color .16s,border-color .16s}#bars .bar{transition:width .22s ease-out}}
+@media(prefers-reduced-motion:reduce){.top *,main *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body class={page}>
 <a href="#content" class="skip">Skip to content</a>
@@ -74,12 +91,16 @@ const repo = 'https://github.com/SrMessiSOL/rootbit'
  const $=id=>document.getElementById(id)
  const modal=$('finder'), input=modal.querySelector('input'), menu=$('toggle')
  const results=[...modal.querySelectorAll('a')]
- function open(){modal.showModal();input.select()}
+ function closeMenu(){menu.setAttribute('aria-expanded','false')}
+ function open(){closeMenu();modal.showModal();input.select()}
+ document.addEventListener('click',e=>{if(!menu.contains(e.target))closeMenu()})
+ document.addEventListener('focusin',e=>{if(!e.target.closest('.top'))closeMenu()})
+ matchMedia('(max-width:760px)').addEventListener('change',closeMenu)
  $('searchOpen').onclick=open
  if(!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector('#searchOpen kbd').textContent='Ctrl K'
  document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();open()}
-  if(e.key==='Escape')menu.setAttribute('aria-expanded','false')
+  if(e.key==='Escape' && menu.getAttribute('aria-expanded')==='true'){closeMenu();menu.focus()}
  })
  menu.onclick=()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true'))
  modal.onclick=e=>{if(e.target===modal||e.target.closest('a'))modal.close()}
