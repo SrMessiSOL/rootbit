@@ -3,7 +3,7 @@ import '../playground.css'
 import Site from '../components/Site.astro'
 ---
 <Site page="playground" title="Solana playground" description="Edit and run a Rootbit program in LiteSVM. See compute costs and step through sBPF.">
-<div class="shell studio"><div class="eyebrow">Browser workspace / v3.4</div><h1>Solana playground</h1>
+<div class="shell studio"><style is:inline>.cabin-view{width:min(36%,350px);height:auto;float:right;margin:0 0 16px 24pxborder-radius:12px}.studio .metrics{clear:both}@media(max-width:920px){.cabin-view{float:none;display:block;width:156px;margin:0 0 16px}}</style><img src="/playground.svg" alt="" width="400" height="180" class="cabin-view"><div class="eyebrow">Browser workspace / v3.4</div><h1>Solana playground</h1>
 <p>Compile in your browser. Edit the program or try a test case to see which instructions cost the most. No wallet required.</p>
 <div class="metrics"><div><small>LiteSVM CU</small><br><b id="measured">—</b></div><div><small>Local instructions</small><br><b id="cu">—</b></div><div><small>ELF bytes</small><br><b id="bytes">—</b></div><div><small>Stack bytes</small><br><b id="stack">—</b></div></div>
 <div id="status" role="status">Loading Python and Rootbit…</div>

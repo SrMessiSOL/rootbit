@@ -66,15 +66,49 @@ window.addEventListener('hashchange',legacyStudy);
 @media(max-width:1000px){.studio{padding:0}.launch .actions a{padding:11px;gap:6px;font-size:14px}.studio pre,.studio textarea{font-size:12px;padding:16px 12px}}
 @media(max-width:800px){.launch .lead{grid-template-columns:100%;gap:36px;padding-block:38px 46px}.launch h1{font-size:clamp(54px,12vw,80px)}.launch p{max-width:50ch}.studio:before{inset:-18px -3%}.studio .file,.studio .runbar{padding:12px}.studio output{font-size:12px}.studio pre,.studio textarea{font-size:clamp(11px,3vw,15px)}}
 </style>
-<div class="launch"><div class="shell lead">
+<style is:inline>.index .launch{background:#061614;color:#f6f8f1;position:relative;overflow:hidden;isolation:isolate}
+.vista{width:min(76vw,1310px);position:absolute;bottom:0;right:0;z-index:-1}
+.index .launch .lead{display:block;padding-block:clamp(70px,7.3vw,123px) clamp(82px,9vw,150px)}
+.launch .release{color:#8fffc0;font-size:14px}
+.launch .release span{color:#c0d6cb;border-color:#456456}
+.launch .lead h1{font:800 clamp(88px,9.7vw,152px)/1.07 Manrope,sans-serif;letter-spacing:-.08em;margin:18px 0 23px -0.055em}
+.launch .lead p{color:#dbece1;font:400 clamp(22px,2vw,32px)/1.33 Plex,sans-serif;max-width:23ch;letter-spacing:-.023em}
+.launch .actions{margin-top:36px}
+.launch .actions a{border-radius:6px;color:#061614;background:#8fffc0;border:1px solid #8fffc0;padding:15px 23px;font-size:17px;gap:23px}
+.launch .actions a+a{background:#061614;color:#f6f8f1;border-color:#739487}
+.launch .actions a:hover{background:#f6f8f1;color:#061614}
+.index .rail{background:#f6f8f1;border-bottom:1px solid #cad8ce}
+.index .rail a{color:#061614;border-color:#cad8ce;padding-block:36px}
+.index .rail span,.index .rail b,.index .rail a:hover strong{color:#006748}
+.index .rail small{color:#475f56}
+.rail span svg{width:38px;height:38px}
+.index .workbench{padding-top:55px}
+.index .workbench h2{font-size:clamp(36px,3.9vw,56px)}
+.index .studio{padding:0}
+.index .studio:before{display:none}
+.index .studio .sample{box-shadow:none}
+.index .sample i,.index .sample strong{color:#f6f8f1}
+.index .sample strong{text-decoration:underline;text-decoration-color:#8fffc0;text-underline-offset:4px}
+.index .note{color:#475f56;font-size:14px;margin-top:18px;display:block}
+@media(min-width:1730px){.vista{right:calc(50% - 865px);mask-image:linear-gradient(to left,transparent,#000 18%)}}
+@media(max-width:1100px){.launch .actions a{font-size:15px;padding:13px;gap:10px}.rail span svg{width:28px}.launch .lead p{max-width:21ch}}
+@media(max-width:800px){.index .launch .lead{padding:44px 0 calc(60vw + 38px)}.vista{width:125%;right:0%}.launch .lead h1{font-size:clamp(72px,19vw,106px);margin:14px 0}.launch .lead p{font-size:clamp(20px,5vw,25px);max-width:25ch}.launch .actions{margin-top:24px}.launch .actions a{font-size:14px;padding:12px;gap:7px}.index .rail a{padding-block:18px}.launch .release{font-size:12px}.index .workbench{grid-template-columns:100%;gap:25px}}
+@media(max-width:360px){.launch .actions a{font-size:13px;padding:10px;gap:4px}}
+.vista{height:auto;mask-image:linear-gradient(transparent,#000 12%,#000 90%,transparent)}
+#motion{position:absolute;right:3%;bottom:12px;background:#061614;color:#cef8db;border:1px solid #456456;border-radius:5px;font:13px Plex,sans-serif;padding:6px 11px}
+@media(prefers-reduced-motion:reduce){#motion{display:none}}
+</style>
+<div class="launch"><img class="vista" id="lake" src="/stillwater.svg" alt=""><div class="shell lead">
 <div>
-<a class="release" href="https://github.com/SrMessiSOL/rootbit/blob/main/CHANGELOG.md"><b></b> Rootbit v3.5 preview <span>Release notes ↗</span></a>
-<h1>Write it.<br>Prove it.<br><em>Run it.</em></h1>
-<p>Rootbit is a verification-first language for Solana. Prove arithmetic properties, compile directly to sBPF and trace instruction costs.</p>
-<div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/">Open playground <span>↗</span></a></div>
-<small class="note">Open source · MIT · Experimental and unaudited</small>
+<a class="release" href="/releases/"><b></b> Rootbit v3.5 preview <span>Release notes ↗</span></a>
+<h1>Rootbit</h1><p>A verification-first programming language for Solana.</p>
+<div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/">Playground <span>↗</span></a></div>
+
 </div>
-<div class="studio">
+</div><button id="motion" hidden>Pause motion</button></div><div class="rail"><div class="shell">
+<a href="/docs/#types"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6L15 9V33L3 30ZM15 9L29 5V29L15 33M34 10V33L19 36"/></svg></span><div><strong>Learn the language</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19 3L33 8V18Q33 29 19 35Q5 29 5 18V8ZM12 18L17 23 26 13"/></svg></span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 33H35M6 28V19H11V28ZM16 28V12H21V28ZM26 28V4H31V28Z"/></svg></span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
+</div></div>
+<section class="workbench wrap"><div><div class="eyebrow">01 / Getting started</div><h2>Write it. Prove it.<br>Run it.</h2><p>Start with a fee limit. Rootbit compiles directly to sBPF and lets you inspect the instructions Solana runs.</p><a href="/docs/">Read the language guide →</a><small class="note">Open source · MIT · Experimental and unaudited</small></div><div class="studio">
 <div class="sample">
 <div class="file"><img src="/mark.svg" width="24" height="20" alt="">fees.root <button id="editRoot">Edit code</button></div>
 <pre id="highlight"><code><b>program</b> fees
@@ -88,12 +122,7 @@ config.fee = rate
 <div class="runbar"><button id="compile">▶ Compile</button><output id="buildStatus" aria-live="polite">Build sBPF in your browser</output></div>
 <details id="listing" hidden><summary>Inspect sBPF</summary><pre tabindex="0" id="assembly"></pre></details>
 </div>
-</div>
-</div></div>
-<div class="rail"><div class="shell">
-{[['01','Learn the language','Types and accounts','/docs/#types'],['02','Verification','Try Receipt Claim','/verification/#claim'],['03','Benchmarks','Compare 12 implementations','/benchmarks/']].map(([number,label,detail,href])=>
-<a href={href}><span>{number}</span><div><strong>{label}</strong><small>{detail}</small></div><b>↗</b></a>)}
-</div></div>
+</div></section>
 <Example/>
 <section class="evidence wrap" aria-label="Verification and performance">
 <article>
@@ -216,6 +245,13 @@ compile.onclick=()=>{
    }catch{unavailable()}
   };
  }catch{unavailable()}
+};
+const motion=get('motion');
+motion.hidden=false;
+motion.onclick=()=>{
+ const paused=get('lake').src.endsWith('#still');
+ get('lake').src=paused?'/stillwater.svg':'/stillwater.svg#still';
+ motion.textContent=paused?'Pause motion':'Play motion';
 };
 const choices=document.querySelectorAll('.switcher button');
 for (const choice of choices) choice.onclick=()=>{
