@@ -7,7 +7,50 @@ import Site from '../components/Site.astro'
 <div class="eyebrow">Verification / v3.5 preview</div>
 <h1>What does a <em>proof</em> cover?</h1>
 <p>Follow one withdrawal through Vault Coverage. The program checks each debit before subtracting it. Under a valid account layout, we can ask whether every possible balance and debit produces the expected exit code.</p>
-<aside>Balance 100 · Debits 60 + 25 + 15<br><span>100 → 40 → 15 → 0</span> &nbsp; Accept<br><br>Balance 100 · Debits 60 + 25 + 16<br><span>100 → 40 → 15</span> &nbsp; Reject · Custom(1)</aside>
+<style is:inline>
+.proof-guide.wrap{padding-block:42px}
+.proof-guide h1:first-of-type{font-size:clamp(38px,5vw,68px);max-width:none;margin:15px 0}
+#vault{background:#082d25;color:#f9faf3;padding:clamp(18px,3vw,32px);border-radius:14px;margin:26px 0 36px}
+#vault header,#vault label,#vault footer{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+#vault header{font:14px var(--mono);color:#a1ffd0}
+#vault output{font-weight:700}
+#vault[data-fail] output{color:#ffd198}
+#vault ol{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0;margin:26px 0}
+#vault li{font:14px var(--mono);color:#c7e3d9}
+#vault strong{display:block;color:white;font-size:28px;margin:8px 0}
+#vault i{display:block;background:linear-gradient(to right,#8affc5 var(--fill),#285047 var(--fill));height:7px;border-radius:3px}
+#vault input{width:100%;margin:15px 0;accent-color:#96ffcd;cursor:pointer}
+#vault button{background:transparent;border:1px solid #769e91;border-radius:6px;color:white;padding:6px 12px;cursor:pointer}
+#vault button:hover{background:#225745}
+#vault footer{font-size:14px;color:#c9e8dc}
+@media(max-width:600px){#vault ol{grid-template-columns:1fr 1fr}}
+</style>
+<section id="vault" aria-label="Withdrawal example">
+<header>Vault Coverage / Example <output for="debit" id="decision">Accept</output></header>
+<ol><li>Balance<strong>100</strong><i style="--fill:100%"></i></li><li>Debit 60<strong>40</strong><i style="--fill:40%"></i></li><li>Debit 25<strong>15</strong><i style="--fill:15%"></i></li><li><span id="lastDebit">Debit 15</span><strong id="remaining">0</strong><i id="balanceBar" style="--fill:0%"></i></li></ol>
+<label for="debit">Final debit <b id="amount">15</b></label>
+<input id="debit" type="range" min="0" max="30" value="15">
+<footer><span id="reason">15 available · 15 requested</span><button type="button" id="boundary">Try 16</button></footer>
+</section>
+<script is:inline>
+(()=>{
+ const byId=id=>document.getElementById(id),slider=byId('debit');
+ function update(){
+  const n=Number(slider.value),fail=n>15;
+  byId('vault').toggleAttribute('data-fail',fail);
+  byId('amount').textContent=n;
+  byId('lastDebit').textContent='Debit '+n;
+  byId('decision').textContent=fail?'Reject · Custom(1)':'Accept';
+  byId('remaining').textContent=fail?'Stopped':15-n;
+  byId('balanceBar').style.setProperty('--fill',(fail?15:15-n)+'%');
+  byId('reason').textContent='15 available · '+n+' requested';
+  byId('boundary').textContent=fail?'Try 15':'Try 16';
+ }
+ slider.oninput=update;
+ byId('boundary').onclick=()=>{slider.value=Number(slider.value)>15?15:16;update()};
+ update();
+})();
+</script>
 <article><h2>Seven exits</h2><div><p>Two balances, each with three possible failed debits, plus one successful exit. The checker tests whether any input could reach the wrong status or escape all seven paths.</p><a href="/docs/#verify">Run the verifier →</a></div></article>
 <article><h2>14 operations</h2><div><p>The checker compares successful execution and all six output fields between the intermediate representation and the compiled financial program. The four latest proofs cover both swap variants, Pump Purchase and Fee Schedule.</p>
 <a href="/evidence/range35-proof.json">Read the proof report ↓</a></div></article>

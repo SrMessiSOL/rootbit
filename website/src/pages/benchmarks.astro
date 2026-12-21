@@ -4,8 +4,24 @@ import Site from '../components/Site.astro'
 ---
 <Site page="benchmarks" title="Benchmarks" description="Compare the compute costs and ELF sizes of twelve Solana implementations.">
 <section class="run"><div class="wrap">
-<div class="summary"><style is:inline>.cabin-view{width:22%;height:auto;border-radius:12px}@media(max-width:920px){.cabin-view{float:none;display:block;width:156px;margin:0 0 16px}.summary .cabin-view{order:-1;width:132px;margin:0}}</style><div><div class="eyebrow">LiteSVM / v3.5 preview</div><h1 class="studytitle">Benchmarks</h1></div>
-<img src="/benchmarks.svg" alt="" width="400" height="180" class="cabin-view"><a id="inspect" href="#full">Compare 12 implementations ↓</a></div>
+<div class="summary"><style is:inline>
+.run{background:#06352b;padding:32px 0}
+.run .studytitle{font-size:clamp(36px,5vw,68px);letter-spacing:-.055em}
+.run .numbers{margin-top:24px;border-top:1px solid #ffffff38;padding-top:18px}
+.run .numbers strong{color:#a0ffcf;font-variant-numeric:tabular-nums}
+#explorer{padding-top:32px}
+#explorer .stats{background:#092c24;color:#fff;margin-bottom:16px}
+#explorer .stats small{color:#c7ddd3}
+#explorer .stats b{color:#9bffce;font-variant-numeric:tabular-nums}
+#explorer .filters label{min-width:0}
+.compare-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0}
+.compare-head #caption{margin:0}
+#pair{font-weight:600;font-size:14px;background:transparent;color:#064433;border:1px solid #8eb4a6;padding:8px 13px;border-radius:6px;cursor:pointer}
+#pair[aria-pressed=true]{background:#c1ffdf}
+#bars .row b{font-variant-numeric:tabular-nums}
+@media(max-width:680px){#explorer .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px}#explorer .tabs button{text-align:left;font-size:13px}#explorer .stats div{padding:10px;min-width:0;overflow-wrap:anywhere}#explorer .stats b{font-size:20px}}
+</style><div><div class="eyebrow">LiteSVM / v3.5 preview</div><h1 class="studytitle">Benchmarks</h1></div>
+<a id="inspect" href="#full">Compare 12 implementations ↓</a></div>
 <div class="numbers">
 <div><span>Mean compute</span><strong>139.96 <small>CU</small></strong><span>147.76 CU for v3.4 on these inputs</span></div>
 <div><span>Program size</span><strong>8,392 <small>bytes</small></strong><span>Smallest of the 12 full ELFs</span></div>
@@ -26,7 +42,7 @@ import Site from '../components/Site.astro'
 <label>Metric <select id="metric"><option value="mean">Mean CU</option><option value="median">Median CU</option><option value="p95">P95 CU</option><option value="maximum">Max CU</option><option value="bytes">ELF bytes</option></select></label>
 </div>
 <div class="stats" aria-live="polite"><div><span>Rootbit</span><b id="rb"></b><small></small></div><div><span id="peer">Rattle</span><b id="rt"></b><small></small></div><div><span id="difference">Reduction</span><b id="delta"></b><small id="versus">vs. Rattle</small></div></div>
-<div class="caption" id="caption"></div>
+<div class="compare-head"><div class="caption" id="caption"></div><button id="pair" type="button" aria-controls="bars" aria-pressed="false">Compare selected pair</button></div>
 <div id="bars"></div>
 <a href="/verification/">Verification and evidence ↗</a><p id="scope" class="note"></p>
 <p id="receipt" hidden><a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare/community">Archived v2.6 comparison ↗</a> · <a href="https://github.com/Solizardking/Crust/tree/98afa78de1ab010acda1f068feac1ae990b8c611">Crust source ↗</a></p>
@@ -73,8 +89,13 @@ function render(){
  get('difference').textContent=a===b?'Tie':a<b?'Reduction':'Increase';
  get('delta').textContent=b===undefined?'':fmt(Math.abs(100*(b-a)/b))+'%';
  get('caption').textContent=get('metric').selectedOptions[0].textContent+' · lower is better';
+ const pair=get('pair');
+ pair.hidden=b===undefined;
+ const focus=!pair.hidden && pair.getAttribute('aria-pressed')==='true';
+ pair.textContent=focus?'Show all entries':'Compare selected pair';
+ const visible=focus?rows.filter(([id])=>id===peer||id===(data.rootbit?'rootbit':'matched')):rows;
  get('bars').replaceChildren();
- for(const [id,row] of rows){
+ for(const [id,row] of visible){
    const rank=rows.findIndex(([,other])=>other[m]===row[m])+1;
    const el=document.createElement('div');
    el.dataset.rank=String(rank).padStart(2,'0');
@@ -82,12 +103,12 @@ function render(){
    el.innerHTML='<span></span><div class="track"><div class="bar"></div></div><b></b>';
    if(id===peer)el.classList.add("peer");
    el.firstChild.textContent=study.names[id]||'Rootbit 2.6';
-   el.querySelector('.bar').style.width=100*row[m]/rows.at(-1)[1][m]+'%';
+   el.querySelector('.bar').style.width=100*row[m]/Math.max(1,visible.at(-1)[1][m])+'%';
    el.lastChild.textContent=fmt(row[m]);get('bars').append(el);
  }
  get('scope').textContent=notes[active];
  get('workload').textContent=document.querySelector('[data-id="'+active+'"]').textContent;
- get('coverage').textContent=rows.length+' entries · '+get('operation').value;
+ get('coverage').textContent=(focus?'2 of ':'')+rows.length+' entries · '+get('operation').value;
 
 }
 const buttons=document.querySelectorAll('button[data-id]');
@@ -108,6 +129,11 @@ function select(id){
  render();
 }
 for(const button of buttons)button.onclick=()=>{history.replaceState(null,'','#'+button.dataset.id);select(button.dataset.id)};
+get('pair').onclick=()=>{
+ const pair=get('pair');
+ pair.setAttribute('aria-pressed',String(pair.getAttribute('aria-pressed')!=='true'));
+ render();
+};
 get('baseline').onchange=get('operation').onchange=get('metric').onchange=render;
 function openStudy(){
  if(location.hash==='#claim'){
