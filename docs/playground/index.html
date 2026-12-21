@@ -49,40 +49,93 @@
 <p hidden>No matches. Try “fees” or “test”.</p></div>
 </dialog>
 <main id="content">
-<div class="shell studio"><style>.cabin-view{width:min(36%,350px);height:auto;float:right;margin:0 0 16px 24px;border-radius:12px}.studio .metrics{clear:both}@media(max-width:920px){.cabin-view{float:none;display:block;width:156px;margin:0 0 16px}}</style><img src="/playground.svg" alt="" width="400" height="180" class="cabin-view"><div class="eyebrow">Browser workspace / v3.4</div><h1>Solana playground</h1>
-<p>Compile in your browser. Edit the program or try a test case to see which instructions cost the most. No wallet required.</p>
-<div class="metrics"><div><small>LiteSVM CU</small><br><b id="measured">—</b></div><div><small>Local instructions</small><br><b id="cu">—</b></div><div><small>ELF bytes</small><br><b id="bytes">—</b></div><div><small>Stack bytes</small><br><b id="stack">—</b></div></div>
-<div id="status" role="status">Loading Python and Rootbit…</div>
-<small id="vmstatus" role="status"></small>
-<section><article><nav><select aria-label="Example" id="example"><option>Quote</option><option>Wide finance</option><option>Checked portfolio</option><option>Fee limits</option><option>Order book</option><option>Receipt Claim</option><option>Quote records</option></select>
-<label><input type="checkbox" id="compact" checked> Compact errors</label><label title="Inline success exits in eligible wide arithmetic programs. May increase ELF size."><input type="checkbox" id="fast" checked> Fast returns</label><label title="Requires compact errors and fast returns"><input type="checkbox" id="live"> Live allocation</label><label title="Includes live allocation"><input type="checkbox" id="paired"> Fused mode</label><button id="build" disabled>Compile ↗</button></nav>
-<style>
-.source-pane{display:grid;grid-template-columns:3.4em minmax(0,1fr);background:#06120f}
-#lineNumbers{white-space:pre;overflow:hidden;text-align:right;height:0;min-height:100%;font:14px/1.75 var(--mono);color:#92b4a5;border-right:1px solid #244139}
-#lineNumbers div{padding:18px 10px}
-#src{padding:18px 12px;line-height:1.75;min-height:180px;caret-color:#8fffc0}
-.source-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;background:#112d26;color:#d2e9dd;font:13px var(--mono)}
-.source-tools button{color:var(--mint);background:none;border:0}
-#status{overflow-wrap:anywhere}.studio .metrics{min-width:0}.studio .metrics>div{min-width:0}.studio .metrics small{overflow-wrap:anywhere}
-@media(max-width:600px){.source-pane{grid-template-columns:2.4em minmax(0,1fr)}#src,#lineNumbers{font-size:13px}#src{padding-inline:7px}}
+<div class="shell studio">
+<style>body.playground{--paper:#fcf8ef;--ink:#003c2c;color:var(--ink);background:var(--paper)}
+.playground .top,.playground #navigation{background:var(--paper);border-color:#d8dbce}
+.playground .top a,.playground .top button,.playground #searchOpen kbd{color:var(--ink)}
+.playground .top button,.playground #searchOpen kbd{background:transparent;border-color:#bac8bb}
+.playground .top .brandlink img{filter:brightness(0) saturate(100%) invert(18%) sepia(28%) saturate(1327%) hue-rotate(111deg)}
+.playground #navigation a[aria-current]{color:#006845;text-decoration:underline;text-underline-offset:7px}
+.playground .studio{padding:30px 0 54px}
+.studio p,.studio>small,.studio label,.studio small{color:#49685c}
+.studio .desk{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:0 0 24px}
+.studio h1{font-size:clamp(36px,4vw,58px);margin:0}
+.studio .commands,.studio .prefs,.studio .source-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.studio select,.studio button{font:600 14px Plex,sans-serif}
+.commands select,.commands #build{min-height:44px;padding:10px 18px}
+.commands select{background:#fffdf8;color:var(--ink);border:1px solid #b2c5b7}
+.commands #build{background:var(--ink);color:#a6ffd1;border:1px solid var(--ink)}
+.commands #build:disabled{opacity:.72}
+.studio .prefs{font-size:14px;padding:12px 0;border-block:1px solid #cdd8ca;gap:10px 24px;margin-bottom:18px}
+.prefs label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.prefs input{accent-color:var(--ink);margin:0;width:15px;height:15px}
+.prefs small{margin-left:auto}
+.studio #desk{grid-template-columns:minmax(0,var(--split,54%)) 16px minmax(0,1fr);gap:0;margin:0}
+.playground .studio article{border-radius:10px;background:#08221c;color:#e1f8ed}
+.playground .studio article nav,.studio .source-tools{min-height:55px;background:#10362c;justify-content:space-between;padding:8px 14px;gap:8px;border-bottom:1px solid #335648}
+.studio article button,.studio article select{background:#10362c;color:#e9fff4;border-color:#426658;padding:7px 10px}
+.studio article button:hover{background:#1e4a3d}
+.studio article small,.studio article p,.studio article label{color:#abcbbb}
+#cursorInfo{font:12px var(--mono);margin-left:auto;color:#acccbf}
+#filename{font:14px var(--mono);color:#8fffc0}
+.source-pane{display:grid;grid-template-columns:46px minmax(0,1fr);background:#061614}
+#lineNumbers{overflow:hidden;text-align:right;height:0;min-height:100%;color:#82a899;border-right:1px solid #203c34}
+#lineNumbers div{padding:20px 10px;white-space:pre}
+.code-space{position:relative;min-width:0}
+#src,#colors,#lineNumbers{font:15px/26px var(--mono);font-variant-ligatures:none;tab-size:2;letter-spacing:0}
+#src,#colors{display:block;white-space:pre;border:0;padding:20px 14px;margin:0;width:100%;height:clamp(290px,39vh,510px);overflow:auto;background:none;resize:none;color:#e0f7ed}
+#colors{position:absolute;inset:0;pointer-events:none;overflow:hidden;color:#e6f6ef}
+#src{position:relative;caret-color:#a1ffd2}
+#src.painted{color:transparent}
+#src::selection{background:#44896e85;color:white}
+#src:focus-visible{outline:1px solid var(--mint);outline-offset:-2px}
+#colors .kw{color:#86ffc1}#colors .type{color:#b6defd}#colors .num{color:#ffcf92}#colors .comment{color:#93aa9b}#colors .op{color:#86dcd0}
+#colors .badline{background:#e6703d36;text-decoration:underline wavy #ffad8a}
+#diagnostic{padding:12px 16px;background:#3c251f;color:#ffdad0;overflow-wrap:anywhere;font:14px/1.5 var(--mono)}
+#diagnostic button{margin-right:10px}
+#split{background:transparent;cursor:col-resize;display:flex;align-items:center;justify-content:center;touch-action:none}
+#split:before{content:"";height:46px;width:4px;border-inline:1px solid #729486}
+#split:hover:before,#split:focus:before{background:#00744c}
+.studio summary{color:#ccf7df;border-top:1px solid #244d41;font-size:14px;padding:12px 16px}
+.studio .metrics{border-color:#ced9ce;gap:12px;margin:18px 0;padding:14px 0}
+.studio .metrics b{color:var(--ink);font:700 24px Manrope,sans-serif}
+.studio #status,.studio #vmstatus{color:#315c4b;overflow-wrap:anywhere;font:14px/1.6 var(--mono)}
+.studio #status.error{color:#923e24!important}
+#consoleBar{margin:14px 0}
+#chart,#output{height:auto;max-height:460px;resize:none}
+#inspectCase{padding:18px 20px}
+#inspectCase h2{font:600 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:#8fffc0;margin:10px 0}
+#inspectCase dl{margin:0 0 24px}
+#inspectCase dl div{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #23433a;font:14px var(--mono);overflow-wrap:anywhere}
+#inspectCase dd{color:#ffcf92;margin:0}
+.studio>p a{color:#006748;text-decoration:underline}
+@media(forced-colors:active){#colors{display:none}#src.painted{color:CanvasText}}
+@media(max-width:900px){.studio #desk{grid-template-columns:100%;gap:14px}#split,.prefs small{display:none}.studio .prefs{display:grid;grid-template-columns:1fr 1fr;font-size:13px;gap:12px}.studio .commands{gap:8px;width:100%}.commands select{flex:1;min-width:0}.commands #build,.commands select{padding:8px 12px}.studio .desk{margin-bottom:16px}.studio .metrics{grid-template-columns:1fr 1fr}.studio .source-tools{padding:8px 10px}#src,#colors,#lineNumbers{font-size:13px;line-height:23px}.source-pane{grid-template-columns:32px minmax(0,1fr)}#src,#colors{padding-inline:8px}#cursorInfo{display:none}.studio article button,.studio article select{font-size:13px;padding:7px}.studio article nav{padding:8px!important}}
 </style>
-<div class="source-tools"><span id="cursorInfo">Ln 1 · Col 1</span><button id="copyProgram">Copy source</button></div>
+<div class="desk"><h1>Playground</h1><div class="commands"><select aria-label="Example" id="example"><option>Quote</option><option>Wide finance</option><option>Checked portfolio</option><option>Fee limits</option><option>Order book</option><option>Receipt Claim</option><option>Quote records</option></select><button id="build" disabled>▶ Compile</button></div></div>
+<div class="prefs"><label><input type="checkbox" id="compact" checked> Compact errors</label><label title="Inline success exits in eligible wide arithmetic programs. May increase ELF size."><input type="checkbox" id="fast" checked> Fast returns</label><label title="Requires compact errors and fast returns"><input type="checkbox" id="live"> Live allocation</label><label title="Includes live allocation"><input type="checkbox" id="paired"> Fused mode</label><small>Ctrl / ⌘ + Enter to compile</small></div>
+<section id="desk"><article id="sourcePanel">
+<div class="source-tools"><span id="filename">main.root</span><span id="cursorInfo">Ln 1 · Col 1</span><button id="copyProgram">Copy source</button></div>
 <div class="source-pane"><div id="lineNumbers" aria-hidden="true"><div></div></div>
-<textarea wrap="off" id="src" aria-label="Source" spellcheck="false">program quote
+<div class="code-space"><pre id="colors" aria-hidden="true"></pre><textarea wrap="off" id="src" aria-label="Source" spellcheck="false">program quote
 input amount:u64
 account state mut owned value:u64
 require amount > 0
 state.value = muldiv(amount,997,1000)
-accept</textarea></div>
+accept</textarea></div></div>
+<div id="diagnostic" role="alert" hidden></div>
 <details><summary>Test case · JSON</summary>
 <textarea id="fixture" aria-label="Test case" spellcheck="false">&#123;"inputs":&#123;"amount":1000&#125;,
  "accounts":&#123;"state":&#123;"value":0&#125;&#125;,
  "status":0&#125;</textarea></details></article>
-<article><nav><select id="tab" aria-label="Output"><option value="trace">Compute profile</option><option value="debug">Step debugger</option><option value="assembly">Assembly</option><option value="idl">IDL</option><option value="typescript">TypeScript</option><option value="profile">Static bounds</option></select>
-<button id="save" disabled>Download ELF ↓</button></nav><div id="debugger" hidden><div class="tools"><button id="prev">← Back</button> <button id="next">Step →</button> <button id="resetStep">Reset</button> <small id="position"></small></div><input type="range" min="0" value="0" id="cursor" aria-label="Execution step"><div id="frame"></div><div id="registers"></div><p id="debugNote"></p></div><div id="chart"></div><pre id="output" hidden></pre></article></section>
+<div id="split" role="separator" aria-label="Source panel width" aria-orientation="vertical" aria-controls="sourcePanel" tabindex="0" aria-valuemin="32" aria-valuemax="68" aria-valuenow="54"></div>
+<article><nav><select id="tab" aria-label="Output"><option value="case">Test inspector</option><option value="trace">Compute profile</option><option value="debug">Step debugger</option><option value="assembly">Assembly</option><option value="idl">IDL</option><option value="typescript">TypeScript</option><option value="profile">Static bounds</option></select>
+<button id="save" disabled>Download ELF ↓</button></nav><div id="inspectCase"></div><div id="debugger" hidden><div class="tools"><button id="prev">← Back</button> <button id="next">Step →</button> <button id="resetStep">Reset</button> <small id="position"></small></div><input type="range" min="0" value="0" id="cursor" aria-label="Execution step"><div id="frame"></div><div id="registers"></div><p id="debugNote"></p></div><div id="chart"></div><pre id="output" hidden></pre></article></section>
+<div id="consoleBar"><div id="status" role="status">Loading Python and Rootbit…</div><small id="vmstatus" role="status"></small></div>
+<div class="metrics"><div><small>LiteSVM CU</small><br><b id="measured">—</b></div><div><small>Local instructions</small><br><b id="cu">—</b></div><div><small>ELF bytes</small><br><b id="bytes">—</b></div><div><small>Stack bytes</small><br><b id="stack">—</b></div></div>
 <p>LiteSVM runs an unsigned simulation in a separate browser worker. The chart counts local instructions by section. For benchmark distributions use the <a href="/benchmarks/">dashboard</a>. Clear the test case to compile only. The browser fixture supports fixed accounts without PDAs or CPIs.</p>
 <small>Python runs in a Web Worker via Pyodide from jsDelivr. The editor keeps your source in memory. Ctrl / ⌘ + Enter compiles.</small></div>
-<script src="/playground.js?v=36"></script>
+<script src="/playground.js?v=37"></script>
 </main>
 <div class="bottom"><div class="shell">
 <a class="brandlink" href="/"><img src="/mark.svg" alt="" width="28" height="24">Rootbit</a>

@@ -1,15 +1,96 @@
 const el=id=>document.getElementById(id);
 const editor=el('src'), gutter=el('lineNumbers').firstElementChild;
+const ink=el('colors'),pane=el('desk'),split=el('split');
+let problem=0;
+function syncScroll(){
+ gutter.style.transform='translateY(-'+editor.scrollTop+'px)';
+ ink.scrollTop=editor.scrollTop;
+ ink.scrollLeft=editor.scrollLeft;
+}
+function paint(){
+ editor.classList.remove('painted');
+ ink.replaceChildren();
+ if(editor.value.length>16384)return;
+ const frag=document.createDocumentFragment();
+ const re=/(\/\/.*|#.*|\b(?:program|input|type|account|mut|owned|require|let|accept|const|if|else|return|fn|reject|signer|match|for|in|state|struct|enum)\b|\b(?:u8|u16|u32|u64|u128|bool|[A-Z]\w*)\b|\b\d+\b|[=><+*\/:-])/g;
+ editor.value.split('\n').forEach((line,i)=>{
+  const row=document.createElement('span');
+  if(problem===i+1)row.className='badline';
+  let start=0;
+  for(const m of line.matchAll(re)){
+   const token=document.createElement('span'),v=m[0];
+   token.className=/^(#|\/\/)/.test(v)?'comment':/^\d/.test(v)?'num':/^([A-Z]|u\d|bool)/.test(v)?'type':/^[a-z]/.test(v)?'kw':'op';
+   token.textContent=v;row.append(line.slice(start,m.index),token);start=m.index+v.length;
+  }
+  row.append(line.slice(start));frag.append(row,'\n');
+ });
+ ink.append(frag);editor.classList.add('painted');syncScroll();
+}
+function diagnose(msg='',isSource=false){
+ const box=el('diagnostic');box.replaceChildren();box.hidden=!msg;
+ const match=isSource&&String(msg).trim().split('\n').pop().match(/\bline\s+(\d+)\b/i);
+ problem=match&&+match[1]<=editor.value.split('\n').length?+match[1]:0;
+ if(problem){
+  const button=document.createElement('button');button.textContent='Line '+problem;
+  button.onclick=()=>{
+   const lines=editor.value.split('\n');
+   const from=lines.slice(0,problem-1).reduce((n,s)=>n+s.length+1,0);
+   editor.focus();editor.setSelectionRange(from,from+lines[problem-1].length);
+   editor.scrollTop=Math.max(0,(problem-3)*parseFloat(getComputedStyle(editor).lineHeight));syncScroll();
+  };
+  box.append(button);
+ }
+ box.append(String(msg));paint();
+}
+function inspect(){
+ const box=el('inspectCase');box.replaceChildren();
+ const raw=el('fixture').value.trim();
+ if(!raw){box.textContent='No test case. Compile to inspect the generated program.';return}
+ try{
+  const test=JSON.parse(raw);
+  if(!test||typeof test!=='object'||Array.isArray(test))throw Error('Expected a JSON object');
+  for(const [key,label] of [['inputs','Inputs'],['accounts','Accounts'],['expect','Expected writes'],['status','Expected status']]){
+   if(!(key in test))continue;
+   const title=document.createElement('h2'),table=document.createElement('dl');
+   title.textContent=label;
+   function field(k,v){
+    if(v&&typeof v==='object'){for(const [sub,value] of Object.entries(v))field(k?k+'.'+sub:sub,value);return}
+    const row=document.createElement('div'),a=document.createElement('dt'),b=document.createElement('dd');
+    a.textContent=k||key;b.textContent=typeof v==='number'&&!Number.isSafeInteger(v)?'See raw JSON':JSON.stringify(v);
+    row.append(a,b);table.append(row);
+   }
+   field('',test[key]);box.append(title,table);
+  }
+  if(!box.childElementCount)box.textContent='Add inputs or accounts to the test case.';
+ }catch(e){box.textContent='Test case · '+e.message}
+}
+function layout(n){
+ const width=Math.min(68,Math.max(32,Math.round(n)));
+ pane.style.setProperty('--split',width+'%');split.setAttribute('aria-valuenow',width);
+}
+split.onpointerdown=e=>{if(e.button===0)split.setPointerCapture(e.pointerId)};
+split.onpointermove=e=>{
+ if(!split.hasPointerCapture(e.pointerId))return;
+ const r=pane.getBoundingClientRect();layout(100*(e.clientX-r.left-8)/r.width);
+};
+split.ondblclick=()=>layout(54);
+split.onkeydown=e=>{
+ const n=Number(split.getAttribute('aria-valuenow'));
+ const keys={ArrowLeft:n-2,ArrowRight:n+2,Home:32,End:68,Enter:54};
+ if(Object.hasOwn(keys,e.key)){e.preventDefault();layout(keys[e.key])}
+};
+editor.addEventListener('scroll',syncScroll);
+el('fixture').addEventListener('input',inspect);
 function caret(){
  const before=editor.value.slice(0,editor.selectionStart);
  el('cursorInfo').textContent='Ln '+before.split('\n').length+' · Col '+(before.length-before.lastIndexOf('\n'));
 }
 function redraw(){
+ paint();inspect();
  gutter.textContent=editor.value.split('\n').map((_,i)=>i+1).join('\n');
  gutter.style.transform='translateY(-'+editor.scrollTop+'px)';
  caret();
 }
-editor.addEventListener('scroll',()=>gutter.style.transform='translateY(-'+editor.scrollTop+'px)');
 editor.addEventListener('input',redraw);
 for(const event of ['keyup','click','select','focus'])editor.addEventListener(event,caret);
 el('copyProgram').onclick=async function(){
@@ -27,7 +108,7 @@ if(location.hash==='#from-home'){
    editor.value=item.source;
    el('fixture').value=item.fixture;
    el('fixture').closest('details').open=true;
-   el('tab').value='debug';el('example').add(new Option('From homepage'));el('example').selectedIndex=el('example').options.length-1;
+   el('tab').value='debug';el('filename').textContent='fees.root';el('example').add(new Option('From homepage'));el('example').selectedIndex=el('example').options.length-1;
    for(const id of ['compact','fast','live','paired'])el(id).checked=false;
    el('live').disabled=el('paired').disabled=true;
    redraw();
@@ -87,6 +168,7 @@ function status(msg,bad=false){
   el('status').className=bad?'error':'';
 }
 function clear(){
+  diagnose();
   el('debugger').hidden=true;
   clearTimeout(timer);el('vmstatus').textContent='';el('measured').textContent='—';
   version++;result=null;el('save').disabled=true;
@@ -96,7 +178,9 @@ function clear(){
 }
 function show(){
   const key=el('tab').value,chart=el('chart'),out=el('output');
+  el('inspectCase').hidden=key!=='case';
   el('debugger').hidden=key!=='debug';
+  if(key==='case'){chart.hidden=true;out.style.display='none';inspect();return}
   if(key==='debug'){chart.hidden=true;out.style.display='none';stepTo(0);return;}
   chart.hidden=key!=='trace';out.style.display=chart.hidden?'block':'none';
   if(!result)return;
@@ -118,7 +202,12 @@ function show(){
 }
 function build(){
   if(!ready)return;
-  clear();status('Compiling…');
+  clear();
+  if(el('fixture').value.trim()){
+    try{JSON.parse(el('fixture').value)}
+    catch(e){el('fixture').closest('details').open=true;diagnose('Test case · '+e.message);status('Invalid test case',true);return}
+  }
+  status('Compiling…');
   worker.postMessage({id:version,source:el('src').value,fixture:el('fixture').value,compact:el('compact').checked,fast:el('fast').checked,live:el('live').checked,paired:el('paired').checked});
 }
 worker.onmessage=({data})=>{
@@ -137,8 +226,10 @@ worker.onmessage=({data})=>{
     return;
   }
   if(data.id!==undefined&&data.id!==version)return;
-  if(data.error){status(ready?data.error:'Compiler unavailable. Copy your work before reloading.',true);return}
-  result=JSON.parse(data.result);measure();
+  if(data.error){if(ready)diagnose(data.error,true);status(ready?data.error:'Compiler unavailable. Copy your work before reloading.',true);return}
+  result=JSON.parse(data.result);
+  if(result.caseError)diagnose(result.caseError);
+  measure();
   el('cu').textContent=result.trace?.local_cu??'—';
   el('bytes').textContent=result.profile.elf_bytes;
   el('stack').textContent=result.profile.stack_bytes;
@@ -152,6 +243,7 @@ el('example').onchange=()=>{
   if(el('example').selectedIndex===5){
     for(const id of ['compact','fast','live','paired']){el(id).checked=true;el(id).disabled=false}
   }
+  el('filename').textContent=['quote','finance','portfolio','fees','orders','claim','quotes','fees'][el('example').selectedIndex]+'.root';
   const item=examples[el('example').selectedIndex];el('src').value=item.source;el('fixture').value=item.fixture;redraw();build();
 };
 el('src').oninput=el('fixture').oninput=el('compact').onchange=el('fast').onchange=el('live').onchange=el('paired').onchange=e=>{if(e.target===el('paired')&&e.target.checked)el('live').checked=true;el('live').disabled=!el('compact').checked||!el('fast').checked;el('paired').disabled=el('live').disabled;if(el('live').disabled)el('live').checked=false;if(!el('live').checked)el('paired').checked=false;clear()};
