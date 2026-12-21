@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node tools/vercel-site.mjs",
+  "outputDirectory": "vercel-site",
+  "trailingSlash": true
+}
