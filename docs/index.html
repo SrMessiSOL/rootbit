@@ -139,6 +139,22 @@ window.addEventListener('hashchange',legacyStudy);
 .launch .actions a{border-radius:6px;padding:14px 22px;gap:24px}
 .launch .actions a+a{border-color:#81988a}
 .launch .actions a:hover{background:var(--mint);color:var(--ink)}
+.stack .signal,.stack .rim-light,.stack .pulse,.stack .via{opacity:0;pointer-events:none}
+.stack .signal{stroke-dasharray:16 60;stroke-linecap:round}
+.stack .pulse{fill:#8fffc0;stroke:#00563d;stroke-width:1.5px}
+.stack .via{stroke:#00bc77;stroke-dasharray:14 110;stroke-width:3;stroke-linecap:round}
+.stack .plate:hover .rim-light,.stack .plate:focus-visible .rim-light{stroke-width:4}
+.stack figcaption.flow{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:-12px}
+.flow button{border:1px solid #b6c5b9;border-radius:50%;width:36px;height:36px;display:grid;place-items:center;background:var(--paper);color:var(--ink)}
+.flow button:hover{background:#deffeb}
+.flow button svg{width:16px;height:16px}
+.flow [hidden]{display:none}
+.flow .steps{display:flex;align-items:center;gap:10px}
+.flow .steps a{font:600 14px var(--mono);text-decoration:none;border-radius:5px;padding:7px 9px}
+.flow .steps a:hover{text-decoration:underline}
+.flow .steps i{height:1px;width:24px;background:#89a99c}
+.flow .steps a.active{background:#003c2c;color:#a6ffd3}
+@media(max-width:800px){.stack figcaption.flow{margin-top:0;gap:8px}.flow .steps{gap:4px}.flow .steps i{width:14px}.flow .steps a{font-size:13px;padding:8px 6px}}
 .stack{position:relative;margin:0;min-width:0}
 .stack svg{width:100%;height:auto;display:block}
 .stack svg text{font-size:20px;font-weight:600;letter-spacing:0}
@@ -195,6 +211,7 @@ window.addEventListener('hashchange',legacyStudy);
 <path id="die" d="M-207 -4L-8 -104Q0 -108 8 -104L207 -4Q215 0 207 4L8 104Q0 108 -8 104L-207 4Q-215 0 -207 -4Z"/>
 <g id="pins" stroke="none"><path d="M0 0h4v11h-4Z"/><path d="M10 0h4v11h-4Z"/><path d="M20 0h4v11h-4Z"/><path d="M30 0h4v11h-4Z"/><path d="M40 0h4v11h-4Z"/><path d="M50 0h4v11h-4Z"/><path d="M60 0h4v11h-4Z"/><path d="M70 0h4v11h-4Z"/><path d="M80 0h4v11h-4Z"/><path d="M90 0h4v11h-4Z"/><path d="M100 0h4v11h-4Z"/><path d="M110 0h4v11h-4Z"/><path d="M120 0h4v11h-4Z"/><path d="M130 0h4v11h-4Z"/><path d="M140 0h4v11h-4Z"/><path d="M150 0h4v11h-4Z"/><path d="M160 0h4v11h-4Z"/><path d="M170 0h4v11h-4Z"/></g>
 <g id="wires" stroke="currentColor" stroke-width="1.15"><path d="M-95 48v-16l17 -8v-15"/><circle cx="-78" cy="9" r="2"/><path d="M-83 54v-16l17 -8v-15"/><circle cx="-66" cy="15" r="2"/><path d="M-71 60v-16l17 -8v-15"/><circle cx="-54" cy="21" r="2"/><path d="M-59 66v-16l17 -8v-15"/><circle cx="-42" cy="27" r="2"/><path d="M-47 72v-16l17 -8v-15"/><circle cx="-30" cy="33" r="2"/><path d="M-35 78v-16l17 -8v-15"/><circle cx="-18" cy="39" r="2"/><path d="M-23 84v-16l17 -8v-15"/><circle cx="-6" cy="45" r="2"/><path d="M-11 90v-16l17 -8v-15"/><circle cx="6" cy="51" r="2"/></g>
+<g id="litWires" stroke="currentColor" stroke-width="2.6"><path d="M-95 48v-16l17 -8v-15"/><path d="M-83 54v-16l17 -8v-15"/><path d="M-71 60v-16l17 -8v-15"/><path d="M-59 66v-16l17 -8v-15"/><path d="M-47 72v-16l17 -8v-15"/><path d="M-35 78v-16l17 -8v-15"/><path d="M-23 84v-16l17 -8v-15"/><path d="M-11 90v-16l17 -8v-15"/></g>
 </defs>
 <rect width="700" height="530" mask="url(#mesh)" fill="url(#iso)" stroke="none" opacity=".65"/>
 <path stroke="#477a67" stroke-dasharray="3 5" d="M139 130V364M561 130V364M350 36V457"/>
@@ -212,10 +229,15 @@ window.addEventListener('hashchange',legacyStudy);
 <use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
 <use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
 </g>
+<g class="signal" color="#eaffee">
+<use href="#litWires" x="-10" y="0"/><use href="#litWires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#litWires" transform="translate(-10 0) scale(1 -1)"/><use href="#litWires" transform="translate(10 0) scale(-1 -1)"/>
+</g>
 <use href="#die" transform="scale(.44)" fill="#14624e"/>
-</g></a>
+<use class="rim-light" href="#die" stroke="#8fffc0" stroke-width="3"/></g></a>
 <a href="#compiler" data-level="1" class="plate" aria-label="Intermediate representation">
 <g transform="translate(350 241)">
+<path class="via" d="M-209 19v84M209 19v84M0 124v72"/>
 <use href="#die" y="22" fill="#084233" opacity=".23" filter="url(#blur)"/>
 <path d="M-211 0V18Q-211 20 -207 22L-8 122Q0 126 8 122L207 22Q211 20 211 18V0Z" fill="#b9cfc2" stroke-width="1.6"/>
 <path d="M0 124V95L211 0V18L207 22L8 122Z" fill="#8aa998"/>
@@ -227,10 +249,15 @@ window.addEventListener('hashchange',legacyStudy);
 <use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
 <use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
 </g>
+<g class="signal" color="#00875a">
+<use href="#litWires" x="-10" y="0"/><use href="#litWires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#litWires" transform="translate(-10 0) scale(1 -1)"/><use href="#litWires" transform="translate(10 0) scale(-1 -1)"/>
+</g>
 <use href="#die" transform="scale(.44)" fill="#f6f8f1"/>
-</g></a>
+<use class="rim-light" href="#die" stroke="#00b079" stroke-width="3"/></g></a>
 <a href="#compiler" data-level="0" class="plate" aria-label="Rootbit source">
 <g transform="translate(350 137)">
+<path class="via" d="M-209 19v84M209 19v84M0 124v72"/>
 <use href="#die" y="22" fill="#084233" opacity=".23" filter="url(#blur)"/>
 <path d="M-211 0V18Q-211 20 -207 22L-8 122Q0 126 8 122L207 22Q211 20 211 18V0Z" fill="#0c9669" stroke-width="1.6"/>
 <path d="M0 124V95L211 0V18L207 22L8 122Z" fill="#006249"/>
@@ -242,16 +269,24 @@ window.addEventListener('hashchange',legacyStudy);
 <use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
 <use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
 </g>
+<g class="signal" color="#00875a">
+<use href="#litWires" x="-10" y="0"/><use href="#litWires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#litWires" transform="translate(-10 0) scale(1 -1)"/><use href="#litWires" transform="translate(10 0) scale(-1 -1)"/>
+</g>
 <use href="#die" transform="scale(.71)" fill="url(#glass)" stroke="#26916e" stroke-width="1.3"/>
 <use href="#die" transform="scale(.68)" stroke="#f1fff5"/>
 <g transform="matrix(1.03 .515 -1.03 .515 -14 -65)" fill="#003c2c" stroke="none">  <path d="M0 57h20l10 19L57 17h64l13 25-24 32H98l30 36h-25L73 74H59l9-17h34l11-16-5-8H68L31 112Z"/>
   <path d="M125 0h15v15h-15z"/></g>
-</g></a>
-<a href="#compiler" class="callout" data-level="0"><path d="M500 108l49 -49h101" stroke-width="1.4"/><circle cx="500" cy="108" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="557" y="19" width="95" height="50" fill="transparent" stroke="none"/><text x="565" y="49" fill="#003c2c" stroke="none" font-family="monospace">.root</text></a>
-<a href="#compiler" class="callout" data-level="1"><path d="M177 225l-37 -37H38" stroke-width="1.4"/><circle cx="177" cy="225" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="35" y="147" width="95" height="50" fill="transparent" stroke="none"/><text x="43" y="177" fill="#003c2c" stroke="none" font-family="monospace">IR</text></a>
-<a href="#compiler" class="callout" data-level="2"><path d="M507 391l49 49h100" stroke-width="1.4"/><circle cx="507" cy="391" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="563" y="400" width="95" height="50" fill="transparent" stroke="none"/><text x="571" y="430" fill="#003c2c" stroke="none" font-family="monospace">sBPF</text></a>
+<use class="rim-light" href="#die" stroke="#00b079" stroke-width="3"/></g></a>
+<a href="#compiler" class="callout" data-level="0"><path d="M500 108l49 -49h101" stroke-width="1.4"/><circle cx="500" cy="108" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><circle class="pulse" cx="500" cy="108" r="7"/><rect x="557" y="19" width="95" height="50" fill="transparent" stroke="none"/><text x="565" y="49" fill="#003c2c" stroke="none" font-family="monospace">.root</text></a>
+<a href="#compiler" class="callout" data-level="1"><path d="M177 225l-37 -37H38" stroke-width="1.4"/><circle cx="177" cy="225" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><circle class="pulse" cx="177" cy="225" r="7"/><rect x="35" y="147" width="95" height="50" fill="transparent" stroke="none"/><text x="43" y="177" fill="#003c2c" stroke="none" font-family="monospace">IR</text></a>
+<a href="#compiler" class="callout" data-level="2"><path d="M507 391l49 49h100" stroke-width="1.4"/><circle cx="507" cy="391" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><circle class="pulse" cx="507" cy="391" r="7"/><rect x="563" y="400" width="95" height="50" fill="transparent" stroke="none"/><text x="571" y="430" fill="#003c2c" stroke="none" font-family="monospace">sBPF</text></a>
 </svg>
-<figcaption><span>Select a layer to inspect the code</span></figcaption>
+<figcaption class="flow">
+<button id="flowToggle" type="button" aria-label="Play animation" hidden><svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path id="playIcon" d="M4 2L14 8L4 14Z"/><path id="pauseIcon" d="M3 2H6V14H3ZM10 2H13V14H10Z"/></svg></button>
+<span class="steps"><a href="#compiler" data-level="0">.root</a><i></i><a href="#compiler" data-level="1">IR</a><i></i><a href="#compiler" data-level="2">sBPF</a></span>
+<button id="flowReplay" type="button" title="Replay from start" aria-label="Replay from start" hidden><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7a6 6 0 1 1 1 5M2 2v5h5"/></svg></button>
+</figcaption>
 </figure></div></div><div class="rail"><div class="shell">
 <a href="/docs/#types"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6L15 9V33L3 30ZM15 9L29 5V29L15 33M34 10V33L19 36"/></svg></span><div><strong>Learn the language</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19 3L33 8V18Q33 29 19 35Q5 29 5 18V8ZM12 18L17 23 26 13"/></svg></span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 33H35M6 28V19H11V28ZM16 28V12H21V28ZM26 28V4H31V28Z"/></svg></span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
 </div></div>
@@ -443,6 +478,57 @@ compile.onclick=()=>{
   };
  }catch{unavailable()}
 };
+function setupPipeline(){
+ const diagram=document.querySelector('.stack');
+ if(!diagram||!Element.prototype.animate)return;
+ const media=matchMedia('(prefers-reduced-motion: reduce)');
+ const toggle=get('flowToggle'),replay=get('flowReplay');
+ const steps=[...diagram.querySelectorAll('.steps a')];
+ const duration=7200,animations=[];
+ function add(node,level,frames){
+  const timing={duration,iterations:Infinity,easing:'linear'};
+  const keys=frames.map(([time,values])=>({offset:(level+time)/3,...values}));
+  const animation=node.animate([{offset:0,opacity:0},...keys,{offset:1,opacity:0}],timing);
+  animation.pause();
+  animations.push(animation);
+ }
+ steps.forEach((step,i)=>{
+  const plate=diagram.querySelector('.plate[data-level="'+i+'"]');
+  const label=diagram.querySelector('.callout[data-level="'+i+'"]');
+  add(plate.querySelector('.signal'),i,[[.01,{opacity:0,strokeDashoffset:'16px'}],[.16,{opacity:1}],[.72,{opacity:1}],[.93,{opacity:0,strokeDashoffset:'-85px'}]]);
+  add(plate.querySelector('.rim-light'),i,[[.01,{opacity:0}],[.18,{opacity:1}],[.75,{opacity:.9}],[.99,{opacity:0}]]);
+  add(label.querySelector('.pulse'),i,[[.01,{opacity:0}],[.2,{opacity:1}],[.8,{opacity:1}],[.99,{opacity:0}]]);
+  const via=plate.querySelector('.via');
+  if(via)add(via,i,[[.62,{opacity:0,strokeDashoffset:'14px'}],[.7,{opacity:1}],[1,{opacity:1}],[1.12,{opacity:0,strokeDashoffset:'-94px'}]]);
+ });
+ let playing=false,frame=0,visible=true,last=-1;
+ function tick(){
+  const stage=Math.floor(((animations[0].currentTime||0)%duration)/(duration/3));
+  if(stage!==last){
+   steps.forEach((s,i)=>s.classList.toggle('active',stage===i));
+   last=stage;
+  }
+  if(playing&&visible)frame=requestAnimationFrame(tick);
+ }
+ function sync(){
+  cancelAnimationFrame(frame);
+  for(const a of animations)playing&&visible?a.play():a.pause();
+  toggle.setAttribute('aria-label',playing?'Pause animation':'Play animation');
+  toggle.title=toggle.getAttribute('aria-label');
+  get('pauseIcon').style.display=playing?'':'none';
+  get('playIcon').style.display=playing?'none':'';
+  tick();
+ }
+ function start(){for(const a of animations)a.currentTime=0;playing=true;sync()}
+ toggle.hidden=replay.hidden=false;
+ toggle.onclick=()=>{playing=!playing;sync()};
+ replay.onclick=start;
+ media.addEventListener('change',()=>{playing=!media.matches;sync()});
+ if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(diagram);
+ playing=!media.matches;
+ sync();
+}
+setupPipeline();
 const choices=document.querySelectorAll('.switcher button');
 for (const choice of choices) choice.onclick=()=>{
  for (const item of choices){
