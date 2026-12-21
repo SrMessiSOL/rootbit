@@ -39,4 +39,6 @@ Open internal PRs early for feedback. Before merging, check the following.
 2. **Run the regression suite and resolve conflicts.** Address maintainer feedback and keep CI green. A passing automated check does not replace technical review.
 3. **Treat Greptile as advisory.** Review any findings and respond to relevant issues. You do not need to wait for a review or obtain a 5/5 score. A missing, stale or failed Greptile score alone does not block merging. The [combined check](.github/workflows/greptile.yml) may still appear red. Read its summary and fix any unverified signatures, which remain mandatory.
 
-When Rootbit reaches 50 GitHub stars, maintainers will check eligibility for Greptile for Open Source and verify that reviews work across authors. The milestone does not automatically change merge requirements. Any future change will be documented here before enforcement.
+Rootbit is enrolled in Greptile for Open Source. Before requiring 5/5, maintainers must confirm successful reviews across different authors. A configuration that supports only the selected Starter author is insufficient.
+
+The v6 check requires both a successful Greptile app check for the current PR head and a matching 5/5 summary posted by that app as a bot comment. Keep the native required confidence at 5, status checks enabled, and PR description updates disabled. A score in an editable PR description does not qualify. Request a fresh review if the head changes. Run the offline policy tests in a trusted maintainer checkout with `python3 -ISB .github/tests/test_greptile.py`.

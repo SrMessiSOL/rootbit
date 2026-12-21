@@ -3,11 +3,13 @@ on:
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review, edited]
+  check_run:
+    types: [completed, rerequested]
   issue_comment:
     types: [created, edited, deleted]
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7,22,37,52 * * * *'
 permissions:
   pull-requests: read
   issues: read
@@ -17,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   evaluate:
+    if: github.event_name != 'check_run' || github.event.check_run.app.id == 867647 || github.event.check_run.app.id == 3187738
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -48,25 +51,48 @@ jobs:
                       return
               raise ValueError('Incomplete pagination')
 
-          def approved(comments, sha):
+          def approved(comments, checks, sha, number):
+              # The PR body and review-request comments are editable by users.
+              if not re.fullmatch('[0-9a-f]{40}',sha):
+                  return False
+              runs = [r for r in checks if r.get('name') == 'Greptile Review'
+                      and (r.get('app') or {}).get('id') in bots.values()]
+              if not runs:
+                  return False
+              run = max(runs, key=lambda r: r['id'])
+              if (run.get('head_sha') != sha or run.get('status') != 'completed'
+                      or run.get('conclusion') != 'success' or not run.get('started_at')
+                      or not run.get('completed_at')
+                      or not any(p['number'] == number for p in run.get('pull_requests', []))):
+                  return False
               summaries = []
               for c in comments:
-                  user = c['user']
-                  app = (c.get('performed_via_github_app') or {}).get('id')
-                  if user['type'] != 'Bot' or not app or bots.get(user['id']) != app:
+                  user = c.get('user') or {}
+                  if user.get('type') != 'Bot' or user.get('id') not in bots:
                       continue
                   body = c.get('body') or ''
                   if 'Confidence Score' in body or 'Last reviewed commit' in body:
-                      summaries.append((c['updated_at'], c['id'], body))
+                      summaries.append(c)
               if not summaries:
                   return False
-              body = max(summaries)[2]
+              c = max(summaries, key=lambda row: (row['updated_at'], row['id']))
+              app = (c.get('performed_via_github_app') or {}).get('id')
+              if (app != bots[c['user']['id']] or app != run['app']['id']
+                      or c['updated_at'] < run['started_at']):
+                  return False
+              body = c['body']
               if body.count('Confidence Score') != 1 or body.count('Last reviewed commit') != 1:
                   return False
               score = re.search(r'(?m)^<h2>Confidence Score: 5/5(?:<a |</h2>)', body)
-              link = re.escape('https://github.com/' + repo + '/commit/' + sha)
-              footer = re.search(r'(?m)^<sub>(?:Reviews? \(\d+\) · )?Last reviewed commit: \[.*?\]\(' + link + r'\) · \[Reviewed by Greptile\]', body)
+              link = re.escape('https://github.com/' + repo.lower() + '/commit/' + sha)
+              footer = re.search(r'(?m)^<sub>(?:Reviews? \(\d+\) · )?Last reviewed commit: \[.*?\]\((?i:' + link + r')\) · \[Reviewed by Greptile v6\]', body)
               return bool(score and footer and score.start() < footer.start())
+
+          def latest_checks(sha):
+              data = api(f'commits/{sha}/check-runs?check_name=Greptile%20Review&filter=latest&per_page=100')
+              if len(data['check_runs']) != data['total_count']:
+                  raise ValueError('Incomplete checks')
+              return data['check_runs']
 
           heads = defaultdict(list)
           for p in pages('pulls?state=open&base=main'):
@@ -76,11 +102,12 @@ jobs:
               for n in numbers:
                   pr = api(f'pulls/{n}')
                   commits = list(pages(f'pulls/{n}/commits'))
-                  if pr['head']['sha'] != sha or not commits or len(commits) != pr['commits'] or commits[-1]['sha'] != sha:
+                  if pr['state'] != 'open' or pr['base']['ref'] != 'main' or pr['head']['sha'] != sha or not commits or len(commits) != pr['commits'] or commits[-1]['sha'] != sha:
                       reasons.append(f'#{n} incomplete or changed commit list')
                   elif any(not c['commit']['verification']['verified'] for c in commits):
                       reasons.append(f'#{n} unsigned or unverified commits')
-                  if not approved(pages(f'issues/{n}/comments'), sha):
+                  comments = list(pages(f'issues/{n}/comments'))
+                  if not approved(comments, latest_checks(sha), sha, n):
                       reasons.append(f'#{n} missing verified Greptile 5/5 for {sha[:12]}')
               summary = '\n'.join(reasons) or 'Verified commits and Greptile 5/5 for ' + sha
               conclusion = 'failure' if reasons else 'success'
