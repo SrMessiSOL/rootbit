@@ -9,50 +9,70 @@ import Site from '../components/Site.astro'
 .manual h2{scroll-margin-top:24px}
 .manual .chapter{border-top:1px solid var(--line);margin:28px 0 0;padding-top:16px;text-align:right;font-weight:600}
 .manual progress{display:block;width:100%;height:5px;margin:14px 0;accent-color:#006748}
+
+.manual{padding-block:48px;gap:6%}
+.manual article h1{font-size:clamp(36px,4vw,60px);line-height:1.06;margin:18px 0}
+.manual article p{line-height:1.65;max-width:68ch;overflow-wrap:anywhere}
+.manual article h2{font-size:clamp(25px,2.3vw,34px);margin:28px 0 12px;padding-top:26px}
+.manual article h3{margin:34px 0 8px;font-size:22px}
+.manual .chapter{border:0;padding:0;margin-top:16px;font-size:15px}
+.manual aside nav{counter-reset:step}
+.manual aside nav a:before{counter-increment:step;content:counter(step,decimal-leading-zero);font:12px var(--mono);margin-right:12px;color:#006748}
+.manual aside>a{margin-top:18px;font-size:14px}
+.manual .quick,.manual .bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:15px;font-weight:600}
+.manual .quick a:first-child{background:#003e30;color:white;padding:12px 18px;border-radius:7px;text-decoration:none}
+.manual .quick a:first-child:hover{background:#006748}
+.manual .bar{justify-content:space-between;background:#10382f;color:#adffdc;padding:9px 16px;border-radius:10px 10px 0 0;font:14px var(--mono)}
+.manual .bar button{padding:5px 10px;font:13px var(--mono);border:1px solid #578177;border-radius:5px;background:transparent;color:white}
+.manual .bar button:hover{background:#b6ffd4;color:#003e30}
+.manual pre{margin:0;background:#071e19;color:#f6fbf5;font-size:14px;border-radius:0 0 10px 10px;padding:18px}
+.manual pre code{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.manual pre b{color:#76ffca}.manual pre em{color:#ffd49b;font-style:normal}
+@media(max-width:760px){.manual{gap:22px;padding-block:20px}.manual aside nav{display:grid;grid-template-columns:repeat(3,1fr);margin:0;gap:4px}.manual aside nav a:before{display:none}.manual aside .eyebrow{display:none}.manual aside>a{margin-top:6px}.manual progress{margin:0 0 10px}.manual .quick{gap:12px}.manual pre{padding:14px;font-size:13px}}
 </style>
-<progress id="progress" aria-label="Reading progress" max="100" value="0"></progress><nav><a href="#install">Install</a><a href="#types">Types</a><a href="#test">Test</a><a href="#verify">Verify</a><a href="#results">Results</a></nav>
+<progress id="progress" aria-label="Reading progress" max="100" value="0"></progress><nav aria-label="Guide sections"><a href="#install">Install</a><a href="#types">Types</a><a href="#test">Test</a><a href="#examples">Examples</a><a href="#verify">Verify</a><a href="#results">Results</a></nav>
 <a href="https://github.com/SrMessiSOL/rootbit/blob/main/LANGUAGE.md">Language reference ↗</a></aside>
-<article><style is:inline>#cmd{white-space:pre-wrap;overflow-wrap:anywhere}@media(min-width:921px){.manual article h1{font-size:clamp(32px,3.5vw,52px)}}.cabin-view{width:min(36%,350px);height:auto;float:right;margin:0 0 16px 24px;border-radius:12px}@media(max-width:920px){.cabin-view{float:none;display:block;width:156px;margin:0 0 16px}}</style><img src="/guide.svg" alt="" width="400" height="180" class="cabin-view"><div class="eyebrow">Getting started / v3.4</div>
+<article><div class="eyebrow">Getting started / v3.4</div>
 <h1>Build your first<br>Solana program.</h1>
-<p>Run a checked fee update in the browser or build a counter locally. Both examples work without a wallet.</p><h2 id="install">01 · Install the compiler</h2>
+<p>Write a fee limit, test an invalid request and inspect the compiled program. No wallet required.</p><div class="quick"><a href="/playground/#fees">Open fees.root in Playground ↗</a><a href="#install">Set up locally ↓</a></div><h2 id="install">01 · Install the compiler</h2>
 <p>Use Python 3.10 or later in a virtual environment with Git installed. The verification extra includes Z3.</p>
-<pre><code id="cmd">python3 -m pip install 'rootbit-solana[verify] @ git+https://github.com/SrMessiSOL/rootbit.git@v3.4.0'</code></pre>
-<button id="copy">Copy install command</button>
+<div class="bar"><span>Install</span><button type="button" aria-label="Copy Install">Copy</button></div><pre><code id="cmd">python3 -m pip install 'rootbit-solana[verify] @ git+https://github.com/SrMessiSOL/rootbit.git@v3.4.0'</code></pre>
+
 <p>Run <code>rootbit --version</code> to check the installed version.</p>
 <h2 id="types">02 · Define a rate in basis points</h2>
 <p>Choose <strong>Fee limits</strong> in the <a href="/playground/#fees">playground</a>. A rate of 25 means 0.25%. The named type accepts whole numbers from 0 through 10,000 inclusive.</p>
-<pre><code>program fees
-type Bps = u64 0..10000
-input requested:u64
-account config mut owned fee:Bps
-let rate:Bps = Bps(requested)
+<div class="bar"><span>fees.root</span><button type="button" aria-label="Copy fees.root">Copy</button></div><pre><code><b>program</b> fees
+<b>type</b> Bps = <em>u64</em> <em>0</em>..<em>10000</em>
+<b>input</b> requested:<em>u64</em>
+<b>account</b> config <b>mut</b> <b>owned</b> fee:Bps
+<b>let</b> rate:Bps = Bps(requested)
 config.fee = rate
-accept</code></pre>
+<b>accept</b></code></pre><div class="chapter"><a href="/playground/#fees">Try this example ↗</a></div>
 <p>The program checks the existing fee, converts the request and writes the result. Change <code>requested</code> to 10001. The transaction should fail with status 13 and leave the stored fee unchanged.</p>
 <h2 id="test">03 · Test the program</h2>
 <p>Download <a href="/fees.root">fees.root</a> and <a href="/fees.json">fees.json</a> into the same folder. Run three cases and inspect the assembly.</p>
-<pre><code>rootbit test fees.root fees.json
+<div class="bar"><span>Test and build</span><button type="button" aria-label="Copy Test and build">Copy</button></div><pre><code>rootbit test fees.root fees.json
 rootbit --emit asm fees.root -o fees.asm
 rootbit fees.root -o fees.so</code></pre>
 <p>For a new project, run <code>rootbit template counter demo</code>. Read the <a href="https://github.com/SrMessiSOL/rootbit/blob/main/LANGUAGE.md">language reference</a> for accounts, PDAs, imports and cross-program calls.</p>
 <p>Use <code>--budget-bytes 4096</code> to reject a binary larger than 4 KiB. Optimized builds enable fast returns by default. Compare both settings in Wide finance.</p>
-<h2>Connect a TypeScript client</h2>
+<h2 id="examples">04 · Explore examples</h2><h3>Connect a TypeScript client</h3>
 <p>Run <code>rootbit --emit ts program.root -o program.ts</code> and use the <a href="https://github.com/SrMessiSOL/rootbit/tree/main/sdk">TypeScript adapters</a> to prepare instructions for web3.js or Kit. The helpers preserve signer flags and verify the expected account address and owner before decoding.</p>
-<h2>Build a custody program</h2>
+<h3>Build a custody program</h3>
 <p>Start with a vault or escrow. Each example checks account authority and uses a PDA signer for outgoing SPL transfers. Both assume initialized accounts. <a href="https://github.com/SrMessiSOL/rootbit/blob/main/examples/v30/README.md">Read the walkthrough →</a></p>
-<pre><code>rootbit template vault myvault
+<div class="bar"><span>Vault</span><button type="button" aria-label="Copy Vault">Copy</button></div><pre><code>rootbit template vault myvault
 cd myvault
 rootbit build -o vault.so</code></pre>
-<h2>Profile Receipt Claim</h2>
+<h3>Profile Receipt Claim</h3>
 <p>Open <a href="/playground/#claim">Receipt Claim</a> and compile the 14-operation binary. Fused mode enables live allocation, paired ratios and cost-directed dispatch. The CLI equivalent is <code>--compact-errors --fused</code>. The <a href="https://github.com/SrMessiSOL/rootbit/blob/main/compare/FUSED34.md">replay guide</a> explains the control build.</p>
-<h2>Use arrays of records</h2>
+<h3>Use arrays of records</h3>
 <p>Open <a href="/playground/#quotes">Quote records</a>. Both bids use the same <code>net</code> function. The first call defaults the fee to zero and returns 30. The second subtracts 3 from 42 and returns 39. Change the second index to 2 to see the compiler report a layout error. Record indices must be integer literals.</p>
-<h2>Try a nested account</h2>
+<h3>Try a nested account</h3>
 <p>Open <a href="/playground/#orders">Order book</a>. Change <code>side</code> from 0 to 1 and run again. The match now writes to the ask amount. A value of 2 fails the checked enum guard.</p>
-<h2 id="verify">04 · Understand the proofs</h2>
+<h2 id="verify">05 · Understand the proofs</h2>
 <p>Tests compare concrete outcomes. The <a href="https://github.com/SrMessiSOL/rootbit/blob/main/tests/test_v25.py">symbolic checks</a> compare acceptance and successful state between lowered IR and emitted compact sBPF for the fees and portfolio fixtures under a fixed account layout. Source lowering, invalid account layouts and arbitrary external programs are outside that proof.</p>
 <p>Rootbit is experimental and unaudited. Read the <a href="https://github.com/SrMessiSOL/rootbit/blob/main/SECURITY.md">security boundaries</a> before using it.</p>
-<h2 id="results">05 · Reproduce the measurements</h2>
+<h2 id="results">06 · Reproduce the measurements</h2>
 <p>Open the <a href="/benchmarks/">benchmark dashboard</a> to compare mean, P95, maximum CU and ELF bytes. The <a href="https://github.com/SrMessiSOL/rootbit/blob/main/compare/README.md">replay guide</a> covers the pinned inputs and toolchains.</p></article></div>
 <script is:inline>
 const chapters=[...document.querySelectorAll('.manual aside nav a')];
@@ -75,10 +95,13 @@ function reading(){
 addEventListener('scroll',reading,{passive:true});
 addEventListener('resize',reading);
 reading();
-document.getElementById('copy').onclick=async function(){
- const cmd=document.getElementById('cmd');
- try{await navigator.clipboard.writeText(cmd.textContent);this.textContent='Copied'}
- catch{getSelection().selectAllChildren(cmd);this.textContent='Command selected'}
-}
+document.querySelectorAll('.manual .bar button').forEach(button=>{
+ const block=button.parentElement.nextElementSibling.querySelector('code');
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(block.textContent);button.textContent='Copied'}
+  catch{getSelection().selectAllChildren(block);button.textContent='Selected'}
+  setTimeout(()=>button.textContent='Copy',1800);
+ };
+});
 </script>
 </Site>
