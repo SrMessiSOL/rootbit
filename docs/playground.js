@@ -27,7 +27,7 @@ if(location.hash==='#from-home'){
    editor.value=item.source;
    el('fixture').value=item.fixture;
    el('fixture').closest('details').open=true;
-   el('tab').value='debug';
+   el('tab').value='debug';el('example').add(new Option('From homepage'));el('example').selectedIndex=el('example').options.length-1;
    for(const id of ['compact','fast','live','paired'])el(id).checked=false;
    el('live').disabled=el('paired').disabled=true;
    redraw();
@@ -128,7 +128,7 @@ worker.onmessage=({data})=>{
     examples.push(data,data.portfolio,data.fees,data.orders,{source:data.source,fixture:JSON.stringify(claim,null,2)},data.quotes);ready=true;el('build').disabled=false;el('example').disabled=false;
     if(imported){
       examples.push(imported);
-      el('example').add(new Option('From homepage'));
+
       el('example').selectedIndex=examples.length-1;
       build();
       return;
@@ -137,7 +137,7 @@ worker.onmessage=({data})=>{
     return;
   }
   if(data.id!==undefined&&data.id!==version)return;
-  if(data.error){status(data.error,true);return}
+  if(data.error){status(ready?data.error:'Compiler unavailable. Copy your work before reloading.',true);return}
   result=JSON.parse(data.result);measure();
   el('cu').textContent=result.trace?.local_cu??'—';
   el('bytes').textContent=result.profile.elf_bytes;
