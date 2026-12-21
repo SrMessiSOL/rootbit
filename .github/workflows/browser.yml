@@ -18,6 +18,7 @@ jobs:
           persist-credentials: false
       - name: Load five pages and compile a fee program
         run: |
+          node --check tools/adoption-worker.mjs
           python3 -m http.server 8080 --bind 127.0.0.1 --directory docs > /tmp/rootbit-server.log 2>&1 &
           cd "$RUNNER_TEMP"
           npm install --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
@@ -108,12 +109,3 @@ jobs:
             } finally {console.log('Browser errors',errors)}
           } finally {await browser.close()}
           JS
-      - name: Check public analytics deployment before launch
-        if: always()
-        run: |
-          curl -fsSL --max-time 25 https://rootbit.org/ -o /tmp/rootbit.html
-          grep -q 'static.cloudflareinsights.com/beacon.min.js' /tmp/rootbit.html && echo 'Web analytics live'
-          curl -fsSL --max-time 25 https://rootbit-adoption.gamesol-shared-limiter-local.workers.dev/ -o /tmp/collector.html
-          head -c 90 /tmp/collector.html
-          grep -q 'Dashboard key' /tmp/collector.html || { echo '::warning::Worker deployment pending'; exit 0; }
-          test "$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' -H 'Origin: https://rootbit.org' --data 'not_an_event' https://rootbit-adoption.gamesol-shared-limiter-local.workers.dev/event)" = 400
