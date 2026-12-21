@@ -9,6 +9,7 @@ GENERIC=re.compile(r'fn\s+(\w+)<(\w+)>\s*\(([^()]*)\)\s*->\s*\2')
 QUOTED=r'"(?:[^"\\]|\\.)*"'
 DECL={'type','program','struct','enum','checked','input','account','callee','pda','fn','error','invariant','ensures'}
 PREFIX='__rb24_'
+TYPED=PREFIX+'typed_'
 
 
 def functions(text):
@@ -92,24 +93,28 @@ def functions(text):
             continue
         prefix,expr=statement.groups()
         expr,sep,error=expr.partition(' else ') if prefix.strip()=='require' else (expr,'','')
-        typed=re.fullmatch(r'(\w+)<(\w+)>\s*(\(.*\))',expr)
-        if typed and typed[1] in defs:expr=typed[1]+typed[3]
-        else:typed=None
+        # `f<u8>(x)` is not Python syntax for a call; spell it as one so nested uses expand too.
+        expr=re.sub(r'\b(\w+)<(\w+)>\s*\(',lambda m:f'{TYPED}{m[2]}__{m[1]}(' if m[1] in defs else m[0],expr)
         try:
             tree=ast.parse(expr,mode='eval').body
         except SyntaxError:
             output.append(line)
             continue
+        def callee(node):
+            if not (isinstance(node,ast.Call) and isinstance(node.func,ast.Name)):return None
+            name,kind_arg=node.func.id,None
+            if name.startswith(TYPED):kind_arg,_,name=name[len(TYPED):].partition('__')
+            return (name,kind_arg) if name in defs else None
         def named(node):
-            return isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in defs
+            return callee(node) is not None
         if not any(map(named,ast.walk(tree))):
             output.append(line)
             continue
         check(not any(isinstance(t,(ast.BoolOp,ast.IfExp,ast.Lambda,ast.comprehension))
                       for t in ast.walk(tree)),f'line {number}: conditional function expansion unsupported')
-        def emit(node,prefix=None,kind_arg=None):
+        def emit(node,prefix=None):
             nonlocal serial,length
-            name=node.func.id
+            name,kind_arg=callee(node)
             args,body,generic,defaults=defs[name]
             check((kind_arg in ('u8','u64')) if generic else kind_arg is None,
                   'generic function expects <u8> or <u64>' if generic else 'unexpected type argument')
@@ -158,8 +163,7 @@ def functions(text):
         def expand(node):
             if not named(node):
                 return node
-            return emit(node, prefix if direct and node is tree else None,
-                        typed[2] if node is tree and typed else None)
+            return emit(node, prefix if direct and node is tree else None)
         lowered = OrderedCalls(tree, named, expand, bind).visit(tree)
         if not direct:output.append(prefix+ast.unparse(lowered)+sep+error)
     return '\n'.join(output)
