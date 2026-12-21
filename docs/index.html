@@ -131,8 +131,8 @@ window.addEventListener('hashchange',legacyStudy);
 .index .top a:hover{color:#00704c}
 .index .top .brandlink img{filter:brightness(0) saturate(100%) invert(18%) sepia(28%) saturate(1327%) hue-rotate(111deg)}
 .index .launch{background:var(--paper);color:var(--ink)}
-.index .launch .lead{grid-template-columns:45% 55%;gap:0;padding-block:clamp(42px,4.4vw,72px)}
-.launch .lead h1{font:800 clamp(82px,9.6vw,140px)/1.05 Manrope,sans-serif;letter-spacing:-.077em;margin:22px 0 24px -.05em}
+.index .launch .lead{grid-template-columns:44% 56%;gap:0;padding-block:clamp(40px,4vw,66px)}
+.launch .lead h1{font:800 clamp(82px,9.8vw,144px)/1.05 Manrope,sans-serif;letter-spacing:-.067em;margin:22px 0 24px -.05em}
 .launch .lead p{font:450 clamp(21px,1.98vw,30px)/1.32 Plex,sans-serif;color:var(--ink);letter-spacing:-.025em;max-width:24ch}
 .launch .release{font-size:13px}
 .launch .actions{margin-top:34px}
@@ -141,19 +141,32 @@ window.addEventListener('hashchange',legacyStudy);
 .launch .actions a:hover{background:var(--mint);color:var(--ink)}
 .stack{position:relative;margin:0;min-width:0}
 .stack svg{width:100%;height:auto;display:block}
-.stack svg text{font-size:16px;font-weight:600;letter-spacing:0}
+.stack svg text{font-size:20px;font-weight:600;letter-spacing:0}
 .stack .plate{cursor:pointer;transition:filter .18s}
 .stack .plate:hover,.stack .plate:focus-visible{filter:drop-shadow(0 5px 5px #00644666) brightness(1.08)}
 .stack .plate:focus-visible{outline:2px dashed #006748}
-.stack figcaption{font:13px/1.5 var(--mono);display:flex;align-items:center;justify-content:center;gap:12px;margin-top:-6px}
+.stack figcaption{font:14px/1.5 var(--mono);display:flex;align-items:center;justify-content:center;gap:12px;margin-top:-14px}
 .stack figcaption span{color:var(--muted)}
 .stack figcaption a{color:var(--ink)}
 .index .rail{background:#062e24}
 .index .rail a{padding-block:28px}
 .rail span svg{width:36px;height:36px}
 @media(max-width:1060px){.launch .actions a{font-size:15px;gap:10px;padding:12px}.rail span svg{width:26px}.stack figcaption{font-size:12px}}
-@media(max-width:800px){.index .launch .lead{grid-template-columns:100%;padding:38px 0 28px;gap:12px}.launch .lead h1{font-size:clamp(68px,20vw,104px);margin:16px 0}.launch .lead p{font-size:21px}.launch .actions{margin-top:24px}.launch .release{font-size:12px}.stack{width:100%;max-width:520px;margin:auto}.stack svg text{font-size:20px}.stack figcaption{font-size:11px;gap:6px}.index .rail a{padding-block:18px}.index .workbench{grid-template-columns:100%;gap:25px}}
+@media(max-width:800px){.index .launch .lead{grid-template-columns:100%;padding:38px 0 28px;gap:20px}.launch .lead h1{font-size:clamp(68px,20vw,104px);margin:16px 0}.launch .lead p{font-size:21px}.launch .actions{margin-top:24px}.launch .release{font-size:12px}.stack{width:100%;max-width:520px;margin:auto}.stack svg text{font-size:25px}.stack figcaption{font-size:11px;gap:6px}.index .rail a{padding-block:18px}.index .workbench{grid-template-columns:100%;gap:25px}}
 @media(max-width:365px){.launch .actions a{font-size:13px;padding:10px}.stack figcaption{font-size:10px}}
+.stack .callout:hover text,.stack .callout:focus-visible text{fill:#007349;text-decoration:underline}
+.stack .plate:hover,.stack .plate:focus-visible{filter:drop-shadow(0 5px 5px #00644644) brightness(1.04)}
+.stack figcaption{color:#406956;min-height:24px}
+.stack figcaption span{font:13px/1.4 var(--mono);color:#44675a}
+.launch .release{font:14px var(--mono)}
+.launch .release b{background:#00704c}
+.launch .actions a{font-size:17px}
+.launch .actions svg{width:19px;height:19px}
+.index .rail strong{letter-spacing:-.035em}
+.index .rail small{margin-top:4px}
+@media(max-width:1040px){.launch .actions a{font-size:15px}.launch .release{font-size:12px}}
+@media(max-width:800px){.stack figcaption{margin-top:0}.stack figcaption span{font-size:12px}.launch .actions a{padding:13px 16px}.index .launch .lead{gap:22px}.launch .lead p{font-size:21px}}
+@media(max-width:365px){.launch .actions a{padding:11px;font-size:13px}}
 .index .workbench{padding-top:55px}
 .index .workbench h2{font-size:clamp(36px,3.9vw,56px)}
 .index .studio{padding:0}
@@ -167,112 +180,78 @@ window.addEventListener('hashchange',legacyStudy);
 <div>
 <a class="release" href="/releases/"><b></b> Rootbit v3.5 preview <span>Release notes →</span></a>
 <h1>Rootbit</h1><p>A verification-first programming language for Solana.</p>
-<div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/">Playground <span>↗</span></a></div>
+<div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4L8 10 2 16M10 16H18"/></svg> Playground</a></div>
 
 </div>
-<figure class="stack" aria-label="Compiler stages"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" fill="none" stroke="#092f27" stroke-linejoin="round">
+<figure class="stack" aria-label="Compiler stages"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 530" fill="none" stroke="#063e30" stroke-linejoin="round" aria-label="Explore the compilation pipeline">
 <defs>
-<pattern id="grid" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 0L48 24M48 0L0 24" stroke="#bed1c6" stroke-width=".7"/></pattern>
-<linearGradient id="mint" x2=".8" y2="1"><stop stop-color="#ccffdf"/><stop offset="1" stop-color="#61efab"/></linearGradient>
-<linearGradient id="edge"><stop stop-color="#2ca97c"/><stop offset="1" stop-color="#087458"/></linearGradient>
-<radialGradient id="fade"><stop offset=".53" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
-<mask id="m"><ellipse cx="300" cy="232" rx="305" ry="230" fill="url(#fade)" stroke="none"/></mask>
-<path id="tile" d="M300 0L500 100 300 200 100 100Z"/>
-<path id="rim" d="M100 100L300 200 500 100 500 115 300 215 100 115Z"/>
+<pattern id="iso" width="48" height="24" patternUnits="userSpaceOnUse"><path d="M0 0L48 24M0 24L48 0" stroke="#7da895" stroke-width=".55"/><circle cx="24" cy="12" r="1" fill="#709f8d" stroke="none"/></pattern>
+<radialGradient id="fade"><stop offset=".52" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+<mask id="mesh"><rect width="700" height="530" fill="url(#fade)"/></mask>
+<linearGradient id="glass" x2=".67" y2="1"><stop stop-color="#ddffed"/><stop offset=".45" stop-color="#92ffca"/><stop offset=".72" stop-color="#73efb1"/><stop offset="1" stop-color="#a8ffcf"/></linearGradient>
+<linearGradient id="board" x2=".2" y2="1"><stop stop-color="#006751"/><stop offset="1" stop-color="#052e24"/></linearGradient>
+<linearGradient id="ivory" x2=".3" y2="1"><stop stop-color="#91b9a6"/><stop offset=".8" stop-color="#fffef5"/></linearGradient>
+<filter id="blur" x="-30%" y="-30%" width="160%" height="180%"><feGaussianBlur stdDeviation="10"/></filter>
+<path id="die" d="M-207 -4L-8 -104Q0 -108 8 -104L207 -4Q215 0 207 4L8 104Q0 108 -8 104L-207 4Q-215 0 -207 -4Z"/>
+<g id="pins" stroke="none"><path d="M0 0h4v11h-4Z"/><path d="M10 0h4v11h-4Z"/><path d="M20 0h4v11h-4Z"/><path d="M30 0h4v11h-4Z"/><path d="M40 0h4v11h-4Z"/><path d="M50 0h4v11h-4Z"/><path d="M60 0h4v11h-4Z"/><path d="M70 0h4v11h-4Z"/><path d="M80 0h4v11h-4Z"/><path d="M90 0h4v11h-4Z"/><path d="M100 0h4v11h-4Z"/><path d="M110 0h4v11h-4Z"/><path d="M120 0h4v11h-4Z"/><path d="M130 0h4v11h-4Z"/><path d="M140 0h4v11h-4Z"/><path d="M150 0h4v11h-4Z"/><path d="M160 0h4v11h-4Z"/><path d="M170 0h4v11h-4Z"/></g>
+<g id="wires" stroke="currentColor" stroke-width="1.15"><path d="M-95 48v-16l17 -8v-15"/><circle cx="-78" cy="9" r="2"/><path d="M-83 54v-16l17 -8v-15"/><circle cx="-66" cy="15" r="2"/><path d="M-71 60v-16l17 -8v-15"/><circle cx="-54" cy="21" r="2"/><path d="M-59 66v-16l17 -8v-15"/><circle cx="-42" cy="27" r="2"/><path d="M-47 72v-16l17 -8v-15"/><circle cx="-30" cy="33" r="2"/><path d="M-35 78v-16l17 -8v-15"/><circle cx="-18" cy="39" r="2"/><path d="M-23 84v-16l17 -8v-15"/><circle cx="-6" cy="45" r="2"/><path d="M-11 90v-16l17 -8v-15"/><circle cx="6" cy="51" r="2"/></g>
 </defs>
-<rect opacity=".52" width="600" height="460" fill="url(#grid)" mask="url(#m)" stroke="none"/>
-<path d="M100 147v161M300 246v158M500 147v161M300 46v158" stroke-dasharray="3 4"/>
-<use href="#tile" y="218" fill="#0c4336" opacity=".12"/>
-<a class="plate" href="#compiler" data-level="2" aria-label="sBPF instructions"><g transform="translate(0 190)" stroke-width="1.6"><use href="#rim" fill="#0f3930"/><path d="M300 200v15"/><use href="#tile" fill="#174c3f"/>
-<path d="M115 110.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#82ffc1" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#82ffc1" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M150 110l26 -13h40l84 -42 M450 110l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M168 119l26 -13h40l84 -42 M432 119l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M186 128l26 -13h40l84 -42 M414 128l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M204 137l26 -13h40l84 -42 M396 137l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M222 146l26 -13h40l84 -42 M378 146l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M240 155l26 -13h40l84 -42 M360 155l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-<path d="M258 164l26 -13h40l84 -42 M342 164l-26 -13h-40l-84 -42" stroke="#79e7ac" stroke-width="1.3"/>
-</g></a>
-<a class="plate" href="#compiler" data-level="1" aria-label="Intermediate representation"><g transform="translate(0 120)" stroke-width="1.6"><use href="#rim" fill="#c3d8ca"/><path d="M300 200v15"/><use href="#tile" fill="#f4f8f3"/>
-<path d="M115 110.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#0d4438" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#0d4438" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M150 110l26 -13h40l84 -42 M450 110l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M168 119l26 -13h40l84 -42 M432 119l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M186 128l26 -13h40l84 -42 M414 128l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M204 137l26 -13h40l84 -42 M396 137l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M222 146l26 -13h40l84 -42 M378 146l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M240 155l26 -13h40l84 -42 M360 155l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-<path d="M258 164l26 -13h40l84 -42 M342 164l-26 -13h-40l-84 -42" stroke="#488474" stroke-width="1.3"/>
-</g></a>
-<a class="plate" href="#compiler" data-level="0" aria-label="Rootbit source"><g transform="translate(0 42)" stroke-width="1.6"><use href="#rim" fill="url(#edge)"/><path d="M300 200v15"/><use href="#tile" fill="url(#mint)"/>
-<path d="M115 110.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M125 115.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M135 120.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M145 125.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M155 130.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M165 135.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M175 140.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M185 145.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M195 150.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M205 155.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M215 160.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M225 165.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M235 170.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M245 175.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M255 180.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M265 185.5v9" stroke="#bdfbda" stroke-width="4"/>
-<path d="M275 190.5v9" stroke="#bdfbda" stroke-width="4"/>
-<circle cx="465" cy="125.0" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="474" cy="120.5" r="2" fill="#d0ffe6" stroke="none"/>
-<circle cx="483" cy="116.0" r="2" fill="#d0ffe6" stroke="none"/>
-<path d="M146 100l154 -77 154 77 -154 77Z" stroke="#31916b" stroke-dasharray="3 4"/><path d="M177 108L298 169 418 109M181 87L300 28 418 87" stroke="#00694a" opacity=".4" stroke-width=".8"/>
-<g transform="matrix(1.12 .56 -1.12 .56 284 23)" fill="#073d30" stroke="none">
-  <path d="M0 57h20l10 19L57 17h64l13 25-24 32H98l30 36h-25L73 74H59l9-17h34l11-16-5-8H68L31 112Z"/>
-  <path d="M125 0h15v15h-15z"/>
+<rect width="700" height="530" mask="url(#mesh)" fill="url(#iso)" stroke="none" opacity=".65"/>
+<path stroke="#477a67" stroke-dasharray="3 5" d="M139 130V364M561 130V364M350 36V457"/>
+<use href="#die" transform="translate(350 388)" opacity=".2" fill="#00452f" filter="url(#blur)"/>
+<a href="#compiler" data-level="2" class="plate" aria-label="sBPF instructions">
+<g transform="translate(350 345)">
+<use href="#die" y="22" fill="#084233" opacity=".23" filter="url(#blur)"/>
+<path d="M-211 0V18Q-211 20 -207 22L-8 122Q0 126 8 122L207 22Q211 20 211 18V0Z" fill="#05271f" stroke-width="1.6"/>
+<path d="M0 124V95L211 0V18L207 22L8 122Z" fill="#011e17"/>
+<use href="#pins" transform="matrix(1 .5 0 1 -196 14)" fill="#82ffbe"/>
+<g transform="matrix(1 -.5 0 1 0 115)" fill="#b2ffdb" stroke="none"><circle cx="170" r="3"/><circle cx="181" r="3"/><circle cx="192" r="3"/></g>
+<use href="#die" fill="url(#board)" stroke-width="1.8"/>
+<use href="#die" transform="scale(.955)" stroke="#d7ffed" opacity=".85"/>
+<g color="#70f5ad" opacity=".9">
+<use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
 </g>
+<use href="#die" transform="scale(.44)" fill="#14624e"/>
 </g></a>
-<g font-family="monospace" font-size="13" letter-spacing="1" fill="#083c30" stroke="none">
-<text x="496" y="62">.root</text><text x="31" y="181">IR</text><text x="500" y="368">sBPF</text></g>
-<path d="M440 116l48-48h58M153 193l-22-22H55M439 338l37 37h65"/>
-<g fill="#082d24"><circle cx="440" cy="116" r="4"/><circle cx="153" cy="193" r="4"/><circle cx="439" cy="338" r="4"/></g></svg>
-<figcaption><span>Explore</span><a href="#compiler" data-level="0">.root</a> → <a href="#compiler" data-level="1">IR</a> → <a href="#compiler" data-level="2">sBPF</a></figcaption>
+<a href="#compiler" data-level="1" class="plate" aria-label="Intermediate representation">
+<g transform="translate(350 241)">
+<use href="#die" y="22" fill="#084233" opacity=".23" filter="url(#blur)"/>
+<path d="M-211 0V18Q-211 20 -207 22L-8 122Q0 126 8 122L207 22Q211 20 211 18V0Z" fill="#b9cfc2" stroke-width="1.6"/>
+<path d="M0 124V95L211 0V18L207 22L8 122Z" fill="#8aa998"/>
+<use href="#pins" transform="matrix(1 .5 0 1 -196 14)" fill="#456e59"/>
+<g transform="matrix(1 -.5 0 1 0 115)" fill="#b2ffdb" stroke="none"><circle cx="170" r="3"/><circle cx="181" r="3"/><circle cx="192" r="3"/></g>
+<use href="#die" fill="url(#ivory)" stroke-width="1.8"/>
+<use href="#die" transform="scale(.955)" stroke="#549378" opacity=".85"/>
+<g color="#246c57" opacity=".9">
+<use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
+</g>
+<use href="#die" transform="scale(.44)" fill="#f6f8f1"/>
+</g></a>
+<a href="#compiler" data-level="0" class="plate" aria-label="Rootbit source">
+<g transform="translate(350 137)">
+<use href="#die" y="22" fill="#084233" opacity=".23" filter="url(#blur)"/>
+<path d="M-211 0V18Q-211 20 -207 22L-8 122Q0 126 8 122L207 22Q211 20 211 18V0Z" fill="#0c9669" stroke-width="1.6"/>
+<path d="M0 124V95L211 0V18L207 22L8 122Z" fill="#006249"/>
+<use href="#pins" transform="matrix(1 .5 0 1 -196 14)" fill="#b8ffde"/>
+<g transform="matrix(1 -.5 0 1 0 115)" fill="#b2ffdb" stroke="none"><circle cx="170" r="3"/><circle cx="181" r="3"/><circle cx="192" r="3"/></g>
+<use href="#die" fill="url(#glass)" stroke-width="1.8"/>
+<use href="#die" transform="scale(.955)" stroke="#d7ffed" opacity=".85"/>
+<g color="#139362" opacity=".48">
+<use href="#wires" x="-10" y="0"/><use href="#wires" transform="translate(10 0) scale(-1 1)"/>
+<use href="#wires" transform="translate(-10 0) scale(1 -1)"/><use href="#wires" transform="translate(10 0) scale(-1 -1)"/>
+</g>
+<use href="#die" transform="scale(.71)" fill="url(#glass)" stroke="#26916e" stroke-width="1.3"/>
+<use href="#die" transform="scale(.68)" stroke="#f1fff5"/>
+<g transform="matrix(1.03 .515 -1.03 .515 -14 -65)" fill="#003c2c" stroke="none">  <path d="M0 57h20l10 19L57 17h64l13 25-24 32H98l30 36h-25L73 74H59l9-17h34l11-16-5-8H68L31 112Z"/>
+  <path d="M125 0h15v15h-15z"/></g>
+</g></a>
+<a href="#compiler" class="callout" data-level="0"><path d="M500 108l49 -49h101" stroke-width="1.4"/><circle cx="500" cy="108" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="557" y="19" width="95" height="50" fill="transparent" stroke="none"/><text x="565" y="49" fill="#003c2c" stroke="none" font-family="monospace">.root</text></a>
+<a href="#compiler" class="callout" data-level="1"><path d="M177 225l-37 -37H38" stroke-width="1.4"/><circle cx="177" cy="225" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="35" y="147" width="95" height="50" fill="transparent" stroke="none"/><text x="43" y="177" fill="#003c2c" stroke="none" font-family="monospace">IR</text></a>
+<a href="#compiler" class="callout" data-level="2"><path d="M507 391l49 49h100" stroke-width="1.4"/><circle cx="507" cy="391" r="5" fill="#003c2c" stroke="#fcf8ef" stroke-width="1.4"/><rect x="563" y="400" width="95" height="50" fill="transparent" stroke="none"/><text x="571" y="430" fill="#003c2c" stroke="none" font-family="monospace">sBPF</text></a>
+</svg>
+<figcaption><span>Select a layer to inspect the code</span></figcaption>
 </figure></div></div><div class="rail"><div class="shell">
 <a href="/docs/#types"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6L15 9V33L3 30ZM15 9L29 5V29L15 33M34 10V33L19 36"/></svg></span><div><strong>Learn the language</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19 3L33 8V18Q33 29 19 35Q5 29 5 18V8ZM12 18L17 23 26 13"/></svg></span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 33H35M6 28V19H11V28ZM16 28V12H21V28ZM26 28V4H31V28Z"/></svg></span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
 </div></div>
