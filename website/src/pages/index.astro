@@ -493,4 +493,22 @@ get('copySource').onclick=async function(){
  setTimeout(()=>this.textContent='Copy',1800);
 };
 </script>
+<style is:inline>
+.index .launch{overflow:clip;background:radial-gradient(ellipse 39% 72% at 75% 48%,#d9f8e7,transparent),var(--paper)}
+.index .stack{isolation:isolate}
+.index .stack:before{content:"";position:absolute;inset:-5% -10% 4%;z-index:-1;pointer-events:none;background:repeating-linear-gradient(27deg,#00694720 0 1px,transparent 1px 26px),repeating-linear-gradient(-27deg,#00694720 0 1px,transparent 1px 26px);mask-image:radial-gradient(ellipse,#000 12%,transparent 71%)}
+.index .stack>svg{filter:drop-shadow(0 12px 11px #003c2c12)}
+.index .stack .flow .steps{padding:4px;border-radius:10px;background:#fffaf1cc;border:1px solid #aacdbb}
+.index .rail{border-top:2px solid #73e6af}
+.index .rail a{position:relative;isolation:isolate}
+.index .rail a:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#80ffc514,transparent);opacity:0;pointer-events:none}
+.index .rail a:is(:hover,:focus-visible):before{opacity:1}
+.index .rail a:is(:hover,:focus-visible) strong{color:var(--mint)}
+.index .rail b{color:var(--mint)}
+.index .rail a:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.index .launch .actions a:first-child{box-shadow:0 3px 0 #002d20}
+@media(min-width:761px){.index .rail a{padding-inline:clamp(12px,1.6vw,28px)}}
+@media(max-width:760px){.index .launch{background:radial-gradient(ellipse 72% 32% at 50% 74%,#d9f8e7,transparent),var(--paper)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.index .rail b,.index .rail a:before,.index .launch .actions a{transition:transform .18s ease,opacity .18s ease,background-color .18s ease,color .18s ease}.index .rail a:hover b{transform:translate(3px,-3px)}.index .launch .actions a:hover{transform:translateY(-2px)}}
+</style>
 </Site>
