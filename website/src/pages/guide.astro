@@ -98,7 +98,7 @@ reading();
 document.querySelectorAll('.manual .bar button').forEach(button=>{
  const block=button.parentElement.nextElementSibling.querySelector('code');
  button.onclick=async()=>{
-  try{await navigator.clipboard.writeText(block.textContent);button.textContent='Copied'}
+  try{await navigator.clipboard.writeText(block.textContent);button.textContent='Copied';if(block.id==='cmd')document.dispatchEvent(new CustomEvent('rootbit:action',{detail:'install_copy'}))}
   catch{getSelection().selectAllChildren(block);button.textContent='Selected'}
   setTimeout(()=>button.textContent='Copy',1800);
  };

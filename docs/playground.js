@@ -200,7 +200,9 @@ function show(){
   state.textContent=JSON.stringify(result.trace.state,(_,v)=>typeof v==='number'&&!Number.isSafeInteger(v)?'see local CLI for exact u64':v);
   chart.append(state);
 }
-function build(){
+let manualVersion=-1;
+function action(detail){document.dispatchEvent(new CustomEvent('rootbit:action',{detail}))}
+function build(manual=false){
   if(!ready)return;
   clear();
   if(el('fixture').value.trim()){
@@ -208,6 +210,7 @@ function build(){
     catch(e){el('fixture').closest('details').open=true;diagnose('Test case · '+e.message);status('Invalid test case',true);return}
   }
   status('Compiling…');
+  manualVersion=manual===true?version:-1;
   worker.postMessage({id:version,source:el('src').value,fixture:el('fixture').value,compact:el('compact').checked,fast:el('fast').checked,live:el('live').checked,paired:el('paired').checked});
 }
 worker.onmessage=({data})=>{
@@ -226,8 +229,9 @@ worker.onmessage=({data})=>{
     return;
   }
   if(data.id!==undefined&&data.id!==version)return;
-  if(data.error){if(ready)diagnose(data.error,true);status(ready?data.error:'Compiler unavailable. Copy your work before reloading.',true);return}
+  if(data.error){if(data.id===manualVersion)action("compile_error");if(ready)diagnose(data.error,true);status(ready?data.error:'Compiler unavailable. Copy your work before reloading.',true);return}
   result=JSON.parse(data.result);
+  if(data.id===manualVersion)action('compile_ok');
   if(result.caseError)diagnose(result.caseError);
   measure();
   el('cu').textContent=result.trace?.local_cu??'—';
@@ -247,12 +251,12 @@ el('example').onchange=()=>{
   const item=examples[el('example').selectedIndex];el('src').value=item.source;el('fixture').value=item.fixture;redraw();build();
 };
 el('src').oninput=el('fixture').oninput=el('compact').onchange=el('fast').onchange=el('live').onchange=el('paired').onchange=e=>{if(e.target===el('paired')&&e.target.checked)el('live').checked=true;el('live').disabled=!el('compact').checked||!el('fast').checked;el('paired').disabled=el('live').disabled;if(el('live').disabled)el('live').checked=false;if(!el('live').checked)el('paired').checked=false;clear()};
-el('build').onclick=build;el('tab').onchange=show;
+el('build').onclick=()=>build(true);el('tab').onchange=show;
 el('save').onclick=()=>{
   if(!result)return;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(result.elf),x=>x.charCodeAt(0))]));
-  a.download='program.so';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.download='program.so';a.click();action('elf_download');setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-document.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();build()}};
+document.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();build(true)}};
 show();
