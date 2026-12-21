@@ -98,7 +98,7 @@ jobs:
               await page.getByText('Copied',{exact:true}).waitFor()
               await page.route('https://github.com/**',route=>route.fulfill({status:204}))
               await page.locator('a[href^="https://github.com/"]').first().click()
-              await page.locator('a[href="/playground/#fees"]').first().click()
+              await page.locator('main a[href="/playground/#fees"]').first().click()
               await page.waitForURL('**/playground/#fees')
               await page.waitForLoadState('networkidle')
               assert.deepEqual(activity.slice(5),['docs_view','install_copy','github_click','docs_play'])
