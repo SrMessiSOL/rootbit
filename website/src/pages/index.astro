@@ -12,6 +12,35 @@ legacyStudy();
 window.addEventListener('hashchange',legacyStudy);
 </script>
 <style is:inline>
+.evidence,.setup .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8%;padding-block:clamp(48px,6vw,94px)}
+.evidence article{display:flex;flex-direction:column;align-items:start;min-width:0}
+.evidence h2,.setup h2{margin-top:16px;font-size:clamp(32px,3.45vw,52px)}
+.evidence p,.setup p{font-size:18px;color:var(--muted);max-width:46ch}
+.evidence a,.setup a{font-weight:600}
+.evidence .context{font-size:15px;margin:18px 0 24px}
+.evidence a{margin-top:auto}
+.ledger,.metrics{width:100%;background:#e5f1e6;border-radius:12px;padding:24px;margin-top:8px;min-height:182px;font:15px/1.45 var(--mono);display:flex;flex-direction:column;justify-content:center;gap:12px}
+.debits{display:flex;gap:8px;align-items:center}
+.debits button{background:transparent;color:inherit;border:1px solid #8ba997;border-radius:6px;padding:6px 14px}
+.debits button:first-child{margin-left:auto}
+.debits [aria-pressed=true]{background:var(--ink);color:white}
+.balance{font-size:clamp(18px,1.9vw,28px);letter-spacing:-.05em}
+.ledger output{color:var(--accent)}
+.ledger .rejected{color:#903515}
+.metrics strong{float:right}
+.meter{height:14px;background:#d0e2d6;border-radius:3px;overflow:hidden}
+.meter span{display:block;height:100%;width:87.475%;background:#00734d}
+.previous span{width:92.35%;background:#678378}
+.setup{background:#e7eee4;border-top:1px solid var(--line)}
+.setup .wrap{grid-template-columns:38% 54%;align-items:center}
+.setup pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.terminalNote{font:13px var(--mono);color:#abd5bf;padding:0 22px 20px}
+@media(max-width:800px){
+ .evidence,.setup .wrap{grid-template-columns:100%;gap:38px}
+ .ledger,.metrics{padding:16px;font-size:13px;min-height:158px}
+ .setup pre{font-size:13px}
+ .evidence p,.setup p{font-size:16px}
+}
 .launch{background:radial-gradient(ellipse at 83% 60%,#d1f5de,transparent 48%),var(--paper)}
 .launch .lead{grid-template-columns:44% 52%;gap:4%;padding-block:clamp(48px,6vw,96px)}
 .launch h1{font-size:clamp(62px,7vw,98px);line-height:.99;letter-spacing:-.068em}
@@ -39,7 +68,7 @@ window.addEventListener('hashchange',legacyStudy);
 </style>
 <div class="launch"><div class="shell lead">
 <div>
-<a class="release" href="https://github.com/SrMessiSOL/rootbit/blob/main/CHANGELOG.md"><b></b> Rootbit v3.5.0 <span>Release notes ↗</span></a>
+<a class="release" href="https://github.com/SrMessiSOL/rootbit/blob/main/CHANGELOG.md"><b></b> Rootbit v3.5 preview <span>Release notes ↗</span></a>
 <h1>Write it.<br>Prove it.<br><em>Run it.</em></h1>
 <p>Rootbit is a verification-first language for Solana. Prove arithmetic properties, compile directly to sBPF and trace instruction costs.</p>
 <div class="actions"><a href="/docs/">Get started <span>→</span></a><a href="/playground/">Open playground <span>↗</span></a></div>
@@ -66,17 +95,73 @@ config.fee = rate
 <a href={href}><span>{number}</span><div><strong>{label}</strong><small>{detail}</small></div><b>↗</b></a>)}
 </div></div>
 <Example/>
+<section class="evidence wrap" aria-label="Verification and performance">
+<article>
+<div class="eyebrow">Verification / Vault coverage</div>
+<h2>One unit over.</h2>
+<p>Start with 100 and withdraw 60, then 25. Change the last debit to see which path the vault takes.</p>
+<div class="ledger">
+<div class="debits" role="group" aria-label="Last debit">Last debit <button aria-pressed="true" data-debit="15">15</button><button aria-pressed="false" data-debit="16">16</button></div>
+<div class="balance" aria-hidden="true">100 → 40 → 15 → <b id="finalBalance">0</b></div>
+<output id="vaultResult" aria-live="polite">Accepted · Ending balance 0</output>
+</div>
+<p class="context">This example illustrates two cases. The verifier checks seven exit paths under a valid account layout.</p>
+<a href="/verification/">Explore the proof and assumptions →</a>
+</article>
+<article>
+<div class="eyebrow">Performance / LiteSVM</div>
+<h2>Compute per call.</h2>
+<p>Mean compute units for a successful invocation across 14 financial operations, with 10,000 inputs each.</p>
+<div class="metrics">
+<div>v3.5 preview <strong>139.96 CU</strong></div>
+<div class="meter"><span></span></div>
+<div>v3.4 <strong>147.76 CU</strong></div>
+<div class="meter previous"><span></span></div>
+</div>
+<p class="context">Both bars start at zero. Results cover this test suite and exclude signature verification.</p>
+<a href="/benchmarks/">Compare all 12 implementations →</a>
+</article>
+</section>
+<section class="setup" id="install"><div class="wrap">
+<div><div class="eyebrow">Install / v3.4.0</div>
+<h2>Build locally.</h2>
+<p>Use Git and an active Python 3.10+ virtual environment. The documented install includes Z3 for verification.</p>
+<a href="/docs/#test">Test your first program →</a></div>
+<div class="sample">
+<div class="file">Terminal <button id="copyInstall">Copy commands</button></div>
+<pre><code id="installText">python -m pip install 'rootbit-solana[verify] @ git+https://github.com/SrMessiSOL/rootbit.git@v3.4.0'
+rootbit --version</code></pre>
+<div class="terminalNote">Bash · zsh · PowerShell</div>
+</div>
+</div></section>
 <section class="join"><div class="wrap">
-<div><div class="eyebrow">Open source · MIT</div>
+<div><div class="eyebrow">Community / MIT</div>
 <h2>Build with Rootbit.</h2>
-<p>Try a typed order book, reproduce the benchmarks or help improve the compiler.</p></div>
+<p>Try the order book, report a compiler issue or contribute a test case. Rootbit is experimental. Use disposable test accounts.</p></div>
 <div class="paths">
-<a href="/playground/#orders">Run the order book example <span>→</span></a>
-<a href="/benchmarks/">Explore benchmark results <span>→</span></a>
-<a href="https://github.com/SrMessiSOL/rootbit/blob/main/CONTRIBUTING.md">Contribute on GitHub <span>↗</span></a>
+<a href="/playground/#orders">Open the order book example <span>→</span></a>
+<a href="https://github.com/SrMessiSOL/rootbit/issues">Browse issues <span>↗</span></a>
+<a href="https://github.com/SrMessiSOL/rootbit/blob/main/CONTRIBUTING.md">Read the contributor guide <span>↗</span></a>
+<a href="https://x.com/Rootbitlang">Follow @Rootbitlang <span>↗</span></a>
 </div>
 </div></section><script is:inline>
 const get=id=>document.getElementById(id);
+const debits=document.querySelectorAll('[data-debit]');
+for(const button of debits)button.onclick=()=>{
+ for(const option of debits)option.setAttribute('aria-pressed',String(option===button));
+ const remaining=100-60-25;
+ const debit=Number(button.dataset.debit);
+ const rejected=debit>remaining;
+ get('finalBalance').textContent=rejected?'Stop':String(remaining-debit);
+ get('vaultResult').classList.toggle('rejected',rejected);
+ get('vaultResult').textContent=rejected?'Rejected · Custom(1) · 16 exceeds 15':'Accepted · Ending balance '+(remaining-debit);
+};
+get('copyInstall').onclick=async function(){
+ const block=get('installText');
+ try{await navigator.clipboard.writeText(block.textContent);this.textContent='Copied ✓'}
+ catch{window.getSelection().selectAllChildren(block);this.textContent='Selected'}
+ setTimeout(()=>this.textContent='Copy commands',1800);
+};
 const source=get('rootSource'), original=get('highlight'), compile=get('compile');
 const statusLine=get('buildStatus'), listing=get('listing');
 source.value=original.textContent;
