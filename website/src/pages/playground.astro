@@ -10,12 +10,24 @@ import Site from '../components/Site.astro'
 <small id="vmstatus" role="status"></small>
 <section><article><nav><select aria-label="Example" id="example"><option>Quote</option><option>Wide finance</option><option>Checked portfolio</option><option>Fee limits</option><option>Order book</option><option>Receipt Claim</option><option>Quote records</option></select>
 <label><input type="checkbox" id="compact" checked> Compact errors</label><label title="Inline success exits in eligible wide arithmetic programs. May increase ELF size."><input type="checkbox" id="fast" checked> Fast returns</label><label title="Requires compact errors and fast returns"><input type="checkbox" id="live"> Live allocation</label><label title="Includes live allocation"><input type="checkbox" id="paired"> Fused mode</label><button id="build" disabled>Compile ↗</button></nav>
-<textarea id="src" aria-label="Source" spellcheck="false">program quote
+<style is:inline>
+.source-pane{display:grid;grid-template-columns:3.4em minmax(0,1fr);background:#06120f}
+#lineNumbers{white-space:pre;overflow:hidden;text-align:right;height:0;min-height:100%;font:14px/1.75 var(--mono);color:#92b4a5;border-right:1px solid #244139}
+#lineNumbers div{padding:18px 10px}
+#src{padding:18px 12px;line-height:1.75;min-height:180px;caret-color:#8fffc0}
+.source-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;background:#112d26;color:#d2e9dd;font:13px var(--mono)}
+.source-tools button{color:var(--mint);background:none;border:0}
+#status{overflow-wrap:anywhere}
+@media(max-width:600px){.source-pane{grid-template-columns:2.4em minmax(0,1fr)}#src,#lineNumbers{font-size:13px}#src{padding-inline:7px}}
+</style>
+<div class="source-tools"><span id="cursorInfo">Ln 1 · Col 1</span><button id="copyProgram">Copy source</button></div>
+<div class="source-pane"><div id="lineNumbers" aria-hidden="true"><div></div></div>
+<textarea wrap="off" id="src" aria-label="Source" spellcheck="false">program quote
 input amount:u64
 account state mut owned value:u64
 require amount > 0
 state.value = muldiv(amount,997,1000)
-accept</textarea>
+accept</textarea></div>
 <details><summary>Test case · JSON</summary>
 <textarea id="fixture" aria-label="Test case" spellcheck="false">&#123;"inputs":&#123;"amount":1000&#125;,
  "accounts":&#123;"state":&#123;"value":0&#125;&#125;,
@@ -24,5 +36,5 @@ accept</textarea>
 <button id="save" disabled>Download ELF ↓</button></nav><div id="debugger" hidden><div class="tools"><button id="prev">← Back</button> <button id="next">Step →</button> <button id="resetStep">Reset</button> <small id="position"></small></div><input type="range" min="0" value="0" id="cursor" aria-label="Execution step"><div id="frame"></div><div id="registers"></div><p id="debugNote"></p></div><div id="chart"></div><pre id="output" hidden></pre></article></section>
 <p>LiteSVM runs an unsigned simulation in a separate browser worker. The chart counts local instructions by section. For benchmark distributions use the <a href="/benchmarks/">dashboard</a>. Clear the test case to compile only. The browser fixture supports fixed accounts without PDAs or CPIs.</p>
 <small>Python runs in a Web Worker via Pyodide from jsDelivr. The editor keeps your source in memory. Ctrl / ⌘ + Enter compiles.</small></div>
-<script is:inline src="/playground.js?v=35"></script>
+<script is:inline src="/playground.js?v=36"></script>
 </Site>

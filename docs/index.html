@@ -112,7 +112,18 @@ window.addEventListener('hashchange',legacyStudy);
 @media(max-width:1000px){.studio{padding:0}.launch .actions a{padding:11px;gap:6px;font-size:14px}.studio pre,.studio textarea{font-size:12px;padding:16px 12px}}
 @media(max-width:800px){.launch .lead{grid-template-columns:100%;gap:36px;padding-block:38px 46px}.launch h1{font-size:clamp(54px,12vw,80px)}.launch p{max-width:50ch}.studio:before{inset:-18px -3%}.studio .file,.studio .runbar{padding:12px}.studio output{font-size:12px}.studio pre,.studio textarea{font-size:clamp(11px,3vw,15px)}}
 </style>
-<style>.index .launch{background:#061614;color:#f6f8f1;position:relative;overflow:hidden;isolation:isolate}
+<style>.casebox{margin:24px 0;font:600 15px Plex,sans-serif}
+.casebox input,.casebox button{border:1px solid #93b0a1;padding:10px;border-radius:6px;color:var(--ink);background:transparent;font:15px var(--mono)}
+.casebox input{width:8em;min-width:0;flex:1;background:white}
+.casebox button[aria-pressed=true],.casebox button:hover{background:var(--ink);color:var(--mint)}
+.casebox output{font:14px var(--mono);color:var(--accent)}
+#try .file #editRoot{margin-left:0}
+#try .file button{min-height:36px}
+#try .studio #handoff{color:var(--mint);border:0;border-top:1px solid #25463d;padding:15px 20px;border-radius:0;text-align:left;width:100%;font:600 15px Plex,sans-serif}
+#try .studio output{font-size:14px}
+#try .studio .sample{box-shadow:0 16px 36px #06161418}
+@media(max-width:500px){.casebox .tryline{display:grid;grid-template-columns:repeat(3,1fr)}.casebox input{width:100%;grid-column:1/-1}#try .file{gap:6px;font-size:12px}#try .studio output{font-size:12px}}
+.index .launch{background:#061614;color:#f6f8f1;position:relative;overflow:hidden;isolation:isolate}
 .vista{width:min(76vw,1310px);position:absolute;bottom:0;right:0;z-index:-1}
 .index .launch .lead{display:block;padding-block:clamp(70px,7.3vw,123px) clamp(82px,9vw,150px)}
 .launch .release{color:#8fffc0;font-size:14px}
@@ -154,9 +165,19 @@ window.addEventListener('hashchange',legacyStudy);
 </div><button id="motion" hidden>Pause motion</button></div><div class="rail"><div class="shell">
 <a href="/docs/#types"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6L15 9V33L3 30ZM15 9L29 5V29L15 33M34 10V33L19 36"/></svg></span><div><strong>Learn the language</strong><small>Types and accounts</small></div><b>↗</b></a><a href="/verification/#claim"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19 3L33 8V18Q33 29 19 35Q5 29 5 18V8ZM12 18L17 23 26 13"/></svg></span><div><strong>Verification</strong><small>Try Receipt Claim</small></div><b>↗</b></a><a href="/benchmarks/"><span><svg aria-hidden="true" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 33H35M6 28V19H11V28ZM16 28V12H21V28ZM26 28V4H31V28Z"/></svg></span><div><strong>Benchmarks</strong><small>Compare 12 implementations</small></div><b>↗</b></a>
 </div></div>
-<section class="workbench wrap"><div><div class="eyebrow">01 / Getting started</div><h2>Write it. Prove it.<br>Run it.</h2><p>Start with a fee limit. Rootbit compiles directly to sBPF and lets you inspect the instructions Solana runs.</p><a href="/docs/">Read the language guide →</a><small class="note">Open source · MIT · Experimental and unaudited</small></div><div class="studio">
+<section class="workbench wrap" id="try" aria-labelledby="demo-title"><div>
+<div class="eyebrow">01 / Interactive example</div>
+<h2 id="demo-title">One more<br>basis point.</h2>
+<p>A fee of 10,000 basis points is 100%. Try 10,001 to see the program reject it. Then edit the range and run the same input again.</p>
+<div class="casebox">
+<label for="requested">Fee in basis points</label>
+<div class="tryline"><input type="number" id="requested" min="0" max="1000000" step="1" required value="25"><button data-fee="25">25</button><button data-fee="10000">10,000</button><button data-fee="10001">10,001</button></div>
+<output id="outcome" for="requested" aria-live="polite">0.25%</output>
+</div>
+<a href="/docs/#types">How bounded types work →</a>
+</div><div class="studio">
 <div class="sample">
-<div class="file"><img src="/mark.svg" width="24" height="20" alt="">fees.root <button id="editRoot">Edit code</button></div>
+<div class="file"><img src="/mark.svg" width="24" height="20" alt="">fees.root <button id="copySource">Copy</button><button id="editRoot">Edit code</button></div>
 <pre id="highlight"><code><b>program</b> fees
 <b>type</b> <i>Bps</i> = <i>u64</i> <strong>0..10000</strong>
 <b>input</b> requested:<i>u64</i>
@@ -165,40 +186,17 @@ window.addEventListener('hashchange',legacyStudy);
 config.fee = rate
 <b>accept</b></code></pre>
 <textarea id="rootSource" aria-label="Rootbit source code" rows="7" spellcheck="false" wrap="off" hidden></textarea>
-<div class="runbar"><button id="compile">▶ Compile</button><output id="buildStatus" aria-live="polite">Build sBPF in your browser</output></div>
-<details id="listing" hidden><summary>Inspect sBPF</summary><pre tabindex="0" id="assembly"></pre></details>
+<div class="runbar"><button id="compile">▶ Run</button><output id="buildStatus" aria-live="polite">Compile and simulate locally</output></div>
+<button id="handoff">Open this case in the debugger →</button><details id="listing" hidden><summary>Inspect sBPF</summary><pre tabindex="0" id="assembly"></pre></details>
 </div>
 </div></section>
-<section class="workbench wrap" aria-labelledby="demo-title">
-<div>
-<div class="eyebrow">Range simulation · Original fees.root</div>
-<h2 id="demo-title">Set a limit.<br>Test the edge.</h2>
-<p>One basis point is 0.01%. The <code>Bps</code> type allows fees from 0 to 100%. Try 10,000, then add one. This simulation uses the original limits even if you edit the code above.</p>
-<a href="/playground/#fees">Trace this program →</a>
-</div>
-<div class="sample">
-<div class="file"><img src="/mark.svg" width="24" height="20" alt="">fees.root <button id="copySource">Copy code</button></div>
-<pre><code id="feeCode"><b>program</b> fees
-<b>type</b> <i>Bps</i> = <i>u64</i> <strong>0..10000</strong>
-<b>input</b> requested:<i>u64</i>
-<b>account</b> config mut owned fee:<i>Bps</i>
-<b>let</b> rate:<i>Bps</i> = <i>Bps</i>(requested)
-config.fee = rate
-<b>accept</b></code></pre>
-<div class="probe">
-<label for="requested">Try a fee in basis points</label>
-<div class="tryline"><input id="requested" type="number" step="1" value="25" min="0" max="10000"><button data-fee="25">25</button><button data-fee="10000">10,000</button><button data-fee="10001">10,001</button></div>
-<output aria-live="polite" for="requested" id="outcome">✓ In range · config.fee = 25</output>
-</div>
-</div>
-</section>
 <section id="compiler" aria-labelledby="pipeline-heading">
 <div class="wrap compiler-walkthrough">
 <div class="diagram"><img src="/silicon.svg" loading="lazy" width="600" height="460" alt="Layered Rootbit compiler mark"></div>
 <div class="stages">
 <div class="eyebrow">Inside the compiler</div>
 <h2 id="pipeline-heading">Follow one check.</h2>
-<p>See how the fee limit above becomes a branch in the program Solana runs.</p>
+<p>See how the original 10,000 bps limit becomes a branch in the program Solana runs.</p>
 <div class="switcher" role="group" aria-label="Compilation stage">
 <button aria-pressed="true" aria-controls="source-stage">01 &nbsp; .root</button>
 <button aria-pressed="false" aria-controls="ir-stage">02 &nbsp; IR</button>
@@ -300,9 +298,12 @@ let worker,ready=false,timer;
 function resetBuild(){
  listing.hidden=true;
  listing.open=false;
- statusLine.textContent='Build sBPF in your browser';
+ statusLine.textContent='Compile and simulate locally';
 }
 source.oninput=resetBuild;
+source.onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();compile.click()}
+};
 get('editRoot').onclick=function(){
  if(!source.hidden && source.value!==original.textContent && !confirm('Discard edits and restore fees.root?'))return;
  source.hidden=!source.hidden;
@@ -313,7 +314,7 @@ get('editRoot').onclick=function(){
 };
 function finishBuild(message){
  clearTimeout(timer);
- compile.disabled=source.readOnly=get('editRoot').disabled=false;
+ busy(false);
  statusLine.textContent=message;
 }
 function unavailable(){
@@ -324,11 +325,12 @@ function unavailable(){
 }
 function build(){
  statusLine.textContent='Compiling…';
- worker.postMessage({id:1,source:source.value,fixture:'',compact:false});
+ worker.postMessage({id:1,source:source.value,fixture:fixture(),compact:false});
 }
 compile.onclick=()=>{
  resetBuild();
- compile.disabled=source.readOnly=get('editRoot').disabled=true;
+ if(!amount.reportValidity())return;
+ busy(true);
  timer=setTimeout(unavailable,90000);
  if(ready)return build();
  statusLine.textContent='Loading Python and Rootbit…';
@@ -343,7 +345,10 @@ compile.onclick=()=>{
     const result=JSON.parse(data.result);
     get('assembly').textContent=typeof result.assembly==='string'?result.assembly:JSON.stringify(result.assembly,null,2);
     listing.hidden=false;
-    finishBuild('Compiled · '+result.profile.elf_bytes+' bytes (ELF)');
+    const trace=result.trace;
+    if(!trace)return finishBuild(result.caseError||'No simulation result');
+    const state=trace.status===0?'Accepted':'Rejected · status '+trace.status;
+    finishBuild(state+' · '+trace.local_cu+' instructions · '+result.profile.elf_bytes+' B ELF');
    }catch{unavailable()}
   };
  }catch{unavailable()}
@@ -363,19 +368,32 @@ for (const choice of choices) choice.onclick=()=>{
  }
 };
 const amount=get('requested'), outcome=get('outcome');
-function checkFee(){
- const ok=amount.validity.valid && Number.isInteger(amount.valueAsNumber);
- outcome.textContent=ok?'✓ In range · config.fee = '+amount.valueAsNumber:'× Expected an integer from 0 to 10,000';
- outcome.classList.toggle('invalid',!ok);
- for(const btn of document.querySelectorAll('[data-fee]'))btn.setAttribute('aria-pressed',String(btn.dataset.fee===amount.value));
+function fixture(){
+ return JSON.stringify({inputs:{requested:amount.valueAsNumber},accounts:{config:{fee:0}}},null,2);
 }
+function busy(value){
+ compile.disabled=source.readOnly=get('editRoot').disabled=amount.disabled=get('handoff').disabled=value;
+ for(const b of document.querySelectorAll('[data-fee]'))b.disabled=value;
+}
+function checkFee(){
+ resetBuild();
+ outcome.textContent=amount.validity.valid?(amount.valueAsNumber/100).toFixed(2)+'% requested':'Use an integer from 0 to 1,000,000';
+ for(const b of document.querySelectorAll('[data-fee]'))b.setAttribute('aria-pressed',String(Number(b.dataset.fee)===amount.valueAsNumber));
+}
+get('handoff').onclick=()=>{
+ if(!amount.reportValidity())return;
+ try{
+  sessionStorage.setItem('rootbit.case',JSON.stringify({source:source.value,fixture:fixture()}));
+  location.assign('/playground/#from-home');
+ }catch{statusLine.textContent='Enable session storage to transfer this case.'}
+};
 amount.addEventListener('input',checkFee);
 for(const btn of document.querySelectorAll('[data-fee]'))btn.onclick=()=>{amount.value=btn.dataset.fee;checkFee()};
 checkFee();
 get('copySource').onclick=async function(){
- try{await navigator.clipboard.writeText(get('feeCode').textContent);this.textContent='Copied ✓'}
- catch{window.getSelection().selectAllChildren(get('feeCode'));this.textContent='Code selected'}
- setTimeout(()=>this.textContent='Copy code',1800);
+ try{await navigator.clipboard.writeText(source.value);this.textContent='Copied ✓'}
+ catch{if(source.hidden)window.getSelection().selectAllChildren(original);else source.select();this.textContent='Code selected'}
+ setTimeout(()=>this.textContent='Copy',1800);
 };
 </script>
 </main>

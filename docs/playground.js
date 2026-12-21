@@ -1,4 +1,41 @@
 const el=id=>document.getElementById(id);
+const editor=el('src'), gutter=el('lineNumbers').firstElementChild;
+function caret(){
+ const before=editor.value.slice(0,editor.selectionStart);
+ el('cursorInfo').textContent='Ln '+before.split('\n').length+' · Col '+(before.length-before.lastIndexOf('\n'));
+}
+function redraw(){
+ gutter.textContent=editor.value.split('\n').map((_,i)=>i+1).join('\n');
+ gutter.style.transform='translateY(-'+editor.scrollTop+'px)';
+ caret();
+}
+editor.addEventListener('scroll',()=>gutter.style.transform='translateY(-'+editor.scrollTop+'px)');
+editor.addEventListener('input',redraw);
+for(const event of ['keyup','click','select','focus'])editor.addEventListener(event,caret);
+el('copyProgram').onclick=async function(){
+ try{await navigator.clipboard.writeText(editor.value);this.textContent='Copied ✓'}
+ catch{editor.select();this.textContent='Selected'}
+ setTimeout(()=>this.textContent='Copy source',1600);
+};
+redraw();
+let imported=null;
+if(location.hash==='#from-home'){
+ try{
+  const item=JSON.parse(sessionStorage.getItem('rootbit.case'));
+  if(typeof item?.source==='string'&&typeof item.fixture==='string'){
+   imported=item;
+   editor.value=item.source;
+   el('fixture').value=item.fixture;
+   el('fixture').closest('details').open=true;
+   el('tab').value='debug';
+   for(const id of ['compact','fast','live','paired'])el(id).checked=false;
+   el('live').disabled=el('paired').disabled=true;
+   redraw();
+   sessionStorage.removeItem('rootbit.case');
+   history.replaceState(null,'',location.pathname+location.search);
+  }
+ }catch{}
+}
 function stepTo(index){
   const steps=result?.trace?.steps||[];
   const i=Math.max(0,Math.min(index,steps.length-1));
@@ -89,6 +126,13 @@ worker.onmessage=({data})=>{
     const claim=JSON.parse(data.fixture);
     Object.assign(claim.inputs,{op:2,a:2500000000,b:5000000000,c:3000000000,d:1000000000000});
     examples.push(data,data.portfolio,data.fees,data.orders,{source:data.source,fixture:JSON.stringify(claim,null,2)},data.quotes);ready=true;el('build').disabled=false;el('example').disabled=false;
+    if(imported){
+      examples.push(imported);
+      el('example').add(new Option('From homepage'));
+      el('example').selectedIndex=examples.length-1;
+      build();
+      return;
+    }
     if(['#fees','#portfolio','#orders','#claim','#quotes'].includes(location.hash)){el('example').selectedIndex={'#quotes':6,'#claim':5,'#fees':3,'#orders':4,'#portfolio':2}[location.hash];el('example').onchange()}else build();
     return;
   }
@@ -99,7 +143,7 @@ worker.onmessage=({data})=>{
   el('bytes').textContent=result.profile.elf_bytes;
   el('stack').textContent=result.profile.stack_bytes;
   el('save').disabled=false;
-  status(result.caseError?'Compiled · test failed · '+result.caseError:'Compiled locally',!!result.caseError);
+  status(result.caseError?'Compiled · test failed · '+result.caseError:result.trace?.status?'Compiled · status '+result.trace.status:'Compiled locally',!!result.caseError);
   show();
 };
 worker.onerror=()=>status('Could not load the compiler. Reload to retry.',true);
@@ -108,7 +152,7 @@ el('example').onchange=()=>{
   if(el('example').selectedIndex===5){
     for(const id of ['compact','fast','live','paired']){el(id).checked=true;el(id).disabled=false}
   }
-  const item=examples[el('example').selectedIndex];el('src').value=item.source;el('fixture').value=item.fixture;build();
+  const item=examples[el('example').selectedIndex];el('src').value=item.source;el('fixture').value=item.fixture;redraw();build();
 };
 el('src').oninput=el('fixture').oninput=el('compact').onchange=el('fast').onchange=el('live').onchange=el('paired').onchange=e=>{if(e.target===el('paired')&&e.target.checked)el('live').checked=true;el('live').disabled=!el('compact').checked||!el('fast').checked;el('paired').disabled=el('live').disabled;if(el('live').disabled)el('live').checked=false;if(!el('live').checked)el('paired').checked=false;clear()};
 el('build').onclick=build;el('tab').onchange=show;

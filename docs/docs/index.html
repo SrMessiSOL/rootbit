@@ -49,7 +49,14 @@
 </dialog>
 <main id="content">
 <div class="shell manual">
-<aside><div class="eyebrow">Documentation</div><nav><a href="#install">Install</a><a href="#types">Types</a><a href="#test">Test</a><a href="#verify">Verify</a><a href="#results">Results</a></nav>
+<aside><div class="eyebrow">Documentation</div>
+<style>
+.manual aside a[aria-current]{background:#dff7e9;border-color:#006748;font-weight:700}
+.manual h2{scroll-margin-top:24px}
+.manual .chapter{border-top:1px solid var(--line);margin:28px 0 0;padding-top:16px;text-align:right;font-weight:600}
+.manual progress{display:block;width:100%;height:5px;margin:14px 0;accent-color:#006748}
+</style>
+<progress id="progress" aria-label="Reading progress" max="100" value="0"></progress><nav><a href="#install">Install</a><a href="#types">Types</a><a href="#test">Test</a><a href="#verify">Verify</a><a href="#results">Results</a></nav>
 <a href="https://github.com/SrMessiSOL/rootbit/blob/main/LANGUAGE.md">Language reference ↗</a></aside>
 <article><style>#cmd{white-space:pre-wrap;overflow-wrap:anywhere}@media(min-width:921px){.manual article h1{font-size:clamp(32px,3.5vw,52px)}}.cabin-view{width:min(36%,350px);height:auto;float:right;margin:0 0 16px 24pxborder-radius:12px}@media(max-width:920px){.cabin-view{float:none;display:block;width:156px;margin:0 0 16px}}</style><img src="/guide.svg" alt="" width="400" height="180" class="cabin-view"><div class="eyebrow">Getting started / v3.4</div>
 <h1>Build your first<br>Solana program.</h1>
@@ -94,6 +101,26 @@ rootbit build -o vault.so</code></pre>
 <h2 id="results">05 · Reproduce the measurements</h2>
 <p>Open the <a href="/benchmarks/">benchmark dashboard</a> to compare mean, P95, maximum CU and ELF bytes. The <a href="https://github.com/SrMessiSOL/rootbit/blob/main/compare/README.md">replay guide</a> covers the pinned inputs and toolchains.</p></article></div>
 <script>
+const chapters=[...document.querySelectorAll('.manual aside nav a')];
+const headings=chapters.map(link=>document.querySelector(link.hash));
+headings.slice(1).forEach((heading,i)=>{
+ const row=document.createElement('div'),next=chapters[i+1].cloneNode(true);
+ row.className='chapter';
+ next.textContent='Next · '+next.textContent+' →';
+ row.append(next);
+ heading.before(row);
+});
+function reading(){
+ const end=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+ document.getElementById('progress').value=100*scrollY/end;
+ let active=0;
+ headings.forEach((heading,i)=>{if(heading.getBoundingClientRect().top<innerHeight*.35)active=i});
+ if(scrollY>=end-1)active=headings.length-1;
+ chapters.forEach((link,i)=>{if(i===active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')});
+}
+addEventListener('scroll',reading,{passive:true});
+addEventListener('resize',reading);
+reading();
 document.getElementById('copy').onclick=async function(){
  const cmd=document.getElementById('cmd');
  try{await navigator.clipboard.writeText(cmd.textContent);this.textContent='Copied'}
