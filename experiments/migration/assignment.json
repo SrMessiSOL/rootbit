@@ -1,0 +1,59 @@
+{
+  "address": "11111111111111111111111111111112",
+  "instructions": [
+    {
+      "name": "set_data",
+      "accounts": [
+        {
+          "name": "puppet",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "data",
+          "type": "u64"
+        }
+      ],
+      "discriminator": [
+        223,
+        114,
+        91,
+        136,
+        197,
+        78,
+        153,
+        153
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Data",
+      "discriminator": [
+        206,
+        156,
+        59,
+        188,
+        18,
+        79,
+        240,
+        232
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Data",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "data",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ]
+}

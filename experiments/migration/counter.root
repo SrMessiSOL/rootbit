@@ -1,0 +1,6 @@
+program increment
+input delta:u64 steps:u16
+account counter mut owned marker:u8 value:u64 updates:u16
+counter.value = counter.value + delta
+counter.updates = counter.updates + steps
+accept
