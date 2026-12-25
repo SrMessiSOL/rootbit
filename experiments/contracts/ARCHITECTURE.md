@@ -73,28 +73,45 @@ a ceiling for each program. The thresholds sit outside the compiler.
 | Deliver CU | 132 | 189 | 105 |
 | Inspect CU | 52 | 83 | 42 |
 
-| Revolving credit | b191c35 | Revised |
-| --- | ---: | ---: |
-| ELF bytes | 14072 | 5376 |
-| Open CU | 242 | 113 |
-| Draw CU | 546 | 231 |
-| Repay CU | 349 | 162 |
-| Close CU | 217 | 131 |
+| Revolving credit | b191c35 | a5454ef | With locals |
+| --- | ---: | ---: | ---: |
+| ELF bytes | 14072 | 5376 | 5408 |
+| Open CU | 242 | 113 | 113 |
+| Draw CU | 546 | 231 | 235 |
+| Repay CU | 349 | 162 | 162 |
+| Close CU | 217 | 131 | 131 |
 
-For the historical credit measurement, run the new credit.py and
-test_credit.py against the modules from b191c35. Credit was written after
+For the historical credit measurement, run credit.py and
+test_credit.py from a5454ef against the modules from b191c35. Credit was written after
 the backend change. Its test constructs wire data independently of the SDK
 and models cumulative draws, repayments and fees. Pool cash plus wallet
 balance plus collected fees stays constant. At 125 basis points the model
 uses floor(amount / 80). A failed last store must revert prior writes.
 
-## What this does not establish
+## Locals, records and functions
 
-Credit is a bounded internal ledger on provisioned records. The ceiling
-limits principal to 10^12 units, so multiplying a valid draw by at most
-10,000 basis points fits u64. Real token settlement, account creation,
-time-based accrual, loops, functions and Rust migration remain out of scope.
-The example required string composition for shared guards, repeated record
-declarations across access modes and a stored last_fee for reuse. Introduce
-typed local bindings and reusable record types before adding more examples.
-Test against an independently authored program before claiming portability.
+A declaration such as `let fee: u64 = charge(amount, pool.bps)` snapshots its
+value into a checked stack slot. Locals are immutable, action-scoped and
+absent from instruction data and account layouts. Flat named Struct records
+reuse field order across access modes. Conflicting definitions are rejected.
+
+A Function is a closed scalar expression. Its typed arguments are evaluated
+once from left to right, including unused arguments. A call must be the entire
+right-hand side of a local binding or assignment. Bodies cannot access caller
+accounts or other functions. Calls lower to temporary bindings and the typed
+expression. No recursion, dynamic calls, closures or stack-slot reuse yet.
+These declarations are exposed via the Python experimental frontend. The
+public .root grammar is unchanged.
+
+The credit example drops last_fee from the line. Its packed size changes
+from 89 to 81 bytes. Old data requires an explicit migration. The fee was
+not a required ledger output. Applications requiring a fee history must
+preserve it. The new layout makes this a comparison of two application
+versions, not a pure compiler optimization.
+
+## External reference
+
+See [Anchor counter replay](ANCHOR_COUNTER.md). Credit remains a bounded
+internal ledger. Its ceiling limits principal to 10^12 units, so multiplying
+a valid draw by at most 10,000 basis points fits u64. Token settlement,
+time-based accrual, loops and automatic Rust translation remain open.

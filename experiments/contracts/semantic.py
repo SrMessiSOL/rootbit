@@ -61,8 +61,9 @@ def resolve(action):
 
     for role in action.roles:
         define(role.name + ".key", Field(role.name, "key", "pubkey"))
-        for part in role.layout.split():
-            name, kind = part.split(":")
+        members = (tuple(part.split(":") for part in role.layout.split())
+                   if isinstance(role.layout, str) else role.layout.fields)
+        for name, kind in members:
             if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
                 raise ValueError("invalid field name")
             field = Field(role.name, name, kind)
@@ -107,12 +108,60 @@ def resolve(action):
                 return Expr(a.kind, op, (a, b))
         raise ValueError("expected checked expression with matching operand types")
 
+    # Functions are closed scalar expressions. Type-check even unused ones.
+    functions = {}
+    outer = env
+    for fn in action.functions:
+        env = {p.name: Field("$arg", p.name, p.kind) for p in fn.params}
+        result = expr(ast.parse(fn.expression, mode="eval").body, fn.result)
+        if result.kind != fn.result:
+            raise ValueError("function return type mismatch")
+        functions[fn.name] = (tuple(env.values()), result)
+    env = outer
     body = []
+
+    def bind(name, kind, value):
+        if kind not in TYPES or value.kind != kind:
+            raise ValueError("local type mismatch")
+        dst = Field("$local", name, kind)
+        body.append(Store(dst, value))
+        return dst
+
+    def rhs_value(node, kind):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id in functions):
+            return expr(node, kind)
+        params, result = functions[node.func.id]
+        if node.keywords or len(params) != len(node.args):
+            raise ValueError("function arity mismatch")
+        # Evaluate arguments exactly once, left-to-right, including unused ones.
+        slots = {}
+        for p, arg in zip(params, node.args):
+            slots[p] = bind(f"$arg{len(body)}", p.kind, expr(arg, p.kind))
+
+        def instantiate(x):
+            if x.op == "load":
+                return Expr(x.kind, "load", (slots[x.args[0]],))
+            if x.op == "const":
+                return x
+            return Expr(x.kind, x.op, tuple(instantiate(a) for a in x.args))
+
+        return instantiate(result)
+
     for line in action.body.strip().splitlines():
         line = line.strip()
         if not line:
             continue
-        if line.startswith("require "):
+        if line.startswith("let "):
+            match = re.fullmatch(r"let ([a-z][a-z0-9_]*)\s*:\s*([iu][0-9]+)\s*=\s*(.+)", line)
+            if not match:
+                raise ValueError("expected let name: type = expression")
+            name, kind, source = match.groups()
+            if name in functions or any(r.name == name for r in action.roles):
+                raise ValueError("local name conflicts with declaration")
+            value = rhs_value(ast.parse(source, mode="eval").body, kind)
+            define(name, bind(name, kind, value))
+        elif line.startswith("require "):
             condition, sep, code = line[8:].rpartition(" else ")
             if not sep or not code.isdecimal() or not 16 <= int(code) <= 2147483647:
                 raise ValueError("expected custom error")
@@ -133,7 +182,7 @@ def resolve(action):
             dst = ref(ast.parse(lhs.strip(), mode="eval").body)
             if dst not in writable:
                 raise ValueError("expected writable field")
-            value = expr(ast.parse(rhs.strip(), mode="eval").body, dst.kind)
+            value = rhs_value(ast.parse(rhs.strip(), mode="eval").body, dst.kind)
             if value.kind != dst.kind:
                 raise ValueError("explicit checked cast required")
             body.append(Store(dst, value))

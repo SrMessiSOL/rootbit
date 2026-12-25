@@ -12,11 +12,14 @@ def width(kind):
 
 
 class Layout:
-    def __init__(self, op):
+    def __init__(self, op, *, discriminator=None):
         self.op = op
         self.offsets = {}
         self.sizes = {r.name: 0 for r in op.roles}
-        self.size = 1  # instruction tag
+        self.prefix = bytes([op.tag]) if discriminator is None else discriminator
+        if not isinstance(self.prefix, bytes) or len(self.prefix) not in (1, 8):
+            raise ValueError("expected one or eight discriminator bytes")
+        self.size = len(self.prefix)
         for f in op.inputs:
             self.offsets[f] = self.size
             self.size += width(f.kind)
@@ -30,6 +33,9 @@ class Layout:
         return KEY if f.name == "key" else HEADER + self.offsets[f]
 
     def describe(self):
+        if len(self.prefix) != 1:
+            raise ValueError("the experimental SDK only supports single-byte tags")
+
         def member(f):
             return dict(name=f.name, kind=f.kind, offset=self.offsets[f])
 

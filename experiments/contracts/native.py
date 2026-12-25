@@ -34,7 +34,9 @@ class Native(Compiler):
     def start(self, layout):
         # parse_input has already walked the records and left r1 at the pid.
         # Validate only the selected instruction, preserving role error order.
-        self.offset = layout.address
+        self.layout = layout
+        self.locals = {s.dst: self.reserve(width(s.dst.kind)) for s in layout.op.body
+                       if isinstance(s, Store) and s.dst.owner == "$local"}
         self.ptr = {"": self.in_data}
         self.live = {}
         self.narrow = self.optimize and all(
@@ -68,8 +70,14 @@ class Native(Compiler):
                 self.guard(stmt)
         self.finish(0)
 
+    def offset(self, f):
+        return self.locals[f] if f in self.locals else self.layout.address(f)
+
     def address_of(self, f, r):
-        self.load(r, FP, self.ptr[f.owner])
+        if f in self.locals:
+            self.mov(r, FP)
+        else:
+            self.load(r, FP, self.ptr[f.owner])
 
     def complement(self, bits):
         # Two's complement at exactly the source or destination width.
@@ -350,6 +358,8 @@ class Native(Compiler):
             self.check(">", 1, 0, OVERFLOW, reg=True)
 
     def base_for(self, f, scratch):
+        if f in self.locals:
+            return FP
         if f.owner in self.live:
             return self.live[f.owner]
         self.address_of(f, scratch)
@@ -428,6 +438,9 @@ def envelope(count, size):
 
 def compile_layouts(layouts, optimize):
     groups = {}
+    prefixes = [layout.prefix for layout in layouts]
+    if len(set(prefixes)) != len(prefixes) or len(set(map(len, prefixes))) != 1:
+        raise ValueError("expected distinct fixed-width discriminators")
     for layout in layouts:
         groups.setdefault(len(layout.op.roles), {}).setdefault(layout.size, []).append(layout)
 
@@ -451,9 +464,14 @@ def compile_layouts(layouts, optimize):
             out.parse_input()
             retry, out.retry_length = out.retry_length, None
             out.load(2, FP, out.in_data)
-            out.load(2, 2, 0, 1)
+            out.load(2, 2, 0, len(group[0].prefix))
             for layout in group:
-                out.branch("==", 2, layout.op.tag, f"action{layout.op.tag}")
+                target = f"action{layout.op.tag}"
+                if len(layout.prefix) == 1:
+                    out.branch("==", 2, layout.prefix[0], target)
+                else:
+                    out.const(3, int.from_bytes(layout.prefix, "little"))
+                    out.branch("==", 2, 3, target, reg=True)
             out.finish(211)
             body_frame = out.frame
             for layout in group:

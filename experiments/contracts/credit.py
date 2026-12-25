@@ -1,14 +1,18 @@
 """Revolving credit ledger. Pre-provisioned records, no token movements."""
-from .actions import Access, Action, Param, Role
+from .actions import Access, Action, Param, Role, Struct, Function
 
-pool = Role("pool", Access.WRITE, layout="admin:pubkey cash:u64 bps:u64")
-line = Role("line", Access.WRITE, layout=(
-    "pool_key:pubkey borrower:pubkey ceiling:u64 debt:u64 last_fee:u64 active:u8"))
+Pool = Struct("Pool", (("admin", "pubkey"), ("cash", "u64"), ("bps", "u64")))
+Line = Struct("Line", (("pool_key", "pubkey"), ("borrower", "pubkey"),
+                       ("ceiling", "u64"), ("debt", "u64"), ("active", "u8")))
+charge = Function("charge", (Param("principal", "u64"), Param("rate", "u64")),
+                  "u64", "principal * rate / 10000")
+pool = Role("pool", Access.WRITE, layout=Pool)
+line = Role("line", Access.WRITE, layout=Line)
 wallet = Role("wallet", Access.WRITE, layout="holder:pubkey balance:u64")
 fees = Role("fees", Access.WRITE, layout="pool_key:pubkey balance:u64")
 borrower = Role("borrower", signer=True)
 admin = Role("admin", signer=True)
-terms = Role("pool", layout=pool.layout)
+terms = Role("pool", layout=Pool)
 amount = (Param("amount", "u64"),)
 
 authorize = """
@@ -37,9 +41,9 @@ actions = (
         require amount <= line.ceiling - line.debt else 230
         pool.cash = pool.cash - amount
         line.debt = line.debt + amount
-        line.last_fee = amount * pool.bps / 10000
-        fees.balance = fees.balance + line.last_fee
-        wallet.balance = wallet.balance + (amount - line.last_fee)"""),
+        let fee: u64 = charge(amount, pool.bps)
+        fees.balance = fees.balance + fee
+        wallet.balance = wallet.balance + (amount - fee)""", (charge,)),
     Action("repay", 3, (pool, line, wallet, borrower), amount, transact + """
         require amount <= line.debt else 231
         wallet.balance = wallet.balance - amount

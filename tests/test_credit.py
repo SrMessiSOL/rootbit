@@ -39,14 +39,14 @@ def exercise(optimize):
         vm.set_account(who.pubkey(), Account(10**9, b"", Pubkey.default()))
 
     # Model principal as cumulative draws less repayments and track fees separately.
-    drawn = paid = charges = last = ceiling = 0
+    drawn = paid = charges = ceiling = 0
     costs = {}
 
     def records():
         debt = drawn - paid
         data = [
             bytes(admin.pubkey()) + pack("<QQ", 20000 - debt, 125),
-            bytes(pool) + bytes(borrower.pubkey()) + pack("<QQQB", ceiling, debt, last, bool(ceiling)),
+            bytes(pool) + bytes(borrower.pubkey()) + pack("<QQB", ceiling, debt, bool(ceiling)),
             bytes(borrower.pubkey()) + pack("<Q", 100 + debt - charges),
             bytes(pool) + pack("<Q", charges),
         ]
@@ -56,7 +56,7 @@ def exercise(optimize):
         vm.set_account(key, account)
 
     def run(tag, value=None, status=0, actor=None, sign=True, writable=True):
-        nonlocal drawn, paid, charges, last, ceiling
+        nonlocal drawn, paid, charges, ceiling
         managing = tag in (1, 4)
         actor = actor or (admin if managing else borrower)
         metas = [AccountMeta(pool, False, not managing), AccountMeta(line, False, True)]
@@ -80,8 +80,7 @@ def exercise(optimize):
                 ceiling = value
             elif tag == 2:
                 drawn += value
-                last = value // 80  # 125 basis points, rounded down
-                charges += last
+                charges += value // 80  # 125 basis points, rounded down
             elif tag == 3:
                 paid += value
             else:
