@@ -1,0 +1,19 @@
+program deposit_record
+error AlreadyInitialized = 200
+error NotInitialized = 201
+error WrongBeneficiary = 202
+error BadAction = 203
+input action:u8
+account record signer mut owned kind:u8 beneficiary:pubkey
+account receiver mut signer
+if action == 0
+    require record.kind == 0 else AlreadyInitialized
+    record.beneficiary = receiver.key
+    record.kind = 1
+else
+    require action == 1 else BadAction
+    require record.kind == 1 else NotInitialized
+    require record.beneficiary == receiver.key else WrongBeneficiary
+    close(record, receiver)
+end
+accept

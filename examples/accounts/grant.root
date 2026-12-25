@@ -1,0 +1,22 @@
+program counter_grant
+error Unauthorized = 210
+error BadAction = 211
+input action:u8
+account counter mut owned controller:pubkey delegate:pubkey enabled:u8 value:u64
+account actor signer
+account candidate
+if action == 2
+    require counter.enabled == 1 else Unauthorized
+    require counter.delegate == actor.key else Unauthorized
+    counter.value = counter.value + 1
+else
+    require counter.controller == actor.key else Unauthorized
+    if action == 0
+        counter.delegate = candidate.key
+        counter.enabled = 1
+    else
+        require action == 1 else BadAction
+        counter.enabled = 0
+    end
+end
+accept

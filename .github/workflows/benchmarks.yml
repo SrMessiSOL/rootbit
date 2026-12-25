@@ -24,6 +24,11 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: python3 -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock
+      - name: Require signed LiteSVM tests
+        run: |
+          python3 -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/litesvm.lock
+          rustc --version
+          python3 -c 'from solders.litesvm import LiteSVM; LiteSVM()'
       - name: Build local fixtures and run all regression tests
         run: bash tools/regressions.sh
       - name: Check the playground bundle and repository manifest
