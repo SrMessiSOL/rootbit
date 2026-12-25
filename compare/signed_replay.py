@@ -65,6 +65,7 @@ def replay(elf, wide, rows):
     vm.set_account(payer.pubkey(), Account(10**9, b"", Pubkey.default()))
     key = state.pubkey()
     # One valid wire format per backend. Invalid opcode has no expected numeric error across ABIs.
+    code = None
     for op, _, x, y, z, value, expected in [*rows, (4, 0, 1, 1, 1, 1, None)]:
         vm.expire_blockhash()
         before = Account(10**7, struct.pack("<QQ", 42, value), pid)
@@ -79,9 +80,12 @@ def replay(elf, wide, rows):
             raise ValueError((op, x, y, z, value, str(result)))
         if failed and not isinstance(getattr(result.err(), "err", None), InstructionErrorCustom):
             raise ValueError(f"Expected program rejection, got {result.err()}")
+        if failed:
+            code = result.err().err.code
         after = before if failed else Account(10**7, struct.pack("<QQ", 42, expected), pid)
         if vm.get_account(key) != after:
             raise ValueError((op, x, y, z, value, "state mismatch"))
+    return code
 
 
 def main():
