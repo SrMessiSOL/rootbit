@@ -1,0 +1,14 @@
+program bins
+error Limit = 231
+checked enum Mode Cold Warm Hot
+input delta:u64 mode:Mode slot:u8
+account rack mut owned last:Mode bins:u64[3]
+fn bump(n)
+    require n <= 25 else Limit
+    let result = n + 1
+    return result
+end
+let change:u64 = bump(delta)
+rack.last = mode
+rack.bins[slot] = rack.bins[slot] + change
+accept
