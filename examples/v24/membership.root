@@ -1,0 +1,27 @@
+program membership
+enum Kind Unknown Registry Membership
+enum State Pending Active Retired
+enum Request Invalid Activate Retire
+error WrongKind = 200
+error WrongRegistry = 201
+error Unauthorized = 202
+error WrongState = 203
+error UnknownRequest = 204
+input action:Request
+account registry owned kind:Kind reserved:u8 administrator:pubkey padding:pubkey
+account membership mut owned kind:Kind state:State holder:pubkey registry_key:pubkey
+account actor signer
+require registry.kind == Kind.Registry else WrongKind
+require membership.kind == Kind.Membership else WrongKind
+require membership.registry_key == registry.key else WrongRegistry
+if action == Request.Activate
+    require registry.administrator == actor.key else Unauthorized
+    require membership.state == State.Pending else WrongState
+    membership.state = State.Active
+else
+    require action == Request.Retire else UnknownRequest
+    require membership.holder == actor.key else Unauthorized
+    require membership.state == State.Active else WrongState
+    membership.state = State.Retired
+end
+accept

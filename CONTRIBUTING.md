@@ -1,5 +1,16 @@
 # Contributing
 
+## Language design principle
+
+**Define the expected behavior first, then design how it should be expressed in Rootbit, and finally check whether the existing implementation supports it.**
+
+Write down observable outcomes, rejected cases and unchanged state before
+choosing syntax. Explain who enforces each rule. Compare the implementation
+against those expectations and record any gaps. A passing benchmark alone
+cannot settle a language design decision. See the [membership experiment](examples/v24/membership.md).
+
+## Pull requests
+
 We welcome community pull requests. Start with the behavior you expect, a small example and the limits of your testing. Sign every commit and keep unrelated changes separate. Please use [security guidance](SECURITY.md) for sensitive reports.
 
 Maintainers inspect the full commit history, generated files, dependency changes and workflows as data. We reproduce reports independently in disposable environments without credentials, inherited build caches or networking. We do not run submitted code or installation steps on maintainer computers. If isolation is unavailable, the review pauses. New commits require another review.
