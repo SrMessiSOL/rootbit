@@ -127,3 +127,101 @@ class AccountLifecycle(unittest.TestCase):
                 self.assertEqual(self.vm.get_account(counter), Account(10**7, data, self.pid))
                 for key in (controller, delegate, observer):
                     self.assertEqual(self.vm.get_account(key), Account(10**9, b"", Pubkey.default()))
+
+    def test_consent(self):
+        for optimize in (False, True):
+            self.start("consent", optimize)
+            owner, first, second = self.wallet(), self.wallet(), self.wallet()
+            counter = Pubkey.new_unique()
+
+            def state(candidate, enabled, count):
+                data = bytes(owner.pubkey()) + bytes(candidate.pubkey()) + bytes([enabled]) + count.to_bytes(8, "little")
+                return Account(10**7, data, self.pid)
+
+            def apply(op, controller, delegate, mask, status, expected):
+                with self.subTest(optimize=optimize, op=op, mask=mask, status=status):
+                    roles = [controller, delegate]
+                    metas = [AccountMeta(counter, False, True)]
+                    signers = []
+                    for bit, role in enumerate(roles):
+                        signed = bool(mask & (1 << bit))
+                        metas.append(AccountMeta(role.pubkey(), signed, False))
+                        if signed:
+                            signers.append(role)
+                    self.send([Instruction(self.pid, bytes([op]), metas)], signers, status)
+                    self.assertEqual(self.vm.get_account(counter), expected)
+                    for wallet in (owner, first, second):
+                        self.assertEqual(self.vm.get_account(wallet.pubkey()), Account(10**9, b"", Pubkey.default()))
+
+            initial = state(first, 1, 8)
+            # Bit 0 is the controller and bit 1 the delegate.
+            for op, required, after in [(0, 3, state(second, 1, 8)),
+                                        (1, 1, state(first, 0, 8)),
+                                        (2, 2, state(first, 1, 9))]:
+                for mask in range(4):
+                    self.vm.set_account(counter, initial)
+                    ok = mask & required == required
+                    apply(op, owner, second if op == 0 else first, mask,
+                          0 if ok else 212, after if ok else initial)
+
+            self.vm.set_account(counter, initial)
+            apply(0, first, second, 3, 213, initial)
+            apply(1, second, first, 1, 213, initial)
+            apply(3, owner, first, 3, 211, initial)
+            apply(0, owner, second, 3, 0, state(second, 1, 8))
+            apply(2, owner, first, 2, 213, state(second, 1, 8))
+            apply(2, owner, second, 2, 0, state(second, 1, 9))
+            apply(1, owner, second, 1, 0, state(second, 0, 9))
+            apply(2, owner, second, 2, 213, state(second, 0, 9))
+
+    @unittest.skipUnless(shutil.which("node"), "requires node")
+    def test_client_signer_coverage(self):
+        # Exercise the generated JS constructor. Only web3 value containers are stubbed.
+        from rb import client
+        from rb.language import Program
+        source = (ROOT / "consent.root").read_text()
+        js = client.sdk(client.interface(Program(ir.encode(source))))
+        js += """
+class PublicKey {
+  constructor(value) { this.value = value; }
+  toBase58() { return this.value; }
+}
+class TransactionInstruction {
+  constructor(fields) { Object.assign(this, fields); }
+}
+const web3 = {PublicKey, TransactionInstruction};
+const roles = {counter: 0, controller: 1, delegate: 2};
+console.log(JSON.stringify([0, 2, 1].map(action => {
+  const tx = instruction(web3, 3, roles, {action});
+  return {data: [...tx.data], keys: tx.keys.map(k =>
+    [k.pubkey.value, k.isSigner, k.isWritable])};
+})));
+"""
+        plans = json.loads(subprocess.check_output(
+            ["node", "--input-type=module"], input=js, text=True))
+        self.assertEqual(len(plans), 3)
+        self.start("consent", True)
+        record = Pubkey.new_unique()
+        owner, delegate = self.wallet(), self.wallet()
+        keys = [record, owner.pubkey(), delegate.pubkey()]
+        roles = {owner.pubkey(): owner, delegate.pubkey(): delegate}
+
+        def state(enabled, count):
+            data = bytes(keys[1]) + bytes(keys[2]) + bytes([enabled]) + count.to_bytes(8, "little")
+            return Account(10**7, data, self.pid)
+
+        self.vm.set_account(record, state(0, 0))
+        for plan, (op, required, expected) in zip(plans, [
+            (0, {1, 2}, state(1, 0)), (2, {2}, state(1, 1)), (1, {1}, state(0, 1))
+        ]):
+            self.assertEqual(plan["data"], [op])
+            self.assertEqual([(i, w) for i, _, w in plan["keys"]], [(0, True), (1, False), (2, False)])
+            requested = {i for i, signer, _ in plan["keys"] if signer}
+            # Accept a future correct client. Reject partial or excessive permissions.
+            self.assertIn(requested, (set(), required))
+            for signers in ([requested, required] if requested != required else [required]):
+                metas = [AccountMeta(keys[i], i in signers, w) for i, _, w in plan["keys"]]
+                ix = Instruction(self.pid, bytes(plan["data"]), metas)
+                before = self.vm.get_account(record)
+                self.send([ix], [roles[keys[i]] for i in sorted(signers)], 0 if signers == required else 212)
+                self.assertEqual(self.vm.get_account(record), expected if signers == required else before)
