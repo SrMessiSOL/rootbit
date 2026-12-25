@@ -127,3 +127,49 @@ class AccountLifecycle(unittest.TestCase):
                 self.assertEqual(self.vm.get_account(counter), Account(10**7, data, self.pid))
                 for key in (controller, delegate, observer):
                     self.assertEqual(self.vm.get_account(key), Account(10**9, b"", Pubkey.default()))
+
+    def test_consent(self):
+        for optimize in (False, True):
+            self.start("consent", optimize)
+            owner, first, second = self.wallet(), self.wallet(), self.wallet()
+            counter = Pubkey.new_unique()
+
+            def state(candidate, enabled, count):
+                data = bytes(owner.pubkey()) + bytes(candidate.pubkey()) + bytes([enabled]) + count.to_bytes(8, "little")
+                return Account(10**7, data, self.pid)
+
+            def apply(op, controller, delegate, mask, status, expected):
+                with self.subTest(optimize=optimize, op=op, mask=mask, status=status):
+                    roles = [controller, delegate]
+                    metas = [AccountMeta(counter, False, True)]
+                    signers = []
+                    for bit, role in enumerate(roles):
+                        signed = bool(mask & (1 << bit))
+                        metas.append(AccountMeta(role.pubkey(), signed, False))
+                        if signed:
+                            signers.append(role)
+                    self.send([Instruction(self.pid, bytes([op]), metas)], signers, status)
+                    self.assertEqual(self.vm.get_account(counter), expected)
+                    for wallet in (owner, first, second):
+                        self.assertEqual(self.vm.get_account(wallet.pubkey()), Account(10**9, b"", Pubkey.default()))
+
+            initial = state(first, 1, 8)
+            # Bit 0 is the controller and bit 1 the delegate.
+            for op, required, after in [(0, 3, state(second, 1, 8)),
+                                        (1, 1, state(first, 0, 8)),
+                                        (2, 2, state(first, 1, 9))]:
+                for mask in range(4):
+                    self.vm.set_account(counter, initial)
+                    ok = mask & required == required
+                    apply(op, owner, second if op == 0 else first, mask,
+                          0 if ok else 212, after if ok else initial)
+
+            self.vm.set_account(counter, initial)
+            apply(0, first, second, 3, 213, initial)
+            apply(1, second, first, 1, 213, initial)
+            apply(3, owner, first, 3, 211, initial)
+            apply(0, owner, second, 3, 0, state(second, 1, 8))
+            apply(2, owner, first, 2, 213, state(second, 1, 8))
+            apply(2, owner, second, 2, 0, state(second, 1, 9))
+            apply(1, owner, second, 1, 0, state(second, 0, 9))
+            apply(2, owner, second, 2, 213, state(second, 0, 9))
