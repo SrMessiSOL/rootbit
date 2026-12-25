@@ -1,0 +1,4 @@
+contract puppet_master
+entry 0dfcf3957884bd91 16 puppet:w:key callee:r:@da075cb2ff5ec6817613de530b692a8735477769da47430cbd8154335c4a8327
+invoke callee puppet:w hex:df725b88c54e9999 arg:8:8
+accept

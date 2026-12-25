@@ -1,0 +1,8 @@
+program set_data
+input data:u64
+account puppet mut owned data:u64
+prefix df725b88c54e9999 ce9c3bbc124ff0e8
+abi trailing
+init afaf6d1f0d989bed pda vault
+puppet.data = data
+accept

@@ -39,4 +39,4 @@ The checks compare source text only. They do not compile the examples, run Solan
 
 ## Runtime comparison
 
-[Replay results and prerequisites](migration/REPLAY.md) cover a native Rust counter and a separate Anchor assignment. The optional runtime check requires the experimental compiler. We found two differences in trailing-byte handling and five different error codes.
+[Run the replays and inspect known differences](migration/REPLAY.md). The experimental Rust compiler snapshot in compiler/ includes an opt-in Anchor error profile. Compatibility is limited to tested cases.
