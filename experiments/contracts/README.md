@@ -3,7 +3,7 @@
 ## Expected behavior
 
 Grant needs controller and delegate consent, revoke needs the controller,
-and increment needs the active delegate. A different fee payer signs each
+and increment needs the active delegate. A separate fee payer signs each
 transaction independently of those roles. The client must request exactly
 the minimum roles. The program accepts additional effective signatures.
 A missing required signature returns 212 and leaves the counter unchanged.
@@ -34,6 +34,14 @@ containers, then real signed LiteSVM transactions. A second pass omits
 each required signature individually. The legacy example remains unchanged
 and its client cannot derive these roles from its static ABI.
 
+An optional local integration uses real web3.js transaction serialization
+and signing. Use a fresh output directory. No RPC or persistent keys are used.
+
+```sh
+npm install --prefix /tmp/consent --ignore-scripts @solana/web3.js@1.98.4
+python -m experiments.contracts.web3_check /tmp/consent
+```
+
 ## Integer wire contract
 
 The adapter accepts i8 through i128 and u8 through u128 at power-of-two
@@ -50,6 +58,6 @@ overflow policy or compiler types.
 One declaration removes duplication but can reproduce the same policy
 mistake in the client and program. Keep independent expected signer sets
 and state assertions. Before promoting this experiment, exercise a second
-program with different writable sets, optional accounts, real client
-transport, Rust and TypeScript bindings and authority changes across CPI.
+program with different writable sets, optional accounts, additional transports,
+Rust and TypeScript bindings and authority changes across CPI.
 The same-version ABI must have a single source of truth across all targets.
