@@ -25,7 +25,15 @@ class Orders(unittest.TestCase):
             with self.subTest(optimize=optimize):
                 probe = replace(actions[-1], tag=15, name="empty", params=(),
                                 body="require order.phase == 0 else 221")
-                self.sequence(build(actions, optimize)[0], False)
+                elf = build(actions, optimize)[0]
+                costs = self.sequence(elf, False)
+                if optimize:
+                    # Same successful paths as the pre-IR baseline (158fbe8).
+                    self.assertLessEqual(len(elf), 4952)
+                    budgets = {10: 141, 11: 130, 12: 141, 13: 132, 14: 52}
+                    self.assertEqual(costs.keys(), budgets.keys())
+                    for tag, budget in budgets.items():
+                        self.assertLessEqual(costs[tag], budget, tag)
                 self.sequence(build((*actions, probe), optimize)[0], True)
 
     def sequence(self, program, mixed):
@@ -38,6 +46,7 @@ class Orders(unittest.TestCase):
         from solders.transaction_metadata import FailedTransactionMetadata
         from struct import pack
 
+        costs = {}
         vm = LiteSVM()
         pid, shop, order, other = [Pubkey.new_unique() for _ in range(4)]
         vm.add_program(pid, program)
@@ -78,6 +87,7 @@ class Orders(unittest.TestCase):
                 self.assertEqual(json.loads(result.err().to_json()), [0, status])
             else:
                 self.assertNotIsInstance(result, FailedTransactionMetadata, str(result))
+                costs[tag] = max(costs.get(tag, 0), result.compute_units_consumed())
                 if phase is not None:
                     before[order] = record(phase)
                     before[shop] = inventory(10 if phase == 3 else 7)
@@ -115,6 +125,7 @@ class Orders(unittest.TestCase):
         run(14, 4)
         run(14, 1, 221)
         run(255, 0, 211)
+        return costs
 
     @unittest.skipUnless(shutil.which("node") and shutil.which("rustc"), "needs node and rustc")
     def test_order_plans(self):
