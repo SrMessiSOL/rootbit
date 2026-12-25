@@ -37,4 +37,6 @@ These are synthetic fixtures. The Anchor fragment uses a placeholder program ID.
 
 The checks compare source text only. They do not compile the examples, run Solana transactions or establish equivalent behavior. The output targets experimental syntax, with no compatibility guarantee for the released CLI.
 
-Next, run both implementations with identical instruction bytes and account state. Compare return status and every account byte, including failure paths such as overflow on the second addition.
+## Runtime comparison
+
+[Replay results and prerequisites](migration/REPLAY.md) cover a native Rust counter and a separate Anchor assignment. The optional runtime check requires the experimental compiler. We found two differences in trailing-byte handling and five different error codes.
