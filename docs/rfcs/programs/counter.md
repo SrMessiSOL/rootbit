@@ -1,5 +1,7 @@
 # 01 • Authority-controlled counter
 
+**Review 03.** This authorization policy differs from the [main template](../reference/baseline.md). It requires explicit migration.
+
 [Shared rules](README.md). Scope: monotone counter with immutable authority. No reset, transfer of control or close. Useful as a minimal client compatibility test.
 
 State: Counter { authority: Pubkey, value: u64 }. Invariant: value equals the sum of accepted increments since creation. No instruction may change authority.

@@ -37,3 +37,7 @@ Open question: which obligations should block experimental releases? Begin with 
 ## Five-program review • proposed clarification
 
 [Finite calculations](programs/calculations.md) are design evidence only. They assume atomicity and do not run the host. Track the [18 open issues](programs/limitations.md) against an independent oracle. Preserve the previous simple release case as a separate fixture. The bilateral escrow in this revision has different roles and two calls. Never combine their results. No successful calculation counts as a compiler or runtime pass.
+
+## Review 03 • reference interpreter boundary
+
+Report observed outcomes separately from fixture expectations. Final state alone misses error precedence. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

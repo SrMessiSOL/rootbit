@@ -114,3 +114,7 @@ What specific workflow would cease to work if the only public artifacts were rea
 ## Five-program review • proposed clarification
 
 The [market](programs/amm.md) can change its quote after a donation even though the pool record is identical. Include every external read in dependencies. [Escrow](programs/escrow.md) requires two ordered calls with separate failure continuations. A single unordered write set cannot distinguish them. [Vesting](programs/vesting.md) requires the slot in the environment. These are semantic obligations. Neither a new file format nor a graph implementation follows from them. A missing external response remains Unknown.
+
+## Review 03 • reference interpreter boundary
+
+Preserve existing .rbb support. Do not use its lowering as the independent source oracle. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

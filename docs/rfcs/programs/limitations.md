@@ -1,5 +1,7 @@
 # Decision ledger • what the five designs actually require
 
+**Review 03.** [Review 03](../reference/decisions.md) records a scope decision and challenge for every row. Validation remains open.
+
 These are open issues discovered in paper review. They are not a complete list of runtime risks. N0 is the proposed core in RFCs 0002, 0003 and 0005. The host operations in these examples are assumptions and do not silently expand it.
 
 | ID | Witness and ambiguity | Proposed decision | Evidence needed to close |

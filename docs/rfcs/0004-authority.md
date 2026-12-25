@@ -36,3 +36,7 @@ Reject a wrong signer with valid credentials, swapped mint, duplicate writable r
 ## Five-program review • proposed clarification
 
 [Council](programs/multisig.md) approval persists as state keyed by instance, proposal sequence and immutable action. The signature privilege itself expires with the invocation. [Escrow](programs/escrow.md) requires two calls with different authorizers. A taker's signature must never be forwarded as the vault signer. Declare payer reuse separately from data borrowing. Treat vault authority as an unimplemented adapter contract until the seed encoding and delegated effects have independent traces. See L05, L08, L09 and L16.
+
+## Review 03 • reference interpreter boundary
+
+State signing and separate signer authorization are different policies. Require explicit migration. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

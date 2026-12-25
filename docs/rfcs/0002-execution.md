@@ -80,3 +80,7 @@ Host background: [transaction pipeline](https://solana.com/developers/docs/core/
 ## Five-program review • proposed clarification
 
 Creation cannot satisfy ordinary initialized-state validation. Keep Fresh outside N0 until a separate creation signature, initial ownership policy, prefunding rule and retry result are specified. For time-dependent profiles bind Now to one trusted slot observation. Specify inclusive vesting unlock, exclusive escrow fill deadline and inclusive swap deadline per application. A token transfer followed by a later failed transfer must leave the first attempt in the composition trace and no committed application delta. See [vesting](programs/vesting.md) and [escrow](programs/escrow.md), L01, L03 and L06.
+
+## Review 03 • reference interpreter boundary
+
+Select error order by ABI. Unsupported host effects must never succeed silently. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

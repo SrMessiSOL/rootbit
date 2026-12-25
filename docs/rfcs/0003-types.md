@@ -69,3 +69,7 @@ Open decisions: whether explicit headers justify their cost, how to express nont
 ## Five-program review • proposed clarification
 
 The [council](programs/multisig.md) needs fixed-array projection and update. Proposed rule for review: for [T;n] and constant i, accept only 0 ≤ i < n. The field byte offset advances by i × size(T). A write requires the enclosing exclusive view and invalidates the whole array's dependent facts initially. The [market](programs/amm.md) requires explicit widening before multiplication. The fee rounding order changes observable amounts. Imported token records cannot be decoded as native N0 headers. Keep adapters explicit. See L04, L07, L10 and L11.
+
+## Review 03 • reference interpreter boundary
+
+R0 uses exact packed fields and checked u64 updates. Array rules remain outside the first evaluator. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

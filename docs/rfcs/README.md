@@ -1,5 +1,7 @@
 # Rootbit language design • request for comments
 
+**Review 03.** [Compare against main](reference/baseline.md) before expanding the design. [18 scope decisions](reference/decisions.md) define the [first reference evaluator](reference/interpreter.md) and [31 fixture expectations](reference/cases.json). These are proposed decisions. No compiler or runtime was executed for this review.
+
 [Read the first critical review](review/README.md) for disputed semantics, proposed alternatives and runnable countermodels. All seven drafts remain open.
 
 **Review 02.** Read the [five complete behavioral designs](programs/README.md), [decision ledger](programs/limitations.md) and [finite checks](programs/calculations.md). They challenge N0 without extending the compiler.

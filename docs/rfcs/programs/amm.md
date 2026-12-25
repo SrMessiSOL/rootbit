@@ -1,5 +1,7 @@
 # 05 • Single-provider constant-product market
 
+**Review 03.** This is a distinct economic design. The [comparison with main](../reference/baseline.md) found 7,591 differing quotes on the chosen grid. Preserve final division when reproducing the historical swap.
+
 [Shared rules](README.md). This is a bounded pool with two legacy mints, one initial liquidity provider, bilateral exact-input swaps and full withdrawal. No LP tokens, partial liquidity changes, external price oracle, protocol fee or Token-2022. The provider may withdraw at any time. This makes the design unsuitable for a permissionless multi-provider market.
 
 State: Pool { provider, mintX, mintY, vaultX, vaultY: Pubkey each, active: bool }. No cached reserves. Use current verified token balances. Donations alter the price and belong to the sole provider while active. Never treat the spot price as a trusted oracle.

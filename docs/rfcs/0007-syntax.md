@@ -66,3 +66,7 @@ Open question: should an exported handler declare every potential CPI explicitly
 ## Five-program review • proposed clarification
 
 Reviewers should be able to recover from source alone which time boundary is inclusive, whose signer privilege is passed to each leg of [escrow](programs/escrow.md), and whether a [market](programs/amm.md) quote rounds before or after multiplying. If a proposed shorthand hides any of those answers, retain the explicit form. The program designs specify behavior without choosing final syntax.
+
+## Review 03 • reference interpreter boundary
+
+The first evaluator needs no syntax change. Retain the existing portfolio workflow as a control. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).

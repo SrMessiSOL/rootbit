@@ -26,3 +26,7 @@ Open question: should the first supported users be authors of new programs or ma
 ## Five-program review • proposed clarification
 
 A counter isolates the cost of a new language for a trivial task. A fixed council isolates durable authority without tokens. Compare both against Anchor plus a library before claiming an advantage. The [five designs](programs/README.md) exercise application behavior only. None establishes full lifecycle support or adoption. Reserve an external sixth task for independent evaluation.
+
+## Review 03 • reference interpreter boundary
+
+Preserve existing client and binary formats. The smaller profile does not establish parity. See the [decision register](reference/decisions.md), [R0 contract](reference/interpreter.md) and [main comparison](reference/baseline.md).
