@@ -1,5 +1,7 @@
 # Rootbit language design • request for comments
 
+[Read the first critical review](review/README.md) for disputed semantics, proposed alternatives and runnable countermodels. All seven drafts remain open.
+
 Seven open proposals for a general-purpose on-chain language for Solana. These are design questions for review. They do not change the released language or the experimental compiler. No example in this directory is a deployment recommendation.
 
 Start with the [comparative study](COMPARISON.md). Then review the proposals in dependency order.
