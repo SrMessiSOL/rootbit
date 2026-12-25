@@ -113,15 +113,23 @@ def packages(restore,base):
         check(project.validate(project.read(path))==h,'invalid vendor file')
     print(json.dumps(deps))
 
-def devnet(tx):
+DEFAULT_RPC_URL='https://api.devnet.solana.com'
+LEGACY_TX_SIZE=1232
+MAX_TXV2_SIZE=12288
+
+def devnet(tx,rpc=DEFAULT_RPC_URL,max_tx_size=LEGACY_TX_SIZE):
+    from urllib.parse import urlparse
     from urllib.request import Request,urlopen
+    parsed=urlparse(rpc)
+    check(parsed.scheme in ('http','https') and bool(parsed.netloc),'invalid rpc url')
+    check(0<max_tx_size<=MAX_TXV2_SIZE,'invalid max transaction size')
     body=dict(jsonrpc='2.0',id=1,method='getVersion',params=[])
     if tx:
         raw=base64.b64decode(project.read(tx).strip(),validate=True)
-        check(0<len(raw)<=1232,'invalid transaction size')
+        check(0<len(raw)<=max_tx_size,'invalid transaction size')
         body.update(method='simulateTransaction',params=[base64.b64encode(raw).decode(),
                     dict(encoding='base64',sigVerify=False,replaceRecentBlockhash=True)])
-    req=Request('https://api.devnet.solana.com',json.dumps(body).encode(),{'Content-Type':'application/json'})
+    req=Request(rpc,json.dumps(body).encode(),{'Content-Type':'application/json'})
     with urlopen(req,timeout=15) as f:result=json.load(f)
     check('result' in result,str(result))
     print(json.dumps(result['result'],indent=2))
@@ -146,10 +154,13 @@ def run(argv):
     p=sub.add_parser('template')
     p.add_argument('name',choices='counter transfer swap stake repay fill vault escrow'.split())
     p.add_argument('folder',type=Path)
-    sub.add_parser('devnet').add_argument('--simulate',type=Path)
+    p=sub.add_parser('devnet')
+    p.add_argument('--simulate',type=Path)
+    p.add_argument('--rpc',default=DEFAULT_RPC_URL)
+    p.add_argument('--max-tx-size',type=int,default=LEGACY_TX_SIZE)
     for name in ('restore','audit-deps'):sub.add_parser(name).add_argument('--registry',default='builtin')
     a=parser.parse_args(argv)
-    if a.cmd=='devnet':return devnet(a.simulate)
+    if a.cmd=='devnet':return devnet(a.simulate,a.rpc,a.max_tx_size)
     if a.cmd=='template':
         src=pkgutil.get_data('rb','templates/'+a.name+'.root')
         project.create(a.folder)
