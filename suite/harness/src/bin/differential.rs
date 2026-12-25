@@ -3,9 +3,11 @@ use litesvm::LiteSVM;
 use solana_account::{Account, ReadableAccount};
 use solana_address::Address;
 use solana_instruction::{AccountMeta, Instruction};
+use solana_instruction_error::InstructionError;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
+use solana_transaction_error::TransactionError;
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -116,6 +118,42 @@ fn main() {
                 );
             }
         }
+    }
+    // A single failed instruction cannot distinguish instruction rollback
+    // from transaction rollback. Prove the first write can commit alone.
+    for id in ids {
+        let mut data = vec![0; 33];
+        data[16..24].copy_from_slice(&u64::MAX.to_le_bytes());
+        let before = account(id, data);
+        let increment = |index: u8| Instruction {
+            program_id: id,
+            accounts: vec![AccountMeta::new(book, false)],
+            data: [index, 1].into_iter().chain(1u64.to_le_bytes()).collect(),
+        };
+        let signed = |instructions: &[Instruction]| {
+            Transaction::new_signed_with_payer(
+                instructions,
+                Some(&payer.pubkey()),
+                &[&payer],
+                vm.latest_blockhash(),
+            )
+        };
+        let single = signed(&[increment(0)]);
+        let pair = signed(&[increment(0), increment(2)]);
+        vm.set_account(book, before.clone()).unwrap();
+        vm.send_transaction(single).unwrap();
+        let mut updated = before.clone();
+        updated.data[0] = 2;
+        updated.data[32] = 1;
+        assert_eq!(vm.get_account(&book).unwrap(), updated);
+
+        vm.set_account(book, before.clone()).unwrap();
+        let failure = vm.send_transaction(pair).unwrap_err();
+        assert_eq!(
+            failure.err,
+            TransactionError::InstructionError(1, InstructionError::Custom(11))
+        );
+        assert_eq!(vm.get_account(&book).unwrap(), before);
     }
     let id = Address::from([43; 32]);
     vm.add_program(id, &std::fs::read(dir.join("move.so")).unwrap())

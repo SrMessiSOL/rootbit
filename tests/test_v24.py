@@ -78,6 +78,47 @@ class Language24(unittest.TestCase):
         case['accounts']['book']['last']=255
         dev.simulate(c,binary,dict(case,status=13,expect={}))
 
+    def test_portfolio_error_precedence(self):
+        src = Path('examples/v24/portfolio.root').read_text()
+        for optimize in (False, True):
+            for compact in (False, True):
+                compiler = Compiler(Program(ir.encode(src)), optimize=optimize)
+                compiler.compact_errors = compact
+                binary = compiler.build()[0]
+                builtin = 1 if compact else 13
+                # Checked enum guards precede double(), which precedes indexing.
+                for side, last, expected in [
+                    (1, 0, 200), (2, 0, builtin), (1, 2, builtin),
+                ]:
+                    with self.subTest(optimize=optimize, compact=compact, side=side, last=last):
+                        book = dict(amounts__0=3, amounts__1=7, amounts__2=11,
+                                    amounts__3=19, last=last)
+                        dev.simulate(compiler, binary, dict(
+                            accounts={'book': book}, status=expected,
+                            inputs=dict(index=4, side=side, amount=501)))
+
+    def test_portfolio_exact_u64_boundary(self):
+        src = Path('examples/v24/portfolio.root').read_text()
+        maximum = (1 << 64) - 1
+        for optimize in (False, True):
+            compiler = Compiler(Program(ir.encode(src)), optimize=optimize)
+            binary = compiler.build()[0]
+            for index in range(4):
+                for extra in (0, 1):
+                    with self.subTest(optimize=optimize, index=index, extra=extra):
+                        book = dict(amounts__0=3, amounts__1=7, amounts__2=11,
+                                    amounts__3=19, last=0)
+                        field = f'amounts__{index}'
+                        book[field] = maximum - 1000 + extra
+                        expected = {} if extra else {
+                            'book.' + key: value
+                            for key, value in {**book, field: maximum, 'last': 1}.items()
+                        }
+                        dev.simulate(compiler, binary, dict(
+                            accounts={'book': book}, status=11 if extra else 0,
+                            inputs=dict(index=index, side=1, amount=500),
+                            expect=expected))
+
     def test_ranges(self):
         src="""program ranges
 input x:u64
