@@ -1,8 +1,11 @@
 {
+  "examples/v24/portfolio.json": "15a5bedeb25b2f583c220f52f7b39f6e356162374fdd023f0ff910024c9cb8a4",
+  "examples/v24/portfolio.root": "35b6320d0003095c9877cbd1cf2cf58af2900a7794e9d46987286ccf4fe6afbd",
   "rb/__init__.py": "8f41d639eebc1096c32901ca511a7a2e038df07ca85876ca9afbc2bd30753b30",
   "rb/client.py": "36c5a871dee44b4aa633b3d0c40fb9c8a2f184b4516c4afa5c66075956b59eb0",
   "rb/codec.py": "23db4228b16ee081e53e8a3a31844f599ae8c425479409f1fff6d7e81a6d6d7a",
   "rb/compiler.py": "6003abe8a7eb2f1b80c01dd58671f28ce0dd9c3e5cc7cccadc62982af9ed9ce2",
+  "rb/evaluation.py": "d401d3394399a4c5e48036543cd9148fb47b87a97f1a3dadcc36bcdb145f8036",
   "rb/features.py": "e3ebc5bd735dc1b8cfbbbdffac3d86866b7531ec9683402506e9326bd6ffbbbd",
   "rb/frontend.py": "4f08b8b2854efc41c13b28827cf3f92d19e82b7ea2b7e5e0df5741d62c85995b",
   "rb/ir.py": "9890b8e5738b373e32af4a827b430d7334e7e251f4103d4bc52f022ea7f592e8",

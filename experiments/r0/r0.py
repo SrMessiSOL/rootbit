@@ -88,11 +88,23 @@ QUOTA = ([
 PROFILES = {"main-counter": COUNTER, "native-quota": QUOTA}
 
 
-def evaluate(profile, initial, tx):
+class Reject(Exception):
+    """A modeled runtime rejection, distinct from unsupported input."""
+
+
+def evaluate(profile, initial, tx, *, program=None):
     state = bytearray(blob(initial["data"]))
     writes = []
     result = dict(outcome="Unsupported", index=None, site=None, status=None,
                   data=initial["data"], writes=writes)
+    if program is not None:
+        for i, item in enumerate(tx):
+            try:
+                program.step(item, blob(item["data"]), state, initial["owner"], writes, i)
+            except Reject as err:
+                site, status = err.args
+                return dict(result, outcome="Fail", index=i, site=site, status=status)
+        return dict(result, outcome="Return", data=state.hex(), status=0)
     if profile not in PROFILES:
         return result
     checks, base, zero, updates, success = PROFILES[profile]

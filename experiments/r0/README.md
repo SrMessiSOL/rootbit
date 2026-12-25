@@ -2,7 +2,7 @@
 
 [Contract](../../docs/rfcs/reference/interpreter.md) · [Frozen corpus](../../docs/rfcs/reference/cases.json) · [Main comparison](../../docs/rfcs/reference/baseline.md)
 
-Rootbit is a programming language for Solana. This experiment asks whether an evaluator written independently of its compiler can identify differences in authorization, checked arithmetic and rollback. R0 evaluates two manually specified operations over byte arrays. It is an off-chain reference model, not a parser for arbitrary Rootbit programs.
+Rootbit is a programming language for Solana. This experiment asks whether an evaluator written independently of its compiler can identify differences in authorization, checked arithmetic and rollback. R0 started with two manually specified operations over byte arrays. [Source replay](SOURCE.md) now evaluates a restricted subset of existing .root source across three programs. It is an off-chain reference model, not a parser for arbitrary Rootbit programs.
 
 ## Reproduce
 
@@ -21,7 +21,7 @@ git worktree add --detach ../rootbit-r0-baseline 8a33accdb242aab72a2aae4d046e4ac
 python experiments/r0/compare.py ../rootbit-r0-baseline docs/rfcs/reference/cases.json
 ```
 
-Use an unused worktree path. A shallow checkout must have the pinned commit available. The adapter checks the 20 [source file digests](sources.json) after UTF-8 decoding and newline normalization. Only those files are copied into a temporary build directory. The stable compiler emits a default, noncompact ELF. Transactions are locally signed with ephemeral keys. No source files are changed in the supplied checkout.
+Use an unused worktree path. A shallow checkout must have the pinned commit available. The adapter checks the 23 [source file digests](sources.json) after UTF-8 decoding and newline normalization. Only those files are copied into a temporary build directory. The stable compiler emits a default, noncompact ELF. Transactions are locally signed with ephemeral keys. No source files are changed in the supplied checkout.
 
 ## Observations
 
@@ -45,4 +45,4 @@ The 19 native-quota cases bind a separate signer to stored authority. Main's cou
 - Reproducing the counter does not show that a new language, binary format or compiler is needed. The main compiler already implements this workflow. The evidence does not compare general source parsing, CPI, PDA, arbitrary accounts or all target instructions.
 - The R0 manifests name specific fields, validators and operations. Adding another hand-written manifest per application risks duplicating the product. Do not broaden the VM based on this result.
 
-**Decision gate.** Keep the fixtures, differential adapter and existing compiler. Obtain a genuinely independent counter case, then try one existing [portfolio](https://github.com/SrMessiSOL/rootbit/blob/8a33accdb242aab72a2aae4d046e4ac0c8204e70/examples/v24/portfolio.root) behavior involving indexed writes and named errors. Require reuse of existing primitives or a general new operation. Stop expanding R0 if it becomes a collection of special cases or cannot reveal a disagreement missed by the existing tests.
+**Original decision gate (see [follow-up](SOURCE.md)).** Keep the fixtures, differential adapter and existing compiler. Obtain a genuinely independent counter case, then try one existing [portfolio](https://github.com/SrMessiSOL/rootbit/blob/8a33accdb242aab72a2aae4d046e4ac0c8204e70/examples/v24/portfolio.root) behavior involving indexed writes and named errors. Require reuse of existing primitives or a general new operation. Stop expanding R0 if it becomes a collection of special cases or cannot reveal a disagreement missed by the existing tests.

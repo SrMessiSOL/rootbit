@@ -20,7 +20,7 @@ PID = Pubkey.from_bytes(bytes([4])*32)
 OTHER = Pubkey.from_bytes(bytes([3])*32)
 
 
-def build(root):
+def build(root, source=None):
     with tempfile.TemporaryDirectory() as tmp:
         package = Path(tmp) / "snapshot"
         pins = json.loads(Path(__file__).with_name("sources.json").read_text("utf8"))
@@ -32,12 +32,16 @@ def build(root):
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(raw)
         out = Path(tmp) / "counter.so"
-        subprocess.run([sys.executable, "-E", "-s", "-B", "rootbit.py", "rb/templates/counter.root",
+        entry = "rb/templates/counter.root"
+        if source is not None:
+            entry = "case.root"
+            (package / entry).write_bytes(source.encode("utf8"))
+        subprocess.run([sys.executable, "-E", "-s", "-B", "rootbit.py", entry,
                         "-o", out], cwd=package, check=True, stdout=sys.stderr)
         return out.read_bytes()
 
 
-def replay(binary, c):
+def replay(binary, c, program=None):
     payer, state = Keypair(), Keypair()
     keys = {"S": state.pubkey(), "B": OTHER}
     vm = LiteSVM()
@@ -68,7 +72,7 @@ def replay(binary, c):
     after = vm.get_account(keys["S"])
     if after != Account(original.lamports, after.data, original.owner):
         raise AssertionError("unexpected account metadata")
-    result = r0.run(c)
+    result = r0.run(c) if program is None else r0.evaluate(None, c["initial"], c["tx"], program=program)
     observed = [index, status, after.data.hex()]
     expected = [result["index"], result["status"], result["data"]]
     return dict(id=c["id"], observed=observed, model=expected, match=observed == expected)
