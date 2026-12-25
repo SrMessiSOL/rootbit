@@ -1,6 +1,70 @@
-# RFC 0005 • Does Rootbit need a binary language?
+# RFC 0005 • Typed semantic model and representation choices
 
-Draft for review. Depends on 0002–0004. Recommendation: keep human-readable source authoritative, specify a typed semantic model, and defer a public binary interchange format.
+Revision 2, proposed N0 profile. [Execution](0002-execution.md) · [Types](0003-types.md) · [Review](review/ir.md)
+
+## Part A • What any implementation must preserve
+
+The semantic model is an abstract transition system. A structured interpreter, graph IR or direct generator may implement it. No new VM, public encoding or second compiler is required by this proposal.
+
+**Judgment.** Given manifest Σ, well-typed body P, admitted input I, initial state W and host responder H, write ⟨Σ,P,I,W,H⟩ ⇓ O for the outcome in RFC 0002. If the model cannot supply a necessary host observation, the comparison is inconclusive. Do not count two Unknown results as a match.
+
+**State.** A block takes typed values and a world token ω = (W,G,F,L,Φ,T). W is working storage, G maps keys to generations, F maps fields to local write revisions, L tracks live loans, Φ holds checked predicates with dependencies and T is the trace. G and F begin at zero. These are reasoning devices. Emitting them as on-chain fields would change the ABI.
+
+**Control.** A block is a sequence of operations and a terminator. Terminators are jump, branch, return, fail and host abort. Only the selected edge transfers the current world. Each potentially failing operation has a success continuation and a terminal error edge. The error edge retains the site, reason and trace. Terminal edges have no usable successor world. N0 graphs are finite and acyclic. Cycles require a separate progress and cost rule before admission.
+
+| Operation | Operational obligation |
+| --- | --- |
+| resolve / validate | Follow the lazy first-failure order from 0002. Never dereference an unchecked role. |
+| borrow / end | Update L by backing key. A handle is valid only within its scope and generation. |
+| read(v,f) | Yield current typed bytes decoded as a value with origin (k,f,G[k],F[k,f]). |
+| checked(op,x,y,w) | Evaluate at width w. Preserve first failure even when result is unused. |
+| guard(p,e) | On success extend Φ with p and origins. Otherwise stop with e at this site. |
+| put(v,f,x) | Replace only f, advance its revision, invalidate dependent facts and append the write observation. |
+| call(target,metas,data) | Consume the current world, expose prior writes and record the actual delegated privileges. Apply H once. Advance G on all forwarded writable keys after success. Remove affected facts and require fresh validation. |
+| join | Select a predecessor's entire world at runtime. Static facts must be justified on every continuing predecessor. Never merge account bytes field by field from different paths. |
+| return | Produce provisional state and result. The enclosing host decides commitment. |
+
+### Well-formedness
+
+Every use has a dominating definition, every edge supplies its target's argument types and all success paths terminate. A state-consuming step uses the latest world on that path. Mutually exclusive edges may transfer the same incoming world. An old world cannot be resumed after a call. A branch joining a refreshed and an unrefreshed path cannot reuse an invalidated view. Every protected effect checks both a declared ceiling and live authority. Unknown callees require explicit assumptions or conservative effects.
+
+The compiler may infer effects of a sequence by union, and of a branch by union of both arms plus the predicate. This summary is only an upper bound. It loses order, multiplicity and conditionality. Two ordered calls cannot be replaced by one merely because the inferred sets coincide.
+
+### Worked transition
+
+Take available = 1, used = max u64, amount = 1 with a public update policy and an exclusive validated state view.
+
+1. Read available and subtract 1. The result is 0.
+2. Write available = 0 to working state ω1. The first field revision increases.
+3. Read used in ω1 and add 1. Fail at credit with Arithmetic.Range.
+4. Return no successor world. Under the failed transaction observation, application fields remain (1, max u64). The internal trace still contains the first write.
+
+A backend may suppress the temporary store for a client-only profile if it preserves all required observations. If a call that reads available intervenes, the callee must see 0. A proof against final bytes alone cannot justify the rewrite.
+
+### Equivalence is indexed by an observer
+
+For source P and candidate Q under related initial states, define P ≈[D,π] Q iff for every admissible input and aligned host behavior in domain D, both have defined outcomes and π(O_P) = π(O_Q). Align host responses by request and visible pre-call state, never merely by ordinal position. A missing response leaves the obligation open. A finite replay establishes agreement for the tested domain only.
+
+- Semantic projection compares source sites via a declared mapping, typed result, first failure and logical effects. Compiler instrumentation may be needed to recover internal observations.
+- Client projection compares ABI-visible result, code and error position when exposed, declared events and producer-tagged return bytes.
+- State projection compares the full relevant account map at the same boundary with a specified runtime rollback policy.
+- Composition projection compares ordered target, payload, account identities, delegated privileges, state visible at calls and outcomes.
+- Resource tests pin runtime and budget separately. Equal effects assuming unlimited resources do not establish equal behavior under a finite limit.
+
+Use client, state and composition together for a migration claim and name the resource assumptions. Preserve source semantics for language implementation claims. Numerical equality of generic error codes cannot prove check order.
+
+### Disproving examples
+
+1. Removing an unused checked operation can erase a failure without changing a returned value on other inputs.
+2. Replacing transfer by no-op preserves total balance but violates both recipient delta and call observations.
+3. Moving a guard before a failing call can keep account bytes unchanged while changing error origin and call trace.
+4. Treating a host response as a pure function of instruction bytes ignores account state and effective privileges.
+
+Acceptance requires a second reader to derive [the same traces](formal-vectors.md) and identify which projection distinguishes every mutation. The reference must not import the compiler's own layout or effect logic.
+
+## Part B • Does Rootbit need a binary language?
+
+Keep text as the authoring format. Separate a disposable, version-locked cache from stable external interchange. Reopen standardization only with an identified consumer and a measurable workload. The following alternatives concern representation, independently of the semantics above.
 
 ## Separate four decisions
 
@@ -39,7 +103,7 @@ First name two independent consumers with a real need for persistent interchange
 
 If demand exists, freeze one candidate schema for the experiment. Compare strict structured text, compressed text and a binary encoding of the **same** records. Encode wide integers losslessly. Use tiny handlers, typical applications and generated large control-flow graphs. Hold out unseen programs. Publish raw sizes, compressed sizes, cold and warm decoding, peak memory, end-to-end tool time, error quality and implementation burden. Use the same machine, fixed toolchains, warmups and at least 30 measured runs per case. Report medians and tail latency. Never count serialization time as on-chain compute.
 
-Pre-register the bottleneck and target before measurement. Suggested gate: at least 20% less end-to-end median time for a real consumer or a documented transport limit that compressed text fails. Require independent round trips, preserved error paths, readable diffs and no material regression on small inputs. These thresholds are proposals, not findings. If only microbenchmarks improve, retain the simpler option.
+Pre-register the bottleneck and target before measurement. Use a workload-specific absolute latency or transport budget agreed by the consumer. Require independent round trips, preserved error paths, readable diffs and no material regression on small inputs. If only microbenchmarks improve, retain the simpler option.
 
 If a binary trial proceeds, require a versioned envelope, explicit limits on nesting and lengths, deterministic ordering, a rule for unknown mandatory features, rejection of noncanonical encodings and trailing bytes, and two independent validators. A decoder must recheck types, control flow and privileges. Never trust a serialized assertion of successful verification.
 

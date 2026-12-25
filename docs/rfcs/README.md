@@ -2,6 +2,8 @@
 
 [Read the first critical review](review/README.md) for disputed semantics, proposed alternatives and runnable countermodels. All seven drafts remain open.
 
+**Revision 2.** Read [execution](0002-execution.md), [types](0003-types.md), [semantic IR](0005-representation.md) and [the worked examples](formal-vectors.md) together. N0 is a deliberately small proposed profile. It takes precedence for these examples over the broader targets in the other drafts. No compiler support is implied.
+
 Seven open proposals for a general-purpose on-chain language for Solana. These are design questions for review. They do not change the released language or the experimental compiler. No example in this directory is a deployment recommendation.
 
 Start with the [comparative study](COMPARISON.md). Then review the proposals in dependency order.
