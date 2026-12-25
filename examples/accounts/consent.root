@@ -1,0 +1,26 @@
+program consent
+error BadAction = 211
+error MissingConsent = 212
+error Unauthorized = 213
+input action:u8
+account counter mut owned controller:pubkey delegate:pubkey enabled:u8 value:u64
+account controller
+account delegate
+require action <= 2 else BadAction
+if action == 2
+    require delegate.is_signer == 1 else MissingConsent
+    require counter.enabled == 1 else Unauthorized
+    require counter.delegate == delegate.key else Unauthorized
+    counter.value = counter.value + 1
+else
+    require controller.is_signer == 1 else MissingConsent
+    require counter.controller == controller.key else Unauthorized
+    if action == 0
+        require delegate.is_signer == 1 else MissingConsent
+        counter.delegate = delegate.key
+        counter.enabled = 1
+    else
+        counter.enabled = 0
+    end
+end
+accept
