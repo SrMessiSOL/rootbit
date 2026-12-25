@@ -65,3 +65,7 @@ At a branch join, retain only facts and loans valid on every continuing predeces
 A duplicate shared/exclusive pair must reject in either order. Two shared aliases must be usable. A snapshot must still compare as a historical value after CPI. It must not be usable as a current authorization witness. A metadata-only signer must not confer data write access. A stale view on only one branch must not survive a join. [Vectors](formal-vectors.md) distinguish these cases.
 
 Open decisions: whether explicit headers justify their cost, how to express nontrivial policy predicates, how much field-sensitive tracking improves usability, and how adapters certify their decoding rules. These judgments are a paper design. They have no mechanized soundness proof.
+
+## Five-program review • proposed clarification
+
+The [council](programs/multisig.md) needs fixed-array projection and update. Proposed rule for review: for [T;n] and constant i, accept only 0 ≤ i < n. The field byte offset advances by i × size(T). A write requires the enclosing exclusive view and invalidates the whole array's dependent facts initially. The [market](programs/amm.md) requires explicit widening before multiplication. The fee rounding order changes observable amounts. Imported token records cannot be decoded as native N0 headers. Keep adapters explicit. See L04, L07, L10 and L11.

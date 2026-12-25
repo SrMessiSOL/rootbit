@@ -110,3 +110,7 @@ If a binary trial proceeds, require a versioned envelope, explicit limits on nes
 ## Decision to revisit
 
 What specific workflow would cease to work if the only public artifacts were readable source, ABI, an inspectable semantic dump and ELF? Until there is a concrete answer, avoid a permanent binary standard.
+
+## Five-program review • proposed clarification
+
+The [market](programs/amm.md) can change its quote after a donation even though the pool record is identical. Include every external read in dependencies. [Escrow](programs/escrow.md) requires two ordered calls with separate failure continuations. A single unordered write set cannot distinguish them. [Vesting](programs/vesting.md) requires the slot in the environment. These are semantic obligations. Neither a new file format nor a graph implementation follows from them. A missing external response remains Unknown.

@@ -62,3 +62,7 @@ Give both versions in alternating order to independent Solana developers. Ask th
 Diagnostics should point to the conflicting source spans, identify the affected account and suggest a valid action. Example: an outstanding view of vault crosses a writable CPI. End the borrow and decode vault again before reading its balance.
 
 Open question: should an exported handler declare every potential CPI explicitly or should tools infer them and require confirmation during review?
+
+## Five-program review • proposed clarification
+
+Reviewers should be able to recover from source alone which time boundary is inclusive, whose signer privilege is passed to each leg of [escrow](programs/escrow.md), and whether a [market](programs/amm.md) quote rounds before or after multiplying. If a proposed shorthand hides any of those answers, retain the explicit form. The program designs specify behavior without choosing final syntax.

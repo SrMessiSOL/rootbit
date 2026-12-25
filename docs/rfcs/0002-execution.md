@@ -76,3 +76,7 @@ Example: application value 8 → 6 in instruction 0, then 6 → 2 followed by a 
 A symbolic error site is not a numeric ABI promise. Compare source behavior, client outcomes, account effects and call traces separately. A failed transaction with a call attempt differs from an early rejection under the trace profile. Native error numbers, host serialization, runtime resource failure precedence and the complete external-call contract remain open. [Review vectors](formal-vectors.md) specify first discriminating cases.
 
 Host background: [transaction pipeline](https://solana.com/developers/docs/core/transactions/transaction-pipeline), [account identity](https://solana.com/developers/docs/core/accounts/account-runtime), [CPI synchronization](https://solana.com/developers/docs/core/cpi/cpi-cost-model).
+
+## Five-program review • proposed clarification
+
+Creation cannot satisfy ordinary initialized-state validation. Keep Fresh outside N0 until a separate creation signature, initial ownership policy, prefunding rule and retry result are specified. For time-dependent profiles bind Now to one trusted slot observation. Specify inclusive vesting unlock, exclusive escrow fill deadline and inclusive swap deadline per application. A token transfer followed by a later failed transfer must leave the first attempt in the composition trace and no committed application delta. See [vesting](programs/vesting.md) and [escrow](programs/escrow.md), L01, L03 and L06.

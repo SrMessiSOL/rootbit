@@ -22,3 +22,7 @@ The first design profile includes typed state, checked integer operations, local
 Compare the same quota, vesting and escrow tasks against Anchor plus a library. Record time to first successful change, incorrect permissions left undetected, manual layout arithmetic, and ABI differences. Use readers who did not design the examples. Publish failures even if the existing approach wins. If Rootbit adds only syntax and cannot reveal additional mistakes or reduce manual reasoning, reconsider a standalone frontend.
 
 Open question: should the first supported users be authors of new programs or maintainers of existing ones? Start with new handlers and require incremental client interoperability as a separate test.
+
+## Five-program review • proposed clarification
+
+A counter isolates the cost of a new language for a trivial task. A fixed council isolates durable authority without tokens. Compare both against Anchor plus a library before claiming an advantage. The [five designs](programs/README.md) exercise application behavior only. None establishes full lifecycle support or adoption. Reserve an external sixth task for independent evaluation.
