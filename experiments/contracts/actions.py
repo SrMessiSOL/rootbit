@@ -1,5 +1,5 @@
-"""Experimental operation schemas. Bodies use existing trusted Rootbit source."""
-from dataclasses import dataclass, asdict
+"""Experimental operation schemas. ABI and native code share resolved operations."""
+from dataclasses import dataclass
 from enum import Enum
 import re
 import struct
@@ -7,7 +7,8 @@ import struct
 from rb import ir, sbpf
 from rb.compiler import Compiler
 from rb.language import Program
-from .adapter import fields
+from .semantic import resolve, width
+from .native import Native
 from .integers import TYPES
 
 
@@ -49,49 +50,56 @@ def names(items):
         raise ValueError("invalid or duplicate name")
 
 
-def lower(action):
-    names((*action.roles, *action.params))
-    if not action.roles or type(action.tag) is not int or not 0 <= action.tag <= 255:
-        raise ValueError("invalid roles or tag")
-    declarations = ["program " + action.name]
-    for role in action.roles:
-        if not isinstance(role.access, Access) or type(role.signer) is not bool or "\n" in role.layout:
-            raise ValueError("invalid role")
-        flags = (" signer" if role.signer else "") + (" mut" if role.access == Access.WRITE else "")
-        if role.layout:
-            flags += " owned " + role.layout
-        declarations.append("account " + role.name + flags)
-    wire = []
-    for p in action.params:
-        parts = fields(p.name, p.kind)
-        wire += [(p.name, p.kind)] if p.kind in ("u8", "u64") else parts
-    declarations.append("input action:u8" + "".join(f" {n}:{k}" for n, k in wire))
-    declarations += [f"require action == {action.tag} else 211", action.body.strip(), "accept"]
-    program = Program(ir.encode("\n".join(declarations) + "\n"))
-    expected = 1 + sum(TYPES[p.kind].bits // 8 for p in action.params)
-    if program.input_size != expected or list(program.accounts) != [r.name for r in action.roles]:
-        raise ValueError("unexpected lowered layout")
-    for r, a in zip(action.roles, program.accounts.values()):
-        if ("signer" in a.flags) != r.signer or ("mut" in a.flags) != (r.access == Access.WRITE):
-            raise ValueError("permission drift")
-    return program
-
-
-def describe(actions):
+def analyze(actions):
     names(actions)
     if not actions or len({a.tag for a in actions}) != len(actions):
         raise ValueError("empty or duplicate dispatch")
-    ops = []
     for a in actions:
-        p = lower(a)
-        offset = 1
-        params = []
-        for param in a.params:
-            params.append(dict(**asdict(param), offset=offset))
-            offset += TYPES[param.kind].bits // 8
-        ops.append(dict(name=a.name, tag=a.tag, accounts=[asdict(r) for r in a.roles],
-                        inputs=params, size=offset))
-    return dict(format="rootbit-actions-experimental-1", operations=ops)
+        names((*a.roles, *a.params))
+        if not a.roles or type(a.tag) is not int or not 0 <= a.tag <= 255:
+            raise ValueError("invalid roles or tag")
+        for role in a.roles:
+            if not isinstance(role.access, Access) or type(role.signer) is not bool:
+                raise ValueError("invalid role")
+    return tuple(resolve(a) for a in actions)
+
+
+def layout(program, prefix=False):
+    # Use existing loader checks. Byte slots express exact packed widths;
+    # typed field names and offsets live only in the resolved operation.
+    def raw(n):
+        q, r = divmod(n, 8)
+        return " ".join([f"word{i}:u64" for i in range(q)] + [f"byte{i}:u8" for i in range(r)])
+
+    lines = ["program envelope"]
+    for i, role in enumerate(program.roles):
+        if prefix:
+            lines.append(f"account slot{i}")
+            continue
+        flags = (" signer" if role.signer else "") + (" mut" if role.access == Access.WRITE else "")
+        size = sum(width(f.kind) for f in program.fields if f.owner == role.name)
+        if size:
+            flags += " owned " + raw(size)
+        lines.append(f"account {role.name}" + flags)
+    lines.extend(["input " + raw(program.size), "accept"])
+    return Program(ir.encode("\n".join(lines) + "\n"))
+
+
+def describe_resolved(programs):
+    ops = []
+    for a in programs:
+        params = [dict(name=f.name, kind=f.kind, offset=f.offset) for f in a.inputs]
+        roles = []
+        for r in a.roles:
+            members = [dict(name=f.name, kind=f.kind, offset=f.offset - 88)
+                       for f in a.fields if f.owner == r.name]
+            roles.append(dict(name=r.name, access=r.access, signer=r.signer, fields=members))
+        ops.append(dict(name=a.name, tag=a.tag, accounts=roles, inputs=params, size=a.size))
+    return dict(format="rootbit-actions-experimental-2", operations=ops)
+
+
+def describe(actions):
+    return describe_resolved(analyze(actions))
 
 
 class Router(Compiler):
@@ -105,25 +113,15 @@ class Router(Compiler):
         return super().error(code)
 
 
-class Fragment(Compiler):
-    def link(self):
-        self.code, listing = super().link()
-        return self.code, listing
-
-
 def build(actions, optimize=True):
     """Route by account count then opcode. Each fragment checks its own ABI again."""
-    abi = describe(actions)
+    actions = analyze(actions)
+    abi = describe_resolved(actions)
     groups = {}
     for a, desc in zip(actions, abi["operations"]):
         groups.setdefault(len(a.roles), {}).setdefault(desc["size"], []).append(a)
 
-    def prefix(a):
-        # The loader accepts variable-size accounts. The prefix reads no account data.
-        generic = tuple(Role(f"slot{i}") for i in range(len(a.roles)))
-        return lower(Action("router", a.tag, generic, a.params, "require action <= 255"))
-
-    router = Router(prefix(actions[0]), False)
+    router = Router(layout(actions[0], True), False)
     saved = router.reserve(8)
     router.store(sbpf.FP, saved, 1)
     router.load(2, 1)
@@ -134,7 +132,7 @@ def build(actions, optimize=True):
         router.mark(f"count{n}")
         for i, group in enumerate(by_size.values()):
             router.load(1, sbpf.FP, saved)
-            router.p = prefix(group[0])
+            router.p = layout(group[0], True)
             if i + 1 < len(by_size):
                 router.retry_length = router.label()
             router.parse_input()
@@ -149,10 +147,9 @@ def build(actions, optimize=True):
                 router.retry_length = None
     for a in actions:
         router.mark(f"action{a.tag}")
-        fragment = Fragment(lower(a), optimize)
-        fragment.build()
+        code = Native(layout(a), optimize).start(a)
         # Copy whole linked fragments. Internal relative branches stay local.
-        for op, regs, off, imm in struct.iter_unpack("<BBhI", fragment.code):
+        for op, regs, off, imm in struct.iter_unpack("<BBhI", code):
             router.emit(op, regs & 15, regs >> 4, off, imm)
     code, _ = router.link()
     return sbpf.elf(code), abi

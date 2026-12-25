@@ -29,8 +29,7 @@ Reject out-of-domain operands before evaluation. No implicit wrapping.
 [actions.py](actions.py) defines typed instruction signatures. Each operation has
 a unique one-byte tag, an ordered list of account roles, read or write access,
 independent signature requirements and fixed-width integer parameters. The
-body and record layouts remain trusted Rootbit source. This is not a fully
-typed expression IR. Authorization by stored identity is explicit in each
+body and layouts resolve into the [typed action IR](ARCHITECTURE.md). Authorization by stored identity is explicit in each
 body and is separate from checking signer bits.
 
 The experimental router reads account count and reuses the compiler's
@@ -76,10 +75,8 @@ TypeScript comparison is outside the default regression command.
 [integers.py](integers.py) is executable host semantics. The test uses
 Rust checked operations and TryFrom as an independent oracle for every
 source/target type pair, rounding, overflow and zero divisors. The corpus
-uses seed 712. The count is a sample, not a proof. There is no new native
-signed arithmetic lowering in this change. The order ELF uses existing
-checked u64 arithmetic. Other wire integers use explicit little-endian
-parts. Never treat a byte roundtrip as evidence of arithmetic equivalence.
+uses seed 712. The count is a sample, not a proof. See [native lowering and its limits](ARCHITECTURE.md)
+for the corresponding LiteSVM tests.
 
 ## Decision
 
