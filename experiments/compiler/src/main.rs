@@ -1,8 +1,23 @@
 use std::{env, fs};
 fn run() -> Result<(), String> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage = "rootbit-next layout FILE | model FILE | ir FILE | build FILE OUTPUT | run FILE INPUT_CSV ACCOUNT_CSV";
+    let usage = "rootbit-next lower FILE | layout FILE | model FILE | ir FILE | build FILE OUTPUT | run FILE INPUT_CSV ACCOUNT_CSV";
     let source = fs::read_to_string(args.get(1).ok_or(usage)?).map_err(|e| e.to_string())?;
+    let typed = std::path::Path::new(&args[1])
+        .extension()
+        .is_some_and(|s| s == "rbt");
+    let source = if typed {
+        rootbit_next::frontend::lower(&source)?
+    } else {
+        source
+    };
+    if let [cmd, _] = args.as_slice()
+        && cmd == "lower"
+        && typed
+    {
+        print!("{source}");
+        return Ok(());
+    }
     if let [cmd, _, out] = args.as_slice()
         && cmd == "build"
     {

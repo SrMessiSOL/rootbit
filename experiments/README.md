@@ -1,5 +1,7 @@
 # Rootbit language experiments
 
+Start with the [language draft and executable example](LANGUAGE.md) on next. The migration experiments below use the earlier core syntax.
+
 We want developers to be able to write general-purpose programs for Solana in Rootbit and move existing Rust and Anchor code over one instruction at a time.
 
 ## Design direction

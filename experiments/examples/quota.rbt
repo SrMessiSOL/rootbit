@@ -1,0 +1,12 @@
+program Quota {
+    account Limits {
+        available: u64,
+        used: u64,
+    }
+
+    pub fn consume(state: &mut Limits, amount: u64) {
+        require(amount > 0);
+        state.available -= amount;
+        state.used += amount;
+    }
+}
