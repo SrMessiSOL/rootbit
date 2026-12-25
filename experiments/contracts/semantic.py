@@ -11,7 +11,6 @@ class Field:
     owner: str
     name: str
     kind: str
-    offset: int
 
 
 @dataclass(frozen=True)
@@ -49,12 +48,7 @@ class Operation:
     roles: tuple[Permission, ...]
     inputs: tuple[Field, ...]
     fields: tuple[Field, ...]
-    size: int
     body: tuple[Store | Require, ...]
-
-
-def width(kind):
-    return 32 if kind == "pubkey" else TYPES[kind].bits // 8
 
 
 def resolve(action):
@@ -66,24 +60,20 @@ def resolve(action):
         env[key] = field
 
     for role in action.roles:
-        define(role.name + ".key", Field(role.name, "key", "pubkey", 8))
-        off = 88
+        define(role.name + ".key", Field(role.name, "key", "pubkey"))
         for part in role.layout.split():
             name, kind = part.split(":")
             if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
                 raise ValueError("invalid field name")
-            field = Field(role.name, name, kind, off)
+            field = Field(role.name, name, kind)
             define(role.name + "." + name, field)
             fields.append(field)
             if role.access == "write":
                 writable.add(field)
-            off += width(kind)
-    size = 1
     for param in action.params:
-        f = Field("", param.name, param.kind, size)
+        f = Field("", param.name, param.kind)
         define(param.name, f)
         inputs.append(f)
-        size += width(param.kind)
 
     def ref(node):
         key = ast.unparse(node)
@@ -151,4 +141,4 @@ def resolve(action):
         raise ValueError("empty body")
     roles = tuple(Permission(r.name, r.access.value, r.signer) for r in action.roles)
     return Operation(action.name, action.tag, roles, tuple(inputs),
-                     tuple(fields), size, tuple(body))
+                     tuple(fields), tuple(body))

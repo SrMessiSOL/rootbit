@@ -1,13 +1,16 @@
 """Checked integer lowering for resolved operations using the existing sBPF assembler.
 
-Values use unsigned magnitude and a sign bit. A=(r1,r2,r3), B=(r4,r5,r6),
+The general path uses unsigned magnitude and a sign bit. A=(r1,r2,r3), B=(r4,r5,r6),
 least significant word first. r0,r7,r8,r9 are scratch. No host arithmetic
 or input-dependent code generation is used to execute an operation.
 """
+from types import SimpleNamespace
+
 from rb.compiler import Compiler
-from rb.sbpf import FP
+from rb.sbpf import FP, elf
 from .integers import TYPES
-from .semantic import Store, width
+from .semantic import Store
+from .wire import LENGTH, OWNER, width
 
 OVERFLOW = 11
 ZERO = 12
@@ -21,21 +24,49 @@ class Native(Compiler):
     def ar(self, op, dst, src):
         self.alu(op, dst, src, reg=True)
 
-    def start(self, operation):
-        self.parse_input()
+    retry_length = None
+
+    def error(self, code):
+        if self.retry_length is not None and code == 8:
+            return self.retry_length
+        return super().error(code)
+
+    def start(self, layout):
+        # parse_input has already walked the records and left r1 at the pid.
+        # Validate only the selected instruction, preserving role error order.
+        self.offset = layout.address
         self.ptr = {"": self.in_data}
-        for name, a in self.p.accounts.items():
-            self.ptr[name] = self.reserve(8)
-            self.store(FP, self.ptr[name], self.base(a))
-        self.load(0, FP, self.in_data)
-        self.load(1, 0, 0, 1)
-        self.check("!=", 1, operation.tag, 211)
-        for stmt in operation.body:
+        self.live = {}
+        self.narrow = self.optimize and all(
+            self.simple(s.value) if isinstance(s, Store) else self.simple(s.lhs) and self.simple(s.rhs)
+            for s in layout.op.body)
+        owned = []
+        for role, account in zip(layout.op.roles, self.p.accounts.values(), strict=True):
+            base = self.base(account)
+            if account.reg is None:
+                self.ptr[role.name] = account.slot
+            elif self.narrow:
+                self.live[role.name] = base
+            else:
+                self.ptr[role.name] = self.reserve(8)
+                self.store(FP, self.ptr[role.name], base)
+            for required, offset in ((role.signer, 1), (role.access == "write", 2)):
+                if required:
+                    self.load(2, base, offset, 1)
+                    self.check("!=", 2, 1, 2 + offset)
+            size = layout.sizes[role.name]
+            if size:
+                self.load(2, base, LENGTH)
+                self.check("!=", 2, size, 6)
+                owned.append(account)
+        for account in owned:
+            self.compare_keys((self.base(account), OWNER), (1, 0), self.error(9))
+        for stmt in layout.op.body:
             if isinstance(stmt, Store):
                 self.assign_value(stmt)
             else:
                 self.guard(stmt)
-        return self.link()[0]
+        self.finish(0)
 
     def address_of(self, f, r):
         self.load(r, FP, self.ptr[f.owner])
@@ -115,9 +146,9 @@ class Native(Compiler):
         if x.op == "load":
             f, = x.args
             self.address_of(f, 0)
-            self.load(1, 0, f.offset, min(8, width(x.kind)))
+            self.load(1, 0, self.offset(f), min(8, width(x.kind)))
             if typ.bits == 128:
-                self.load(2, 0, f.offset + 8)
+                self.load(2, 0, self.offset(f) + 8)
             else:
                 self.const(2, 0)
             self.const(3, 0)
@@ -142,13 +173,7 @@ class Native(Compiler):
             elif x.op == "mul":
                 self.ar("^", 3, 6)
                 if typ.bits <= 64:
-                    done = self.label()
-                    self.branch("==", 4, 0, done)
-                    self.const(0, MASK)
-                    self.ar("/", 0, 4)
-                    self.check(">", 1, 0, OVERFLOW, reg=True)
-                    self.mark(done)
-                    self.ar("*", 1, 4)
+                    self.word_product(MASK)
                 else:
                     self.multiply()
             elif x.op in ("div", "rem"):
@@ -220,6 +245,15 @@ class Native(Compiler):
         self.ar("|", hi, 0)
         self.sh(lo, 1)
 
+    def word_product(self, bound):
+        zero = self.label()
+        self.branch("==", 4, 0, zero)
+        self.const(0, bound)
+        self.ar("/", 0, 4)
+        self.check(">", 1, 0, OVERFLOW, reg=True)
+        self.mark(zero)
+        self.ar("*", 1, 4)
+
     def multiply(self):
         # Horner evaluation. A nonzero discarded bit means unsigned overflow.
         self.const(7, 0)
@@ -259,15 +293,81 @@ class Native(Compiler):
             self.mov(1, 7)
             self.mov(2, 8)
 
+    def simple(self, x):
+        if x.kind == "pubkey":
+            return True
+        t = TYPES[x.kind]
+        return (not t.signed and t.bits <= 64 and
+                (x.op in ("const", "load") or all(self.simple(arg) for arg in x.args)))
+
+    def scalar_pair(self, a, b):
+        self.scalar(a)
+        if b.op in ("load", "const"):
+            self.scalar(b, 4)
+        else:
+            slot = self.reserve(8)
+            self.store(FP, slot, 1)
+            self.scalar(b)
+            self.mov(4, 1)
+            self.load(1, FP, slot)
+            self.frame -= 8
+
+    def scalar(self, x, reg=1):
+        # Unsigned operations within one machine word. Preserve r6..r9.
+        bound = TYPES[x.kind].limits[1]
+        if x.op == "load":
+            f, = x.args
+            self.load(reg, self.base_for(f, 0), self.offset(f), width(f.kind))
+            return
+        if x.op == "const":
+            self.const(reg, x.args[0])
+            return
+        if x.op in ("neg", "cast"):
+            self.scalar(x.args[0])
+            if x.op == "neg":
+                self.check("!=", 1, 0, OVERFLOW)
+        else:
+            self.scalar_pair(*x.args)
+            if x.op == "add":
+                self.ar("+", 1, 4)
+                if bound == MASK:
+                    self.check("<", 1, 4, OVERFLOW, reg=True)
+            elif x.op == "sub":
+                self.check("<", 1, 4, OVERFLOW, reg=True)
+                self.ar("-", 1, 4)
+                return
+            elif x.op == "mul":
+                self.word_product(bound)
+                return
+            elif x.op in ("div", "rem"):
+                self.check("==", 4, 0, ZERO)
+                self.ar("/" if x.op == "div" else "%", 1, 4)
+                return
+            else:
+                raise ValueError(x.op)
+        if bound != MASK:
+            self.const(0, bound)
+            self.check(">", 1, 0, OVERFLOW, reg=True)
+
+    def base_for(self, f, scratch):
+        if f.owner in self.live:
+            return self.live[f.owner]
+        self.address_of(f, scratch)
+        return scratch
+
     def assign_value(self, stmt):
         dst, x = stmt.dst, stmt.value
         if dst.kind == "pubkey":
             src, = x.args
-            self.address_of(src, 4)
-            self.address_of(dst, 5)
+            source = self.base_for(src, 4)
+            target = self.base_for(dst, 5)
             for i in range(0, 32, 8):
-                self.load(0, 4, src.offset + i)
-                self.store(5, dst.offset + i, 0)
+                self.load(0, source, self.offset(src) + i)
+                self.store(target, self.offset(dst) + i, 0)
+            return
+        if self.narrow:
+            self.scalar(x)
+            self.store(self.base_for(dst, 4), self.offset(dst), 1, width(dst.kind))
             return
         self.value_of(x)
         if TYPES[x.kind].signed:
@@ -276,24 +376,22 @@ class Native(Compiler):
             self.complement(TYPES[x.kind].bits)
             self.mark(done)
         self.address_of(dst, 4)
-        self.store(4, dst.offset, 1, min(8, width(dst.kind)))
+        self.store(4, self.offset(dst), 1, min(8, width(dst.kind)))
         if width(dst.kind) == 16:
-            self.store(4, dst.offset + 8, 2)
+            self.store(4, self.offset(dst) + 8, 2)
 
     def guard(self, stmt):
         if stmt.lhs.kind == "pubkey":
             a, = stmt.lhs.args
             b, = stmt.rhs.args
-            self.address_of(a, 4)
-            self.address_of(b, 5)
-            different = self.label()
-            for i in range(0, 32, 8):
-                self.load(1, 4, a.offset + i)
-                self.load(2, 5, b.offset + i)
-                self.branch("!=", 1, 2, different if stmt.relation == "!=" else self.error(stmt.error), reg=True)
-            if stmt.relation == "!=":
-                self.jump(self.error(stmt.error))
-                self.mark(different)
+            self.compare_keys((self.base_for(a, 4), self.offset(a)),
+                              (self.base_for(b, 5), self.offset(b)),
+                              self.error(stmt.error), stmt.relation == "==")
+            return
+        inverse = {"==": "!=", "!=": "==", "<": ">=", ">": "<=", "<=": ">", ">=": "<"}
+        if self.narrow:
+            self.scalar_pair(stmt.lhs, stmt.rhs)
+            self.check(inverse[stmt.relation], 1, 4, stmt.error, reg=True)
             return
         self.pair(stmt.lhs, stmt.rhs)
         # Ordered comparison result: 0 less, 1 equal, 2 greater.
@@ -317,5 +415,51 @@ class Native(Compiler):
         self.mark(greater)
         self.const(0, 2)
         self.mark(done)
-        inverse = {"==":"!=", "!=":"==", "<":">=", ">":"<=", "<=":">", ">=":"<"}
         self.check(inverse[stmt.relation], 0, 1, stmt.error)
+
+
+def envelope(count, size):
+    """Minimal anonymous loader schema for Compiler.parse_input."""
+    slots = {i: SimpleNamespace(flags=(), target=None, size=None, reg=None)
+             for i in range(count)}
+    return SimpleNamespace(accounts=slots, inputs={}, body=(), binary_ir=False,
+                           input_size=size)
+
+
+def compile_layouts(layouts, optimize):
+    groups = {}
+    for layout in layouts:
+        groups.setdefault(len(layout.op.roles), {}).setdefault(layout.size, []).append(layout)
+
+    out = Native(envelope(0, 0), optimize)
+    saved = out.reserve(8)
+    if any(len(sizes) > 1 for sizes in groups.values()):
+        out.store(FP, saved, 1)
+    out.load(2, 1)
+    for count in groups:
+        out.branch("==", 2, count, f"count{count}")
+    out.finish(1)
+    frame = out.frame
+    for count, sizes in groups.items():
+        out.mark(f"count{count}")
+        for i, (size, group) in enumerate(sizes.items()):
+            out.frame = frame
+            if i:
+                out.load(1, FP, saved)
+            out.p = envelope(count, size)
+            out.retry_length = out.label() if i + 1 < len(sizes) else None
+            out.parse_input()
+            retry, out.retry_length = out.retry_length, None
+            out.load(2, FP, out.in_data)
+            out.load(2, 2, 0, 1)
+            for layout in group:
+                out.branch("==", 2, layout.op.tag, f"action{layout.op.tag}")
+            out.finish(211)
+            body_frame = out.frame
+            for layout in group:
+                out.mark(f"action{layout.op.tag}")
+                out.frame = body_frame
+                out.start(layout)
+            if retry:
+                out.mark(retry)
+    return elf(out.link()[0])

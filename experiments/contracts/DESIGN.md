@@ -32,15 +32,10 @@ independent signature requirements and fixed-width integer parameters. The
 body and layouts resolve into the [typed action IR](ARCHITECTURE.md). Authorization by stored identity is explicit in each
 body and is separate from checking signer bits.
 
-The experimental router reads account count and reuses the compiler's
-loader parser on anonymous variable-length accounts. On a length mismatch
-(code 8), it tries the next declared length for this account count. The
-routed fragment validates its tag and all its own accounts again. Entire
-linked fragments retain their relative branches. The cost is repeated
-parsing and a larger binary. This design depends on the current loader
-format, error code and position-independent fragments. It has not been
-validated for CPI, helpers with relocations, variable-length vectors or
-alternate loader formats. Review those assumptions before adopting it.
+The router reuses the account pointers of the matching payload layout.
+Each selected operation validates its own flags, sizes and owners. A length
+mismatch can still require another scan. See [architecture](ARCHITECTURE.md)
+for the physical ABI boundary, cost measurements and remaining limitations.
 
 [orders.py](orders.py) contains no compiler hooks. Program-specific rules
 stay in the example. The test creates a second variant with a different

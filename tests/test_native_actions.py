@@ -28,6 +28,11 @@ class NativeActions(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("solders"), "needs solders")
     def test_native(self):
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                self.execute(optimize)
+
+    def execute(self, optimize):
         from solders.account import Account
         from solders.instruction import AccountMeta, Instruction
         from solders.keypair import Keypair
@@ -48,7 +53,7 @@ class NativeActions(unittest.TestCase):
                     body += "\nrequire x < y else 240"
                 actions.append(action(kind, "test_" + op, tags[op], body,
                                       op if op in TYPES else kind))
-            elf, _ = build(actions)
+            elf, _ = build(actions, optimize)
             vm = LiteSVM().with_transaction_history(0)
             pid, state = Pubkey.new_unique(), Pubkey.new_unique()
             vm.add_program(pid, elf)
