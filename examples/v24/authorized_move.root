@@ -1,0 +1,12 @@
+program authorized_move
+error Unauthorized = 200
+error InvalidAmount = 201
+input amount:u64
+account source mut owned authority:pubkey balance:u64
+account destination mut owned authority:pubkey balance:u64
+account actor signer
+require source.authority == actor.key else Unauthorized
+require amount > 0 else InvalidAmount
+source.balance = source.balance - amount
+destination.balance = destination.balance + amount
+accept
