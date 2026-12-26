@@ -34,3 +34,57 @@ jobs:
           python3 -I -B scale/second_frozen/test_assignment.py
           python3 tools/refresh.py --check
           python3 -I -S tools/check_playground_imports.py
+  independent:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare and verify a clean toolchain before exporting either compiler
+        env:
+          BASE: 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          git show "$BASE:tools/security/z3.lock" > "$RUNNER_TEMP/toolchain/z3.lock"
+          git show "$BASE:tools/security/litesvm.lock" > "$RUNNER_TEMP/toolchain/litesvm.lock"
+          docker build --no-cache -t survey-toolchain -f - "$RUNNER_TEMP/toolchain" <<'DOCKER'
+          FROM node:22-bookworm-slim@sha256:3f85f6ebae3420802287ac84c5d8f12390b5b594d1348c23940151ea59a2e3e6 AS node
+          FROM python:3.12-bookworm@sha256:b22e52bebdec5808415a214c52d9d46018095cdd48f998fb547ff481e5c8bbba
+          COPY --from=node /usr/local/bin/node /usr/local/bin/node
+          COPY z3.lock litesvm.lock /opt/
+          RUN python -m pip install --no-cache-dir --no-deps --only-binary=:all: --require-hashes -r /opt/z3.lock -r /opt/litesvm.lock
+          USER 65534:65534
+          DOCKER
+          docker run --rm --network=none --read-only --cap-drop=ALL survey-toolchain sh -ec '
+            git --version
+            node --version | grep "^v22\."
+            python -IB -c "import sys, z3; from importlib.metadata import version; from solders.litesvm import LiteSVM; assert sys.version_info[:2] == (3,12); assert version(\"z3-solver\") == \"4.13.4.0\"; assert version(\"solders\") == \"0.29.0\"; LiteSVM()"
+          '
+      - name: Compare index compatibility and run the independent survey model offline
+        env:
+          BASE: 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP"/{base,head,checks}
+          git archive "$BASE" rb | tar -x -C "$RUNNER_TEMP/base"
+          git archive "$HEAD_SHA" rb | tar -x -C "$RUNNER_TEMP/head"
+          git show "$HEAD_SHA:scale/survey/check_readings.py" > "$RUNNER_TEMP/checks/model.py"
+          echo "Comparing $BASE with $HEAD_SHA"
+          offline() {
+            local tree=$1
+            shift
+            docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+              --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
+              -v "$RUNNER_TEMP/$tree:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \
+              -e PYTHONPATH=/compiler survey-toolchain python -B /checks/model.py "$@"
+          }
+          offline base --indices > "$RUNNER_TEMP/baseline.txt"
+          offline head --indices > "$RUNNER_TEMP/candidate.txt"
+          cat "$RUNNER_TEMP/candidate.txt"
+          diff -u "$RUNNER_TEMP/baseline.txt" "$RUNNER_TEMP/candidate.txt"
+          offline head

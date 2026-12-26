@@ -4,15 +4,21 @@ from struct import pack
 import unittest
 
 from rb.dispatch import bundle
-from solders.account import Account
-from solders.compute_budget import set_compute_unit_limit
-from solders.instruction import AccountMeta, Instruction
-from solders.keypair import Keypair
-from solders.litesvm import LiteSVM
-from solders.pubkey import Pubkey
-from solders.system_program import ID as SYSTEM
-from solders.transaction import Transaction
-from solders.transaction_metadata import FailedTransactionMetadata
+
+try:
+    from solders.account import Account
+    from solders.compute_budget import set_compute_unit_limit
+    from solders.instruction import AccountMeta, Instruction
+    from solders.keypair import Keypair
+    from solders.litesvm import LiteSVM
+    from solders.pubkey import Pubkey
+    from solders.system_program import ID as SYSTEM
+    from solders.transaction import Transaction
+    from solders.transaction_metadata import FailedTransactionMetadata
+except ModuleNotFoundError as exc:
+    if exc.name != "solders":
+        raise
+    LiteSVM = None
 
 SOURCE = Path(__file__).resolve().parents[1] / "scale" / "swap.root"
 TAG = 7
@@ -38,6 +44,7 @@ accept
                   outline=outline, errors=ERRORS)
 
 
+@unittest.skipIf(LiteSVM is None, "solders required")
 class SwapDispatch(unittest.TestCase):
     def test_swap(self):
         for outline in (False, True):

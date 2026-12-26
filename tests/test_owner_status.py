@@ -2,15 +2,22 @@
 from struct import pack
 import unittest
 from rb.dispatch import bundle
-from solders.account import Account
-from solders.instruction import AccountMeta, Instruction
-from solders.keypair import Keypair
-from solders.litesvm import LiteSVM
-from solders.pubkey import Pubkey
-from solders.transaction import Transaction
-from solders.transaction_metadata import FailedTransactionMetadata
+
+try:
+    from solders.account import Account
+    from solders.instruction import AccountMeta, Instruction
+    from solders.keypair import Keypair
+    from solders.litesvm import LiteSVM
+    from solders.pubkey import Pubkey
+    from solders.transaction import Transaction
+    from solders.transaction_metadata import FailedTransactionMetadata
+except ModuleNotFoundError as exc:
+    if exc.name != "solders":
+        raise
+    LiteSVM = None
 
 
+@unittest.skipIf(LiteSVM is None, "solders required")
 class OwnerStatus(unittest.TestCase):
     def test_certificate(self):
         pid, registry, cert, issuer = (Pubkey.from_bytes(bytes([i]) * 32) for i in range(30, 34))

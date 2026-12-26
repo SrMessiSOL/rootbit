@@ -5,6 +5,7 @@ bounds are checked before member access. Unaligned short fields use a
 read-modify-write window wholly contained in that record.
 """
 
+import ast
 from dataclasses import dataclass
 import re
 
@@ -136,6 +137,20 @@ _ZERO_RANGE = re.compile(r"\bis_zero\s*\(\s*(\w+)\.(\w+)\s*\.\.\s*(\w+)\s*\)")
 _WRITE = re.compile(r"(\w+)\s*\.\s*(\w+)\s*=(?!=)\s*(.+)")
 _RAW_READ = r"\b(?:load8|load16|load32|load64|load128|is_zero|key_at|key_matches)\b"
 _PREFIX = "rbpackedtmp"
+
+
+def _check_index(index):
+    """Require raw reads to be captured, without reserving scalar names."""
+    if not re.search(_RAW_READ + r"|\bstore64\b", index):
+        return
+    try:
+        tree = ast.parse(index.strip(), mode="eval")
+    except SyntaxError as exc:
+        raise ValueError("invalid record index") from exc
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            check(not re.fullmatch(_RAW_READ + r"|store64", node.func.id),
+                  "capture byte offsets before viewing")
 
 
 def _read(text, loans):
@@ -295,10 +310,7 @@ def expand(source):
                     capacity, remainder = divmod(f.width, layout.width)
                     check(capacity and not remainder, "region must hold whole records")
                     guards = []
-                check(
-                    not re.search(_RAW_READ + r"|\bstore64\b", index),
-                    "capture byte offsets before viewing",
-                )
+                _check_index(index)
                 expansion = [
                     f"let {tmp}index:u64 = {_read(index, loans)}",
                     *guards,

@@ -82,6 +82,20 @@ def compile_source(source, optimize=True):
 
 
 class TailRules(unittest.TestCase):
+    def test_intrinsic_names_are_legal_scalar_indices(self):
+        # The binding is a number. Only calls read account bytes.
+        for name in ("key_at", "key_matches"):
+            for region in ("depot.samples", "tail(depot)"):
+                program = INSPECT.replace("position", name).replace("tail(depot)", region)
+                if region == "depot.samples":
+                    program = program.replace("paused:u8", "paused:u8 samples:opaque38")
+                with self.subTest(name=name, region=region):
+                    compile_source(program)
+                    compile_source(program.replace(f"[{name}]", f"[({name}) + 0]"))
+                    for call in (f"{name}(depot, 13, policy)", f"(({name}))((depot), 13, policy)"):
+                        with self.assertRaisesRegex(ValueError, "capture byte offsets"):
+                            compile_source(program.replace(f"[{name}]", f"[1 + {call}]"))
+
     def test_embedded_keys_respect_mutable_views(self):
         for predicate in ("key_at", "key_matches"):
             read = f"{predicate}(depot, 13, policy)"
