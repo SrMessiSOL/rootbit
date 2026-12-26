@@ -48,7 +48,7 @@ def encode(text):
 
 def decode(blob):
     from . import ir
-    if blob.startswith(ir.MAGIC):return ir.decode(blob)
+    if blob.startswith(b'RB') and not blob.startswith(MAGIC):return ir.decode(blob)
     if len(blob) > MAX_SOURCE or not blob.startswith(MAGIC):
         raise ValueError("expected a Rootbit 0.5 binary")
     pos, lines, row = len(MAGIC), [], []

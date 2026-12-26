@@ -11,6 +11,9 @@ from rb import legacy, project, registry, client
 import sys
 
 def main():
+    if sys.argv[1:2] in (["fmt"], ["lint"]):
+        from rb.style import run
+        raise SystemExit(run(sys.argv[1:]))
     if sys.argv[1:]==["lsp"]:
         from rb.lsp import serve
         return serve()
@@ -46,6 +49,7 @@ def main():
     parser.add_argument("--compact-wide",action="store_true",help="optimize wide divisions and register lifetimes")
     parser.add_argument("--range-opt",action="store_true",help="experimental spill promotion for fused builds")
     parser.add_argument("--fused",action="store_true",help="use quotient scaling and fused register allocation")
+    parser.add_argument("--native-loops", action="store_true", help="use bounded native loops for short source ranges")
     parser.add_argument("--no-specialize",action="store_true",help="disable bounded ratio and dispatch specializations")
     parser.add_argument("--short-power",action=argparse.BooleanOptionalAction,default=None,help="exit scaled powers when the remaining factor rounds to zero")
     parser.add_argument("--equivalence",action="store_true",help="prove linked scalar branches and settlement kernels before and after late optimization")
@@ -90,8 +94,8 @@ def main():
         else:
             text = project.source(p)
             first = next(legacy.lines(text), (0, [""]))[1][0]
-            blob = ir.encode(text,metadata) if first == "program" else legacy.assemble(text)
-        if blob.startswith((MAGIC,ir.MAGIC)):
+            blob = ir.encode(text,metadata,native_loops=args.native_loops) if first == "program" else legacy.assemble(text)
+        if blob.startswith((MAGIC,*ir.FAMILIES)):
             compiler = Compiler(Program(blob), not args.no_opt)
             compiler.compact_errors=args.compact_errors
             if args.fast_returns is not None:compiler.fast_returns=args.fast_returns
@@ -127,12 +131,12 @@ def main():
         if args.external_cu is not None and args.budget_cu is None:
             raise ValueError("--external-cu requires --budget-cu")
         if args.budget_cu is not None:
-            if not blob.startswith((MAGIC,ir.MAGIC)):
+            if not blob.startswith((MAGIC,*ir.FAMILIES)):
                 raise ValueError("budget checks require a modern Rootbit program")
             total = enforce_budget(compiler,args.budget_cu,args.external_cu)
             print(f"Modeled CU {total}/{args.budget_cu} including {args.external_cu or 0} assumed external CU",file=sys.stderr)
         if cmd=="verify":
-            if not blob.startswith(ir.MAGIC) or not compiler.verification:
+            if not blob.startswith(ir.FAMILIES) or not compiler.verification:
                 raise ValueError("verify requires binary IR and verification properties")
             import hashlib
             report=dict(compiler.verification,ir_sha256=hashlib.sha256(blob).hexdigest(),

@@ -1,0 +1,8 @@
+program region_write
+checked integers
+input offset:u64
+account source
+account dest mut owned region:opaque9
+require clock_slot() >= 0
+store64(dest.region, offset, 42)
+accept

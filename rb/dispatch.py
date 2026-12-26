@@ -1,0 +1,267 @@
+"""Link checked Rootbit handlers with a leading byte selector. No specializations."""
+
+import struct
+from .sbpf import Assembler, elf
+from .compiler import Compiler
+from .language import Program, check
+from . import ir
+
+
+def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
+           decode_first=False, allow_extra_accounts=False):
+    # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
+    check(type(outline) is bool and (not outline or share), "outlining requires shared code")
+    check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
+    check(type(decode_first) is bool and type(allow_extra_accounts) is bool
+          and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
+    # Only explicit application errors and named ABI checks may be mapped.
+    # Solana encodes Custom(0) as 1<<32. Returning literal zero means success.
+    errors = dict(errors or {})
+    for key, value in errors.items():
+        check(
+            value in ("IllegalOwner", "InsufficientFunds", "InvalidAccountData",
+                      "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
+                      "InvalidInstructionData", "NotEnoughAccountKeys")
+            or (type(value) is int and 0 <= value < 2**31),
+            "expected custom error number",
+        )
+        check(
+            key in {"alias", "callee", "instruction", "accounts"}
+            or key.startswith(("size.", "pda.", "owner.","signer.","mut."))
+            or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
+            "invalid named ABI check",
+        )
+        if value == "UninitializedAccount":
+            errors[key] = 10 << 32
+        elif value == "InvalidInstructionData":errors[key]=3<<32
+        elif value == "NotEnoughAccountKeys":errors[key]=11<<32
+        elif value == "IncorrectProgramId":errors[key]=7<<32
+        elif value == "InvalidArgument":errors[key]=2<<32
+        elif value == "InvalidAccountData":
+            errors[key] = 4 << 32
+        elif value == "InsufficientFunds":
+            errors[key] = 6 << 32
+        elif value == "IllegalOwner":
+            errors[key] = 18 << 32
+        elif value == 0:
+            errors[key] = 1 << 32
+    a = Assembler()
+    groups = {}
+    seen = set()
+    choices={}
+    for tag, source in routes:
+        if isinstance(tag,tuple):
+            tag,sub=tag
+            check(type(sub)==int and 0<=sub<=255,"invalid variant")
+            choices[tag,source]=sub
+        check(
+            type(tag) is int and 0 <= tag < 256 and (tag, source) not in seen,
+            "duplicate or invalid selector",
+        )
+        seen.add((tag, source))
+        groups.setdefault(tag, []).append(source)
+    check(groups, "empty dispatch")
+    bodies = {}
+    checked = {}
+    tails = {}
+    offsets = {}
+    counts = set()
+    repeated = False
+    arity = {}
+    widths = {}
+    if decode_first:
+        check(not choices, "decode_first requires one-byte selectors")
+    layouts={}
+    for source in dict.fromkeys(s for items in groups.values() for s in items):
+        blob, typed = ir.encode_typed(source)
+        # Normalize comparisons only if the physical local count alone
+        # already requires slot reuse. Keep small handlers byte-stable.
+        if (outline and typed and typed.analysis.entry
+                and len(typed.analysis.entry.statements) <= 4096 // 8
+                and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
+            blob, typed = ir.encode_typed(source, compact_predicates=True)
+        p = Program(blob)
+        check(
+            p.input_size > 0 and next(iter(p.inputs.values()))[1] == "u8",
+            "expected leading u8 selector",
+        )
+        if decode_first:
+            check(not p.remaining, "decode_first requires fixed declared accounts")
+            widths[source] = p.input_size
+        compiler = Compiler(p)
+        compiler.dispatch_tail = allow_extra_accounts
+        compiler.abi_errors = errors
+        compiler.allow_trailing_input = allow_trailing_input
+        check(compiler.typed_integers, "expected checked handler")
+        binary = compiler.build()[0]
+        code = binary[120:]
+        check(elf(code) == binary and len(code) % 8 == 0, "unexpected handler ELF layout")
+        starts = [pc for name, pc in compiler.sections if name.startswith("native ")]
+        if share and starts:
+            first = min(starts)
+            check(code[first * 8 - 8] == 0x95, "native section requires an explicit exit")
+            tails[source] = code[first * 8 :]
+            code = code[: first * 8]
+        if outline and typed and typed.analysis.entry and not starts:
+            checked[source] = compiler
+        bodies[source] = code
+        arity[source] = len(p.accounts)
+        if any(s==source for _,s in choices):
+            check(len(p.inputs)>=2 and list(p.inputs.values())[1]==(1,"u8"),"variant requires second byte")
+            check(len(p.accounts)<=30,"variant mask too wide")
+            mask=sum(1<<i for i,a in enumerate(p.accounts.values()) if a.alias)
+            layouts[source]=(mask,range(len(p.accounts),len(p.accounts)+(p.remaining[1] if p.remaining else 0)+1,len(p.group) or 1))
+        if p.remaining:
+            check(source in layouts or all(len(v) == 1 for v in groups.values()), "ambiguous variadic routes")
+            counts.update(range(len(p.accounts), len(p.accounts) + p.remaining[1] + 1))
+        else:
+            counts.add(len(p.accounts))
+        repeated |= any(a.alias or "token_interface" in a.flags for a in p.accounts.values())
+        targets = [acc.target for acc in p.accounts.values() if acc.target is not None]
+        repeated |= len(targets) != len(set(targets))
+    if choices:a.const(5,0)
+    a.mov(3, 1)
+    a.load(2, 3)
+    if decode_first:
+        # r1 remains the ABI pointer, r2 is arity, r3 points at the data length.
+        # A duplicate occupies one word. Handlers recheck all declared roles.
+        a.branch(">", 2, 255, "arity")
+        a.alu("+", 3, 8)
+        a.mov(5, 2)
+        a.mark("scan")
+        a.branch("==", 5, 0, "data")
+        a.load(4, 3, 0, 1)
+        a.branch("!=", 4, 255, "dup")
+        a.load(4, 3, 80)
+        a.alu("+", 4, 10343)
+        a.alu("&", 4, -8)
+        a.alu("+", 3, 4, reg=True)
+        a.jump("next")
+        a.mark("dup")
+        a.alu("+", 3, 8)
+        a.mark("next")
+        a.alu("-", 5, 1)
+        a.repeat_bounds[len(a.insns)] = 255
+        a.jump("scan")
+    else:
+        start = a.label()
+        for count in sorted(counts):
+            a.branch("==", 2, count, start)
+        a.finish(1)
+        a.mark(start)
+        a.alu("+", 3, 8)
+        # Walk distinct account records without consuming r1, the handler's ABI pointer.
+        for i in range(max(counts)):
+            if i in counts:
+                a.branch("==", 2, i, "data")
+            a.load(4, 3, 0, 1)
+            if repeated:
+                full, done = a.label(), a.label()
+                a.branch("==", 4, 255, full)
+                if choices and i<30:a.alu("|",5,1<<i)
+                a.alu("+", 3, 8)
+                a.jump(done)
+                a.mark(full)
+            else:
+                a.branch("!=", 4, 255, "alias")
+            a.load(4, 3, 80)
+            a.alu("+", 4, 10343)
+            a.alu("&", 4, -8)
+            a.alu("+", 3, 4, reg=True)
+            if repeated:
+                a.mark(done)
+    a.mark("data")
+    a.load(4, 3)
+    a.branch("==", 4, 0, "bad")
+    a.load(4, 3, 8, 1)
+    labels = {s: a.label() for s in bodies}
+    for tag, variants in sorted(groups.items()):
+        if decode_first:
+            handler = variants[0]
+            check(len({widths[s] for s in variants}) == 1, "ambiguous selector wire size")
+            check(len({arity[s] for s in variants}) == len(variants),
+                  "ambiguous selector and arity")
+            skip = a.label()
+            a.branch("!=", 4, tag, skip)
+            a.load(5, 3)
+            a.branch("<" if allow_trailing_input else "!=", 5, widths[handler], "bad")
+            if len(variants) == 1:
+                a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
+                a.jump(labels[handler])
+            else:
+                # Select once. Never retry a shorter layout on validation failure.
+                for s in sorted(variants, key=arity.get, reverse=True):
+                    a.branch(">=" if allow_extra_accounts else "==", 2, arity[s], labels[s])
+                a.jump("arity")
+            a.mark(skip)
+        elif any((tag,s) in choices for s in variants):
+            skip=a.label()
+            a.branch("!=",4,tag,skip)
+            a.load(4,3)
+            a.branch("<",4,2,"bad")
+            a.load(4,3,9,1)
+            occupied=set()
+            for s in variants:
+                check((tag,s) in choices,"missing byte selector")
+                sub=choices[tag,s]
+                mask,sizes=layouts[s]
+                nxt=a.label()
+                a.branch("!=",4,sub,nxt)
+                a.branch("!=",5,mask,nxt)
+                for count in sizes:
+                    key=(sub,mask,count)
+                    check(key not in occupied,"ambiguous group layout")
+                    occupied.add(key)
+                    a.branch("==",2,count,labels[s])
+                a.mark(nxt)
+            a.jump("bad")
+            a.mark(skip)
+        elif len(variants) == 1:
+            a.branch("==", 4, tag, labels[variants[0]])
+        else:
+            check(
+                len(set(arity[s] for s in variants)) == len(variants),
+                "ambiguous selector and arity",
+            )
+            skip = a.label()
+            a.branch("!=", 4, tag, skip)
+            for s in variants:
+                a.branch("==", 2, arity[s], labels[s])
+            a.jump("bad")
+            a.mark(skip)
+    a.mark("bad")
+    a.finish(errors.get("instruction", 8))
+    if decode_first:
+        a.mark("arity")
+        a.finish(errors.get("accounts", 1))
+    a.mark("alias")
+    a.finish(errors.get("alias", 2))
+    from .outline import share_regions
+    shared = share_regions(checked, bodies)
+    pc = len(a.insns)
+    for s, code in bodies.items():
+        a.labels[labels[s]] = pc
+        pc += len(code) // 8
+    pc += len(shared) // 8
+    # Intern whole native sections only. Internal calls stay relative.
+    for tail in dict.fromkeys(tails.values()):
+        offsets[tail] = pc
+        pc += len(tail) // 8
+    for s, tail in tails.items():
+        code = bytearray(bodies[s])
+        delta = offsets[tail] - a.labels[labels[s]] - len(code) // 8
+        for i in range(0, len(code), 8):
+            if code[i : i + 2] == bytes([0x85, 0x10]):
+                rel = struct.unpack_from("<i", code, i + 4)[0]
+                target = i + 8 + rel * 8
+                check(len(code) <= target < len(code) + len(tail), "invalid native call")
+                check(-(1 << 31) <= rel + delta < (1 << 31), "native call out of range")
+                struct.pack_into("<i", code, i + 4, rel + delta)
+        bodies[s] = bytes(code)
+    # Only dispatcher branches need to reach a body with a signed i16.
+    # Internal branches move with the handler. Calls to separate tails use i32.
+    for site, (_, _, _, target, _, _) in enumerate(a.insns):
+        if isinstance(target, str):
+            delta = a.labels[target] - site - 1
+            check(-32768 <= delta <= 32767, "dispatch branch exceeds signed 16-bit reach")
+    return elf(a.encode_linked()[0] + b"".join(bodies.values()) + shared + b"".join(offsets))

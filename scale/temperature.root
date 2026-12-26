@@ -1,0 +1,11 @@
+program temperature
+checked integers
+input reading:i16 calibration:i8
+account sensor signer mut owned value:i16 band:u8
+sensor.value = reading + i16(calibration)
+if sensor.value < 0
+    sensor.band = 0
+else
+    sensor.band = 1
+end
+accept

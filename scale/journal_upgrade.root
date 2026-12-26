@@ -1,0 +1,11 @@
+program journal_upgrade
+checked integers
+input value:u64
+account source owned prefix kind:u8 reserved:opaque7 epoch:u64
+account journal owned mut grow version:u8 retained:opaque7 previous:u64 latest:opaque8
+require source.kind == 1
+require source.epoch >= journal.previous
+journal.version = 2
+journal.previous = source.epoch
+store64(journal.latest, 0, value)
+accept

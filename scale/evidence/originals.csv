@@ -1,0 +1,385 @@
+name,lang,case,seed,bytes,status,cu
+rate-limit,anchor,0,17,207088,,11498
+rate-limit,anchor,0,18,207088,,11498
+rate-limit,anchor,0,19,207088,,15998
+rate-limit,anchor,0,20,207088,,13029
+rate-limit,anchor,0,21,207088,,11498
+rate-limit,anchor,0,22,207088,,12998
+rate-limit,anchor,0,23,207088,,12998
+rate-limit,anchor,0,24,207088,,11498
+rate-limit,anchor,1,17,207088,"[0, 6000]",10382
+rate-limit,anchor,1,18,207088,"[0, 6000]",10382
+rate-limit,anchor,1,19,207088,"[0, 6000]",14882
+rate-limit,anchor,1,20,207088,"[0, 6000]",11913
+rate-limit,anchor,1,21,207088,"[0, 6000]",10382
+rate-limit,anchor,1,22,207088,"[0, 6000]",11882
+rate-limit,anchor,1,23,207088,"[0, 6000]",11882
+rate-limit,anchor,1,24,207088,"[0, 6000]",10382
+rate-limit,anchor,2,17,207088,"[0, 6002]",9584
+rate-limit,anchor,2,18,207088,"[0, 6002]",9584
+rate-limit,anchor,2,19,207088,"[0, 6002]",14084
+rate-limit,anchor,2,20,207088,"[0, 6002]",11115
+rate-limit,anchor,2,21,207088,"[0, 6002]",9584
+rate-limit,anchor,2,22,207088,"[0, 6002]",11084
+rate-limit,anchor,2,23,207088,"[0, 6002]",11084
+rate-limit,anchor,2,24,207088,"[0, 6002]",9584
+rate-limit,anchor,3,17,207088,"[0, 1]",10495
+rate-limit,anchor,3,18,207088,"[0, 1]",10495
+rate-limit,anchor,3,19,207088,"[0, 1]",14995
+rate-limit,anchor,3,20,207088,"[0, 1]",12026
+rate-limit,anchor,3,21,207088,"[0, 1]",10495
+rate-limit,anchor,3,22,207088,"[0, 1]",11995
+rate-limit,anchor,3,23,207088,"[0, 1]",11995
+rate-limit,anchor,3,24,207088,"[0, 1]",10495
+rate-limit,anchor,10,17,207088,,31304
+rate-limit,anchor,10,18,207088,,29804
+rate-limit,anchor,10,19,207088,,44804
+rate-limit,anchor,10,20,207088,,35804
+rate-limit,anchor,10,21,207088,,32804
+rate-limit,anchor,10,22,207088,,37304
+rate-limit,anchor,10,23,207088,,38804
+rate-limit,anchor,10,24,207088,,31304
+rate-limit,anchor,11,17,207088,"[0, 6001]",31812
+rate-limit,anchor,11,18,207088,"[0, 6001]",30312
+rate-limit,anchor,11,19,207088,"[0, 6001]",45312
+rate-limit,anchor,11,20,207088,"[0, 6001]",36312
+rate-limit,anchor,11,21,207088,"[0, 6001]",33312
+rate-limit,anchor,11,22,207088,"[0, 6001]",37812
+rate-limit,anchor,11,23,207088,"[0, 6001]",39312
+rate-limit,anchor,11,24,207088,"[0, 6001]",31812
+rate-limit,pinocchio,0,17,22312,,3608
+rate-limit,pinocchio,0,18,22312,,3608
+rate-limit,pinocchio,0,19,22312,,8108
+rate-limit,pinocchio,0,20,22312,,5108
+rate-limit,pinocchio,0,21,22312,,3608
+rate-limit,pinocchio,0,22,22312,,5108
+rate-limit,pinocchio,0,23,22312,,5108
+rate-limit,pinocchio,0,24,22312,,3608
+rate-limit,pinocchio,1,17,22312,"[0, 0]",2482
+rate-limit,pinocchio,1,18,22312,"[0, 0]",2482
+rate-limit,pinocchio,1,19,22312,"[0, 0]",6982
+rate-limit,pinocchio,1,20,22312,"[0, 0]",3982
+rate-limit,pinocchio,1,21,22312,"[0, 0]",2482
+rate-limit,pinocchio,1,22,22312,"[0, 0]",3982
+rate-limit,pinocchio,1,23,22312,"[0, 0]",3982
+rate-limit,pinocchio,1,24,22312,"[0, 0]",2482
+rate-limit,pinocchio,2,17,22312,"[0, 2]",134
+rate-limit,pinocchio,2,18,22312,"[0, 2]",134
+rate-limit,pinocchio,2,19,22312,"[0, 2]",134
+rate-limit,pinocchio,2,20,22312,"[0, 2]",134
+rate-limit,pinocchio,2,21,22312,"[0, 2]",134
+rate-limit,pinocchio,2,22,22312,"[0, 2]",134
+rate-limit,pinocchio,2,23,22312,"[0, 2]",134
+rate-limit,pinocchio,2,24,22312,"[0, 2]",134
+rate-limit,pinocchio,3,17,22312,"[0, 1]",3709
+rate-limit,pinocchio,3,18,22312,"[0, 1]",3709
+rate-limit,pinocchio,3,19,22312,"[0, 1]",8209
+rate-limit,pinocchio,3,20,22312,"[0, 1]",5209
+rate-limit,pinocchio,3,21,22312,"[0, 1]",3709
+rate-limit,pinocchio,3,22,22312,"[0, 1]",5209
+rate-limit,pinocchio,3,23,22312,"[0, 1]",5209
+rate-limit,pinocchio,3,24,22312,"[0, 1]",3709
+rate-limit,pinocchio,10,17,22312,,19664
+rate-limit,pinocchio,10,18,22312,,18164
+rate-limit,pinocchio,10,19,22312,,24164
+rate-limit,pinocchio,10,20,22312,,21164
+rate-limit,pinocchio,10,21,22312,,21164
+rate-limit,pinocchio,10,22,22312,,22664
+rate-limit,pinocchio,10,23,22312,,24164
+rate-limit,pinocchio,10,24,22312,,19664
+rate-limit,pinocchio,11,17,22312,"[0, 1]",209
+rate-limit,pinocchio,11,18,22312,"[0, 1]",209
+rate-limit,pinocchio,11,19,22312,"[0, 1]",209
+rate-limit,pinocchio,11,20,22312,"[0, 1]",209
+rate-limit,pinocchio,11,21,22312,"[0, 1]",209
+rate-limit,pinocchio,11,22,22312,"[0, 1]",209
+rate-limit,pinocchio,11,23,22312,"[0, 1]",209
+rate-limit,pinocchio,11,24,22312,"[0, 1]",209
+rate-limit,rootbit,0,17,16632,,7004
+rate-limit,rootbit,0,18,16632,,5504
+rate-limit,rootbit,0,19,16632,,11504
+rate-limit,rootbit,0,20,16632,,8504
+rate-limit,rootbit,0,21,16632,,8504
+rate-limit,rootbit,0,22,16632,,10004
+rate-limit,rootbit,0,23,16632,,11504
+rate-limit,rootbit,0,24,16632,,7004
+rate-limit,rootbit,1,17,16632,"[0, 6000]",5789
+rate-limit,rootbit,1,18,16632,"[0, 6000]",4289
+rate-limit,rootbit,1,19,16632,"[0, 6000]",10289
+rate-limit,rootbit,1,20,16632,"[0, 6000]",7289
+rate-limit,rootbit,1,21,16632,"[0, 6000]",7289
+rate-limit,rootbit,1,22,16632,"[0, 6000]",8789
+rate-limit,rootbit,1,23,16632,"[0, 6000]",10289
+rate-limit,rootbit,1,24,16632,"[0, 6000]",5789
+rate-limit,rootbit,2,17,16632,"[0, 6002]",4805
+rate-limit,rootbit,2,18,16632,"[0, 6002]",3305
+rate-limit,rootbit,2,19,16632,"[0, 6002]",9305
+rate-limit,rootbit,2,20,16632,"[0, 6002]",6305
+rate-limit,rootbit,2,21,16632,"[0, 6002]",6305
+rate-limit,rootbit,2,22,16632,"[0, 6002]",7805
+rate-limit,rootbit,2,23,16632,"[0, 6002]",9305
+rate-limit,rootbit,2,24,16632,"[0, 6002]",4805
+rate-limit,rootbit,3,17,16632,"[0, 1]",7106
+rate-limit,rootbit,3,18,16632,"[0, 1]",5606
+rate-limit,rootbit,3,19,16632,"[0, 1]",11606
+rate-limit,rootbit,3,20,16632,"[0, 1]",8606
+rate-limit,rootbit,3,21,16632,"[0, 1]",8606
+rate-limit,rootbit,3,22,16632,"[0, 1]",10106
+rate-limit,rootbit,3,23,16632,"[0, 1]",11606
+rate-limit,rootbit,3,24,16632,"[0, 1]",7106
+rate-limit,rootbit,10,17,6048,,20710
+rate-limit,rootbit,10,18,6048,,19210
+rate-limit,rootbit,10,19,6048,,29710
+rate-limit,rootbit,10,20,6048,,23710
+rate-limit,rootbit,10,21,6048,,22210
+rate-limit,rootbit,10,22,6048,,25210
+rate-limit,rootbit,10,23,6048,,26710
+rate-limit,rootbit,10,24,6048,,20710
+rate-limit,rootbit,11,17,6048,"[0, 6001]",6046
+rate-limit,rootbit,11,18,6048,"[0, 6001]",4546
+rate-limit,rootbit,11,19,6048,"[0, 6001]",10546
+rate-limit,rootbit,11,20,6048,"[0, 6001]",7546
+rate-limit,rootbit,11,21,6048,"[0, 6001]",7546
+rate-limit,rootbit,11,22,6048,"[0, 6001]",9046
+rate-limit,rootbit,11,23,6048,"[0, 6001]",10546
+rate-limit,rootbit,11,24,6048,"[0, 6001]",6046
+timelock,anchor,0,17,206064,,4457
+timelock,anchor,0,18,206064,,4457
+timelock,anchor,0,19,206064,,4457
+timelock,anchor,0,20,206064,,4457
+timelock,anchor,0,21,206064,,4457
+timelock,anchor,0,22,206064,,4457
+timelock,anchor,0,23,206064,,4457
+timelock,anchor,0,24,206064,,4457
+timelock,anchor,1,17,206064,"[0, 6001]",4911
+timelock,anchor,1,18,206064,"[0, 6001]",4911
+timelock,anchor,1,19,206064,"[0, 6001]",4911
+timelock,anchor,1,20,206064,"[0, 6001]",4911
+timelock,anchor,1,21,206064,"[0, 6001]",4911
+timelock,anchor,1,22,206064,"[0, 6001]",4911
+timelock,anchor,1,23,206064,"[0, 6001]",4911
+timelock,anchor,1,24,206064,"[0, 6001]",4911
+timelock,anchor,2,17,206064,"[0, 6002]",5459
+timelock,anchor,2,18,206064,"[0, 6002]",5459
+timelock,anchor,2,19,206064,"[0, 6002]",5459
+timelock,anchor,2,20,206064,"[0, 6002]",5459
+timelock,anchor,2,21,206064,"[0, 6002]",5459
+timelock,anchor,2,22,206064,"[0, 6002]",5459
+timelock,anchor,2,23,206064,"[0, 6002]",5459
+timelock,anchor,2,24,206064,"[0, 6002]",5459
+timelock,anchor,3,17,206064,"[0, 6003]",5533
+timelock,anchor,3,18,206064,"[0, 6003]",5533
+timelock,anchor,3,19,206064,"[0, 6003]",5533
+timelock,anchor,3,20,206064,"[0, 6003]",5533
+timelock,anchor,3,21,206064,"[0, 6003]",5533
+timelock,anchor,3,22,206064,"[0, 6003]",5533
+timelock,anchor,3,23,206064,"[0, 6003]",5533
+timelock,anchor,3,24,206064,"[0, 6003]",5533
+timelock,anchor,4,17,206064,,3777
+timelock,anchor,4,18,206064,,3777
+timelock,anchor,4,19,206064,,3777
+timelock,anchor,4,20,206064,,3777
+timelock,anchor,4,21,206064,,3777
+timelock,anchor,4,22,206064,,3777
+timelock,anchor,4,23,206064,,3777
+timelock,anchor,4,24,206064,,3777
+timelock,anchor,5,17,206064,,2564
+timelock,anchor,5,18,206064,,2564
+timelock,anchor,5,19,206064,,2564
+timelock,anchor,5,20,206064,,2564
+timelock,anchor,5,21,206064,,2564
+timelock,anchor,5,22,206064,,2564
+timelock,anchor,5,23,206064,,2564
+timelock,anchor,5,24,206064,,2564
+timelock,anchor,10,17,206064,,6653
+timelock,anchor,10,18,206064,,8153
+timelock,anchor,10,19,206064,,8153
+timelock,anchor,10,20,206064,,6653
+timelock,anchor,10,21,206064,,9653
+timelock,anchor,10,22,206064,,11153
+timelock,anchor,10,23,206064,,6653
+timelock,anchor,10,24,206064,,8153
+timelock,anchor,11,17,206064,"[0, 6000]",7955
+timelock,anchor,11,18,206064,"[0, 6000]",9455
+timelock,anchor,11,19,206064,"[0, 6000]",9455
+timelock,anchor,11,20,206064,"[0, 6000]",7955
+timelock,anchor,11,21,206064,"[0, 6000]",10955
+timelock,anchor,11,22,206064,"[0, 6000]",12455
+timelock,anchor,11,23,206064,"[0, 6000]",7955
+timelock,anchor,11,24,206064,"[0, 6000]",9455
+timelock,anchor,12,17,206064,,11773
+timelock,anchor,12,18,206064,,8773
+timelock,anchor,12,19,206064,,8773
+timelock,anchor,12,20,206064,,8773
+timelock,anchor,12,21,206064,,10273
+timelock,anchor,12,22,206064,,8773
+timelock,anchor,12,23,206064,,8773
+timelock,anchor,12,24,206064,,8773
+timelock,anchor,13,17,206064,,11367
+timelock,anchor,13,18,206064,,8367
+timelock,anchor,13,19,206064,,8367
+timelock,anchor,13,20,206064,,8367
+timelock,anchor,13,21,206064,,9867
+timelock,anchor,13,22,206064,,8367
+timelock,anchor,13,23,206064,,8367
+timelock,anchor,13,24,206064,,8367
+timelock,pinocchio,0,17,17776,,573
+timelock,pinocchio,0,18,17776,,573
+timelock,pinocchio,0,19,17776,,573
+timelock,pinocchio,0,20,17776,,573
+timelock,pinocchio,0,21,17776,,573
+timelock,pinocchio,0,22,17776,,573
+timelock,pinocchio,0,23,17776,,573
+timelock,pinocchio,0,24,17776,,573
+timelock,pinocchio,1,17,17776,"[0, 1]",319
+timelock,pinocchio,1,18,17776,"[0, 1]",319
+timelock,pinocchio,1,19,17776,"[0, 1]",319
+timelock,pinocchio,1,20,17776,"[0, 1]",319
+timelock,pinocchio,1,21,17776,"[0, 1]",319
+timelock,pinocchio,1,22,17776,"[0, 1]",319
+timelock,pinocchio,1,23,17776,"[0, 1]",319
+timelock,pinocchio,1,24,17776,"[0, 1]",319
+timelock,pinocchio,2,17,17776,"[0, 2]",405
+timelock,pinocchio,2,18,17776,"[0, 2]",405
+timelock,pinocchio,2,19,17776,"[0, 2]",405
+timelock,pinocchio,2,20,17776,"[0, 2]",405
+timelock,pinocchio,2,21,17776,"[0, 2]",405
+timelock,pinocchio,2,22,17776,"[0, 2]",405
+timelock,pinocchio,2,23,17776,"[0, 2]",405
+timelock,pinocchio,2,24,17776,"[0, 2]",405
+timelock,pinocchio,3,17,17776,"[0, 3]",547
+timelock,pinocchio,3,18,17776,"[0, 3]",547
+timelock,pinocchio,3,19,17776,"[0, 3]",547
+timelock,pinocchio,3,20,17776,"[0, 3]",547
+timelock,pinocchio,3,21,17776,"[0, 3]",547
+timelock,pinocchio,3,22,17776,"[0, 3]",547
+timelock,pinocchio,3,23,17776,"[0, 3]",547
+timelock,pinocchio,3,24,17776,"[0, 3]",547
+timelock,pinocchio,4,17,17776,,355
+timelock,pinocchio,4,18,17776,,355
+timelock,pinocchio,4,19,17776,,355
+timelock,pinocchio,4,20,17776,,355
+timelock,pinocchio,4,21,17776,,355
+timelock,pinocchio,4,22,17776,,355
+timelock,pinocchio,4,23,17776,,355
+timelock,pinocchio,4,24,17776,,355
+timelock,pinocchio,5,17,17776,,223
+timelock,pinocchio,5,18,17776,,223
+timelock,pinocchio,5,19,17776,,223
+timelock,pinocchio,5,20,17776,,223
+timelock,pinocchio,5,21,17776,,223
+timelock,pinocchio,5,22,17776,,223
+timelock,pinocchio,5,23,17776,,223
+timelock,pinocchio,5,24,17776,,223
+timelock,pinocchio,10,17,17776,,3006
+timelock,pinocchio,10,18,17776,,4506
+timelock,pinocchio,10,19,17776,,4506
+timelock,pinocchio,10,20,17776,,3006
+timelock,pinocchio,10,21,17776,,6006
+timelock,pinocchio,10,22,17776,,7506
+timelock,pinocchio,10,23,17776,,3006
+timelock,pinocchio,10,24,17776,,4506
+timelock,pinocchio,11,17,17776,"[0, 0]",95
+timelock,pinocchio,11,18,17776,"[0, 0]",95
+timelock,pinocchio,11,19,17776,"[0, 0]",95
+timelock,pinocchio,11,20,17776,"[0, 0]",95
+timelock,pinocchio,11,21,17776,"[0, 0]",95
+timelock,pinocchio,11,22,17776,"[0, 0]",95
+timelock,pinocchio,11,23,17776,"[0, 0]",95
+timelock,pinocchio,11,24,17776,"[0, 0]",95
+timelock,pinocchio,12,17,17776,,6312
+timelock,pinocchio,12,18,17776,,3312
+timelock,pinocchio,12,19,17776,,3312
+timelock,pinocchio,12,20,17776,,3312
+timelock,pinocchio,12,21,17776,,4812
+timelock,pinocchio,12,22,17776,,3312
+timelock,pinocchio,12,23,17776,,3312
+timelock,pinocchio,12,24,17776,,3312
+timelock,pinocchio,13,17,17776,,6267
+timelock,pinocchio,13,18,17776,,3267
+timelock,pinocchio,13,19,17776,,3267
+timelock,pinocchio,13,20,17776,,3267
+timelock,pinocchio,13,21,17776,,4767
+timelock,pinocchio,13,22,17776,,3267
+timelock,pinocchio,13,23,17776,,3267
+timelock,pinocchio,13,24,17776,,3267
+timelock,rootbit,0,17,4416,,3367
+timelock,rootbit,0,18,4416,,1867
+timelock,rootbit,0,19,4416,,3367
+timelock,rootbit,0,20,4416,,1867
+timelock,rootbit,0,21,4416,,3367
+timelock,rootbit,0,22,4416,,1867
+timelock,rootbit,0,23,4416,,4867
+timelock,rootbit,0,24,4416,,4867
+timelock,rootbit,1,17,4416,"[0, 6001]",3257
+timelock,rootbit,1,18,4416,"[0, 6001]",1757
+timelock,rootbit,1,19,4416,"[0, 6001]",3257
+timelock,rootbit,1,20,4416,"[0, 6001]",1757
+timelock,rootbit,1,21,4416,"[0, 6001]",3257
+timelock,rootbit,1,22,4416,"[0, 6001]",1757
+timelock,rootbit,1,23,4416,"[0, 6001]",4757
+timelock,rootbit,1,24,4416,"[0, 6001]",4757
+timelock,rootbit,2,17,4416,"[0, 6002]",3270
+timelock,rootbit,2,18,4416,"[0, 6002]",1770
+timelock,rootbit,2,19,4416,"[0, 6002]",3270
+timelock,rootbit,2,20,4416,"[0, 6002]",1770
+timelock,rootbit,2,21,4416,"[0, 6002]",3270
+timelock,rootbit,2,22,4416,"[0, 6002]",1770
+timelock,rootbit,2,23,4416,"[0, 6002]",4770
+timelock,rootbit,2,24,4416,"[0, 6002]",4770
+timelock,rootbit,3,17,4416,"[0, 6003]",3328
+timelock,rootbit,3,18,4416,"[0, 6003]",1828
+timelock,rootbit,3,19,4416,"[0, 6003]",3328
+timelock,rootbit,3,20,4416,"[0, 6003]",1828
+timelock,rootbit,3,21,4416,"[0, 6003]",3328
+timelock,rootbit,3,22,4416,"[0, 6003]",1828
+timelock,rootbit,3,23,4416,"[0, 6003]",4828
+timelock,rootbit,3,24,4416,"[0, 6003]",4828
+timelock,rootbit,4,17,4416,,3331
+timelock,rootbit,4,18,4416,,1831
+timelock,rootbit,4,19,4416,,3331
+timelock,rootbit,4,20,4416,,1831
+timelock,rootbit,4,21,4416,,3331
+timelock,rootbit,4,22,4416,,1831
+timelock,rootbit,4,23,4416,,4831
+timelock,rootbit,4,24,4416,,4831
+timelock,rootbit,5,17,2048,,3191
+timelock,rootbit,5,18,2048,,1691
+timelock,rootbit,5,19,2048,,3191
+timelock,rootbit,5,20,2048,,1691
+timelock,rootbit,5,21,2048,,3191
+timelock,rootbit,5,22,2048,,1691
+timelock,rootbit,5,23,2048,,4691
+timelock,rootbit,5,24,2048,,4691
+timelock,rootbit,10,17,3568,,2910
+timelock,rootbit,10,18,3568,,4410
+timelock,rootbit,10,19,3568,,4410
+timelock,rootbit,10,20,3568,,2910
+timelock,rootbit,10,21,3568,,5910
+timelock,rootbit,10,22,3568,,7410
+timelock,rootbit,10,23,3568,,2910
+timelock,rootbit,10,24,3568,,4410
+timelock,rootbit,11,17,3568,"[0, 6000]",1655
+timelock,rootbit,11,18,3568,"[0, 6000]",3155
+timelock,rootbit,11,19,3568,"[0, 6000]",3155
+timelock,rootbit,11,20,3568,"[0, 6000]",1655
+timelock,rootbit,11,21,3568,"[0, 6000]",4655
+timelock,rootbit,11,22,3568,"[0, 6000]",6155
+timelock,rootbit,11,23,3568,"[0, 6000]",1655
+timelock,rootbit,11,24,3568,"[0, 6000]",3155
+timelock,rootbit,12,17,4992,,6031
+timelock,rootbit,12,18,4992,,3031
+timelock,rootbit,12,19,4992,,3031
+timelock,rootbit,12,20,4992,,3031
+timelock,rootbit,12,21,4992,,4531
+timelock,rootbit,12,22,4992,,3031
+timelock,rootbit,12,23,4992,,3031
+timelock,rootbit,12,24,4992,,3031
+timelock,rootbit,13,17,4992,,6042
+timelock,rootbit,13,18,4992,,3042
+timelock,rootbit,13,19,4992,,3042
+timelock,rootbit,13,20,4992,,3042
+timelock,rootbit,13,21,4992,,4542
+timelock,rootbit,13,22,4992,,3042
+timelock,rootbit,13,23,4992,,3042
+timelock,rootbit,13,24,4992,,3042

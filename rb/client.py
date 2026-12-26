@@ -19,8 +19,9 @@ def interface(program,metadata=None):
         address = base58(a.target) if a.target is not None else None
         if 'clockvar' in a.flags:
             address = 'SysvarC1ock11111111111111111111111111111111'
+        # The handler's runtime_data policy does not change requested privileges.
         accounts.append(dict(name=a.name, signer='signer' in a.flags,
-                             writable='mut' in a.flags, flags=sorted(a.flags),
+                             writable='mut' in a.flags, flags=sorted(a.flags - {'runtime_data'}),
                              address=address, size=a.size, fields=layout(a.fields,88)))
     extra={k:v for k,v in (metadata or {}).items() if v}
     if 'enumFields' in extra:
@@ -82,14 +83,14 @@ def typed(abi,rust=False):
     acc=abi['accounts']
     if rust:
         from .language import address
-        out=['pub type Key=[u8;32];','#[allow(non_snake_case)]','pub struct Args {']
+        out=['pub type Key=[u8;32];','#[allow(non_snake_case)]\npub struct Args {']
         for f in fields:
             out.append('pub arg_'+f['name']+': '+('Key' if f['type']=='pubkey' else f['type'])+',')
         out+=['}','pub fn encode(args:&Args)->Vec<u8>{','let mut data=Vec::new();']
         for f in fields:
             arg='args.arg_'+f['name']
             out.append('data.extend_from_slice(&'+arg+('' if f['type']=='pubkey' else '.to_le_bytes()')+');')
-        out+=['data','}','#[allow(non_snake_case)]','pub struct Accounts {']
+        out+=['data','}','#[allow(non_snake_case)]\npub struct Accounts {']
         for a in acc:
             if not a['address']:out.append('pub key_'+a['name']+': Key,')
         out+=['}','pub struct Meta { pub key:Key,pub signer:bool,pub writable:bool }',
@@ -114,8 +115,7 @@ def typed(abi,rust=False):
                 out.append(f'if args.arg_{f["name"]} >= {limit} {{return Err("{kind}");}}')
         out+=['Ok(encode(args))}']
         for name,code in abi.get('errors',{}).items():
-            out.append('#[allow(non_upper_case_globals)]')
-            out.append(f'pub const ERROR_{name}: u32 = {code};')
+            out.append(f'#[allow(non_upper_case_globals)]\npub const ERROR_{name}: u32 = {code};')
     else:
         out=[]
         for key in ('errors','enums','arrays'):
@@ -165,7 +165,7 @@ def decoders(abi):
         out.append('return {')
         for field in fields:
             pos=field['offset']
-            value={'u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
+            value={'u32':f'v.getUint32({pos},true)','u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
                    'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[field['type']]
             out.append('['+json.dumps(field['name'])+']: '+value+',')
         out.append('};}')

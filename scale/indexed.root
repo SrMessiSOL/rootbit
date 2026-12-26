@@ -1,0 +1,15 @@
+program indexed
+checked integers
+struct Entry balance:u64 count:u64
+native fn add(x:u64, y:u64) -> u64 = x + y
+native fn update(x:u64,y:u64) -> u64 = add(x,y) + add(y,1)
+fn Entry.deposit(mut self, delta:u64)
+    self.balance = update(self.balance,delta)
+    self.count = self.count + 1
+endfn
+input i:u64 amount:u64
+account state signer mut owned entries:Entry[16]
+with mut state.entries[i] as e
+    e.deposit(amount)
+endwith
+accept

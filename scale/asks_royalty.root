@@ -1,0 +1,85 @@
+program asks
+checked integers
+input op:u8 metadata:u8 offered:u64 price:u64 bump:u8
+account maker
+account taker signer
+account sell mut token
+account receive mut token
+account pay mut token
+account buy mut token
+account left
+account right
+account delegate
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+account asset
+account payouts remaining group 5 creator readonly royalty token_write
+pda asset = [program_id("metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"),"metadata",key_bytes("metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"),key_from_data(asset,33)]
+pda royalty = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),creator.key,spl.key,select_key(side,left,right)]
+pda delegate = ["stateless_offer",maker.key,left.key,right.key,le64(offered),le64(price),explicit_bump(bump)]
+pda sell = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,left.key]
+pda buy = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),taker.key,spl.key,left.key]
+pda receive = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,right.key]
+pda pay = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),taker.key,spl.key,right.key]
+let valid:u64 = owned_by_key(asset,"metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s")
+let symbol:u64 = 69 + load32(asset,65)
+let uri:u64 = symbol + 4 + load32(asset,symbol)
+let fees:u64 = uri + 4 + load32(asset,uri)
+let bps:u64 = load16(asset,fees)
+let present:u64 = load8(asset,fees + 2)
+var count:u64 = 0
+if present == 1
+count = load32(asset,fees + 3)
+else
+require present == 0
+end
+let supplied:u64 = len(payouts)
+require supplied == count
+require bps <= 10000
+let side:u64 = key_matches(asset,33,right)
+let opposite:u64 = key_matches(asset,33,left)
+require side + opposite == 1
+var gross:u64 = price
+if side == 1
+gross = offered
+end
+let pool:u64 = gross * bps / 10000
+var net:u64 = gross
+var remaining:u64 = pool
+require op == 0
+require metadata == 1
+require sell.delegate_option == 1
+require sell.delegated_amount == offered else 1003
+require sell.delegate == delegate.key
+require sell.mint == left.key
+require buy.mint == left.key
+require receive.mint == right.key
+require pay.mint == right.key
+require sell.authority == maker.key
+require receive.authority == maker.key
+require pay.authority == taker.key
+require buy.authority == taker.key
+for i in 0..len(payouts)
+let offset:u64 = fees + 7 + i * 34
+let matches:u64 = key_at(asset,offset,creator)
+let verified:u64 = load8(asset,offset + 32)
+require verified <= 1
+let share:u64 = load8(asset,offset + 33)
+let portion:u64 = pool * share / 100
+remaining = remaining - portion
+net = net - portion
+if portion != 0
+if side == 1
+invoke(spl,[write(sell),write(royalty),sign(delegate)],[u8(3),u64(portion)])
+else
+invoke(spl,[write(pay),write(royalty),sign(taker)],[u8(3),u64(portion)])
+end
+end
+done
+if side == 1
+invoke(spl,[write(sell),write(buy),sign(delegate)],[u8(3),u64(net)])
+invoke(spl,[write(pay),write(receive),sign(taker)],[u8(3),u64(price)])
+else
+invoke(spl,[write(sell),write(buy),sign(delegate)],[u8(3),u64(offered)])
+invoke(spl,[write(pay),write(receive),sign(taker)],[u8(3),u64(net)])
+end
+accept

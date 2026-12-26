@@ -1,0 +1,10 @@
+program portfolio
+input start:u64 endAt:u64
+account book signer mut owned count:u64 positions:u64[count<=128] total:u64
+slice window = book.positions[start..endAt]
+var sum = 0
+for i in 0..len(window)
+    sum = sum + window[i]
+done
+book.total = sum
+accept

@@ -1,0 +1,16 @@
+program cancel
+checked integers
+input op:u8 nonce:u64
+account admin signer mut
+account vault owned kind:u8 version:u8 authority:pubkey delay:i64 counter:u64
+account proposal mut owned kind:u8 version:u8 parent:pubkey eta:i64 action:u8 amount:u64 destination:pubkey
+pda proposal = ["proposal", vault.key, le64(nonce)]
+require op == 3
+require vault.kind == 1
+require vault.version == 1
+require proposal.kind == 2
+require proposal.version == 1
+require proposal.parent == vault.key else 6006
+require vault.authority == admin.key else 6007
+close_pda(proposal, admin)
+accept

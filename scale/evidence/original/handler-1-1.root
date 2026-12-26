@@ -1,0 +1,175 @@
+program handler
+checked integers
+fn charge(q:u64, n:u64, d:u64) -> u64
+    var cost:u64 = 0
+    if q > 0
+    if n > 0
+        let product:u128 = u128(q) * u128(n)
+        cost = u64(product / u128(d))
+        if cost == 0
+            cost = 1
+        end
+    end
+    end
+    return cost
+endfn
+fn convert(quantity:u64, reserve:u64, supply:u64, mode:u8) -> u64
+    let ratio:u128 = u128(quantity) * 1000000000000 / u128(reserve)
+    var base:u128 = 1000000000000
+    if mode == 4
+        base = base + ratio
+    else
+        if ratio > base
+            base = 0
+        else
+            base = base - ratio
+        end
+    end
+    var guess:u128 = (base + 1000000000000) / 2
+    var doneflag:u8 = 0
+    if base == 0
+        guess = 0
+        doneflag = 1
+    end
+    for iter in 0..40
+        if doneflag == 0
+            let term:u128 = (base * 1000000000000 + 500000000000) / guess
+            let next:u128 = (guess + term) / 2
+            if next < guess + 100
+                if guess < next + 100
+                    doneflag = 1
+                end
+            end
+            guess = next
+        end
+    done
+    require doneflag == 1 else 22
+    var delta:u128 = 0
+    if mode == 4
+        delta = guess - 1000000000000
+    else
+        delta = 1000000000000 - guess
+    end
+    var units:u128 = delta * u128(supply)
+    if mode == 5
+        units = units + 999999999999
+    end
+    return u64(units / 1000000000000)
+endfn
+input op:u8 amount:u64 minimum:u64
+account pool owned version:u8 initialized:u8 bump:u8 tokenprogram:pubkey a:pubkey b:pubkey lp:pubkey ma:pubkey mb:pubkey fee:pubkey tn:u64 td:u64 onum:u64 od:u64 wn:u64 wd:u64 hn:u64 hd:u64 curve:u8 parameter:u64 p1:u64 p2:u64 p3:u64
+account authority
+account trader signer
+account source mut token
+account left mut token
+account right mut token
+account dest mut token
+account mint mut flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account fee mut token
+account ma flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account mb flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee spl1 "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee spl2 "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+require op == 1
+require pool.version == 1
+require pool.initialized == 1
+require pool.bump == bump_of(authority)
+require pool.tokenprogram == spl.key
+require pool.curve <= 2 else 25
+require mint.key == pool.lp
+require mint.owner == spl.key
+require mint.flag == 1
+require mint.ownerkey == authority.key
+require mint.live == 1
+require mint.supply > 0
+require left.authority == authority.key
+require right.authority == authority.key
+require amount > 0 else 20
+require source.mint == left.mint
+require dest.mint == right.mint
+require ma.key == left.mint
+require mb.key == right.mint
+require fee.key == pool.fee else 19
+require fee.mint == mint.key
+var reverse:u8 = 0
+if left.key == pool.b
+    reverse = 1
+    require right.key == pool.a
+else
+    require left.key == pool.a
+    require right.key == pool.b
+end
+let trade:u64 = charge(amount,pool.tn,pool.td)
+let owner:u64 = charge(amount,pool.onum,pool.od)
+require amount > trade else 20
+require amount - trade > owner else 20
+let net:u64 = amount - trade - owner
+var take:u64 = net
+var paid:u64 = 0
+var reserve:u64 = left.balance
+var target:u64 = right.balance
+if pool.curve == 2
+    if reverse == 1
+        reserve = reserve + pool.parameter
+    else
+        target = target + pool.parameter
+    end
+end
+if pool.curve == 1
+    if reverse == 1
+        paid = net * pool.parameter
+    else
+        paid = net / pool.parameter
+        take = paid * pool.parameter
+    end
+else
+    let k:u128 = u128(reserve) * u128(target)
+    let denom:u128 = u128(reserve) + u128(net)
+    let floor:u128 = k / denom
+    require floor > 0 else 20
+    var y:u128 = floor
+    if k % denom > 0
+        y = floor + 1
+        var x:u128 = k / y
+        if k % y > 0
+            x = x + 1
+        end
+        take = u64(x - u128(reserve))
+    end
+    paid = target - u64(y)
+end
+require paid <= right.balance else 20
+require paid > 0 else 20
+require paid >= minimum else 16
+let debit:u64 = take + owner + trade
+require dest.balance <= 18446744073709551615 - paid else 22
+require left.balance <= 18446744073709551615 - debit else 22
+var units:u64 = 0
+if owner > 0
+    if pool.curve == 1
+        var value:u128 = u128(owner)
+        var combined:u128 = 0
+        if reverse == 1
+            value = value * u128(pool.parameter)
+            combined = u128(left.balance + debit) * u128(pool.parameter) + u128(right.balance - paid)
+        else
+            combined = u128(left.balance + debit) + u128(right.balance - paid) * u128(pool.parameter)
+        end
+        units = u64(value * u128(mint.supply) / combined)
+    else
+        let shares:u64 = convert(owner,reserve + debit,mint.supply,1)
+        units = shares
+    end
+end
+let rest:u64 = units
+if owner > 0
+invoke(spl,[write(source),read(ma),write(left),sign(trader)],[u8(12),u64(debit),u8(ma.decimals)])
+invoke(spl,[write(mint),write(fee),sign(authority)],[u8(7),u64(rest)])
+invoke(spl,[write(right),read(mb),write(dest),sign(authority)],[u8(12),u64(paid),u8(mb.decimals)])
+else
+invoke(spl,[write(source),read(ma),write(left),sign(trader)],[u8(12),u64(debit),u8(ma.decimals)])
+invoke(spl,[write(right),read(mb),write(dest),sign(authority)],[u8(12),u64(paid),u8(mb.decimals)])
+end
+accept

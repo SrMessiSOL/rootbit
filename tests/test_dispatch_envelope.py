@@ -1,0 +1,209 @@
+"""Repair-shop dispatch contract, disconnected from protocol replays."""
+
+from hashlib import sha256
+from struct import pack
+import unittest
+
+from rb.dispatch import bundle
+
+try:
+    from solders.account import Account
+    from solders.instruction import AccountMeta, Instruction
+    from solders.keypair import Keypair
+    from solders.litesvm import LiteSVM
+    from solders.pubkey import Pubkey
+    from solders.system_program import ID as SYSTEM
+    from solders.transaction import Transaction
+    from solders.transaction_metadata import FailedTransactionMetadata
+except ImportError:
+    LiteSVM = None
+
+
+FINISH = """program complete
+checked integers
+input tag:u8 count:u64
+account tech signer
+account shop mut owned done:u64 quota:u64
+shop.done = shop.done + count
+require shop.done <= shop.quota else 72
+accept
+"""
+SET = """program change
+checked integers
+input tag:u8 limit:u8
+account shop signer mut owned done:u64 quota:u64
+shop.quota = u64(limit)
+accept
+"""
+ACK = FINISH.replace("program complete", "program receipt").replace(
+    "shop.done =", "account receipt alias shop\nshop.done ="
+)
+ROUTES = [(11, FINISH), (12, SET), (13, ACK)]
+ERR = {
+    "instruction": "InvalidInstructionData",
+    "accounts": "NotEnoughAccountKeys",
+    "alias": 61, "signer.tech": 62, "mut.shop": 63,
+    "owner.shop": "IncorrectProgramId", "size.shop": 65, "signer.shop": 66,
+}
+JOB = pack("<BQ", 11, 2)
+QUOTA = bytes([12, 17])
+RECEIPT = pack("<BQ", 13, 2)
+
+
+class DispatchEnvelope(unittest.TestCase):
+    def test_options(self):
+        self.assertEqual(bundle(ROUTES), bundle(ROUTES, decode_first=False, allow_extra_accounts=False))
+        for options in (
+            {"decode_first": 1}, {"decode_first": "yes"}, {"allow_extra_accounts": True},
+            {"decode_first": True, "allow_extra_accounts": 1},
+            {"errors": {"accounts": "NotAnError"}},
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                bundle(ROUTES, **options)
+
+    def test_frozen_default_bytes(self):
+        # Compare only options that existed in C12, before named envelope errors.
+        errors = {key: value for key, value in ERR.items() if key not in ("instruction", "accounts")}
+        digest = sha256(bundle(ROUTES, errors=errors)).hexdigest()
+        self.assertEqual(digest, "2a8ad179851c3a7c8ca73cae7c5dbfd4938486cb904491abbb5d791703576dd9")
+
+    def test_ambiguity(self):
+        for routes in (
+            [(11, FINISH), (11, SET)], [((12, 17), SET)], [(11, FINISH), (11, FINISH)],
+        ):
+            with self.subTest(tags=[tag for tag, _ in routes]), self.assertRaises(ValueError):
+                bundle(routes, decode_first=True)
+        variadic = FINISH.replace("shop.done =", "account rest remaining readonly 3\nshop.done =")
+        with self.assertRaisesRegex(ValueError, "fixed declared accounts"):
+            bundle([(11, variadic)], decode_first=True)
+
+
+@unittest.skipIf(LiteSVM is None, "solders required")
+class OnChainEnvelope(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.legacy = bundle(ROUTES, errors=ERR)
+        cls.strict = bundle(ROUTES, errors=ERR, decode_first=True)
+        cls.extra = bundle(ROUTES, errors=ERR, decode_first=True, allow_extra_accounts=True)
+        cls.trailing = bundle(ROUTES, errors=ERR, decode_first=True, allow_trailing_input=True)
+        cls.legacy_trailing = bundle(ROUTES, errors=ERR, allow_trailing_input=True)
+        cls.both = bundle(ROUTES, errors=ERR, decode_first=True, allow_extra_accounts=True,
+                          allow_trailing_input=True)
+
+    def check_call(self, code, message, roles, error=None, *, expected=(5, 10), flags=""):
+        # T technician, S shop, X/Y untouched odd-sized trailing accounts.
+        with self.subTest(data=message, roles=roles, flags=flags, size=len(code)):
+            vm = LiteSVM()
+            pid = Pubkey.from_bytes(bytes([170]) * 32)
+            payer, tech, shop = [Keypair.from_seed(bytes([i]) * 32) for i in (161, 162, 163)]
+            keys = {"S": shop.pubkey(), "T": tech.pubkey(),
+                    "X": Pubkey.from_bytes(bytes([164]) * 32), "Y": Pubkey.from_bytes(bytes([165]) * 32)}
+            vm.add_program(pid, code)
+            amount = 10**8
+            vm.set_account(payer.pubkey(), Account(10**9, b"", SYSTEM))
+            owner = SYSTEM if "foreign" in flags else pid
+            data = b"wrong" if "size" in flags else pack("<QQ", 3, 10)
+            before = {"T": Account(amount, b"", SYSTEM), "S": Account(amount, data, owner),
+                      "X": Account(amount, b"odd", pid), "Y": Account(amount, bytes(19), pid)}
+            for role, account in before.items():
+                vm.set_account(keys[role], account)
+            signers = [payer]
+            if "unsigned" not in flags:
+                if "T" in roles:
+                    signers.append(tech)
+                if roles.startswith("S"):
+                    signers.append(shop)
+            signed = {s.pubkey() for s in signers}
+            metas = [
+                AccountMeta(keys[r], keys[r] in signed, r == "S" and "readonly" not in flags)
+                for r in roles
+            ]
+            tx = Transaction.new_signed_with_payer(
+                [Instruction(pid, message, metas)], payer.pubkey(), signers, vm.latest_blockhash(),
+            )
+            result = vm.send_transaction(tx)
+            failed = isinstance(result, FailedTransactionMetadata)
+            meta = result.meta() if failed else result
+            self.assertEqual(vm.get_account(payer.pubkey()).lamports, 10**9 - meta.fee())
+            self.assertFalse(any(meta.inner_instructions()))
+            if error is None:
+                self.assertFalse(failed, str(result.err()) if failed else "")
+                before["S"] = Account(amount, pack("<QQ", *expected), pid)
+            else:
+                self.assertTrue(failed)
+                reason = f"Custom({error})" if isinstance(error, int) else error
+                self.assertIn(reason, str(result.err()))
+            for role, account in before.items():
+                self.assertEqual(vm.get_account(keys[role]), account)
+
+    def test_default_order_and_opt_in(self):
+        self.check_call(self.legacy, JOB, "TS")
+        self.check_call(self.legacy, JOB[:-1], "TS", 62, flags="unsigned")
+        self.check_call(self.legacy, JOB + b"x", "TS", "InvalidInstructionData")
+        self.check_call(self.legacy, JOB, "TSXY", 1)
+        self.check_call(self.legacy, JOB, "", 1)
+        self.check_call(self.legacy_trailing, JOB + b"x", "TS")
+        self.check_call(self.legacy_trailing, JOB + b"x", "TSXY", 1)
+        self.check_call(self.strict, JOB, "TS")
+        self.check_call(self.strict, QUOTA, "S", expected=(3, 17))
+        self.check_call(self.strict, JOB, "TSX", "NotEnoughAccountKeys")
+        self.check_call(self.strict, QUOTA, "SX", "NotEnoughAccountKeys")
+        self.check_call(self.extra, JOB + b"x", "TS", "InvalidInstructionData")
+        self.check_call(self.trailing, JOB + b"x", "TS")
+        self.check_call(self.trailing, JOB, "TSX", "NotEnoughAccountKeys")
+        self.check_call(self.both, QUOTA + b"trailer", "SXXY", expected=(3, 17))
+        self.check_call(self.both, JOB + b"trailer", "TSXYTXS")
+        self.check_call(self.both, JOB[:-1], "TSXY", "InvalidInstructionData")
+
+    def test_decode_precedes_arity_and_permissions(self):
+        for code in self.strict, self.extra:
+            for msg in (b"", b"\xff", JOB[:-1], JOB + b"+", QUOTA[:1], QUOTA + b"x"):
+                for roles in ("", "T", "TS", "TT", "TSX"):
+                    self.check_call(code, msg, roles, "InvalidInstructionData",
+                                    flags="unsigned readonly foreign size")
+            for msg, roles in ((JOB, ""), (JOB, "T"), (QUOTA, ""), (RECEIPT, "TS")):
+                self.check_call(code, msg, roles, "NotEnoughAccountKeys", flags="unsigned")
+            for msg, roles, reason in ((JOB, "TS", 62), (QUOTA, "S", 66)):
+                self.check_call(code, msg, roles, reason, flags="unsigned readonly foreign size")
+                self.check_call(code, msg, roles, 63, flags="readonly foreign size")
+                self.check_call(code, msg, roles, 65, flags="foreign size")
+                self.check_call(code, msg, roles, "IncorrectProgramId", flags="foreign")
+
+    def test_optional_receipt_dispatch(self):
+        # A trailing account cannot bypass the more specific receipt validation.
+        receipt = ACK.replace("shop.done + count", "shop.done + count + 1")
+        for variants in ([(11, FINISH), (11, receipt)], [(11, receipt), (11, FINISH)]):
+            for extra in (False, True):
+                code = bundle(variants, errors=ERR, decode_first=True, allow_extra_accounts=extra)
+                self.check_call(code, JOB, "TS")
+                self.check_call(code, JOB, "TSS", expected=(6, 10))
+                self.check_call(code, JOB, "TSX", 61)
+                self.check_call(code, JOB, "T", "NotEnoughAccountKeys")
+                self.check_call(code, JOB[:-1], "T", "InvalidInstructionData")
+                if extra:
+                    self.check_call(code, JOB, "TSSX", expected=(6, 10))
+                    self.check_call(code, JOB, "TSXY", 61)
+                else:
+                    self.check_call(code, JOB, "TSSX", "NotEnoughAccountKeys")
+        with self.assertRaisesRegex(ValueError, "ambiguous selector and arity"):
+            bundle([(11, FINISH), (11, FINISH.replace("complete", "second"))], decode_first=True)
+
+    def test_tail_and_aliases(self):
+        for code in self.strict, self.extra:
+            self.check_call(code, JOB, "TT", 61)
+            self.check_call(code, RECEIPT, "TSS")
+            self.check_call(code, RECEIPT, "TST", 61)
+            self.check_call(code, RECEIPT, "TSX", 61)
+        for tail in ("T", "S", "X", "XX", "XY", "XTYXYS", "YXSX"):
+            self.check_call(self.extra, JOB, "TS" + tail)
+            self.check_call(self.extra, RECEIPT, "TSS" + tail)
+            self.check_call(self.extra, QUOTA, "S" + tail, expected=(3, 17))
+        self.check_call(self.extra, JOB, "TTS", 61)
+        self.check_call(self.extra, RECEIPT, "TSXS", 61)
+        self.check_call(self.extra, JOB, "TSS", 62, flags="unsigned")
+        self.check_call(self.extra, JOB, "TSX", 63, flags="readonly")
+        self.check_call(self.extra, pack("<BQ", 11, 9), "TSYX", 72)
+
+
+if __name__ == "__main__":
+    unittest.main()

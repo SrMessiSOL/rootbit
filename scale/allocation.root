@@ -1,0 +1,6 @@
+program allocation
+checked integers
+input units:u128 price:u128 shares:u128
+account result signer mut owned amount:u128
+result.amount = mul_div_floor(units,price,shares)
+accept

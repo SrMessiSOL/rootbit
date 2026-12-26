@@ -1,0 +1,23 @@
+# Experimental compatibility contract
+
+The source release, RB statement format, instruction ABI and account layout have independent versions. This branch does not change the public release. A source patch preserves defined behavior, a minor release adds opt-in compatible features, and breaking default changes require a major release and migration notes. Experimental features have no stability promise.
+
+* Preserve byte-identical RB 6.1 output for the shared grammar. Continue reading RB 0.5 tokens and RB 6.1 records. RB 6.2 was never assigned.
+* RB 7.0 uses bytes 52 42 07 00 followed by one required capability byte. Bit 0 selects checked integer semantics. Bit 2 enables ordered PDA validation. Bit 3 enables [VM-checked data changes](scale/second_frozen/PERMISSIONS.md). Bit 4 enables the [bounded loop break](scale/BREAK.md). Bit 5 requires bit 4 and denotes a [bounded while](scale/WHILE.md) with an explicit terminal predicate and counter check. Bit 6 marks [two-word native calls](scale/WIDE_CALLS.md). Bit 7 marks [owned suffix clearing](scale/ZERO_TAIL.md). These extensions require bit 0 and must agree with the decoded program. All other bits must be zero. New statement opcodes require 7.0 even without checked arithmetic. Fail before interpretation on unsupported versions and flags. A tagged reader must reject new binaries. Do not promise old readers can diagnose a future version precisely.
+* Preserve the marker for physical compatibility during transition but require consistency with the declared mode. Pre-policy experimental 6.1 files containing new statements or the reserved checked marker must be rebuilt from source. Never repair by editing the header.
+* Change the major format for incompatible record or semantic changes. A minor version needs an explicit reader rule and fixtures before use. Never infer compatibility by ordering version numbers.
+* A new RB header does not migrate instruction data or stored accounts. Changes to account order, permissions, discriminator, fields, error contract or stored offsets require separate compatibility evidence and a migration or parallel decoder. Keep the old artifact and matching client for rollback. Reverting executable bytes cannot undo a state migration.
+
+Acceptance requires the tagged reader and current reader, a byte control, new checked and loop cases, malformed headers, and independent typed programs. The typed model is an in-memory source contract. Do not infer original types, locations or proofs from a physical binary.
+
+## Decision log and evidence
+
+Before the change, allocation, reserve and rates all failed in the tagged reader under the shared header. Merely keying the format off a loop would leave a checked program without a loop ambiguous. The compiler now reads the mode from the header and checks the transitional marker independently. A single RB version for every new build would invalidate shared byte fixtures without a semantic benefit.
+
+Run python scale/check_ir_compat.py --strict from a checkout containing the v4.0.0 and 2d7ae22 Git objects. It archives both into a fresh temporary directory. Plain control matches tagged bytes and ELF. Checked scalar, allocation, reserve, rates, ledger_batch, sensor_batch and risk_window use RB 7.0 and are rejected by the released reader. Their new ELF bytes match those produced by the prior experimental compiler on the same source. The four unit tests in tests/test_ir70.py also cover mode selection, malformed records, independent call examples and invalid calls. tests/test_ir61.py retains public byte and ELF fixtures. A ledger_batch CLI round trip produced identical 4,448-byte ELFs via source and binary.
+
+## Limits
+
+The in-memory model returned by ir.encode_typed is optional for consumers and absent for unchecked source. Definitions use typed signatures and AST bodies. Calls retain operand expressions and expansion-site lines, including the outer site for nested calls. When expanded_lines is true, positions refer to expanded code. They are not source maps. The earlier reached-call model now includes a source analysis result. Checked function bodies are analyzed even when unused. See [P0 evidence](scale/P0.md) for restrictions on aggregate, borrow and effect analysis.
+
+The matrix samples known language paths. A new intrinsic or declaration can change semantics without adding an opcode. Review every such change against the capability policy. Historical use of the internal marker as a user name conflicts with the reserved convention. Do not assume universal legacy compatibility. No client SDK or account layout migration is claimed.

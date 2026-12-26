@@ -1,0 +1,65 @@
+program rate_limit
+checked integers
+struct Bucket kind:u8 capacity:u64 window:u64 available:u64 carry:u64
+struct Credit available:u64 carry:u64
+native fn debit(balance:u64, cost:u64) -> u64 = balance - cost
+fn refill(cap:u64, span:u64, prior:u64, carry:u64, elapsed:u64) -> Credit
+    require span > 0 else 6004
+    let accrued:u128 = u128(cap) * u128(elapsed) + u128(carry)
+    let next:u128 = u128(prior) + accrued / u128(span)
+    var left:u64 = cap
+    var fraction:u64 = 0
+    if next < u128(cap)
+        left = u64(next)
+        fraction = u64(accrued % u128(span))
+    end
+    return Credit(left, fraction)
+endfn
+fn Bucket.accrue(mut self, elapsed:u64)
+        let credit:Credit = refill(self.capacity, self.window, self.available, self.carry, elapsed)
+        self.available = credit.available
+        self.carry = credit.carry
+endfn
+fn Bucket.consume(mut self, qty:u64)
+    var cost:u64 = qty
+    if self.kind == 1
+        cost = 1
+    end
+    require cost <= self.available else 6000
+    self.available = debit(self.available, cost)
+endfn
+input tag:u8 amount:u64
+account admin signer
+account vault mut owned kind:u8 version:u8 bump:u8 id:u64 authority:pubkey mint:pubkey last:i64 buckets:Bucket[2]
+account custody mut token
+account destination mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+account clock clockvar
+pda vault = ["vault", admin.key, le64(vault.id)]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"), vault.key, spl.key, vault.mint]
+require tag == 1
+require vault.kind == 1
+require vault.version == 1
+require vault.authority == admin.key
+require vault.mint == custody.mint
+require vault.mint == destination.mint
+require custody.authority == vault.key
+let now:i64 = clock.unix_timestamp
+require amount > 0 else 6002
+var elapsed:u64 = 0
+if now > vault.last
+    elapsed = u64(i128(now) - i128(vault.last))
+    for j in 0..2
+        with mut vault.buckets[j] as item
+            item.accrue(elapsed)
+        endwith
+    done
+    vault.last = now
+end
+for i in 0..2
+    with mut vault.buckets[i] as bucket
+        bucket.consume(amount)
+    endwith
+done
+invoke(spl, [write(custody),write(destination),sign(vault)], [u8(3),u64(amount)])
+accept

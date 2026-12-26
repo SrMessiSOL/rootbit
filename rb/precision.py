@@ -4,26 +4,31 @@ from .adaptive import splice
 from .tuned import MAX,ANY
 
 
-def scaled(c):
+def scaled(c, *, inline=False):
     # For x=hB+l and y=kB+m, floor(xy/B²) =
     # hk + floor((hm+kl+floor(lm/B))/B). B=10^9, x,y <= B².
     B=10**9
-    c.mark('scaled')
-    c.mov(4,2)
+    # In the loop, consume and update r6 directly. Keep r7 for squaring.
+    x = 6 if inline else 2
+    if not inline:c.mark('scaled')
+    c.mov(4,x)
     c.mov(5,3)
     c.alu('%',4,B)
     c.alu('%',5,B)
-    c.alu('/',2,B)
+    c.alu('/',x,B)
     c.alu('/',3,B)
     c.mov(0,4)
     c.alu('*',0,5,reg=True)
     c.alu('/',0,B)
     c.alu('*',4,3,reg=True)
-    c.alu('*',5,2,reg=True)
+    c.alu('*',5,x,reg=True)
     c.alu('+',0,4,reg=True)
     c.alu('+',0,5,reg=True)
     c.alu('/',0,B)
-    c.alu('*',2,3,reg=True)
+    c.alu('*',x,3,reg=True)
+    if inline:
+        c.alu('+',x,0,reg=True)
+        return
     c.alu('+',0,2,reg=True)
     # Only the accumulator calls this leaf when squaring is inlined.
     # It consumes r0 alone and both power exits explicitly clear r5.

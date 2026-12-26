@@ -3,7 +3,7 @@
   "displayName": "Rootbit Language",
   "publisher": "rootbit-local",
   "description": "Rootbit syntax highlighting and live diagnostics and completion via the Rootbit language server.",
-  "version": "3.5.0",
+  "version": "4.1.0-dev.0",
   "engines": {"vscode": "^1.85.0"},
   "categories": ["Programming Languages"],
   "activationEvents": ["onLanguage:rootbit"],

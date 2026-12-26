@@ -1,0 +1,29 @@
+program native_offer
+checked integers
+input op:u8 metadata:u8 offered:u64 price:u64 bump:u8
+account maker mut
+account taker signer mut
+account sell mut token
+account receive alias maker
+account pay alias taker
+account buy mut token
+account left
+account right pinned "So11111111111111111111111111111111111111112"
+account delegate
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee system "11111111111111111111111111111111"
+pda delegate = ["stateless_offer",maker.key,left.key,right.key,le64(offered),le64(price),explicit_bump(bump)]
+pda sell = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,left.key]
+pda buy = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),taker.key,spl.key,left.key]
+require op == 0
+require metadata == 0
+require sell.delegate_option == 1
+require sell.delegated_amount == offered else 1003
+require sell.delegate == delegate.key
+require sell.mint == left.key
+require buy.mint == left.key
+require sell.authority == maker.key
+require buy.authority == taker.key
+invoke(spl,[write(sell),write(buy),sign(delegate)],[u8(3),u64(offered)])
+invoke(system,[write_sign(taker),write(maker)],[u8(2),u8(0),u8(0),u8(0),u64(price)])
+accept

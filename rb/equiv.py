@@ -40,6 +40,7 @@ class Machine:
         self.keys={}
         check(not {'stack','inputs','abi'}.intersection(c.p.accounts),'reserved proof address space')
         self.guards=[]
+        self.wire_fees={}
         self.calls=[]
         self.c=c
         self.ref=ref
@@ -219,6 +220,11 @@ class Machine:
         else:
             fee=op=='transfer_fee_checked'
             amount=values[2 if fee else 1]
+            if fee:
+                destination=keys[-2]
+                total=self.wire_fees.get(destination,0)+values[4]
+                self.prove(total==self.ref.withheld[destination],'cumulative fee on CPI wire')
+                self.wire_fees[destination]=total
             changes=[(keys[0],152,-amount),(keys[-2],152,amount-(values[4] if fee else 0))]
         for key,offset,delta in changes:
             self.mem[key,offset]=(8,self.mem[key,offset][1]+delta)
@@ -365,7 +371,22 @@ def validate(blob,c,binary):
     s.set(timeout=5000)
     s.add(*machine.assume)
     check(s.check()==z.sat,'no feasible kernel or solver timeout')
-    return dict(status='proved',first_line=rows[0][0],start_pc=0,includes_entry=True,body_pc=sections[0][1],
+    # Independently reconstruct net effects from machine memory and payloads.
+    accounts=[n for n,a in p.accounts.items() if a.flags & {'token','token2022'}]
+    mints=[n for n,a in p.accounts.items() if 'mint2022' in a.flags]
+    accounting=[]
+    if ref.calls:
+        for account in accounts:
+            mint=ref.initial[account+'.mint']
+            net=sum(z.If(ref.initial[n+'.mint']==mint,
+                         machine.mem[n,152][1]-ref.initial[n+'.balance']+
+                         machine.wire_fees.get(n,0),0) for n in accounts)
+            delta=sum(z.If(ref.initial[n+'.key']==mint,
+                           machine.mem[n,124][1]-ref.initial[n+'.supply'],0)
+                      for n in mints)
+            machine.prove(net==delta,'machine balance and withheld fee by mint')
+            accounting.append(account)
+    return dict(status='proved',token_balance_checks=accounting,first_line=rows[0][0],start_pc=0,includes_entry=True,body_pc=sections[0][1],
                 entry_method='symbolic' if entry else 'instruction grammar',
                 pda_sequence_checked=bool(p.pdas),
                 end_pc_exclusive=stop+2,solver_queries=machine.queries,
