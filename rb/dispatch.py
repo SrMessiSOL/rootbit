@@ -20,7 +20,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     # Only explicit application errors and named ABI checks may be mapped.
     # Solana encodes Custom(0) as 1<<32. Returning literal zero means success.
     errors = dict(errors or {})
+    alias_pairs = set()
     for key, value in errors.items():
+        if key.startswith("alias."):
+            parts = key.split(".")
+            check(decode_first and len(parts) == 3 and all(parts[1:]),
+                  "alias pairs require decode_first and two roles")
+            alias_pairs.add(key)
         check(
             value in ("IllegalOwner", "InsufficientFunds", "InvalidAccountData",
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
@@ -29,7 +35,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             "expected custom error number",
         )
         check(
-            key in {"alias", "callee", "instruction", "accounts"}
+            key in {"alias", "callee", "instruction", "accounts"} or key in alias_pairs
             or key.startswith(("size.", "pda.", "owner.","signer.","mut."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
@@ -49,6 +55,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         elif value == 0:
             errors[key] = 1 << 32
     a = Assembler()
+    unused_pairs = alias_pairs.copy()
     groups = {}
     seen = set()
     choices={}
@@ -94,6 +101,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
         compiler.abi_errors = errors
+        if alias_pairs:
+            compiler.unused_alias_pairs = unused_pairs
         compiler.allow_trailing_input = allow_trailing_input
         check(compiler.typed_integers, "expected checked handler")
         binary = compiler.build()[0]
@@ -122,6 +131,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         repeated |= any(a.alias or "token_interface" in a.flags for a in p.accounts.values())
         targets = [acc.target for acc in p.accounts.values() if acc.target is not None]
         repeated |= len(targets) != len(set(targets))
+    check(not unused_pairs, "unknown or unused alias pair")
     if choices:a.const(5,0)
     a.mov(3, 1)
     a.load(2, 3)

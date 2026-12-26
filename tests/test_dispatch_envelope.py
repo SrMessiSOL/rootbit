@@ -51,6 +51,13 @@ RECEIPT = pack("<BQ", 13, 2)
 
 
 class DispatchEnvelope(unittest.TestCase):
+    def test_invalid_role_pair(self):
+        for previous in ("shop", "unknown", "tech.other", ""):
+            with self.assertRaisesRegex(ValueError, "alias pair"):
+                bundle(ROUTES, decode_first=True, errors={"alias.shop." + previous: 71})
+        with self.assertRaisesRegex(ValueError, "decode_first"):
+            bundle(ROUTES, errors={"alias.shop.tech": 71})
+
     def test_timestamp_types(self):
         for declaration in ("let when:u64 = clock_unix_timestamp()",
                             "let when:i64 = clock_unix_timestamp(0)"):
@@ -257,6 +264,15 @@ accept
                     self.check_call(code, short, "TSX", "NotEnoughAccountKeys")
                 for width in (0, 1, 3, 8, 10):
                     self.check_call(code, (JOB + b"+")[:width], "", "InvalidInstructionData")
+
+    def test_role_pair_error(self):
+        code = bundle(ROUTES, decode_first=True, errors={**ERR, "alias.shop.tech": 71})
+        self.check_call(code, JOB, "TT", 71)
+        self.check_call(code, JOB, "TS")
+        self.check_call(code, RECEIPT, "TTT", 71)
+        self.check_call(code, RECEIPT, "TST", 61)
+        self.check_call(code, RECEIPT, "TSS")
+        self.check_call(code, JOB[:-1], "TT", "InvalidInstructionData")
 
     def test_tail_and_aliases(self):
         for code in self.strict, self.extra:

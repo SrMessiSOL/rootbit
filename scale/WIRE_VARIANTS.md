@@ -51,3 +51,14 @@ The negative-time receipt comparison failed. Using the normal signed
 field decoder preserves both the sign and the magnitude. The regression
 checks both signed endpoints with and without reading a slot, including
 the number of Clock calls in the emitted image.
+
+## Distinct accounts
+
+A repeated account can have a role-specific rejection. A receipt handler
+may report a duplicate shop and technician differently from other accidental
+duplicates. A global override changes unrelated handlers. In decode-first
+recipes use `errors={"alias.shop.tech": 71}` for an unexpected reference
+from shop to the earlier technician. Preserve the default alias error for
+all other pairs. The mapping applies wherever these role names occur in
+that order. It never permits an alias, changes an explicit alias declaration
+or reorders previously evaluated constraints. Refuse unused role pairs.

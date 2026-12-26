@@ -25,6 +25,7 @@ class Compiler(Assembler):
         self.p = program
         self.group_bounds=set()
         self.abi_errors={}
+        self.unused_alias_pairs = None
         self.allow_trailing_input = False
         self.dispatch_tail = False
         self.slot_reuse = {}
@@ -182,6 +183,12 @@ class Compiler(Assembler):
             # The first ABI record cannot refer back to another account.
             if i or not (self.late and self.modern):
                 self.load(2, 1, 0, 1)
+                if self.unused_alias_pairs is not None:
+                    for previous, name in enumerate(list(self.p.accounts)[:i]):
+                        pair = f"alias.{a.name}.{name}"
+                        if pair in self.abi_errors:
+                            self.check("==", 2, previous, self.abi_errors[pair])
+                            self.unused_alias_pairs.discard(pair)
                 self.check("!=", 2, 255, self.abi_errors.get("alias",2))
             if i < 4:
                 a.reg = 6 + i
