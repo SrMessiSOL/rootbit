@@ -980,10 +980,26 @@ class Compiler(Assembler):
     def assign(self, target, expr):
         if isinstance(target,ast.Call) and ast.unparse(target.func)=="__rbi_store64":
             check(self.typed_integers and len(target.args)==2 and not target.keywords,"invalid region store")
-            a,off,kind=self.field(target.args[0])
-            check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
-            self.value(target.args[1])
-            self.check(">",2,int(kind[6:])-8,13)
+            region = target.args[0]
+            if isinstance(region, ast.Call):
+                check(isinstance(region.func, ast.Name) and region.func.id == "tail"
+                      and not region.keywords and len(region.args) == 1
+                      and isinstance(region.args[0], ast.Name), "expected tail(account)")
+                a = self.account(region.args[0].id)
+                check({"owned", "mut"} <= a.flags and a.minimum
+                      and a.flags.intersection({"prefix", "grow"}), "invalid writable tail")
+                off = 88 + a.minimum
+                self.value(target.args[1])
+                # Test the unsigned offset before adding it to an account pointer.
+                self.load(3, self.base(a), 80)
+                self.check("<", 3, a.minimum + 8, 13)
+                self.alu("-", 3, a.minimum + 8)
+                self.check(">", 2, 3, 13, reg=True)
+            else:
+                a,off,kind=self.field(region)
+                check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
+                self.value(target.args[1])
+                self.check(">",2,int(kind[6:])-8,13)
             saved=self.frame
             ptr=self.reserve(8)
             self.mov(4,self.base(a))
@@ -1342,6 +1358,10 @@ class Compiler(Assembler):
         self.verify_all = verify_all or bool(self.p.contracts)
         if self.typed_integers:
             check(not self.verify_all, "typed integer verification is not supported")
+        from .ir import is_tail_store
+        if any(is_tail_store(row) for _, row in self.p.body):
+            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
+                  "tail store verification is not supported")
         if any(row[0] == "__rbi_zero_tail" for _, row in self.p.body):
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "zero_tail verification is not supported")

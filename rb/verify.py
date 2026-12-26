@@ -264,6 +264,9 @@ class State:
 
 
 def paths(program):
+    from .ir import is_tail_store
+    check(not any(is_tail_store(row) for _, row in program.body),
+          "tail store verification is not supported")
     check(not any(row[0] == "__rbi_call" for _, row in program.body),
           "wide native verification is not supported")
     check(not any(row[0] == "__rbi_zero_tail" for _, row in program.body),

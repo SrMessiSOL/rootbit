@@ -24,3 +24,11 @@ with ZipFile(archive) as bundle:
         if not binary.startswith(b"\x7fELF") or not typed(interface(compiler.p, metadata)) or not analyze(compiler):
             raise RuntimeError(item)
         print(item, len(binary))
+
+# Compile the documented runtime-region example with the distributed modules.
+spec = (archive.parents[1] / "scale/DYNAMIC_TAIL.md").read_text(encoding="utf-8")
+example = spec.split("~~~text\n", 1)[1].split("~~~", 1)[0]
+binary, _ = Compiler(Program(encode(example))).build()
+if not binary.startswith(b"\x7fELF"):
+    raise RuntimeError("dynamic record view")
+print("dynamic record view", len(binary))

@@ -6,6 +6,7 @@ from . import codec
 MAGIC = b"RB\x06\x01"
 EXTENDED = b"RB\x07\x00"
 CHECKED = 1
+TAIL_STORE = 2
 ORDERED_PDAS = 4
 RUNTIME_DATA = 8
 LOOP_BREAK = 16
@@ -24,7 +25,7 @@ def header(blob):
         if len(blob) < 5:
             raise ValueError("truncated IR header")
         flags = blob[4]
-        if flags & ~(CHECKED | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL) or (flags and not flags & CHECKED):
+        if flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL) or (flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
             raise ValueError("bounded while requires a checked exit")
@@ -51,6 +52,28 @@ def _runtime_data(row):
         return False
     from .language import runtime_data_modifier
     return runtime_data_modifier(row[2:])
+
+
+def is_tail_store(row):
+    """Recognize the physical store target, including redundant parentheses."""
+    if not row or "=" not in row or row[0] in ("let", "var", "fn", "pda", "__rbi_call"):
+        return False
+    lhs = row[:row.index("=")]
+    if not any("(" in word for word in lhs):
+        return False
+    from .language import expression
+    target = expression(lhs)
+    if not (isinstance(target, ast.Call) and isinstance(target.func, ast.Name)
+            and target.func.id == "__rbi_store64" and target.args):
+        return False
+    region = target.args[0]
+    if not (isinstance(region, ast.Call) and isinstance(region.func, ast.Name)
+            and region.func.id == "tail"):
+        return False
+    if (target.keywords or len(target.args) != 2 or region.keywords or len(region.args) != 1
+            or not isinstance(region.args[0], ast.Name)):
+        raise ValueError("invalid tail store operands")
+    return True
 
 
 def encode(source,metadata=None,*,native_loops=False):
@@ -109,6 +132,10 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
                 raise ValueError("expected checked zero_tail account")
             flags |= ZERO_TAIL
             head = row[0]
+        if head == "STORE" and is_tail_store(row):
+            if not flags & CHECKED:
+                raise ValueError("tail store requires checked integers")
+            flags |= TAIL_STORE
         if _wide(row) and (flags & CHECKED or row[0] == '__rbi_call'):
             if not flags & CHECKED:
                 raise ValueError("wide call requires checked integers")
@@ -209,6 +236,7 @@ def decode(blob):
             return ast.Compare(child(),[op],[child()])
         raise ValueError("invalid expression opcode")
     rows=[]
+    has_tail_store = False
     while pos<len(blob):
         tag,line,n,m,has=num(1),num(4),num(),num(),num(1)
         if tag>=len(HEADS) or not len(rows)<line<=codec.MAX_SOURCE or has>1:
@@ -247,6 +275,8 @@ def decode(blob):
             raise ValueError("invalid operands")
         if head in ("invoke","require","prove","invariant","ensures","if","close") and pre:raise ValueError("unexpected prefix")
         if head=="STORE" and (not pre or pre[0] in (HEADS[:14]+["__rbi_call","__rbi_zero_tail","while","break","close","prove","invariant","ensures","move_lamports","close_pda","create_pda"])):raise ValueError("invalid store")
+        if head == "STORE" and is_tail_store(pre):
+            has_tail_store = True
         rows.extend([()]*(line-len(rows)-1))
         rows.append(([] if head=="STORE" else [head])+pre+expr+post)
     ordered = any(row and row[0] == "validate_pda" and "=" not in row for row in rows)
@@ -260,6 +290,8 @@ def decode(blob):
         raise ValueError("inconsistent loop break capability")
     if any(row and row[0] == "__rbi_zero_tail" and "=" not in row for row in rows) != bool(flags & ZERO_TAIL):
         raise ValueError("inconsistent zero_tail capability")
+    if has_tail_store != bool(flags & TAIL_STORE):
+        raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED
             or (bool(flags & CHECKED) and any(map(_wide, rows))) != bool(flags & WIDE_CALLS)):
         raise ValueError("inconsistent wide call capability")

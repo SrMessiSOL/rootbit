@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Runtime account regions](scale/DYNAMIC_TAIL.md) let one program index packed records after a declared header. The account length sets the bound at execution time. Suffix stores are experimental and have no symbolic proof support.
+
 * [Checked integers](scale/INTEGERS.md), [collections](scale/COLLECTIONS.md), [records](scale/RECORD_VIEWS.md), [bounded loops](scale/WHILE.md), native calls and account data views extend v4. The [binary format](VERSIONING.md) distinguishes legacy encodings from new capability bits. The [source analysis](scale/P0.md) is still partial. A typed entry does not certify its emitted code. Some constructs retain legacy lowering.
 * Bundle dispatch uses the tag and account count for variants. Decode errors precede account errors. Check actual branch and call displacements at link time. Reject unreachable targets. The [dispatch tests](scale/DISPATCH_ENVELOPE.md) use an unrelated repair shop. [Outlining tests](scale/OUTLINE_TESTS.md) also cover a large synthetic program. Program names, account layout constants and benchmark hashes do not select optimizations.
 * Keep the base CLI and its examples. Exclude the experimental benchmark-specific pipelines. Preserve the legacy unchecked Token-2022 presence query on a one-byte TLV tail. The new compatibility reader rejects the truncated type. A first integration changed the fee example ELF. Fixing the reader rule restored the original digest without changing the fixtures. See [VM regression](tests/test_tlv_compat.py).

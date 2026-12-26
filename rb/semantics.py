@@ -328,20 +328,27 @@ class Analyzer:
                         and len(node.args) == 3,
                         "expected store64(region, offset, value)",
                     )
-                    path = ast.unparse(node.args[0])
-                    root = path.split(".")[0]
+                    destination = node.args[0]
+                    path = ast.unparse(destination)
+                    suffix = isinstance(destination, ast.Call)
+                    if suffix:
+                        check(isinstance(destination.func, ast.Name) and destination.func.id == "tail"
+                              and not destination.keywords and len(destination.args) == 1
+                              and isinstance(destination.args[0], ast.Name), "expected tail(account)")
+                        root = destination.args[0].id
+                    else:
+                        root = path.split(".")[0]
                     role = self.context[0].get(root)
-                    check(
-                        role
-                        and role.owned
-                        and role.writable
-                        and root in mutable
-                        and re.fullmatch("opaque[0-9]+", self.lookup(path)),
-                        "expected writable owned opaque region",
-                    )
+                    check(role and role.owned and role.writable and root in mutable,
+                          "expected writable owned region")
+                    if suffix:
+                        check(role.layout in ("prefix", "grow"), "tail requires a prefix or grow account")
+                    else:
+                        check(re.fullmatch("opaque[0-9]+", self.lookup(path)),
+                              "expected writable owned opaque region")
                     args = tuple(self.expr(a, "u64") for a in node.args[1:])
                     statements.append(Statement(line, "store64", path, Expr("region", node, args)))
-                    writes.append(path)
+                    writes.append(root if suffix else path)
                 elif s.startswith(("create_pda(", "close_pda(", "close(", "move_lamports(")):
                     check(not signature and not bounds, "account effect in function or loop")
                     call = parse(s)
@@ -699,7 +706,9 @@ def analyze(source, strict=True):
     rows = [(i, s.partition("#")[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
-    strict = strict or any(s.split()[0] in ("break", "while") or re.match(r"zero_tail\s*\(", s) for _, s in rows)
+    strict = strict or any(s.split()[0] in ("break", "while")
+                           or re.match(r"(?:zero_tail\s*\(|store64\s*\(\s*tail\s*\()", s)
+                           for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
     check(rows and re.fullmatch(r"program \w+", rows[0][1]), "missing program")
     declarations = [Declaration(("program", ident(rows[0][1].split()[1])), ())]

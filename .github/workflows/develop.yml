@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail]
   pull_request:
     branches: [develop]
   workflow_dispatch:

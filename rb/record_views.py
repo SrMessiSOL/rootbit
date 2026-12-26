@@ -51,7 +51,7 @@ def _layout(fields):
 @dataclass(frozen=True)
 class Loan:
     account: str
-    region: str
+    region: str | None
     origin: int
     pos: str
     layout: Layout
@@ -94,7 +94,8 @@ class Loan:
         check(self.mutable, "assignment through shared record view")
         f, start, shift = self.window(key)
         lines = [f"let {tmp}:{f.kind} = {rhs}"]
-        target = f"store64({self.account}.{self.region}, {self.pos} + "
+        region = f"tail({self.account})" if self.region is None else f"{self.account}.{self.region}"
+        target = f"store64({region}, {self.pos} + "
         if f.width == 16:
             lines.append(f"{target}{start}, u64({tmp} % {1 << 64}))")
             lines.append(f"{target}{start + 8}, u64({tmp} / {1 << 64}))")
@@ -115,11 +116,14 @@ class Loan:
         return lines
 
 
-_OPEN = re.compile(r"view\s+(mut\s+)?(\w+)\s*=\s*(\w+)\.(\w+)\[(.+)\]\s+as\s+(\w+)")
+_OPEN = re.compile(
+    r"view\s+(mut\s+)?(\w+)\s*=\s*(?:(\w+)\.(\w+)|tail\s*\(\s*(\w+)\s*\))\[(.+)\]\s+as\s+(\w+)"
+)
 _MEMBER = re.compile(r"(?<![\w.])(\w+)\s*\.\s*(\w+)")
 _EMPTY = re.compile(r"\bis_zero\s*\(\s*(\w+)(?:\s*\.\s*(\w+))?\s*\)")
 _ZERO_RANGE = re.compile(r"\bis_zero\s*\(\s*(\w+)\.(\w+)\s*\.\.\s*(\w+)\s*\)")
 _WRITE = re.compile(r"(\w+)\s*\.\s*(\w+)\s*=(?!=)\s*(.+)")
+_RAW_READ = r"\b(?:load8|load16|load32|load64|load128|is_zero|key_at|key_matches)\b"
 _PREFIX = "rbpackedtmp"
 
 
@@ -217,7 +221,9 @@ def expand(source):
             m = _OPEN.fullmatch(s)
             tmp = _PREFIX + str(line)
             if m:
-                mut, name, root, region, index, kind = m.groups()
+                mut, name, root, region, suffix, index, kind = m.groups()
+                if suffix:
+                    root = suffix
                 check(not any(b == "fn" for b, _ in blocks), "record views require entry scope")
                 check(
                     ident(name) not in bindings
@@ -247,11 +253,13 @@ def expand(source):
                     ),
                     "expected named packed account fields",
                 )
-                fields = _layout([w for w in parts if ":" in w]).fields
-                check(
-                    region in fields and fields[region].kind.startswith("opaque"),
-                    "expected opaque account field",
-                )
+                header = _layout([w for w in parts if ":" in w])
+                if suffix:
+                    check(header.width and set(parts).intersection({"prefix", "grow"}),
+                          "tail requires a prefix or grow account")
+                else:
+                    check(region in header.fields and header.fields[region].kind.startswith("opaque"),
+                          "expected opaque account field")
                 check(
                     not mut or {"mut", "owned"} <= set(parts),
                     "mutable view requires writable owned account",
@@ -263,24 +271,34 @@ def expand(source):
                     ),
                     "overlapping exclusive record view",
                 )
-                f = fields[region]
                 layout = records[kind]
-                capacity, remainder = divmod(f.width, layout.width)
-                check(capacity and not remainder, "region must hold whole records")
+                if suffix:
+                    origin = header.width
+                    length = tmp + "bytes"
+                    capacity = f"{length} / {layout.width}"
+                    guards = [f"let {length}:u64 = data_len({root}) - {origin}",
+                              f"require {length} % {layout.width} == 0"]
+                else:
+                    f = header.fields[region]
+                    origin = f.offset
+                    capacity, remainder = divmod(f.width, layout.width)
+                    check(capacity and not remainder, "region must hold whole records")
+                    guards = []
                 check(
-                    not re.search(r"\b(?:load8|load16|load32|load64|load128|store64|is_zero)\b", index),
+                    not re.search(_RAW_READ + r"|\bstore64\b", index),
                     "capture byte offsets before viewing",
                 )
                 expansion = [
                     f"let {tmp}index:u64 = {_read(index, loans)}",
+                    *guards,
                     f"require {tmp}index < {capacity}",
                     f"let {tmp}:u64 = {tmp}index * {layout.width}",
                 ]
                 pos = tmp
-                if re.fullmatch(r"0|[1-9][0-9]{0,9}", index) and int(index) < capacity:
+                if not suffix and re.fullmatch(r"0|[1-9][0-9]{0,9}", index) and int(index) < capacity:
                     pos = str(int(index) * layout.width)
                     expansion = []
-                loans[name] = Loan(root, region, f.offset, pos, layout, bool(mut))
+                loans[name] = Loan(root, region, origin, pos, layout, bool(mut))
                 blocks.append(("view", name))
                 executable = True
             elif s == "endview":
@@ -315,7 +333,7 @@ def expand(source):
                 for loan in loans.values():
                     if loan.mutable:
                         raw = (
-                            r"\b(?:load8|load16|load32|load64|load128|is_zero)(?:\s*\))*\s*\(\s*(?:\(\s*)*"
+                            _RAW_READ + r"(?:\s*\))*\s*\(\s*(?:\(\s*)*"
                             + re.escape(loan.account)
                             + r"\b"
                         )
