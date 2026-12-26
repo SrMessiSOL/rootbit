@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Verified outlining](scale/VERIFIED_OUTLINING.md) keeps dynamic stores and clears contiguous while sharing surrounding code. The linked verifier still rejects incomplete mappings.
+
 * [Long dispatch](scale/LONG_DISPATCH.md) links checked handlers beyond the reach of a single branch and allows separate local application error mappings.
 
 * [Exact instruction layouts](scale/WIRE_VARIANTS.md) can share a selector and account count when a link recipe opts into dispatch by message length.

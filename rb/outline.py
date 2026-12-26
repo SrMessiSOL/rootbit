@@ -60,6 +60,14 @@ def describe(c):
             ok &= -c.peak <= slot <= -8 and slot % 8 == 0
         keys.append((op, d, s, off, k) if ok else None)
         stack.append(slot)
+    # A caller must retain the complete physical write, including its
+    # offset, guard and RHS. Mark every slot as a barrier before choosing
+    # anchors or extending runs, even when only one side has a write.
+    for first, following in getattr(c, "write_sections", ()):
+        check(0 <= first < following < len(c.sections), "missing write section")
+        lo, hi = c.sections[first][1], c.sections[following][1]
+        check(0 <= lo < hi <= len(keys), "invalid write interval")
+        keys[lo:hi] = [None] * (hi - lo)
     return Body(c, keys, stack, edges, errors)
 
 

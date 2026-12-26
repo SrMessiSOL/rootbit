@@ -19,6 +19,10 @@ Decline a proof if a write is split, removed or moved into an outlined
 procedure. Compare the traced image with the caller's ordinary linked binary.
 No special handling of a program name, selector or account layout is needed.
 
+The [outliner](VERIFIED_OUTLINING.md) preserves entire dynamic write
+intervals in each caller before selecting shared regions. The checker
+continues to reject split or missing instructions independently.
+
 ## Reproduction
 
 Use the source texts after includes and the same dispatch options as the

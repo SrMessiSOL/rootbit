@@ -45,6 +45,12 @@ REMOVE = CHANNEL.format(operation="let next_total:u64 = sum - amount")
 ROUTES = [(1, ADD), (2, REMOVE), (3, CLEAR), (4, ADD)]
 
 
+def logged(text):
+    return (text.replace("checked integers", "checked integers\nrecord Note sample:u64 flag:u8")
+            .replace("var sum:", "account log mut owned prefix rev:u8\nvar sum:")
+            .replace("accept", "view mut n = tail(log)[offset] as Note\nn.flag = 1\nendview\naccept"))
+
+
 @unittest.skipUnless(find_spec("z3"), "install z3-solver for linked write frames")
 class BundleFrames(unittest.TestCase):
     def test_handler_calls_target_only_entries(self):
@@ -154,22 +160,104 @@ accept
                 check_bundle(routes, damaged, records=True)
 
     def test_narrow_record_after_shared_code(self):
-        def augment(text):
-            return (text.replace("checked integers", "checked integers\nrecord Note sample:u64 flag:u8")
-                    .replace("var sum:", "account log mut owned prefix rev:u8\nvar sum:")
-                    .replace("accept", "view mut n = tail(log)[offset] as Note\nn.flag = 1\nendview\naccept"))
-
-        routes = [(7, augment(ADD)), (8, REMOVE)]
+        routes = [(7, logged(ADD)), (8, REMOVE)]
         image = bundle(routes, outline=True)
         first, second = check_bundle(routes, image, records=True, outline=True)["handlers"]
         self.assertTrue(first["outlined"] and second["outlined"])
         field, = first["assignments"]
         self.assertEqual(field["pcs"], [first["sites"][-1]["pc"]])
-        # Sharing a second identical suffix can move part of the write
-        # into a helper. The current verifier must refuse that layout.
-        split = [(7, augment(ADD)), (8, augment(REMOVE))]
-        with self.assertRaisesRegex(ValueError, "write split"):
-            check_bundle(split, bundle(split, outline=True), records=True, outline=True)
+        # The shared suffix used to split a write. Both narrower stores
+        # must now stay in their callers without losing the shared loop.
+        split = [(7, logged(ADD)), (8, logged(REMOVE))]
+        small = bundle(split, outline=True)
+        self.assertLess(len(small), len(bundle(split)))
+        linked = check_bundle(split, small, records=True, outline=True)
+        for handler in linked["handlers"]:
+            self.assertTrue(handler["outlined"])
+            self.assertEqual(len(handler["sites"]), 2)
+            self.assertEqual(handler["assignments"][0]["pcs"], [handler["sites"][1]["pc"]])
+
+        # Recreate the old optimizer's incomplete retained map. Checking
+        # the final bytes must still fail independently of the optimizer.
+        from rb import outline
+        describe = outline.describe
+
+        def ignore_boundaries(c):
+            with patch.object(c, "write_sections", []):
+                return describe(c)
+
+        with patch.object(outline, "describe", ignore_boundaries):
+            broken = bundle(split, outline=True)
+            with self.assertRaisesRegex(ValueError, "write split"):
+                check_bundle(split, broken, records=True, outline=True)
+
+    def test_sections_after_slot_reuse_and_load_forwarding(self):
+        increments = "\n".join(f"let s{i}:u64 = s{i-1} + 1" for i in range(1, 541))
+        def many(text):
+            return logged(text).replace("var sum:u64 = 0",
+                                        f"let s0:u64 = 0\n{increments}\nvar sum:u64 = s540 - 540")
+        routes = [(3, many(ADD)), (4, many(REMOVE))]
+        image = bundle(routes, outline=True)
+        handlers = check_bundle(routes, image, outline=True, records=True)["handlers"]
+        self.assertLess(len(image), len(bundle(routes)))
+        for h in handlers:
+            self.assertTrue(h["outlined"])
+            self.assertEqual(len(h["sites"]), 2)
+            self.assertEqual(h["assignments"][0]["pcs"], [h["sites"][1]["pc"]])
+
+    def test_clear_and_signed_record_around_a_shared_loop(self):
+        def sample(text):
+            return (text.replace("checked integers", "checked integers\nrecord Reading value:i128")
+                    .replace("var sum:", "account log mut owned prefix rev:u8\nzero_tail(log)\nvar sum:")
+                    .replace("accept", "view mut r = tail(log)[offset] as Reading\nr.value = 0 - i128(amount)\nendview\naccept"))
+
+        routes = [(1, sample(ADD)), (2, sample(REMOVE))]
+        image = bundle(routes, outline=True, long_dispatch=True)
+        self.assertLess(len(image), len(bundle(routes, long_dispatch=True)))
+        handlers = check_bundle(routes, image, outline=True, long_dispatch=True, records=True)["handlers"]
+        for h in handlers:
+            self.assertTrue(h["outlined"])
+            self.assertEqual([s["kind"] for s in h["sites"]], ["clear", "word", "word", "word"])
+            self.assertEqual(h["assignments"][0]["pcs"], [s["pc"] for s in h["sites"][-2:]])
+
+    @unittest.skipUnless(find_spec("solders"), "install solders for linked execution")
+    def test_shared_loop_keeps_store_and_late_rollback(self):
+        from struct import pack
+        from solders.account import Account
+        from solders.instruction import AccountMeta, Instruction
+        from solders.keypair import Keypair
+        from solders.litesvm import LiteSVM
+        from solders.pubkey import Pubkey
+        from solders.transaction import Transaction
+        from solders.transaction_metadata import FailedTransactionMetadata
+
+        program, gate, log = [Pubkey.from_bytes(bytes([i]) * 32) for i in (21, 22, 23)]
+        payer = Keypair.from_seed(bytes([24]) * 32)
+        routes = [(7, logged(ADD)), (8, logged(REMOVE))]
+        originals = (pack("<7Q", 1, 2, 3, 4, 5, 6, 50) + b"A" * 16, b"B" * 19)
+        accounts = [AccountMeta(key, False, True) for key in (gate, log)]
+        for shared in (False, True):
+            image = bundle(routes, outline=shared, long_dispatch=True)
+            for tag, total in ((7, 23), (8, 19)):
+                for offset in (0, 8, 9):
+                    vm = LiteSVM()
+                    vm.add_program(program, image)
+                    vm.airdrop(payer.pubkey(), 10**9)
+                    for key, initial in zip((gate, log), originals):
+                        vm.set_account(key, Account(10**8, initial, program))
+                    ix = Instruction(program, pack("<BQQ", tag, offset, 2), accounts)
+                    tx = Transaction.new_signed_with_payer([ix], payer.pubkey(), [payer], vm.latest_blockhash())
+                    result = vm.send_transaction(tx)
+                    after = tuple(vm.get_account(key).data for key in (gate, log))
+                    if offset:
+                        # At 8 the gate write fits, then the log update
+                        # fails. At 9 the first write already fails.
+                        self.assertIsInstance(result, FailedTransactionMetadata)
+                        self.assertEqual(after, originals)
+                    else:
+                        self.assertNotIsInstance(result, FailedTransactionMetadata)
+                        self.assertEqual(after, (originals[0][:48] + pack("<QQ", total, total) + b"A"*8,
+                                                 b"B"*9 + b"\x01" + b"B"*9))
 
 
 if __name__ == "__main__":

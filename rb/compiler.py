@@ -1367,10 +1367,15 @@ class Compiler(Assembler):
         if self.typed_integers:
             check(not self.verify_all, "typed integer verification is not supported")
         from .ir import is_tail_store
-        if any(is_tail_store(row) for _, row in self.p.body):
+        # Retain pairs of section indices, not raw PCs. Load forwarding
+        # relocates sections, and tracing may add markers within a statement.
+        self.write_sections = []
+        writes = {line for line, row in self.p.body if is_tail_store(row)}
+        if writes:
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "tail store verification is not supported")
         if any(row[0] == "__rbi_zero_tail" for _, row in self.p.body):
+            writes.update(line for line, row in self.p.body if row[0] == "__rbi_zero_tail")
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "zero_tail verification is not supported")
         if self.indexed:
@@ -1451,12 +1456,15 @@ class Compiler(Assembler):
                     if words[0]=="end":scopes.pop()
                 if self.fixed and (words[0]=="if" or "=" in words and words[0] not in ("let","var")):
                     self.facts={k:v for k,v in self.facts.items() if isinstance(k,tuple) or k.isidentifier()}
+                section = len(self.sections)
                 self.sections.append((f"line {line} {words[0]}", len(self.insns)))
                 if self.modern or self.slot_reuse:
                     words=[opt.Fold().visit(t) if isinstance(t,ast.expr) else t for t in words]
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
                 self.successors=uses.get(line,set())
                 self.statement(words)
+                if line in writes:
+                    self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
             check(not self.loops, "missing done")
             check(not self.blocks, "missing end")
