@@ -140,7 +140,7 @@ class Program:
                 and a.flags <= PLAIN_DATA_FLAGS
                 for a in self.accounts.values()
             ), "runtime_data requires plain checked accounts")
-            forbidden = {"invoke", "move_lamports", "close", "close_pda", "create_pda", "prove"}
+            forbidden = {"invoke", "move_lamports", "close", "close_pda", "__rbi_close_owned", "create_pda", "prove"}
             check(not self.contracts and not any(row[0] in forbidden for _, row in self.body),
                   "runtime_data permits data-only effects without proofs")
         for a in self.accounts.values():

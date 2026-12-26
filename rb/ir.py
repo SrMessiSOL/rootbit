@@ -1,10 +1,11 @@
-"""RB 6.1 and 7.0 statement records with interned operands and prefix expression trees."""
+"""RB 6.1, 7.0 and 7.1 statement records with interned operands and prefix expression trees."""
 import ast
 from struct import pack
 from . import codec
 
 MAGIC = b"RB\x06\x01"
 EXTENDED = b"RB\x07\x00"
+EXTENDED_71 = b"RB\x07\x01"
 CHECKED = 1
 TAIL_STORE = 2
 ORDERED_PDAS = 4
@@ -13,6 +14,7 @@ LOOP_BREAK = 16
 BOUNDED_WHILE = 32
 WIDE_CALLS = 64
 ZERO_TAIL = 128
+CLOSE_OWNED = 256
 FAMILIES = (b"RB\x06", b"RB\x07")
 
 
@@ -21,21 +23,26 @@ def header(blob):
         raise ValueError("IR too large")
     if blob.startswith(MAGIC):
         return len(MAGIC), 0
-    if blob.startswith(EXTENDED):
-        if len(blob) < 5:
+    if blob.startswith((EXTENDED, EXTENDED_71)):
+        wide = blob.startswith(EXTENDED_71)
+        size = 6 if wide else 5
+        if len(blob) < size:
             raise ValueError("truncated IR header")
-        flags = blob[4]
-        if flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL) or (flags and not flags & CHECKED):
+        flags = int.from_bytes(blob[4:size], "little")
+        if (wide != bool(flags & CLOSE_OWNED)
+                or flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK
+                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED)
+                or flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
             raise ValueError("bounded while requires a checked exit")
-        return 5, blob[4]
+        return size, flags
     if blob.startswith(b"RB") and len(blob) >= 4:
         raise ValueError(f"unsupported IR version {blob[2]}.{blob[3]}")
     raise ValueError("invalid IR")
 
 
-HEADS = "program input account callee pda fn require if else end let var invoke accept STORE close prove invariant ensures for done move_lamports close_pda create_pda validate_pda break while __rbi_zero_tail __rbi_call".split()
+HEADS = "program input account callee pda fn require if else end let var invoke accept STORE close prove invariant ensures for done move_lamports close_pda create_pda validate_pda break while __rbi_zero_tail __rbi_call __rbi_close_owned".split()
 LEGACY_COUNT = HEADS.index('for')
 OPS = [ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod,ast.BitAnd,ast.BitOr,ast.BitXor,
        ast.Eq,ast.NotEq,ast.Lt,ast.LtE,ast.Gt,ast.GtE]
@@ -132,6 +139,11 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
                 raise ValueError("expected checked zero_tail account")
             flags |= ZERO_TAIL
             head = row[0]
+        if row[0] == "__rbi_close_owned" and "=" not in row:
+            if not flags & CHECKED or len(row) != 5 or not all(s.isidentifier() for s in row[1:]):
+                raise ValueError("expected checked close_owned operands")
+            flags |= CLOSE_OWNED
+            head = row[0]
         if head == "STORE" and is_tail_store(row):
             if not flags & CHECKED:
                 raise ValueError("tail store requires checked integers")
@@ -166,7 +178,10 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         records.extend(pack("<BIHHB",HEADS.index(head),line,len(pre),len(post),bool(expr)))
         records.extend(b''.join(map(sym,pre+post)))
         if expr:records.extend(tree(expression(expr)))
-    prefix = EXTENDED + bytes([flags]) if extended else MAGIC
+    if flags & CLOSE_OWNED:
+        prefix = EXTENDED_71 + pack("<H", flags)
+    else:
+        prefix = EXTENDED + bytes([flags]) if extended else MAGIC
     blob=prefix+pack("<H",len(pool))+b''.join(pack("<H",len(s.encode()))+s.encode() for s in pool)+records
     if len(blob)>codec.MAX_SOURCE:raise ValueError("IR too large")
     return blob, models[0] if models else None
@@ -253,6 +268,8 @@ def decode(blob):
             raise ValueError("malformed wide call")
         if head == "__rbi_zero_tail" and (len(pre) != 1 or not pre[0].isidentifier()):
             raise ValueError("invalid zero_tail operands")
+        if head == "__rbi_close_owned" and (len(pre) != 4 or not all(s.isidentifier() for s in pre)):
+            raise ValueError("invalid close_owned operands")
         if head == "validate_pda" and not (
             len(pre) in (1, 3) and pre[0].isidentifier()
             and (len(pre) == 1 or pre[1] == "." and pre[2].isidentifier())
@@ -274,7 +291,7 @@ def decode(blob):
         if has != (head in ("__rbi_call","if","require","prove","invariant","ensures","STORE","pda","fn","let","var","invoke","close","move_lamports","close_pda","create_pda")) or (post and head!="require"):
             raise ValueError("invalid operands")
         if head in ("invoke","require","prove","invariant","ensures","if","close") and pre:raise ValueError("unexpected prefix")
-        if head=="STORE" and (not pre or pre[0] in (HEADS[:14]+["__rbi_call","__rbi_zero_tail","while","break","close","prove","invariant","ensures","move_lamports","close_pda","create_pda"])):raise ValueError("invalid store")
+        if head=="STORE" and (not pre or pre[0] in (HEADS[:14]+["__rbi_call","__rbi_zero_tail","__rbi_close_owned","while","break","close","prove","invariant","ensures","move_lamports","close_pda","create_pda"])):raise ValueError("invalid store")
         if head == "STORE" and is_tail_store(pre):
             has_tail_store = True
         rows.extend([()]*(line-len(rows)-1))
@@ -290,6 +307,8 @@ def decode(blob):
         raise ValueError("inconsistent loop break capability")
     if any(row and row[0] == "__rbi_zero_tail" and "=" not in row for row in rows) != bool(flags & ZERO_TAIL):
         raise ValueError("inconsistent zero_tail capability")
+    if any(row and row[0] == "__rbi_close_owned" for row in rows) != bool(flags & CLOSE_OWNED):
+        raise ValueError("inconsistent close_owned capability")
     if has_tail_store != bool(flags & TAIL_STORE):
         raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED

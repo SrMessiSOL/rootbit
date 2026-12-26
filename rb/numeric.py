@@ -509,6 +509,9 @@ class Lower:
                              f"require {counter} < {stmt.limit}"])
         elif op == "zero_tail":
             self.out.append(f"__rbi_zero_tail {key}")
+        elif op == "close_owned":
+            src, dst, signer, field = expr.node.args
+            self.out.append(f"__rbi_close_owned {src.id} {dst.id} {signer.id} {field.attr}")
         elif op=="store64":
             off,rhs=(value(x).lo for x in expr.children)
             self.out.append(f"__rbi_store64({key}, {off}) = {rhs}")

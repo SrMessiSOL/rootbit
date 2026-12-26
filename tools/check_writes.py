@@ -1,9 +1,11 @@
 """Check the local memory frame of each dynamic write in a standalone Rootbit ELF."""
 
 import argparse
+import ast
 from functools import lru_cache
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from struct import iter_unpack, unpack_from
 import sys
@@ -86,6 +88,8 @@ def prove_frame(kind, header, threshold, subtract, displacement):
 def target(words):
     if words[0] == "__rbi_zero_tail":
         return "clear", words[1]
+    if words[0] == "__rbi_close_owned":
+        return "close", words[1]
     if ir.is_tail_store(words):
         lhs = expression(words[:words.index("=")])
         return "word", lhs.args[0].args[0].id
@@ -143,13 +147,13 @@ def instruction(code, pc, op, dst=0, src=0, off=0, imm=0):
     return code[pc]
 
 
-def account_base(code, pc, account):
+def account_base(code, pc, account, scratch=5):
     if account.reg is not None:
         require(6 <= account.reg <= 9, "invalid account register")
         return account.reg, pc
     require(account.slot is not None, "missing account pointer")
-    instruction(code, pc, 0x79, 5, 10, account.slot)
-    return 5, pc + 1
+    instruction(code, pc, 0x79, scratch, 10, account.slot)
+    return scratch, pc + 1
 
 
 def bounds_exit(code, pc):
@@ -175,6 +179,151 @@ def clear_site(code, account, pcs, compiler):
         require(end == i+7, "unexpected clear length")
     prove_frame("clear", account.minimum, threshold, subtract, displacement)
     return i+6
+
+
+@lru_cache(maxsize=128)
+def prove_close(header, authority, credit, debit, data, length):
+    """Lift the decoded u64 add, guard and four memory effects to integers."""
+    import z3 as z
+
+    limit = 1 << 64
+    src, dst, n, m, witness = z.Ints("src dst n m witness")
+    a, b = z.Ints("source_balance recipient_balance")
+    old = z.Array("before", z.IntSort(), z.BitVecSort(8))
+    end, other = src + 88 + n, dst + 88 + m
+    domain = z.And(src >= 0, dst >= 0, n >= header, m >= 0, end < limit, other < limit,
+                   z.Or(end <= dst, other <= src), 0 <= a, a < limit, 0 <= b, b < limit)
+    total = (a + b) % limit
+    overflow = total < b
+    # The instruction matcher checks store widths, registers and payloads.
+    # Quantify over a byte inside or outside each affected interval.
+    prior = old[witness]
+    changed = []
+    for start, stop, lo, hi, byte in (
+        (dst + credit, dst + credit + 8, dst + 72, dst + 80, z.BitVec("sum_byte", 8)),
+        (src + debit, src + debit + 8, src + 72, src + 80, z.BitVecVal(0, 8)),
+        (src + data, src + data + n, src + 88, end, z.BitVecVal(0, 8)),
+        (src + length, src + length + 8, src + 80, src + 88, z.BitVecVal(0, 8)),
+    ):
+        inside = z.And(start <= witness, witness < stop)
+        after = z.If(inside, byte, prior)
+        changed.append(z.And(start == lo, stop == hi, 0 <= start, start < stop, stop < limit,
+                             z.Implies(z.Or(witness < lo, witness >= hi), after == prior)))
+        prior = after
+    theorem = z.And(88 <= authority, authority + 32 <= 88 + n,
+                    overflow == (a + b >= limit),
+                    z.Implies(z.Not(overflow), z.And(total + 0 == a + b, *changed,
+                              z.Implies(z.And(src + 72 <= witness, witness < end), prior == 0),
+                              z.Implies(z.And(z.Or(witness < src+72, witness >= end),
+                                              z.Or(witness < dst+72, witness >= dst+80)),
+                                        prior == old[witness]))))
+    solver = z.Solver()
+    solver.set(timeout=5000)
+    solver.add(domain)
+    for case in (overflow, z.Not(overflow)):
+        require(solver.check(case) == z.sat, "missing close balance witness")
+    require(solver.check(z.Not(theorem)) == z.unsat, "unproved account close frame")
+
+
+def close_site(code, compiler, row, pcs, limit):
+    """Check the actual linked words, including every guard and failure exit."""
+    _, name, recipient, signer, authority = row
+    accounts = compiler.p.accounts
+    src, dst, auth = (accounts[k] for k in (name, recipient, signer))
+    require(len({name, recipient, signer}) == 3 and "prefix" in src.flags
+            and {"mut", "owned"} <= dst.flags and "signer" in auth.flags
+            and not (dst.alias or auth.alias) and authority in src.fields
+            and src.fields[authority][1] == "pubkey", "invalid close binding")
+    offset = src.fields[authority][0]
+    start, end = pcs
+    x, i = account_base(code, start, src, 4)
+    y, i = account_base(code, i, dst)
+
+    def guard(at, op, status, rhs=0, imm=0):
+        delta = instruction(code, at, op, 2, rhs, off=None, imm=imm)[3]
+        fail = at + 1 + delta
+        require(end <= fail and fail+1 < limit, "close exit outside handler")
+        instruction(code, fail, 0xb7, imm=status)
+        instruction(code, fail+1, 0x95)
+
+    def equal_key(at, left, lo, right, ro):
+        for k in range(0, 32, 8):
+            instruction(code, at, 0x79, 2, left, lo+k)
+            instruction(code, at+1, 0x79, 3, right, ro+k)
+            guard(at+2, 0x5d, 9, rhs=3)
+            at += 3
+        return at
+
+    instruction(code, i, 0x79, 1, 10, compiler.pid)
+    i += 1
+    for base in (x, y):
+        instruction(code, i, 0x71, 2, base, 2)
+        guard(i+1, 0x55, 4, imm=1)
+        i = equal_key(i+2, base, 40, 1, 0)
+    instruction(code, i, 0x79, 2, x, 80)
+    guard(i+1, 0xa5, 6, imm=src.minimum)
+    signed, i = account_base(code, i+2, auth)
+    instruction(code, i, 0x71, 2, signed, 1)
+    guard(i+1, 0x55, 3, imm=1)
+    i = equal_key(i+2, x, offset, signed, 8)
+    if signed == y == 5:
+        y, i = account_base(code, i, dst)
+    instruction(code, i, 0x79, 2, x, 72)
+    instruction(code, i+1, 0x79, 3, y, 72)
+    instruction(code, i+2, 0x0f, 2, 3)
+    guard(i+3, 0xad, 11, rhs=3)
+    credit = instruction(code, i+4, 0x7b, y, 2, off=None)[3]
+    instruction(code, i+5, 0xb7, 2)
+    debit = instruction(code, i+6, 0x7b, x, 2, off=None)[3]
+    instruction(code, i+7, 0xbf, 1, x)
+    data = instruction(code, i+8, 0x07, 1, imm=None)[4]
+    instruction(code, i+9, 0x79, 3, x, 80)
+    instruction(code, i+10, 0x85, imm=0x3770fb22)
+    instruction(code, i+11, 0xb7, 2)
+    x, j = account_base(code, i+12, src, 4)
+    length = instruction(code, j, 0x7b, x, 2, off=None)[3]
+    require(j+1 == end and end+1 < limit, "unexpected close length")
+    instruction(code, end, 0xb7)
+    instruction(code, end+1, 0x95)
+    prove_close(src.minimum, offset, credit, debit, data, length)
+    return dict(recipient=recipient, signer=signer, authority=authority, pc=i+10,
+                stores=[i+4, i+6, j])
+
+
+def check_close_binding(text, program, sites):
+    """Reconstruct the requested authority and packed offset before lowering."""
+    closed = [site for site in sites if site["kind"] == "close"]
+    if not closed and "close_owned" not in text:
+        return
+    calls = [s.partition("#")[0].strip() for s in text.splitlines()
+             if re.match(r"\s*close_owned\s*\(", s)]
+    require(len(calls) == len(closed) <= 1, "missing or unexpected close")
+    if not calls:
+        return
+    from tools.check_records import layout
+    site, = closed
+    call = ast.parse(calls[0], mode="eval").body
+    require(isinstance(call, ast.Call) and len(call.args) == 4 and not call.keywords
+            and all(isinstance(n, ast.Name) for n in call.args[:3]), "invalid close call")
+    src, dst, signer, field = call.args
+    require(isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name)
+            and site["account"] == src.id == field.value.id and site["recipient"] == dst.id
+            and site["signer"] == signer.id and site["authority"] == field.attr,
+            "incorrect source close binding")
+    records, headers = {}, {}
+    for raw in text.splitlines():
+        parts = raw.partition("#")[0].split()
+        if parts[:1] == ["record"]:
+            records[parts[1]] = layout(parts[2:], records)
+        elif parts[:1] == ["account"]:
+            headers[parts[1]] = parts[2:]
+    require({"mut", "owned", "prefix"} <= set(headers.get(src.id, ()))
+            and {"mut", "owned"} <= set(headers.get(dst.id, ()))
+            and "signer" in headers.get(signer.id, ()), "incorrect source close roles")
+    fields, width = layout(headers[src.id], records)
+    require(width == site["header"] and field.attr in fields and fields[field.attr].kind == "pubkey"
+            and program.accounts[src.id].fields[field.attr] == (88 + fields[field.attr].offset, "pubkey"),
+            "incorrect stored authority layout")
 
 
 def scalar(code, lo, hi, protected):
@@ -253,6 +402,7 @@ def check_writes(text, optimize=True):
     image, _ = compiler.build()
     code = decode(image)
     sites = inspect_sites(compiler, expected, code, entrances(code))
+    check_close_binding(text, program, sites)
     return dict(scope="standalone dynamic write frames", optimized=optimize,
                 ir_sha256=sha256(blob).hexdigest(), elf_sha256=sha256(image).hexdigest(),
                 sites=sites)
@@ -308,10 +458,16 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
         for dest in range(pcs[0]+1, pcs[-1]):
             require(all(pcs[0] <= origin < pcs[-1] for origin in incoming.get(dest, ())),
                     f"external jump into write at PC {dest}")
-        pc = (word_site(code, account, pcs, protected) if kind == "word" else
-              clear_site(code, account, pcs, compiler))
+        line, row = program.body[index]
+        if kind == "close":
+            result = close_site(code, compiler, row, pcs, limit)
+        elif kind == "word":
+            result = dict(pc=word_site(code, account, pcs, protected))
+        else:
+            require(kind == "clear", "unknown dynamic effect")
+            result = dict(pc=clear_site(code, account, pcs, compiler))
         sites.append(dict(kind=kind, account=name, header=account.minimum,
-                          ir_line=program.body[index][0], pc=pc))
+                          ir_line=line, **result))
     return sites
 
 

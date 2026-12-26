@@ -362,6 +362,30 @@ class Analyzer:
                     args = tuple(self.expr(a, "u64") for a in node.args[1:])
                     statements.append(Statement(line, "store64", path, Expr("region", node, args)))
                     writes.append(root if suffix else path)
+                elif re.match(r"close_owned\s*\(", s):
+                    call = parse(s)
+                    check(not signature and not scopes and not bounds and len(rows) >= 2
+                          and line == rows[-2][0] and rows[-1][1] == "accept",
+                          "close_owned must immediately precede accept at entry")
+                    check(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                          and call.func.id == "close_owned" and not call.keywords
+                          and len(call.args) == 4 and all(isinstance(a, ast.Name) for a in call.args[:3]),
+                          "expected close_owned(source, recipient, signer, source.authority)")
+                    src, dst, signer = (a.id for a in call.args[:3])
+                    key = call.args[3]
+                    check(len({src, dst, signer}) == 3 and {src, dst, signer} <= roles.keys()
+                          and roles[signer].signer and roles[src].layout == "prefix"
+                          and all(roles[k].owned and roles[k].writable for k in (src, dst)),
+                          "close_owned needs a writable owned prefix, writable owned recipient and distinct signer")
+                    check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
+                          and key.value.id == src and key.attr not in ("key", "owner")
+                          and self.lookup(ast.unparse(key)) == "pubkey",
+                          "close_owned requires a stored source pubkey field")
+                    check(not any(w.partition(".")[0] == src for w in writes)
+                          and not any(t.op in ("create_pda", "move_lamports", "close", "close_pda", "invoke")
+                                      for t in statements), "effect before close_owned")
+                    writes.extend((src, dst))
+                    statements.append(Statement(line, "close_owned", src, Expr("effect", call)))
                 elif s.startswith(("create_pda(", "close_pda(", "close(", "move_lamports(")):
                     check(not signature and not bounds, "account effect in function or loop")
                     call = parse(s)
@@ -722,7 +746,7 @@ def analyze(source, strict=True):
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while")
-                           or re.match(r"(?:zero_tail\s*\(|store64\s*\(\s*tail\s*\()", s)
+                           or re.match(r"(?:(?:close_owned|zero_tail)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
     check(rows and re.fullmatch(r"program \w+", rows[0][1]), "missing program")
@@ -935,7 +959,7 @@ def analyze(source, strict=True):
                     )
                 check(
                     not re.search(
-                        r"\b(?:invoke|zero_tail|store64|push|truncate|create_pda|close_pda|close|move_lamports)\s*\(",
+                        r"\b(?:invoke|zero_tail|store64|push|truncate|create_pda|close_pda|close|close_owned|move_lamports)\s*\(",
                         rows[end][1],
                     ),
                     "effect during exclusive borrow",
@@ -952,7 +976,7 @@ def analyze(source, strict=True):
             set(d.prefix[2:]) <= PLAIN_DATA_FLAGS
             for d in declarations if d.prefix[0] == "account"
         ), "runtime_data requires plain checked accounts")
-        check(not any(re.search(r"\b(?:invoke|push|truncate|create_pda|close|close_pda|move_lamports)\s*\(", s) for _, s in entry),
+        check(not any(re.search(r"\b(?:invoke|push|truncate|create_pda|close|close_pda|close_owned|move_lamports)\s*\(", s) for _, s in entry),
               "runtime_data permits data-only effects")
     if not fallback:
         for root, role in roles.items():

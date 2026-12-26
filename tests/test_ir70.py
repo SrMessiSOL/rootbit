@@ -30,7 +30,8 @@ class Format(unittest.TestCase):
         for blob, message in [
             (ir.EXTENDED, "truncated"),
             (ir.EXTENDED + bytes([2]), "capabilities"),
-            (b"RB\x07\x01", "unsupported IR version"),
+            (b"RB\x07\x01", "truncated"),
+            (b"RB\x07\x02", "unsupported IR version"),
             (b"RB\x08\x00", "unsupported IR version"),
             (ir.MAGIC + loop[5:], "requires RB 7"),
             (ir.MAGIC + checked[5:], "inconsistent"),

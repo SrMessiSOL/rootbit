@@ -2,7 +2,7 @@
 
 from hashlib import sha256
 from rb.dispatch import bundle
-from tools.check_writes import TracedCompiler, decode, entrances, inspect_sites, require, target
+from tools.check_writes import TracedCompiler, check_close_binding, decode, entrances, inspect_sites, require, target
 
 
 class _Layout:
@@ -44,6 +44,7 @@ def check_bundle(routes, image, *, records=False, **options):
         require(start >= last and 0 < size <= len(code)-start, "overlapping handler")
         last = start + size
         sites = inspect_sites(compiler, expected, code, incoming, **placement)
+        check_close_binding(source, compiler.p, sites)
         assignments = None
         if records:
             from tools.check_records import assignments as declared, inspect_records

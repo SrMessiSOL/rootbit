@@ -349,7 +349,7 @@ def expand(source):
                 )
                 check(
                     not re.search(
-                        r"\b(?:invoke|zero_tail|store64|push|truncate|close|create_pda|close_pda|move_lamports)\s*\(",
+                        r"\b(?:invoke|zero_tail|store64|push|truncate|close|close_owned|create_pda|close_pda|move_lamports)\s*\(",
                         s,
                     ),
                     "effect during record view",

@@ -49,11 +49,12 @@ def _error_map(errors, decode_first):
     return errors, alias_pairs
 
 
-def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
+def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False,
            long_dispatch=False, handler_errors=None, _trace=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
+    check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
     check(type(decode_first) is bool and type(allow_extra_accounts) is bool
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
@@ -279,7 +280,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.finish(errors.get("alias", 2))
     from .outline import share_regions
     retained = {} if _trace is not None else None
-    shared = share_regions(checked, bodies, retained=retained)
+    shared = share_regions(checked, bodies, retained=retained, repeats=repeats)
     pc = len(a.insns)
     if long_dispatch:
         pc += 2 * len(bodies)

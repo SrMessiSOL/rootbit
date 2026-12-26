@@ -271,6 +271,8 @@ def paths(program):
           "wide native verification is not supported")
     check(not any(row[0] == "__rbi_zero_tail" for _, row in program.body),
           "zero_tail verification is not supported")
+    check(not any(row[0] == "__rbi_close_owned" for _, row in program.body),
+          "close_owned verification is not supported")
     check(not any("runtime_data" in a.flags for a in program.accounts.values()),
           "runtime_data verification is not supported")
     if any(row[0] in ("for", "while", "break") for _,row in program.body):

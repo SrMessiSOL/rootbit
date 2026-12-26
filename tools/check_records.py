@@ -263,15 +263,21 @@ def typed_field(statements, index, line, view, field, position):
 def physical_fields(program, frames, statements):
     """Align typed effects with decoded IR definitions and checked ELF sites."""
     from rb.language import expression
-    typed = [n for n, stmt in enumerate(statements) if stmt.op == "zero_tail"
+    typed = [n for n, stmt in enumerate(statements) if stmt.op in ("zero_tail", "close_owned")
              or (stmt.op == "store64" and stmt.target.startswith("tail("))]
     physical = [(i, line, row) for i, (line, row) in enumerate(program.body)
-                if ir.is_tail_store(row) or row[0] == "__rbi_zero_tail"]
+                if ir.is_tail_store(row) or row[0] in ("__rbi_zero_tail", "__rbi_close_owned")]
     require(len(typed) == len(physical) == len(frames), "missing dynamic writes")
     mapping = {}
     for n, (i, line, row), site in zip(typed, physical, frames):
         stmt = statements[n]
         require(line == site["ir_line"], "incorrect physical location")
+        if stmt.op == "close_owned":
+            src, dst, signer, field = stmt.value.node.args
+            require(site["kind"] == "close" and site["account"] == src.id == field.value.id
+                    and site["recipient"] == dst.id and site["signer"] == signer.id
+                    and site["authority"] == field.attr, "incorrect close binding")
+            continue
         if stmt.op == "zero_tail":
             require(site["kind"] == "clear" and site["account"] == stmt.target,
                     "wrong clear account")

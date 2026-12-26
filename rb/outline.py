@@ -109,12 +109,12 @@ def runs(left, right):
                 bias = delta
 
 
-def closed(left, right, lo, hi, shift):
+def closed(left, right, lo, hi, shift, minimum=MIN):
     """Split at unmatched edges. A loop may re-enter only at the first slot."""
     pending = [(lo, hi)]
     while pending:
         a, b = pending.pop()
-        if b - a < MIN:
+        if b - a < minimum:
             continue
         if left.keys[a][0] == 0:
             a += 1
@@ -133,7 +133,7 @@ def closed(left, right, lo, hi, shift):
                 continue
             break
         else:
-            if b - a >= MIN:
+            if b - a >= minimum:
                 yield a, b
 
 
@@ -215,9 +215,38 @@ def rewrite(body, sites, base, total, retained=None):
     return bytes(code)
 
 
-def share_regions(compiled, bodies, *, retained=None):
+def repeated(info, keys, sites, width):
+    """Index fixed windows, including duplicates within one handler.
+
+    Stack offsets relative to the first access are part of the key.
+    Only consider statement boundaries to bound the index. Recheck
+    closed control flow independently for each prospective caller.
+    """
+    matches = defaultdict(list)
+    for key in keys:
+        body = info[key]
+        available = body.keys.copy()
+        for start, (end, *_) in sites[key].items():
+            available[start:end] = [None] * (end - start)
+        for pc in dict.fromkeys(i for _, i in body.c.sections):
+            end = pc + width
+            if end > len(available) or available[pc] is None:
+                continue
+            words = tuple(available[pc:end])
+            if None in words or words[0][0] == 0 or words[-1][0] == 0x18:
+                continue
+            slots = [s for s in body.stack[pc:end] if s is not None]
+            base = slots[0] if slots else 0
+            shape = tuple(s - base for s in slots)
+            matches[words, shape].append((key, pc, base))
+    for members in matches.values():
+        if len(members) > 1:
+            yield members
+
+
+def share_regions(compiled, bodies, *, retained=None, repeats=False):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
-    if len(compiled) < 2:
+    if len(compiled) < 2 and not repeats:
         return b""
     info = {key: describe(c) for key, c in compiled.items()}
     keys = [k for k in compiled if info[k] is not None]
@@ -225,6 +254,18 @@ def share_regions(compiled, bodies, *, retained=None):
     tail = bytearray()
     def free(key, lo, hi):
         return all(hi <= start or lo >= end for start, (end, *_) in sites[key].items())
+
+    def emit(a, x, y, group):
+        spill = -max(compiled[k].peak + bias for k, _, bias in group) - 16
+        if spill - 72 + min(bias for _, _, bias in group) < -4096:
+            return
+        fn, saves = procedure(a, x, y, spill)
+        calls = [(k, shift, *call(compiled[k], bias, saves)) for k, shift, bias in group]
+        if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
+            return
+        for k, shift, stub, pc in calls:
+            sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
+        tail.extend(fn)
 
     # Keep matching bounded on very large dispatch tables. For each anchor,
     # try common prefixes across several consumers before private pairs.
@@ -256,16 +297,24 @@ def share_regions(compiled, bodies, *, retained=None):
                     (len(group) - 1) * (y - x) <= max(end for end, *_ in options) - x
                 ):
                     continue
-                spill = -max(compiled[k].peak + bias for k, _, bias in group) - 16
-                if spill - 72 + min(bias for _, _, bias in group) < -4096:
-                    continue
-                fn, saves = procedure(a, x, y, spill)
-                calls = [(k, shift, *call(compiled[k], bias, saves)) for k, shift, bias in group]
-                if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
-                    continue
-                for k, shift, stub, pc in calls:
-                    sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
-                tail.extend(fn)
+                emit(a, x, y, group)
+    if repeats:
+        for width in (192, 96, 48):
+            for members in repeated(info, keys, sites, width):
+                group, ends = [], {}
+                for key, pc, base in members:
+                    end = pc + width
+                    if pc < ends.get(key, 0) or not free(key, pc, end):
+                        continue
+                    body = info[key]
+                    if next(closed(body, body, pc, end, 0, width), None) != (pc, end):
+                        continue
+                    if not group:
+                        a, x, first = body, pc, base
+                    group.append((key, pc - x, base - first))
+                    ends[key] = end
+                if len(group) >= 2:
+                    emit(a, x, x + width, group)
     if not tail:
         return b""
     total = sum(map(len, bodies.values())) // 8

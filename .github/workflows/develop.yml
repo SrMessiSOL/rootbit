@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -101,6 +101,8 @@ jobs:
             git show "$HEAD_SHA:tests/test_${suite}_frames.py" > "$RUNNER_TEMP/checks/test_${suite}_frames.py"
           done
           git show "$HEAD_SHA:tests/test_dispatch_envelope.py" > "$RUNNER_TEMP/checks/test_dispatch_envelope.py"
+          git show "$HEAD_SHA:tests/test_outline.py" > "$RUNNER_TEMP/checks/test_outline.py"
+          git show "$HEAD_SHA:tests/test_dynamic_close.py" > "$RUNNER_TEMP/checks/test_dynamic_close.py"
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
             -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \

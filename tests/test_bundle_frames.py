@@ -53,6 +53,22 @@ def logged(text):
 
 @unittest.skipUnless(find_spec("z3"), "install z3-solver for linked write frames")
 class BundleFrames(unittest.TestCase):
+    def test_repeated_arithmetic_retains_write(self):
+        from test_outline import calibration
+        text = calibration("u128").replace("owned value", "owned prefix value")
+        text = text.replace("accept", "store64(tail(sensor), 0, scale)\naccept")
+        routes = [(1, text)]
+        options = dict(outline=True, repeats=True)
+        image = bundle(routes, **options)
+        handler, = check_bundle(routes, image, **options)["handlers"]
+        self.assertTrue(handler["outlined"])
+        site, = handler["sites"]
+        self.assertEqual(site["kind"], "word")
+        damaged = bytearray(image)
+        damaged[120 + 8 * site["pc"]] ^= 1
+        with self.assertRaises(ValueError):
+            check_bundle(routes, bytes(damaged), **options)
+
     def test_handler_calls_target_only_entries(self):
         from struct import unpack_from
         for outline in (True, False):

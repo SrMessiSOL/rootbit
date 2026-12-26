@@ -1154,6 +1154,62 @@ class Compiler(Assembler):
         if not self.loops:self.in_group=False
         self.frame, self.locals, self.p.names = saved
 
+    def close_owned(self, words):
+        """Recheck the terminal effect even for programs loaded from physical IR."""
+        from .sbpf import MEMSET
+        check(self.typed_integers and not self.blocks and not self.loops
+              and self.body_index == len(self.p.body) - 2 and len(words) == 5,
+              "close_owned must immediately precede accept at checked entry")
+        src, dst, signer = (self.account(name) for name in words[1:4])
+        field = words[4]
+        check(len(set(words[1:4])) == 3 and "signer" in signer.flags
+              and {"prefix", "mut", "owned"} <= src.flags and {"mut", "owned"} <= dst.flags
+              and field in src.fields and src.fields[field][1] == "pubkey",
+              "invalid close_owned roles or authority")
+        offset = src.fields[field][0]
+        check(88 <= offset <= 88 + src.minimum - 32, "incomplete close_owned authority")
+        # Preserve the entry authority. Reject even an indirect write through
+        # a slice/record lowered to an array or raw store using the source.
+        for _, row in self.p.body[:self.body_index]:
+            check(row[0] not in ("create_pda", "invoke", "close", "close_pda", "move_lamports")
+                  and row != ["__rbi_zero_tail", src.name], "effect before close_owned")
+            if "=" in row and row[0] not in ("let", "var", "__rbi_call"):
+                target = expression(row[:row.index("=")])
+                check(not any(isinstance(n, ast.Name) and n.id == src.name for n in ast.walk(target)),
+                      "source write before close_owned")
+
+        # Keep the local machine contract self-contained, even when a
+        # previous statement happened to load the same pointer or key.
+        self.mark(self.label())
+        x, y = self.base(src, 4), self.base(dst, 5)
+        self.load(1, FP, self.pid)
+        for base in (x, y):
+            self.load(2, base, 2, 1)
+            self.check("!=", 2, 1, 4)
+            self.compare_keys((base, 40), (1, 0), self.error(9))
+        self.load(2, x, 80)
+        self.check("<", 2, src.minimum, 6)
+        signed = self.base(signer, 5)
+        self.load(2, signed, 1, 1)
+        self.check("!=", 2, 1, 3)
+        self.compare_keys((x, offset), (signed, 8), self.error(9))
+        if y == 5 and signed == 5:
+            self.base(dst, 5)
+        self.load(2, x, 72)
+        self.load(3, y, 72)
+        self.alu("+", 2, 3, reg=True)
+        self.check("<", 2, 3, 11, reg=True)
+        self.store(y, 72, 2)
+        self.const(2, 0)
+        self.store(x, 72, 2)
+        self.pointer(1, x, 88)
+        self.load(3, x, 80)
+        self.syscall(MEMSET)
+        # No scratch register survives the syscall.
+        self.const(2, 0)
+        self.store(self.base(src, 4), 80, 2)
+        self.called = True
+
     def statement(self, words):
         head = words[0]
         # Never rely on a field layout or owner after a CPI can change them.
@@ -1273,6 +1329,8 @@ class Compiler(Assembler):
         elif head == "__rbi_call":
             from .wide_calls import invoke
             invoke(self, words)
+        elif head == "__rbi_close_owned":
+            self.close_owned(words)
         elif head == "__rbi_zero_tail":
             from .sbpf import MEMSET
             check(self.typed_integers and not self.loops and len(words) == 2 and isinstance(words[1], str),
@@ -1374,6 +1432,11 @@ class Compiler(Assembler):
         if writes:
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "tail store verification is not supported")
+        closures = {line for line, row in self.p.body if row[0] == "__rbi_close_owned"}
+        if closures:
+            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
+                  "close_owned verification is not supported")
+            writes.update(closures)
         if any(row[0] == "__rbi_zero_tail" for _, row in self.p.body):
             writes.update(line for line, row in self.p.body if row[0] == "__rbi_zero_tail")
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),

@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Repeated arithmetic](scale/REPEATED_REGIONS.md) can share checked code within a single handler on request, including signed and unsigned two-word calculations.
+* [Dynamic account closure](scale/DYNAMIC_CLOSE.md) ties a terminal clear and lamport transfer to a stored public key. Linked machine checks cover this operation. Whole-program proof mode rejects it.
+
 * [Verified outlining](scale/VERIFIED_OUTLINING.md) keeps dynamic stores and clears contiguous while sharing surrounding code. The linked verifier still rejects incomplete mappings.
 
 * [Long dispatch](scale/LONG_DISPATCH.md) links checked handlers beyond the reach of a single branch and allows separate local application error mappings.
