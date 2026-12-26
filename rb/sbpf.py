@@ -1,6 +1,7 @@
 """Small sBPFv3 assembler and ELF writer. No external linker."""
 from struct import pack
 
+MEMSET = 0x3770FB22    # sol_memset_
 FIND_PDA = 0x48504A38  # sol_try_find_program_address
 INVOKE = 0xA22B9C85    # sol_invoke_signed_c
 SHA256 = 301243782
@@ -82,7 +83,7 @@ class Assembler:
 
     def syscall(self, number):
         self.emit(0x85, imm=number, text="call " + {SHA256: "sol_sha256", CURVE_POINT: "sol_curve_validate_point", FIND_PDA: "sol_try_find_program_address",
-                                                   INVOKE: "sol_invoke_signed_c"}[number])
+                                                   INVOKE: "sol_invoke_signed_c", MEMSET: "sol_memset_"}[number])
 
     def finish(self, status):
         self.const(0, status)
@@ -97,6 +98,12 @@ class Assembler:
             from .ratio import append
             self.sections.append(('shared wide arithmetic',len(self.insns)))
             append(self)
+        if getattr(self,'leaves',None):
+            from .leaf import append
+            append(self)
+        return self.encode_linked()
+
+    def encode_linked(self):
         code = bytearray()
         listing = []
         labels = {}

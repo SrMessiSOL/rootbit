@@ -1,0 +1,10 @@
+program ledger_batch
+checked integers
+fn apply(x:i128, y:i64) -> i128 = x + i128(y)
+struct Balances n:u64 balances:i128[n<=4]
+struct Funds entries:Balances
+input delta:i64 index:u64
+account ledger signer mut owned funds:Funds
+slice all = ledger.funds.entries.balances[0..len(ledger.funds.entries.balances)]
+all[index] = apply(all[index], delta)
+accept

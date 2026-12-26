@@ -1,0 +1,7 @@
+program journal_scan
+checked integers
+input offset:u64
+account source
+account result mut owned empty:u64
+result.empty = is_zero(source, offset, 15)
+accept

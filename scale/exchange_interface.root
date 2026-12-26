@@ -1,0 +1,22 @@
+program exchange
+checked integers
+input op:u8
+account source mut allow_frozen token_any old
+account original mut mint_any old
+account escrow mut allow_frozen token_any new
+account destination mut allow_frozen token_any new
+account replacement mint_any new
+account vault
+callee old token_interface
+callee new token_interface
+account owner
+account members remaining signers 11
+pda vault = ["token-escrow-authority",original.key,replacement.key]
+require op == 0
+require escrow.balance >= source.balance else 1000
+require original.decimals == replacement.decimals else 1001
+let quantity:u64 = source.balance
+let precision:u8 = original.decimals
+invoke(old,[write(source),write(original),authority(owner),signers(members)],[u8(15),u64(quantity),u8(precision)])
+invoke(new,[write(escrow),read(replacement),write(destination),sign(vault)],[u8(12),u64(quantity),u8(precision)])
+accept

@@ -21,8 +21,22 @@ def emit(c, node, env, depth):
     # r4:r3 holds the remainder and r6:r5 the divisor.
     high,loop,done = c.label(),c.label(),c.label()
     c.const(4,0)
-    c.branch('!=',6,0,high)
+    # Full-width divisor and a smaller dividend: quotient zero, remainder dividend.
+    narrow=c.label()
+    small=c.label()
+    c.branch('==',6,0,narrow)
+    c.branch('<',3,6,small,reg=True)
+    c.branch('>',3,6,high,reg=True)
+    c.branch('>=',2,5,high,reg=True)
+    c.mark(small)
+    if node.func.id=='__rb17quot':c.const(2,0)
+    elif node.func.id=='__rb17remhi':c.mov(2,3)
+    c.jump(done)
+    c.mark(narrow)
     c.check('==',5,0,13)
+    if node.func.id=='__rb17remhi':
+        c.const(2,0)
+        c.jump(done)
     fast=c.label()
     c.branch('==',3,0,fast)
     c.alu('%',3,5,reg=True)

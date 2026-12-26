@@ -197,6 +197,8 @@ def forward_loads(c):
     c.labels={k:positions[i] for k,i in c.labels.items()}
     c.sections=[(k,positions[i]) for k,i in c.sections]
     c.repeat_bounds={positions[i]:n for i,n in c.repeat_bounds.items()}
+    for sites in getattr(c, "leaves", {}).values():
+        sites[:] = [positions[i] for i in sites]
     c.insns=code
 
 
@@ -382,3 +384,41 @@ def peel_dispatch(p):
         seen.add(tag[1])
         i=j+1
     return rows
+
+
+def local_storage(body):
+    """Reuse only scalar slots declared in the same lexical block.
+
+    Every parent slot stays reserved until a complete child (including
+    a loop and its latch) has finished. Within a loop each local is
+    initialized on every iteration. Include assignment targets, index
+    expressions and string operands such as dynamic loop bounds.
+    """
+    import heapq
+    import re
+
+    last = {}
+    for idx, (_, row) in enumerate(body):
+        for word in row:
+            if isinstance(word, ast.AST):
+                for n in ast.walk(word):
+                    if isinstance(n, ast.Name):
+                        last[n.id] = idx
+            elif isinstance(word, str):
+                for token in re.findall(r"\w+", word):
+                    last[token] = idx
+    reuse = {}
+    pools = [[]]
+    for idx, (_, row) in enumerate(body):
+        op = row[0]
+        if op in ("else", "done", "end") and len(pools) > 1:
+            pools.pop()
+        if op in ("if", "for", "while", "else"):
+            pools.append([])
+        if op in ("let", "var"):
+            heap = pools[-1]
+            if heap and heap[0][0] < idx:
+                reuse[idx] = heapq.heappop(heap)[1]
+            name = row[1]
+            heapq.heappush(heap, (last.get(name, len(body)), name))
+    return reuse

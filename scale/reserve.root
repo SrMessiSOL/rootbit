@@ -1,0 +1,35 @@
+program reserve
+checked integers
+input op:u8 amount:u64
+account state signer mut owned available:u64 borrowed:u128 supply:u64 output:u64
+require op <= 1
+let wad:u128 = 1000000000000000000
+let liquid:u128 = u128(state.available) * wad
+var rate:u128 = wad
+if state.supply != 0
+var nonempty:u8 = 0
+if liquid != 0
+nonempty = 1
+end
+if state.borrowed != 0
+nonempty = 1
+end
+if nonempty != 0
+rate = mul_div_floor(u128(state.supply),wad * wad,liquid,state.borrowed)
+end
+end
+var numerator:u128 = rate
+var denominator:u128 = wad
+if op == 1
+numerator = wad
+denominator = rate
+end
+state.output = u64(mul_div_floor(u128(amount),numerator,denominator))
+if op == 0
+state.available = state.available + amount
+state.supply = state.supply + state.output
+else
+state.supply = state.supply - amount
+state.available = state.available - state.output
+end
+accept

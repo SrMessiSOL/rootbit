@@ -1,0 +1,21 @@
+# v4 account memory trial
+
+An account has a byte length independent of its declared field prefix. data_len(account) returns u64. load64(account, offset) reads eight little-endian bytes at a u64 byte offset. Permit unaligned reads. Require offset <= length - width after checking length >= width. Failure must precede observable writes. Loads grant no authority to write. Require a declared account in entry scope. Test an independent record with a length prefix and an unrelated fixed header. Keep writable views gated until offset, lifetime, ownership and overlap checks are demonstrable.
+
+## Evidence and limitations
+
+The original host build finished successfully after the earlier offline miss. Link scale/percolator-rootbit/layout.rs against libpercolator_prog.rlib using rustc --edition 2021 --extern percolator_prog=PATH -L dependency=DEPS. Rust checks the portfolio kind, slot capacities 0, 1, 2 and 5, invalid lengths and the exact constants consumed by the example. The prior assumption that both accounts had dynamic lengths was incorrect. Portfolio is fixed at 9419 bytes, with an unaligned ID at 9411. Market is 464 + 726 + 1797 * capacity. These checks do not validate the economic state.
+
+Run python scale/check_memory.py. With LiteSVM 36 journal cases and ten header cases passed. The journal uses an externally supplied byte offset instead of an embedded length prefix to exercise arbitrary offsets. The first output name size conflicted with an existing property and was renamed extent. Python unittest discovery with pattern test_account_memory.py checks six invalid forms and one valid nested read. The four composition tests now pass including the unused recursive declaration. The previous full run also failed test_style due to Windows symlink privilege 1314. Full discovery has not been rerun here.
+
+All 42 corpus sources compile. 20 typed entries include two new examples, leaving the original 18/40 unchanged. All 49 projected transfer tests retain the same ELF. No transfer uses the new header reader yet. Reading untrusted bytes is insufficient to authorize a write. Next define typed regions with explicit offset, stride, count, provenance and mutable lifetime. Require disjointness or reject overlapping mutable regions and release borrows before CPI. Avoid encoding the economic engine as manually numbered byte stores. Test another independent protocol before accepting this model.
+
+The default SBF builder tried to manage a registered toolchain and Windows denied removal. Running without rustup management picked the host rustc, which lacks the Solana target. Retry with the already installed Solana rustc on the process path.
+
+The retry succeeded with platform tools v1.52 rust/bin first on PATH, RUSTC set to that rustc, cargo build-sbf --no-rustup-override --skip-tools-install --manifest-path ../collection-percolator-prog/Cargo.toml --sbf-out-dir ../port-out/v16-sbf -- --locked --offline. LiteSVM loaded the original 1043672-byte release ELF. Loading does not execute a handler. Strict IR comparison passed. No equivalence or cost claim.
+
+## C10 layout and effects
+
+Exact account size remains the default. Prefix checks the minimum before field access and preserves trailing data. Grow requires a mutable owned account. It parses the original ABI and verifies owners first, then zero-extends to the declared span without shrinking. The current implementation limits the whole grown layout to 10240 bytes. Opaque regions consume bytes without scalar interpretation. store64 checks a relative offset inside an owned writable opaque region. load128 combines two checked little-endian words. is_zero checks a 1–256 byte constant span with a dynamic start. clock_slot snapshots the clock at entry. A PDA declaration on a pubkey field compares the derived address without authorizing the containing account to sign.
+
+The journal, range scan, unaligned read and regional write fixtures exercise the same code outside the migration. 90 memory checks passed including rollback and bounds. These primitives do not yet express general exclusive loans, packed record iteration or lifetimes across CPI. Client ABI tooling and formal verification need separate coverage. See [the differential report](https://github.com/SrMessiSOL/percolator-rootbit/blob/develop/reports/CONTRACT.md).

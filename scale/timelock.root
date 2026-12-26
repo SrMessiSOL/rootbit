@@ -1,0 +1,50 @@
+program timelock
+checked integers
+struct Vault delay:i64 counter:u64 balance:u64
+struct Proposal active:u8 eta:i64 action:u8 amount:u64 delay:i64 destination:u64
+native fn remaining(balance:u64, amount:u64) -> u64 = balance - amount
+fn Vault.record(mut self)
+    self.counter = self.counter + 1
+endfn
+fn Vault.withdraw(mut self, qty:u64, floor:u64)
+    require self.balance >= qty else 6003
+    let left:u64 = remaining(self.balance, qty)
+    require left >= floor else 6003
+    self.balance = left
+endfn
+input op:u8 now:i64 qty:u64 delay:i64 target:u64 floor:u64
+account state signer mut owned vault:Vault proposal:Proposal received:u64
+if op < 2
+    require state.proposal.active == 0 else 6100
+    if op == 0
+        require qty > 0 else 6004
+        require target > 1 else 6005
+    else
+        require delay > 0 else 6000
+        require delay <= 2592000 else 6000
+    end
+    state.vault.record()
+    state.proposal.eta = now + state.vault.delay
+    state.proposal.active = 1
+    state.proposal.action = op
+    state.proposal.amount = qty
+    state.proposal.delay = delay
+    state.proposal.destination = target
+else
+    require state.proposal.active == 1 else 6101
+    if op == 2
+        require now >= state.proposal.eta else 6001
+        if state.proposal.action == 0
+            require target == state.proposal.destination else 6002
+            state.vault.withdraw(state.proposal.amount, floor)
+            state.received = state.received + state.proposal.amount
+        else
+            require target == 0 else 6008
+            state.vault.delay = state.proposal.delay
+        end
+    else
+        require op == 3 else 6102
+    end
+    state.proposal.active = 0
+end
+accept

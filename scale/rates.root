@@ -1,0 +1,27 @@
+program rates
+checked integers
+input available:u64 borrowed:u128 target:u8 minimum:u8 optimal:u8 maximum:u8
+account result signer mut owned utilization:u128 rate:u128
+let wad:u128 = 1000000000000000000
+let percent:u128 = 10000000000000000
+var usage:u128 = 0
+if borrowed != 0
+usage = mul_div_floor(borrowed,wad,borrowed,u128(available) * wad)
+end
+let kink:u128 = u128(target) * percent
+var start:u128 = 0
+var span:u128 = kink
+var base:u8 = minimum
+var peak:u8 = optimal
+if target != 100
+if usage >= kink
+start = kink
+span = wad - kink
+base = optimal
+peak = maximum
+end
+end
+let normalized:u128 = mul_div_floor(usage - start,wad,span)
+result.utilization = usage
+result.rate = u128(base) * percent + mul_div_floor(normalized,u128(peak - base) * percent,wad)
+accept

@@ -221,13 +221,14 @@ def reference(program, env, widths, normalize, specialize=False, intervals=False
         active=out
     return active
 
-def execute(code, memory, fields, targets=None, intervals=False, *, statuses=False):
+def execute(code, memory, fields, targets=None, intervals=False, *, statuses=False, ratio_summary=None):
     reads={v:k for k,v in LOAD.items()}
     writes={v:k for k,v in STORE.items()}
     jumps={v:k for k,v in JUMPS.items()}
     alu={v:k for k,v in ALU.items()}
     pointer=z.BitVec('abi_base',64)
     initial={k:z.BitVec('entry_'+str(k),64) for k in range(10)} if targets else {}
+    if targets and targets.get("zero_r0"):initial[0]=word(0)
     initial[1]=pointer
     pending=[(0,initial,memory,z.BoolVal(True))]
     visits=0
@@ -257,6 +258,20 @@ def execute(code, memory, fields, targets=None, intervals=False, *, statuses=Fal
             check(d<=10 and s<=10,'invalid register')
             if op==0x85 and s==1 and targets:
                 target=targets[pc+imm]
+                if target=='spend37':
+                    # Check the entire leaf before interpreting its two
+                    # caller-saved writes. No equation about fee caps needed.
+                    body=[(191,130,0,0)]
+                    for rate in (195,30):
+                        body.extend([(191,131,0,0),(39,3,0,rate),(7,3,0,9999),
+                                     (55,3,0,10000),(15,50,0,0)])
+                    body.append((149,0,0,0))
+                    check(code[pc+imm:pc+imm+len(body)]==body,'unexpected fee leaf')
+                    regs[2]=regs[8]
+                    for rate in (195,30):
+                        regs[3]=z.UDiv(regs[8]*rate+9999,word(10000))
+                        regs[2]+=regs[3]
+                    continue
                 if target=='ratio':
                     from .ratio import MODES
                     name=next(k for k,v in MODES.items() if v==z.simplify(regs[5]).as_long())
@@ -267,6 +282,7 @@ def execute(code, memory, fields, targets=None, intervals=False, *, statuses=Fal
                 if name=='pow_scaled' and targets.get('abstract_power'):
                     from .proof35 import power
                     result,ok=power(*args)
+                elif target=="ratio" and ratio_summary is not None:result,ok=ratio_summary(name,args)
                 else:result,ok=summary(name,args)
                 for i in range(2 if targets.get("preserves_base") else 1,5):
                     regs[i]=z.FreshConst(z.BitVecSort(64))
@@ -294,6 +310,11 @@ def execute(code, memory, fields, targets=None, intervals=False, *, statuses=Fal
                 guard=z.And(guard,z.Not(cond))
                 if op==85 and d==5 and imm==0:regs[d]=word(0)
                 continue
+            if op==0x7a:
+                check(d==1 and s==0 and z.eq(z.simplify(regs[1]),pointer)
+                      and (1,off,8) in fields,'invalid constant output store')
+                mem[1,off,8]=word(imm)
+                continue
             if op in writes:
                 if d==1:check(z.eq(z.simplify(regs[1]),pointer),'invalid output base')
                 loc=(d,off,writes[op])
@@ -313,6 +334,9 @@ def execute(code, memory, fields, targets=None, intervals=False, *, statuses=Fal
             if op in reads:regs[d]=mem[s,off,reads[op]]
             elif op==0xbf:regs[d]=regs[s]
             elif op==0xb7:regs[d]=word(imm)
+            elif op in (0x67,0x77):
+                check(0<=imm<64,"invalid shift")
+                regs[d]=z.LShR(regs[d],imm) if op==0x77 else regs[d]<<imm
             elif op==0x18:
                 check(code[pc][:3]==(0,0,0),'bad immediate')
                 regs[d]=word((imm & 0xffffffff)+(code[pc][3]<<32))

@@ -1,0 +1,53 @@
+program swap
+checked integers
+fn charge(q:u64, n:u64, d:u64) -> u64
+    var cost:u64 = 0
+    if n > 0
+        let product:u128 = u128(q) * u128(n)
+        cost = u64(product / u128(d))
+        if cost == 0
+            cost = 1
+        end
+    end
+    return cost
+endfn
+input amount:u64 minimum:u64
+account pool signer mut owned x:u64 y:u64 tn:u64 td:u64 onum:u64 od:u64 used:u64 paid:u64
+require amount > 0 else 6000
+require pool.x > 0 else 6000
+require pool.y > 0 else 6000
+if pool.tn > 0
+    require pool.tn < pool.td else 6000
+end
+if pool.onum > 0
+    require pool.onum < pool.od else 6000
+end
+let trade:u64 = charge(amount, pool.tn, pool.td)
+let owner:u64 = charge(amount, pool.onum, pool.od)
+require trade < amount else 6001
+let rest:u64 = amount - trade
+require owner < rest else 6001
+let net:u64 = rest - owner
+let k:u128 = u128(pool.x) * u128(pool.y)
+let denom:u128 = u128(pool.x) + u128(net)
+let floor:u128 = k / denom
+require floor > 0 else 6002
+var y:u128 = floor
+var x:u128 = denom
+if k % denom > 0
+    y = floor + 1
+    x = k / y
+    if k % y > 0
+        x = x + 1
+    end
+end
+require y < u128(pool.y) else 6002
+let paid:u64 = pool.y - u64(y)
+require paid >= minimum else 6003
+let total:u128 = x + u128(trade) + u128(owner)
+require total <= 18446744073709551615 else 6004
+pool.used = u64(total) - pool.x
+pool.paid = paid
+pool.x = u64(total)
+pool.y = u64(y)
+accept

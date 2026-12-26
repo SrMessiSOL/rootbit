@@ -1,0 +1,268 @@
+"""Share large checked regions in a dispatch bundle using relative sBPF calls.
+
+Only operate on fully typed entries, before final relocation. Preserve the
+caller's frame by passing a rebased pointer in r1. A successful call restores
+r0 and r1, including a live input pointer. Any written r2..r9 travel through
+private spill slots. A failure returns the exact status and exits the handler.
+"""
+from collections import defaultdict
+from dataclasses import dataclass
+from struct import pack
+from .sbpf import ALU, JUMPS, LOAD, STORE, FP, Assembler
+from .language import check
+
+MIN = 96
+WINDOW = 16
+BRANCH = {5} | set(JUMPS.values()) | {x + 8 for x in JUMPS.values()}
+PURE = {0, 0x18, 0xb7, 0xbf} | set(ALU.values()) | {x + 8 for x in ALU.values()}
+
+
+@dataclass
+class Body:
+    c: object
+    keys: list
+    stack: list
+    edges: list
+    errors: dict
+
+
+def describe(c):
+    keys, stack, edges = [], [], []
+    errors = {label: status for status, label in c.failures.items()}
+    if 0 in c.failures:
+        return None
+    for pc, (op, d, s, off, k, _) in enumerate(c.insns):
+        if (op & 7 == 5 and op not in BRANCH and op not in (0x85, 0x95)
+                or isinstance(off, str) and op not in BRANCH):
+            return None  # never relocate an unfamiliar control transfer
+        if op == 0x85 and s != 0:
+            return None  # existing native calls have their own relocation pass
+        slot = None
+        if op in BRANCH:
+            if off not in c.labels:
+                return None
+            if off in errors:
+                off = ("fail", errors[off])
+            else:
+                dst = c.labels[off]
+                edges.append((pc, dst))
+                off = ("jump", dst - pc, c.repeat_bounds.get(pc))
+        if (op in LOAD.values() and s == FP) or (op in STORE.values() and d == FP):
+            slot, off = off, None
+        # No call, indirect control transfer, address-taking, raw stores through
+        # account pointers, input-pointer use, or unknown instructions.
+        ok = op in PURE or op in BRANCH or op in LOAD.values() or (op in STORE.values() and d == FP)
+        if op and op != 5:
+            ok &= d >= 2 and (d < FP or op in STORE.values())
+            if op in LOAD.values() or op in STORE.values() or (op & 8 and op != 0x18):
+                ok &= s >= 2 and (s < FP or op in LOAD.values())
+        if slot is not None:
+            ok &= -c.peak <= slot <= -8 and slot % 8 == 0
+        keys.append((op, d, s, off, k) if ok else None)
+        stack.append(slot)
+    return Body(c, keys, stack, edges, errors)
+
+
+def anchors(body):
+    """Only unique seeds can start a match. Compare all operands again later."""
+    seen = {}
+    for i in range(len(body.keys) - WINDOW + 1):
+        window = tuple(body.keys[i:i + WINDOW])
+        if None in window:
+            continue
+        seen[window] = i if window not in seen else None
+    return seen
+
+
+def runs(left, right):
+    a, b = anchors(left), anchors(right)
+    shifts = defaultdict(int)
+    for key, i in a.items():
+        j = b.get(key)
+        if i is not None and j is not None:
+            shifts[j - i] += 1
+    # Bound work even for inputs with many unrelated common substrings.
+    for shift in sorted(shifts, key=shifts.get, reverse=True)[:16]:
+        start = max(-shift, 0)
+        stop = min(len(left.keys), len(right.keys) - shift)
+        bias = None
+        for i in range(start, stop + 1):
+            j = i + shift
+            same = i < stop and left.keys[i] is not None and left.keys[i] == right.keys[j]
+            delta = None
+            if same and left.stack[i] is not None:
+                delta = right.stack[j] - left.stack[i]
+            if not same or (bias is not None and delta is not None and bias != delta):
+                if i - start >= MIN:
+                    yield start, i, shift, bias or 0
+                start = i if same else i + 1
+                bias = None
+            if delta is not None:
+                bias = delta
+
+
+def closed(left, right, lo, hi, shift):
+    """Split at unmatched edges. A loop may re-enter only at the first slot."""
+    pending = [(lo, hi)]
+    while pending:
+        a, b = pending.pop()
+        if b - a < MIN:
+            continue
+        if left.keys[a][0] == 0:
+            a += 1
+        if left.keys[b - 1][0] == 0x18:
+            b -= 1
+        for body, offset in ((left, 0), (right, shift)):
+            for src, dst in body.edges:
+                i, j = src - offset, dst - offset
+                if a <= i < b and not a <= j <= b:
+                    pending.extend(((a, i), (i + 1, b)))
+                    break
+                if not a <= i < b and a < j < b:
+                    pending.extend(((a, j), (j, b)))
+                    break
+            else:
+                continue
+            break
+        else:
+            if b - a >= MIN:
+                yield a, b
+
+
+def procedure(body, start, end, spill):
+    f = Assembler()
+    outputs = set()
+    for i in range(start, end):
+        op, d, s, off, k, text = body.c.insns[i]
+        f.mark(str(i))
+        if op in BRANCH:
+            if off in body.errors:
+                off = f.error(body.errors[off])
+            else:
+                target = body.c.labels[off]
+                check(start <= target <= end, "invalid outlined edge")
+                off = str(target)
+                if i in body.c.repeat_bounds:
+                    f.repeat_bounds[len(f.insns)] = body.c.repeat_bounds[i]
+        elif op in STORE.values():
+            d = 1
+        elif op:
+            outputs.add(d)
+            if s == FP:
+                s = 1
+        f.emit(op, d, s, off, k, text)
+    f.mark(str(end))
+    saves = {r: spill - r * 8 for r in sorted(outputs)}
+    for reg, off in saves.items():
+        f.store(1, off, reg)
+    return f.link()[0], saves
+
+
+def call(c, bias, saves):
+    a = Assembler()
+    a.store(FP, -c.peak - 8, 0)
+    a.store(FP, -c.peak - 16, 1)
+    a.pointer(1, FP, bias)
+    pc = len(a.insns)
+    a.emit(0x85, src=1)
+    a.branch("==", 0, 0, "ok")
+    a.emit(0x95)
+    a.mark("ok")
+    for reg, off in saves.items():
+        a.load(reg, FP, off + bias)
+    a.load(1, FP, -c.peak - 16)
+    a.load(0, FP, -c.peak - 8)
+    return a.encode_linked()[0], pc
+
+
+def rewrite(body, sites, base, total):
+    """Translate every original edge, including forward branches over a call."""
+    c, remap, code, pending = body.c, {}, bytearray(), []
+    pc = 0
+    while pc < len(c.insns):
+        at = len(code) // 8
+        remap[pc] = at
+        if pc in sites:
+            pc, stub, site, target = sites[pc]
+            code.extend(stub)
+            rel = total + target - (base + at + site) - 1
+            check(-(1 << 31) <= rel < (1 << 31), "outlined call out of range")
+            code[(at + site)*8+4:(at + site)*8+8] = pack("<i", rel)
+            continue
+        op, d, s, off, k, _ = c.insns[pc]
+        if op in BRANCH:
+            pending.append((at, c.labels[off]))
+            off = 0
+        code.extend(pack("<BBhI", op, d | s << 4, off, k & 0xffffffff))
+        pc += 1
+    for at, target in pending:
+        check(target in remap, "entry inside outlined region")
+        delta = remap[target] - at - 1
+        check(-32768 <= delta <= 32767, "relocated branch out of range")
+        code[at*8+2:at*8+4] = pack("<h", delta)
+    return bytes(code)
+
+
+def share_regions(compiled, bodies):
+    """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
+    if len(compiled) < 2:
+        return b""
+    info = {key: describe(c) for key, c in compiled.items()}
+    keys = [k for k in compiled if info[k] is not None]
+    sites = defaultdict(dict)
+    tail = bytearray()
+    def free(key, lo, hi):
+        return all(hi <= start or lo >= end for start, (end, *_) in sites[key].items())
+
+    # Keep matching bounded on very large dispatch tables. For each anchor,
+    # try common prefixes across several consumers before private pairs.
+    for index, left in enumerate(keys):
+        a = info[left]
+        regions = defaultdict(list)
+        for right in keys[index + 1:index + 5]:
+            b = info[right]
+            for lo, hi, shift, bias in runs(a, b):
+                for x, y in closed(a, b, lo, hi, shift):
+                    regions[x].append((y, right, shift, bias))
+        for x, options in regions.items():
+            for y in sorted({end for end, *_ in options}):
+                if not free(left, x, y):
+                    continue
+                group = [(left, 0, 0)]
+                for end, key, shift, bias in options:
+                    if end < y or not free(key, x + shift, y + shift):
+                        continue
+                    if any(key == member for member, *_ in group):
+                        continue
+                    if end > y and next(closed(a, info[key], x, y, shift), None) != (x, y):
+                        continue
+                    group.append((key, shift, bias))
+                if len(group) < 2:
+                    continue
+                # A short common prefix is not worth losing a larger pair.
+                if any(end > y for end, *_ in options) and (
+                    (len(group) - 1) * (y - x) <= max(end for end, *_ in options) - x
+                ):
+                    continue
+                spill = -max(compiled[k].peak + bias for k, _, bias in group) - 16
+                if spill - 72 + min(bias for _, _, bias in group) < -4096:
+                    continue
+                fn, saves = procedure(a, x, y, spill)
+                calls = [(k, shift, *call(compiled[k], bias, saves)) for k, shift, bias in group]
+                if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
+                    continue
+                for k, shift, stub, pc in calls:
+                    sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
+                tail.extend(fn)
+    if not tail:
+        return b""
+    total = sum(map(len, bodies.values())) // 8
+    for items in sites.values():
+        total -= sum(end - start - len(stub)//8 for start, (end, stub, _, _) in items.items())
+    pos = 0
+    for key in bodies:
+        if sites[key]:
+            bodies[key] = rewrite(info[key], sites[key], pos, total)
+        pos += len(bodies[key]) // 8
+    check(pos == total, "dispatch relocation size mismatch")
+    return bytes(tail)

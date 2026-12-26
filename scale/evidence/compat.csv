@@ -1,0 +1,225 @@
+name,op,i,negative,status,ok
+arithmetic,add,0,False,,True
+arithmetic,add,0,True,"[0, 1]",True
+arithmetic,add,1,False,,True
+arithmetic,add,1,True,"[0, 1]",True
+arithmetic,add,2,False,,True
+arithmetic,add,2,True,"[0, 1]",True
+arithmetic,add,3,False,,True
+arithmetic,add,3,True,"[0, 1]",True
+arithmetic,add,4,False,,True
+arithmetic,add,4,True,"[0, 1]",True
+arithmetic,add,5,False,,True
+arithmetic,add,5,True,"[0, 1]",True
+arithmetic,add,6,False,,True
+arithmetic,add,6,True,"[0, 1]",True
+arithmetic,multiply,0,False,,True
+arithmetic,multiply,0,True,"[0, 1]",True
+arithmetic,multiply,1,False,,True
+arithmetic,multiply,1,True,"[0, 1]",True
+arithmetic,multiply,2,False,,True
+arithmetic,multiply,2,True,"[0, 1]",True
+arithmetic,multiply,3,False,,True
+arithmetic,multiply,3,True,"[0, 1]",True
+arithmetic,multiply,4,False,,True
+arithmetic,multiply,4,True,"[0, 1]",True
+arithmetic,multiply,5,False,,True
+arithmetic,multiply,5,True,"[0, 1]",True
+arithmetic,multiply,6,False,,True
+arithmetic,multiply,6,True,"[0, 1]",True
+arithmetic,divide,0,False,,True
+arithmetic,divide,0,True,"[0, 1]",True
+arithmetic,divide,1,False,,True
+arithmetic,divide,1,True,"[0, 1]",True
+arithmetic,divide,2,False,,True
+arithmetic,divide,2,True,"[0, 1]",True
+arithmetic,divide,3,False,,True
+arithmetic,divide,3,True,"[0, 1]",True
+arithmetic,divide,4,False,,True
+arithmetic,divide,4,True,"[0, 1]",True
+arithmetic,divide,5,False,,True
+arithmetic,divide,5,True,"[0, 1]",True
+arithmetic,divide,6,False,,True
+arithmetic,divide,6,True,"[0, 1]",True
+arithmetic,remainder,0,False,,True
+arithmetic,remainder,0,True,"[0, 1]",True
+arithmetic,remainder,1,False,,True
+arithmetic,remainder,1,True,"[0, 1]",True
+arithmetic,remainder,2,False,,True
+arithmetic,remainder,2,True,"[0, 1]",True
+arithmetic,remainder,3,False,,True
+arithmetic,remainder,3,True,"[0, 1]",True
+arithmetic,remainder,4,False,,True
+arithmetic,remainder,4,True,"[0, 1]",True
+arithmetic,remainder,5,False,,True
+arithmetic,remainder,5,True,"[0, 1]",True
+arithmetic,remainder,6,False,,True
+arithmetic,remainder,6,True,"[0, 1]",True
+flags,intersection,0,False,,True
+flags,intersection,0,True,"[0, 1]",True
+flags,intersection,1,False,,True
+flags,intersection,1,True,"[0, 1]",True
+flags,intersection,2,False,,True
+flags,intersection,2,True,"[0, 1]",True
+flags,intersection,3,False,,True
+flags,intersection,3,True,"[0, 1]",True
+flags,intersection,4,False,,True
+flags,intersection,4,True,"[0, 1]",True
+flags,intersection,5,False,,True
+flags,intersection,5,True,"[0, 1]",True
+flags,intersection,6,False,,True
+flags,intersection,6,True,"[0, 1]",True
+flags,union,0,False,,True
+flags,union,0,True,"[0, 1]",True
+flags,union,1,False,,True
+flags,union,1,True,"[0, 1]",True
+flags,union,2,False,,True
+flags,union,2,True,"[0, 1]",True
+flags,union,3,False,,True
+flags,union,3,True,"[0, 1]",True
+flags,union,4,False,,True
+flags,union,4,True,"[0, 1]",True
+flags,union,5,False,,True
+flags,union,5,True,"[0, 1]",True
+flags,union,6,False,,True
+flags,union,6,True,"[0, 1]",True
+flags,toggle,0,False,,True
+flags,toggle,0,True,"[0, 1]",True
+flags,toggle,1,False,,True
+flags,toggle,1,True,"[0, 1]",True
+flags,toggle,2,False,,True
+flags,toggle,2,True,"[0, 1]",True
+flags,toggle,3,False,,True
+flags,toggle,3,True,"[0, 1]",True
+flags,toggle,4,False,,True
+flags,toggle,4,True,"[0, 1]",True
+flags,toggle,5,False,,True
+flags,toggle,5,True,"[0, 1]",True
+flags,toggle,6,False,,True
+flags,toggle,6,True,"[0, 1]",True
+flags,select bits,0,False,,True
+flags,select bits,0,True,"[0, 1]",True
+flags,select bits,1,False,,True
+flags,select bits,1,True,"[0, 1]",True
+flags,select bits,2,False,,True
+flags,select bits,2,True,"[0, 1]",True
+flags,select bits,3,False,,True
+flags,select bits,3,True,"[0, 1]",True
+flags,select bits,4,False,,True
+flags,select bits,4,True,"[0, 1]",True
+flags,select bits,5,False,,True
+flags,select bits,5,True,"[0, 1]",True
+flags,select bits,6,False,,True
+flags,select bits,6,True,"[0, 1]",True
+pricing,constant product out,0,False,,True
+pricing,constant product out,0,True,"[0, 1]",True
+pricing,constant product out,1,False,,True
+pricing,constant product out,1,True,"[0, 1]",True
+pricing,constant product out,2,False,,True
+pricing,constant product out,2,True,"[0, 1]",True
+pricing,constant product out,3,False,,True
+pricing,constant product out,3,True,"[0, 1]",True
+pricing,constant product out,4,False,,True
+pricing,constant product out,4,True,"[0, 1]",True
+pricing,constant product out,5,False,,True
+pricing,constant product out,5,True,"[0, 1]",True
+pricing,constant product out,6,False,,True
+pricing,constant product out,6,True,"[0, 1]",True
+pricing,fee in bps,0,False,,True
+pricing,fee in bps,0,True,"[0, 1]",True
+pricing,fee in bps,1,False,,True
+pricing,fee in bps,1,True,"[0, 1]",True
+pricing,fee in bps,2,False,,True
+pricing,fee in bps,2,True,"[0, 1]",True
+pricing,fee in bps,3,False,,True
+pricing,fee in bps,3,True,"[0, 1]",True
+pricing,fee in bps,4,False,,True
+pricing,fee in bps,4,True,"[0, 1]",True
+pricing,fee in bps,5,False,,True
+pricing,fee in bps,5,True,"[0, 1]",True
+pricing,fee in bps,6,False,,True
+pricing,fee in bps,6,True,"[0, 1]",True
+pricing,gross up,0,False,,True
+pricing,gross up,0,True,"[0, 1]",True
+pricing,gross up,1,False,,True
+pricing,gross up,1,True,"[0, 1]",True
+pricing,gross up,2,False,,True
+pricing,gross up,2,True,"[0, 1]",True
+pricing,gross up,3,False,,True
+pricing,gross up,3,True,"[0, 1]",True
+pricing,gross up,4,False,,True
+pricing,gross up,4,True,"[0, 1]",True
+pricing,gross up,5,False,,True
+pricing,gross up,5,True,"[0, 1]",True
+pricing,gross up,6,False,,True
+pricing,gross up,6,True,"[0, 1]",True
+pricing,price impact bps,0,False,,True
+pricing,price impact bps,0,True,"[0, 1]",True
+pricing,price impact bps,1,False,,True
+pricing,price impact bps,1,True,"[0, 1]",True
+pricing,price impact bps,2,False,,True
+pricing,price impact bps,2,True,"[0, 1]",True
+pricing,price impact bps,3,False,,True
+pricing,price impact bps,3,True,"[0, 1]",True
+pricing,price impact bps,4,False,,True
+pricing,price impact bps,4,True,"[0, 1]",True
+pricing,price impact bps,5,False,,True
+pricing,price impact bps,5,True,"[0, 1]",True
+pricing,price impact bps,6,False,,True
+pricing,price impact bps,6,True,"[0, 1]",True
+statistics,mean,0,False,,True
+statistics,mean,0,True,"[0, 1]",True
+statistics,mean,1,False,,True
+statistics,mean,1,True,"[0, 1]",True
+statistics,mean,2,False,,True
+statistics,mean,2,True,"[0, 1]",True
+statistics,mean,3,False,,True
+statistics,mean,3,True,"[0, 1]",True
+statistics,mean,4,False,,True
+statistics,mean,4,True,"[0, 1]",True
+statistics,mean,5,False,,True
+statistics,mean,5,True,"[0, 1]",True
+statistics,mean,6,False,,True
+statistics,mean,6,True,"[0, 1]",True
+statistics,weighted mean,0,False,,True
+statistics,weighted mean,0,True,"[0, 1]",True
+statistics,weighted mean,1,False,,True
+statistics,weighted mean,1,True,"[0, 1]",True
+statistics,weighted mean,2,False,,True
+statistics,weighted mean,2,True,"[0, 1]",True
+statistics,weighted mean,3,False,,True
+statistics,weighted mean,3,True,"[0, 1]",True
+statistics,weighted mean,4,False,,True
+statistics,weighted mean,4,True,"[0, 1]",True
+statistics,weighted mean,5,False,,True
+statistics,weighted mean,5,True,"[0, 1]",True
+statistics,weighted mean,6,False,,True
+statistics,weighted mean,6,True,"[0, 1]",True
+statistics,squared norm,0,False,,True
+statistics,squared norm,0,True,"[0, 1]",True
+statistics,squared norm,1,False,,True
+statistics,squared norm,1,True,"[0, 1]",True
+statistics,squared norm,2,False,,True
+statistics,squared norm,2,True,"[0, 1]",True
+statistics,squared norm,3,False,,True
+statistics,squared norm,3,True,"[0, 1]",True
+statistics,squared norm,4,False,,True
+statistics,squared norm,4,True,"[0, 1]",True
+statistics,squared norm,5,False,,True
+statistics,squared norm,5,True,"[0, 1]",True
+statistics,squared norm,6,False,,True
+statistics,squared norm,6,True,"[0, 1]",True
+statistics,moving average,0,False,,True
+statistics,moving average,0,True,"[0, 1]",True
+statistics,moving average,1,False,,True
+statistics,moving average,1,True,"[0, 1]",True
+statistics,moving average,2,False,,True
+statistics,moving average,2,True,"[0, 1]",True
+statistics,moving average,3,False,,True
+statistics,moving average,3,True,"[0, 1]",True
+statistics,moving average,4,False,,True
+statistics,moving average,4,True,"[0, 1]",True
+statistics,moving average,5,False,,True
+statistics,moving average,5,True,"[0, 1]",True
+statistics,moving average,6,False,,True
+statistics,moving average,6,True,"[0, 1]",True

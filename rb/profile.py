@@ -1,15 +1,29 @@
 """Static instruction counts and control-flow bounds for bounded Rootbit."""
-from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT
+from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET
 
 
 def analyze(compiler):
     insns = compiler.insns
-    lower, upper = {}, {}
+    lower, upper, retries = {}, {}, {}
     order=list(reversed(range(len(insns))))
     # Power calls the preceding leaf. Account for it before the loop bound.
     if "scaled" in compiler.labels:
         lo,hi=compiler.labels["scaled"],compiler.labels["power"]
         order=list(reversed(range(lo,hi)))+[i for i in order if not lo<=i<hi]
+    def retry_cost(end):
+        # Reverse CFG traversal encounters an outer latch before its
+        # children. Compute inner retry costs on demand, not in visit order.
+        if end not in retries:
+            start = compiler.labels[insns[end][3]]
+            extra = 0
+            for j in range(start, end):
+                if j in compiler.repeat_bounds:
+                    extra += retry_cost(j)
+                if insns[j][0] == 0x85 and insns[j][2] == 1:
+                    extra += upper[j+1+insns[j][4]]
+            retries[end] = compiler.repeat_bounds[end] * (end-start+1+extra)
+        return retries[end]
+
     for pc in order:
         op, _, _, offset, imm, _ = insns[pc]
         if op == 0x95:
@@ -27,11 +41,7 @@ def analyze(compiler):
             lower[pc]+=lower[pc+1+imm]
             upper[pc]+=upper[pc+1+imm]
         if pc in compiler.repeat_bounds:
-            # Each retry traverses at most one complete, non-nested PDA
-            # attempt. Success and error exits only shorten this bound.
-            extra=sum(upper[j+1+insns[j][4]] for j in range(target,pc)
-                      if insns[j][0]==0x85 and insns[j][2]==1)
-            upper[pc]+=compiler.repeat_bounds[pc]*(pc-target+1+extra)
+            upper[pc] += retry_cost(pc)
     sections = []
     ends = [pc for _,pc in compiler.sections[1:]] + [len(insns)]
     for (name, start), end in zip(compiler.sections, ends):
@@ -39,7 +49,7 @@ def analyze(compiler):
         if block:
             sections.append(dict(section=name, first_pc=start, slots=end-start,
                                  instructions=sum(op[0]!=0 for op in block),
-                                 syscalls=[{SHA256:"sha256",CURVE_POINT:"curve_validate",FIND_PDA:"find_pda",INVOKE:"invoke_signed"}[i[4]]
+                                 syscalls=[{SHA256:"sha256",CURVE_POINT:"curve_validate",FIND_PDA:"find_pda",INVOKE:"invoke_signed",MEMSET:"memset"}[i[4]]
                                            for i in block if i[0]==0x85 and i[2]==0]))
     return dict(optimized=compiler.optimize, stack_bytes=compiler.peak,
                 elf_bytes=120 + 8*len(insns), min_instructions=lower[0],

@@ -1,0 +1,33 @@
+# Rootbit v4 development snapshot
+
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The ten [working principles](AGENTS.md) apply to this branch.
+
+This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdbec46167ffed0070bd94c6560a10797a40. The local development label is 4.1.0-dev.0. It is not a release or a registry version. The released compiler is 4.0.0 in rootbit-tools. No change to a deployed program or stored account format is implied.
+
+## What changed
+
+* [Checked integers](scale/INTEGERS.md), [collections](scale/COLLECTIONS.md), [records](scale/RECORD_VIEWS.md), [bounded loops](scale/WHILE.md), native calls and account data views extend v4. The [binary format](VERSIONING.md) distinguishes legacy encodings from new capability bits. The [source analysis](scale/P0.md) is still partial. A typed entry does not certify its emitted code. Some constructs retain legacy lowering.
+* Bundle dispatch uses the tag and account count for variants. Decode errors precede account errors. Check actual branch and call displacements at link time. Reject unreachable targets. The [dispatch tests](scale/DISPATCH_ENVELOPE.md) use an unrelated repair shop. [Outlining tests](scale/OUTLINE_TESTS.md) also cover a large synthetic program. Program names, account layout constants and benchmark hashes do not select optimizations.
+* Keep the base CLI and its examples. Exclude the experimental benchmark-specific pipelines. Preserve the legacy unchecked Token-2022 presence query on a one-byte TLV tail. The new compatibility reader rejects the truncated type. A first integration changed the fee example ELF. Fixing the reader rule restored the original digest without changing the fixtures. See [VM regression](tests/test_tlv_compat.py).
+* The old array rejection at 65 elements conflicted with the new bounded range. Check the new endpoints and reject 65,536. No inference about transaction budget follows from a valid array declaration.
+
+## Reproduce from this repository
+
+Use a clean checkout, Python 3.13, Node, solders 0.29.0 and z3-solver 4.13.4.0. Run in the repository root with the same interpreter for each command. Missing optional modules can skip tests. Verify the final count and skips.
+
+~~~sh
+python -m pip install solders==0.29.0 z3-solver==4.13.4.0
+python -B tools/bootstrap.py
+python -B -m unittest discover -s tests -v
+python -I -B scale/check_analysis.py
+python -I -B scale/second_frozen/test_assignment.py
+python -B -c "import hashlib,pathlib; rows=[r.split() for r in pathlib.Path('tests/fixtures.sha256').read_text().splitlines() if r]; bad=[p for h,p in rows if hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()!=h]; print(len(rows),bad); raise SystemExit(bool(bad))"
+~~~
+
+Local Windows run before publication: 343 unit tests passed, 53 binary fixture hashes matched. Source inventory compiled 41 examples, with 36 typed entries and 5 legacy entries. These measurements describe this corpus. They are not a completeness estimate. Historical reports in scale/ and reports/ retain their original experimental context. Some older experiments require archives, upstream builds or Git objects from rootbit-tools. Their results are not re-certified here. Start with the commands above.
+
+## External test and next decision
+
+The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) tests nine selectors in one binary. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
+
+Before proposing integration, close or specify the divergent outcomes, check the behavior of the remaining mixed paths, independently review the source and reproduced executables, and meet the contribution and signing requirements. This branch carries no merge or deployment approval.

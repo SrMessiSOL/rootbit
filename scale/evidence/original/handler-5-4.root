@@ -1,0 +1,142 @@
+program handler
+checked integers
+fn charge(q:u64, n:u64, d:u64) -> u64
+    var cost:u64 = 0
+    if q > 0
+    if n > 0
+        let product:u128 = u128(q) * u128(n)
+        cost = u64(product / u128(d))
+        if cost == 0
+            cost = 1
+        end
+    end
+    end
+    return cost
+endfn
+fn convert(quantity:u64, reserve:u64, supply:u64, mode:u8) -> u64
+    let ratio:u128 = u128(quantity) * 1000000000000 / u128(reserve)
+    var base:u128 = 1000000000000
+    if mode == 4
+        base = base + ratio
+    else
+        if ratio > base
+            base = 0
+        else
+            base = base - ratio
+        end
+    end
+    var guess:u128 = (base + 1000000000000) / 2
+    var doneflag:u8 = 0
+    if base == 0
+        guess = 0
+        doneflag = 1
+    end
+    for iter in 0..40
+        if doneflag == 0
+            let term:u128 = (base * 1000000000000 + 500000000000) / guess
+            let next:u128 = (guess + term) / 2
+            if next < guess + 100
+                if guess < next + 100
+                    doneflag = 1
+                end
+            end
+            guess = next
+        end
+    done
+    require doneflag == 1 else 22
+    var delta:u128 = 0
+    if mode == 4
+        delta = guess - 1000000000000
+    else
+        delta = 1000000000000 - guess
+    end
+    var units:u128 = delta * u128(supply)
+    if mode == 5
+        units = units + 999999999999
+    end
+    return u64(units / 1000000000000)
+endfn
+input op:u8 amount:u64 minimum:u64
+account pool owned version:u8 initialized:u8 bump:u8 tokenprogram:pubkey a:pubkey b:pubkey lp:pubkey ma:pubkey mb:pubkey fee:pubkey tn:u64 td:u64 onum:u64 od:u64 wn:u64 wd:u64 hn:u64 hd:u64 curve:u8 parameter:u64 p1:u64 p2:u64 p3:u64
+account authority
+account trader signer
+account user mut token
+account left mut token
+account right mut token
+account mint mut flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account shares mut token
+account currency flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee spl1 "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+require op == 4
+require pool.version == 1
+require pool.initialized == 1
+require pool.bump == bump_of(authority)
+require pool.tokenprogram == spl.key
+require pool.curve <= 2 else 25
+require mint.key == pool.lp
+require mint.owner == spl.key
+require mint.flag == 1
+require mint.ownerkey == authority.key
+require mint.live == 1
+require mint.supply > 0
+require left.authority == authority.key
+require right.authority == authority.key
+require amount > 0 else 20
+require left.key == pool.a
+require right.key == pool.b
+require left.mint == pool.ma
+require right.mint == pool.mb
+require shares.mint == mint.key
+require user.mint == currency.key
+var side:u8 = 0
+var reserve:u64 = left.balance
+if user.mint == pool.mb
+    side = 1
+    reserve = right.balance
+    if pool.curve == 2
+        reserve = reserve + pool.parameter
+    end
+else
+    require user.mint == pool.ma
+end
+require pool.curve != 2 else 27
+var half:u64 = amount / 2
+if half == 0
+    half = 1
+end
+let trade:u64 = charge(half,pool.tn,pool.td)
+let owner:u64 = charge(half,pool.onum,pool.od)
+require amount > trade else 20
+require amount - trade > owner else 20
+let adjusted:u64 = amount - trade - owner
+var units:u64 = 0
+if pool.curve == 1
+    let value:u128 = u128(left.balance) + u128(right.balance) * u128(pool.parameter)
+    var product:u128 = u128(adjusted) * u128(mint.supply)
+    if side == 1
+        product = product * u128(pool.parameter)
+    end
+    units = u64(product / value)
+    if op == 5
+        if product % value > 0
+            units = units + 1
+        end
+    end
+else
+    let computed:u64 = convert(adjusted,reserve,mint.supply,op)
+    units = computed
+end
+require units > 0 else 20
+require units >= minimum else 16
+require mint.supply <= 18446744073709551615 - units else 22
+require reserve <= 18446744073709551615 - amount else 22
+if side == 0
+invoke(spl,[write(user),read(currency),write(left),sign(trader)],[u8(12),u64(amount),u8(currency.decimals)])
+invoke(spl,[write(mint),write(shares),sign(authority)],[u8(7),u64(units)])
+else
+invoke(spl,[write(user),read(currency),write(right),sign(trader)],[u8(12),u64(amount),u8(currency.decimals)])
+invoke(spl,[write(mint),write(shares),sign(authority)],[u8(7),u64(units)])
+end
+accept

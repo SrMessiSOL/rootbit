@@ -1,0 +1,61 @@
+curve,owner,case,original,rootbit,changes,same_cpi,cu_spl,cu_rb
+0,0,init,ok,ok,[],True,7862,3335
+0,0,swap,ok,ok,[],True,12252,5410
+0,0,reverse,ok,ok,[],True,12233,5411
+0,0,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,8237,3036
+0,0,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7261,2022
+0,0,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7326,2411
+0,0,deposit,ok,ok,[],True,13602,6475
+0,0,withdraw,ok,ok,[],True,14009,6255
+0,0,single-in,ok,ok,[],True,43319,7497
+0,0,single-out,ok,ok,[],True,43790,7613
+0,5,init,ok,ok,[],True,7862,3377
+0,5,swap,ok,ok,[],True,42984,10115
+0,5,reverse,ok,ok,[],True,42967,10148
+0,5,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,8549,3265
+0,5,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7504,2048
+0,5,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7127,2640
+0,5,deposit,ok,ok,[],True,13602,6475
+0,5,withdraw,ok,ok,[],True,16303,7605
+0,5,single-in,ok,ok,[],True,43375,7686
+0,5,single-out,ok,ok,[],True,46516,9422
+1,0,init,ok,ok,[],True,7870,3336
+1,0,swap,ok,ok,[],True,11750,4915
+1,0,reverse,ok,ok,[],True,11633,4903
+1,0,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,7735,2541
+1,0,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7027,2022
+1,0,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7092,2411
+1,0,deposit,ok,ok,[],True,15710,6702
+1,0,withdraw,ok,ok,[],True,16026,6482
+1,0,single-in,ok,ok,[],True,13731,5175
+1,0,single-out,ok,ok,[],True,17877,5512
+1,5,init,ok,ok,[],True,7870,3378
+1,5,swap,ok,ok,[],True,19867,8103
+1,5,reverse,ok,ok,[],True,20831,8238
+1,5,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,8045,2770
+1,5,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7270,2048
+1,5,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7130,2640
+1,5,deposit,ok,ok,[],True,15710,6702
+1,5,withdraw,ok,ok,[],True,18320,7832
+1,5,single-in,ok,ok,[],True,13789,5378
+1,5,single-out,ok,ok,[],True,20603,7331
+2,0,init,ok,ok,[],True,7870,3335
+2,0,swap,ok,ok,[],True,12282,5427
+2,0,reverse,ok,ok,[],True,12263,5428
+2,0,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,8267,3053
+2,0,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7294,2021
+2,0,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7359,2410
+2,0,deposit,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,0,withdraw,ok,ok,[],True,14032,6282
+2,0,single-in,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,0,single-out,ok,ok,[],True,43820,7637
+2,5,init,ok,ok,[],True,7870,3377
+2,5,swap,ok,ok,[],True,43037,10133
+2,5,reverse,ok,ok,[],True,43021,10139
+2,5,slip,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(16))))",[],True,8579,3282
+2,5,zero,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7537,2047
+2,5,dust,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7130,2639
+2,5,deposit,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,5,withdraw,ok,ok,[],True,16326,7632
+2,5,single-in,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,5,single-out,ok,ok,[],True,46546,9462

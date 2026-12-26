@@ -1,0 +1,7 @@
+program settlement
+checked integers
+input price:u64 size:i64 divisor:u32
+account trade signer mut owned pnl:i128
+let delta:i128 = i128(price) * i128(size) / i128(divisor)
+trade.pnl = trade.pnl + delta
+accept

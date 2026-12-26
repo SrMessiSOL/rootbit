@@ -12,8 +12,14 @@ class Preview(unittest.TestCase):
     def test_examples(self):
         for p in (ROOT/'examples/v08').glob('*.root'):
             self.assertEqual(compile_program(encode(p.read_text()))[0],p.with_suffix('.so').read_bytes())
+    def test_native_limit(self):
+        # The previous unroll limit remains a lowering boundary.
+        for count in (65, 65535):
+            src = f"for j in 0..{count}\nrequire 1 == 1\ndone"
+            self.assertIn(f"for j in 0..{count}", lower(src))
+
     def test_limits(self):
-        for src in ['for j in 0..65\naccept\ndone','for j in 0..3\naccept',
+        for src in ['for j in 0..65536\naccept\ndone','for j in 0..3\naccept',
                     'struct Box a:u64[3]\naccount s :Box\nlet x = s.a[3]',
                     'enum E A A','enum E A B\nlet x = E.C',
                     'account s mut owned kind:u8\ninit(s, 1)']:

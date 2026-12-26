@@ -1,0 +1,15 @@
+program risk_window
+checked integers
+struct Risk scale:i32 bias:i64
+struct Desk model:Risk total:i64
+fn adjust(x:i16, k:i32) -> i64 = i64(x) * i64(k)
+fn Risk.mark(self, x:i16) -> i64 = adjust(x, self.scale) + self.bias
+input start:u64 stop:u64
+account book signer mut owned desk:Desk n:u64 values:i16[n<=12]
+slice selected = book.values[start..stop]
+var total:i64 = 0
+for i in 0..len(selected)
+    total = total + book.desk.model.mark(selected[i])
+done
+book.desk.total = total
+accept

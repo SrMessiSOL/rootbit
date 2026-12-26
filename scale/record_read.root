@@ -1,0 +1,8 @@
+program record_read
+checked integers
+input offset:u64
+account journal
+account output mut owned extent:u64 item:u64
+output.extent = data_len(journal)
+output.item = load64(journal, offset)
+accept

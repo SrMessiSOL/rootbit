@@ -1,6 +1,7 @@
-"""Lower Rootbit's checked, loop-free statements to direct Solana sBPF."""
+"""Lower Rootbit's checked, bounded statements to direct Solana sBPF."""
 import ast
-from . import opt, schedule, tlv, terminal
+from . import groups, interfaces, opt, schedule, tlv, terminal
+from .collections import AT as INDEXED_ACCESS
 from .language import Program, SPL, SPL22, SIZES, address, check, expression
 from .sbpf import Assembler, FP, FIND_PDA, INVOKE, elf, SHA256, CURVE_POINT
 
@@ -11,9 +12,25 @@ FALSE = {ast.Eq: "!=", ast.NotEq: "==", ast.Lt: ">=", ast.LtE: ">",
 
 
 class Compiler(Assembler):
+    def token_state(self,a):
+        self.load(2,1,196,1)
+        if "allow_frozen" in a.flags:
+            self.check("==",2,0,7)
+            self.check(">",2,2,7)
+        else:
+            self.check("!=",2,1,7)
+
     def __init__(self, program, optimize=True):
         super().__init__()
         self.p = program
+        self.group_bounds=set()
+        self.abi_errors={}
+        self.allow_trailing_input = False
+        self.dispatch_tail = False
+        self.slot_reuse = {}
+        self.ordered_pdas = set()
+        self.created=set()
+        self.derived=set()
         self.ratios = set()
         self.compact_errors = False
         self.short_power = optimize
@@ -40,7 +57,16 @@ class Compiler(Assembler):
         self.pid = self.reserve(8)
         self.fixed = None
         self.visits = 0
-        self.modern = optimize and program.binary_ir
+        self.loops = []
+        self.native_loops = any(w[0] in ("for", "while") for _, w in program.body)
+        # Straight-line facts, register lifetimes and late rewrites have
+        # not been proved across a back edge. Keep stack-based lowering.
+        self.indexed = any(
+            t==INDEXED_ACCESS or (isinstance(t,ast.expr) and any(
+                isinstance(x,ast.Name) and x.id==INDEXED_ACCESS for x in ast.walk(t)))
+            for _,row in program.body for t in row)
+        self.typed_integers = program.checked_integers
+        self.modern = optimize and program.binary_ir and not (self.native_loops or self.indexed or self.typed_integers)
         self.facts = {}
         self.proof_facts = {k: (0,255 if t=="u8" else opt.MAX)
                             for k,(_,t) in program.inputs.items() if t!="pubkey"}
@@ -49,6 +75,8 @@ class Compiler(Assembler):
         self.uses = set()
         if self.modern:
             for _,row in program.body:
+                if row[0]=="__rbi_store64":
+                    self.uses.update(t for t in row if isinstance(t,str))
                 for t in row:
                     if isinstance(t,ast.expr):
                         self.uses.update(x.id for x in ast.walk(t) if isinstance(x,ast.Name))
@@ -65,7 +93,9 @@ class Compiler(Assembler):
         super().store(base,off+(self.record_bias if base==1 else 0),src,size)
 
     def account(self, name):
+        if getattr(self,"in_group",False) and name in self.p.group:return self.p.group[name]
         check(name in self.p.accounts, f"unknown account '{name}'")
+        check(not self.p.accounts[name].alias,"use the canonical account, not its alias")
         return self.p.accounts[name]
 
     def base(self, a, scratch=5):
@@ -98,44 +128,113 @@ class Compiler(Assembler):
 
     def parse_input(self):
         self.load(2, 1)
-        self.check("!=", 2, len(self.p.accounts), 1)
+        self.tail_used=False
+        if self.p.remaining or any(a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()):
+            check(self.typed_integers,"interfaces require checked integers")
+        if self.dispatch_tail:
+            # The validated dispatcher passed the data length address in r3.
+            self.store(FP, self.in_data, 3)
+            self.check("<", 2, len(self.p.accounts), self.abi_errors.get("accounts", 1))
+        elif self.p.remaining:interfaces.count(self,len(self.p.accounts),self.p.remaining[1])
+        else:self.check("!=", 2, len(self.p.accounts), 1)
         self.alu("+", 1, 8)
+        executables={}
+        dynamic=[]
         for i, a in enumerate(self.p.accounts.values()):
-            # The account record starts at its duplicate marker. Every account
-            # must be distinct, so the shortened duplicate layout is forbidden.
+            if a.alias:
+                check(self.typed_integers,"aliases require checked integers")
+                self.load(2,1,0,1)
+                self.check("!=",2,list(self.p.accounts).index(a.alias),self.abi_errors.get("alias",2))
+                # An alias is an ABI constraint, not a second usable reference.
+                self.alu("+",1,8)
+                continue
+            if a.pinned:
+                check(self.typed_integers,"pinned keys require checked integers")
+                self.key_constant(1,8,a.pinned,5)
+            if self.typed_integers and a.target is not None:
+                if a.target in executables:
+                    index,first=executables[a.target]
+                    self.load(2,1,0,1)
+                    self.check("!=",2,index,self.abi_errors.get("callee",2))
+                    a.reg,a.slot=first.reg,first.slot
+                    self.alu("+",1,8)
+                    continue
+                executables[a.target]=(i,a)
+            skip=None
+            if i>=4:a.slot=self.reserve(8)
+            if "token_interface" in a.flags and dynamic:
+                full,skip=self.label(),self.label()
+                self.load(2,1,0,1)
+                self.branch("==",2,255,full)
+                for index,first in dynamic:
+                    nxt=self.label()
+                    self.branch("!=",2,index,nxt)
+                    ptr=self.base(first)
+                    if i<4:self.mov(6+i,ptr)
+                    else:self.store(FP,a.slot,ptr)
+                    self.alu("+",1,8)
+                    self.jump(skip)
+                    self.mark(nxt)
+                self.jump(self.error(5))
+                self.mark(full)
+                self.cached_key=None
+            # Only prior validated executable records may use the short form.
             # The first ABI record cannot refer back to another account.
             if i or not (self.late and self.modern):
                 self.load(2, 1, 0, 1)
-                self.check("!=", 2, 255, 2)
+                self.check("!=", 2, 255, self.abi_errors.get("alias",2))
             if i < 4:
                 a.reg = 6 + i
                 self.mov(a.reg, 1)
             else:
-                a.slot = self.reserve(8)
                 self.store(FP, a.slot, 1)
             for flag, offset in (("signer", 1), ("mut", 2)):
+                # With runtime_data, Solana checks the final data delta at return.
+                if flag == "mut" and "runtime_data" in a.flags:
+                    continue
                 if flag in a.flags:
                     self.load(2, 1, offset, 1)
-                    self.check("!=", 2, 1, 2 + offset)
+                    self.check("!=", 2, 1, self.abi_errors.get(flag+"."+a.name,2 + offset))
+            if "rentvar" in a.flags:
+                self.key_constant(1,8,address("SysvarRent111111111111111111111111111111111"),5)
             if "clockvar" in a.flags:
                 self.key_constant(1,8,address("SysvarC1ock11111111111111111111111111111111"),5)
+            if "token_interface" in a.flags:
+                interfaces.program(self)
+                self.load(2,1,3,1)
+                self.check("!=",2,1,5)
+                dynamic.append((i,a))
             if a.target:
                 self.key_constant(1, 8, a.target, 5)
                 self.load(2, 1, 3, 1)
                 self.check("!=", 2, 1, 5)
             self.load(2, 1, 80)
-            if a.size is not None:
-                self.check("!=", 2, a.size, 6)
+            if "fresh" in a.flags:
+                check(self.typed_integers and a.flags=={"fresh","mut"} and a.size is not None,"fresh requires checked fixed mutable data")
+                self.check("!=",2,0,6)
+                self.load(2,1,72)
+                self.check("!=",2,0,6)
+                self.key_constant(1,40,bytes(32),9)
+                self.alu("+",1,10336)
+            elif a.size is not None:
+                self.check("!=", 2, a.size, self.abi_errors.get("size."+a.name,6))
+                if "rentvar" in a.flags:
+                    # Only the unit exemption multiplier is modeled.
+                    self.load(2,1,96)
+                    self.const(3,0x3ff0000000000000)
+                    self.check("!=",2,3,6,reg=True)
+                    self.cached_key=None
                 if "token" in a.flags:
-                    self.key_constant(1, 40, address(SPL), 7)
-                    self.load(2, 1, 88 + 108, 1)
-                    self.check("!=", 2, 1, 7)
+                    self.key_constant(1, 40, address(SPL), self.abi_errors.get("owner."+a.name,7))
+                    self.token_state(a)
                 self.alu("+", 1, 10336 + ((a.size + 7) & ~7))
             else:
+                if a.minimum and "grow" not in a.flags:self.check("<",2,a.minimum,self.abi_errors.get("size."+a.name,6))
+                if a.interface:interfaces.parse_asset(self,a)
                 if "mint2022" in a.flags:
                     self.check("<",2,82,7)
                     self.check("==",2,355,7)
-                    self.key_constant(1,40,address(SPL22),7)
+                    self.key_constant(1,40,address(SPL22),self.abi_errors.get("owner."+a.name,7))
                     self.load(2,1,133,1)
                     self.check("!=",2,1,7)
                     self.load(2,1,80)
@@ -149,9 +248,8 @@ class Compiler(Assembler):
                 if "token2022" in a.flags:
                     self.check("<",2,165,7)
                     self.check("==",2,355,7)
-                    self.key_constant(1,40,address(SPL22),7)
-                    self.load(2,1,196,1)
-                    self.check("!=",2,1,7)
+                    self.key_constant(1,40,address(SPL22),self.abi_errors.get("owner."+a.name,7))
+                    self.token_state(a)
                     base_only=self.label()
                     self.load(2,1,80)
                     self.branch("==",2,165,base_only)
@@ -163,21 +261,54 @@ class Compiler(Assembler):
                 self.alu("+", 2, 10336 + 7)
                 self.alu("&", 2, -8)
                 self.alu("+", 1, 2, reg=True)
+            if skip is not None:
+                self.mark(skip)
+                self.cached_key=None
+        if self.p.group:groups.parse(self)
+        elif self.p.remaining:interfaces.tail(self,self.p.remaining[1])
+        for a in self.p.accounts.values():
+            if a.interface:
+                self.compare_keys((self.base(a,4),40),(self.base(self.account(a.interface),5),8),self.error(self.abi_errors.get("owner."+a.name,7)))
+        if self.dispatch_tail:
+            self.load(1, FP, self.in_data)
         self.load(2, 1)
-        self.check("!=", 2, self.p.input_size, 8)
+        self.check("<" if self.allow_trailing_input else "!=", 2, self.p.input_size, self.abi_errors.get("instruction",8))
         self.alu("+", 1, 8)
         self.store(FP, self.in_data, 1)
-        if self.p.input_size:
+        if self.allow_trailing_input:
+            self.alu("+",1,2,reg=True)
+        elif self.p.input_size:
             self.alu("+", 1, self.p.input_size)
         self.store(FP, self.pid, 1)
         for a in self.p.accounts.values():
             if "owned" in a.flags:
-                self.compare_keys((self.base(a), 40), (1, 0), self.error(9))
+                self.compare_keys((self.base(a), 40), (1, 0), self.error(self.abi_errors.get("owner."+a.name,9)))
+
+        # Parse all ABI pointers at their original lengths before resizing.
+        for a in self.p.accounts.values():
+            if "grow" not in a.flags:continue
+            check(self.typed_integers and 0<a.minimum<=10240,"unsupported growth span")
+            base=self.base(a,5)
+            done,loop=self.label(),self.label()
+            self.load(2,base,80)
+            self.branch(">=",2,a.minimum,done)
+            self.mov(3,base)
+            self.alu("+",3,2,reg=True)
+            self.const(4,0)
+            self.mark(loop)
+            self.store(3,88,4,1)
+            self.alu("+",3,1)
+            self.alu("+",2,1)
+            self.repeat_bounds[len(self.insns)]=a.minimum-1
+            self.branch("<",2,a.minimum,loop)
+            self.store(base,80,2)
+            self.mark(done)
 
     def field(self, node):
         check(isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name),
               "expected account.field")
         a = self.account(node.value.id)
+        check("fresh" not in a.flags or a.name in self.created or node.attr=="key","fresh data requires create_pda first")
         off, kind = a.lookup(node.attr)
         return a, off, kind
 
@@ -211,12 +342,30 @@ class Compiler(Assembler):
         self.store(FP, offset, 2)
 
     def derive(self, name, seeds):
-        a = self.account(name)
-        check(name not in self.signed and not a.target, "duplicate PDA or executable target")
+        root,_,member=name.partition(".")
+        a = self.account(root)
+        if member:
+            check(self.typed_integers and a.lookup(member)[1]=="pubkey","PDA field must be pubkey")
+        check(name not in self.derived and "token_interface" not in a.flags and not a.target, "duplicate PDA or executable target")
+        self.derived.add(name)
+        other=None
+        if seeds and isinstance(seeds[0],ast.Call) and isinstance(seeds[0].func,ast.Name) and seeds[0].func.id=='program_id':
+            arg=seeds[0]
+            check(self.typed_integers and len(seeds)>1 and len(arg.args)==1 and isinstance(arg.args[0],ast.Constant),"expected literal PDA program")
+            other=self.reserve(32)
+            raw=address(arg.args[0].value)
+            for j in range(0,32,8):self.frame_const(other+j,int.from_bytes(raw[j:j+8],"little"))
+            seeds=seeds[1:]
+        explicit=None
+        if seeds and isinstance(seeds[-1],ast.Call) and ast.unparse(seeds[-1].func)=="explicit_bump":
+            args=seeds[-1].args
+            check(self.typed_integers and not seeds[-1].keywords and len(args)==1 and isinstance(args[0],ast.Name) and args[0].id in self.p.inputs and self.p.inputs[args[0].id][1]=="u8","expected explicit_bump(input_u8)")
+            explicit=args[0]
+            seeds=seeds[:-1]
         fast = self.modern and self.frame < 3000
         descriptors = self.reserve(16 * (len(seeds) + (3 if fast else 1)))
         bump = self.reserve(8)
-        self.signed[name] = (descriptors, len(seeds) + 1, bump)
+        if other is None and not member:self.signed[name] = (descriptors, len(seeds) + 1, bump)
         for i, seed in enumerate(seeds):
             desc = descriptors + i * 16
             if isinstance(seed, ast.Constant) and isinstance(seed.value, str):
@@ -227,6 +376,44 @@ class Compiler(Assembler):
                 for j in range(0, size, 8):
                     self.frame_const(address_slot + j, int.from_bytes(data[j:j+8], "little"))
                 self.frame_ptr(desc, FP, address_slot)
+            elif isinstance(seed,ast.Call) and ast.unparse(seed.func)=="select_key":
+                check(other is not None and len(seed.args)==3 and not seed.keywords and all(isinstance(x,ast.Name) for x in seed.args),"expected select_key(local,account,account)")
+                cond,yes,no=seed.args
+                check(cond.id in self.locals and not self.locals[cond.id][1],"expected immutable selection")
+                self.load(2,FP,self.locals[cond.id][0])
+                alt,end=self.label(),self.label()
+                self.branch("==",2,0,alt)
+                self.frame_ptr(desc,self.base(self.account(yes.id)),8)
+                self.jump(end)
+                self.mark(alt)
+                self.frame_ptr(desc,self.base(self.account(no.id)),8)
+                self.mark(end)
+                size=32
+            elif isinstance(seed,ast.Call) and ast.unparse(seed.func)=="key_from_data":
+                check(other is not None and len(seed.args)==2 and not seed.keywords and isinstance(seed.args[0],ast.Name),"expected external data seed")
+                src=self.base(self.account(seed.args[0].id))
+                pos=ast.literal_eval(seed.args[1])
+                check(type(pos) is int and 0<=pos<=32000,"invalid data seed offset")
+                self.load(2,src,80)
+                self.check("<",2,pos+32,13)
+                self.frame_ptr(desc,src,88+pos)
+                size=32
+            elif isinstance(seed,ast.Call) and ast.unparse(seed.func)=="key_bytes":
+                check(self.typed_integers and len(seed.args)==1 and not seed.keywords,"expected key_bytes(literal)")
+                data=address(ast.literal_eval(seed.args[0]))
+                size=32
+                slot=self.reserve(size)
+                for j in range(0,size,8):self.frame_const(slot+j,int.from_bytes(data[j:j+8],"little"))
+                self.frame_ptr(desc,FP,slot)
+            elif isinstance(seed,ast.Call) and isinstance(seed.func,ast.Name) and seed.func.id=="le64":
+                check(self.typed_integers and len(seed.args)==1,"expected le64(field)")
+                field=seed.args[0]
+                check((isinstance(field,ast.Name) and field.id in self.p.inputs and self.p.inputs[field.id][1]=="u64") or (isinstance(field,ast.Attribute) and self.field(field)[2]=="u64"),"expected u64 seed")
+                self.value(field)
+                size=8
+                slot=self.reserve(size)
+                self.store(FP,slot,2)
+                self.frame_ptr(desc,FP,slot)
             else:
                 ref = self.key(seed, 5)
                 check(ref is not None, "PDA seed must be a string or pubkey")
@@ -281,16 +468,30 @@ class Compiler(Assembler):
             self.store(FP,bump,2,1)
             self.repeat_bounds[len(self.insns)]=252
             self.branch("!=",2,0,retry)
+        if explicit:
+            self.value(explicit)
+            self.store(FP,bump,2,1)
+            self.frame_ptr(descriptors+len(seeds)*16,FP,bump)
+            self.frame_const(descriptors+len(seeds)*16+8,1)
         self.pointer(1, FP, descriptors)
-        self.const(2, len(seeds))
-        self.load(3, FP, self.pid)
+        self.const(2, len(seeds)+int(explicit is not None))
+        if other is None:self.load(3, FP, self.pid)
+        else:self.pointer(3,FP,other)
         self.pointer(4, FP, found)
         self.pointer(5, FP, bump)
-        self.syscall(FIND_PDA)
+        if explicit:self.emit(0x85,imm=0x9377323c,text="call sol_create_program_address")
+        else:self.syscall(FIND_PDA)
         self.check("!=", 0, 0, 10)
         if fast:self.mark(done)
-        self.compare_keys((self.base(a), 8), (FP, found), self.error(10))
+        self.compare_keys((self.base(a), a.lookup(member)[0] if member else 8), (FP, found), self.error(self.abi_errors.get("pda."+name, self.abi_errors.get("pda."+a.name,10))))
         self.frame = temp
+
+    def validate_pdas(self, target=None):
+        for line, name, seeds in self.p.pdas:
+            if name in self.p.group or (name in self.ordered_pdas if target is None else name != target):
+                continue
+            self.sections.append((f"line {line} PDA", len(self.insns)))
+            self.derive(name, seeds)
 
     def reduce_remainder(self, node):
         """A bounded unsigned input below a positive literal is its own remainder."""
@@ -336,6 +537,96 @@ class Compiler(Assembler):
             self.load(2, *self.relative_base(a,off), SIZES[kind])
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = node.func.id
+            if self.typed_integers and name=="key_matches":
+                check(len(node.args)==3 and not node.keywords and isinstance(node.args[0],ast.Name) and isinstance(node.args[2],ast.Name),"invalid data key comparison")
+                self.value(node.args[1],env,depth+1)
+                self.mov(4,self.base(self.account(node.args[0].id)))
+                self.load(3,4,80)
+                self.check("<",3,32,13)
+                self.alu("-",3,32)
+                self.check(">",2,3,13,reg=True)
+                self.alu("+",4,2,reg=True)
+                miss,done=self.label(),self.label()
+                self.compare_keys((4,88),(self.base(self.account(node.args[2].id)),8),miss)
+                self.const(2,1)
+                self.jump(done)
+                self.mark(miss)
+                self.const(2,0)
+                self.mark(done)
+                return
+            if self.typed_integers and name=="clock_slot":
+                check(not node.args and not node.keywords and self.clock is not None,"invalid clock read")
+                self.load(2,FP,self.clock)
+                return
+            if self.typed_integers and name=="is_zero":
+                check(not node.keywords and len(node.args)==3 and isinstance(node.args[0],ast.Name),"invalid account range")
+                span=node.args[2]
+                check(isinstance(span,ast.Constant) and type(span.value) is int and 1<=span.value<=256,"invalid scan size")
+                size=span.value
+                a=self.account(node.args[0].id)
+                self.value(node.args[1],env,depth+1)
+                self.mov(4,self.base(a))
+                self.load(3,4,80)
+                self.check("<",3,size,13)
+                self.alu("-",3,size)
+                self.check(">",2,3,13,reg=True)
+                self.alu("+",4,2,reg=True)
+                done=self.label()
+                self.const(2,0)
+                off=0
+                for width in (8,4,2,1):
+                    while off+width<=size:
+                        self.load(3,4,88+off,width)
+                        self.branch("!=",3,0,done)
+                        off+=width
+                self.const(2,1)
+                self.mark(done)
+                return
+            if self.typed_integers and name=="data_len":
+                check(not node.keywords and len(node.args)==1 and isinstance(node.args[0],ast.Name),"expected data_len(account)")
+                self.load(2,self.base(self.account(node.args[0].id)),80)
+                return
+            if self.typed_integers and name in {"load8","load16","load32","load64","key_at","owned_by_key"}:
+                check(not node.keywords and len(node.args)==(3 if name=="key_at" else 2) and isinstance(node.args[0],ast.Name),"invalid account read")
+                a=self.account(node.args[0].id)
+                if name=="owned_by_key":
+                    self.key_constant(self.base(a),40,address(ast.literal_eval(node.args[1])),4<<32)
+                    self.const(2,1)
+                    return
+                size={"load8":1,"load16":2,"load32":4,"load64":8,"key_at":32}[name]
+                # The prologue established the prefix, including any growth.
+                # Never let a physical displacement overflow signed i16.
+                index = node.args[1]
+                if (size <= 8 and a.minimum and isinstance(index, ast.Constant)
+                        and type(index.value) is int and 0 <= index.value <= a.minimum - size
+                        and index.value + 88 <= 32767):
+                    self.load(2, self.base(a), index.value + 88, size)
+                    return
+                self.value(node.args[1],env,depth+1)
+                self.mov(4,self.base(a))
+                self.load(3,4,80)
+                self.check("<",3,size,13)
+                self.alu("-",3,size)
+                self.check(">",2,3,13,reg=True)
+                self.alu("+",4,2,reg=True)
+                if size==32:
+                    check(isinstance(node.args[2],ast.Name),"expected account")
+                    self.compare_keys((4,88),(self.base(self.account(node.args[2].id)),8),self.error(4<<32))
+                    self.const(2,1)
+                else:self.load(2,4,88,size)
+                return
+            if self.typed_integers and name=="group_count":
+                check(self.p.group and not node.args and not node.keywords,"expected grouped accounts")
+                self.load(2,FP,self.extra)
+                return
+            if self.typed_integers and name=="bump_of":
+                check(len(node.args)==1 and isinstance(node.args[0],ast.Name) and node.args[0].id in self.signed,"expected local PDA")
+                self.load(2,FP,self.signed[node.args[0].id][2],1)
+                return
+            if name==INDEXED_ACCESS:
+                off,width=self.indexed_address(node,False,env,depth)
+                self.load(2,4,off,width)
+                return
             if name not in self.p.functions and name in ("muldiv","muldiv_up","muldiv_strict","pow_scaled"):
                 from .ratio import invoke
                 invoke(self,node,env,depth)
@@ -344,12 +635,17 @@ class Compiler(Assembler):
                 from .division import emit
                 emit(self,node,env,depth)
                 return
-            if name in ("has_extension","extension_u8","extension_u64"):
+            if name.removesuffix("_compat") in ("has_extension","extension_u8","extension_u16","extension_u64"):
                 tlv.emit(self,node)
                 return
+            check(not (self.typed_integers and name.startswith("__rbi_wide_")), "expected wide call statement")
             check(name in self.p.functions, f"unknown function '{name}'")
             params, body = self.p.functions[name]
             check(not node.keywords and len(params) == len(node.args), f"wrong argument count for {name}")
+            if self.typed_integers and name.startswith("__rbi_leaf_"):
+                from .leaf import invoke
+                invoke(self,name,node,params,body,env,depth)
+                return
             # Substitute only when parameters are evaluated once in source order.
             if (self.optimize and isinstance(body, ast.BinOp)
                     and isinstance(body.left, ast.Name) and isinstance(body.right, ast.Name)
@@ -367,6 +663,16 @@ class Compiler(Assembler):
             op = OPS[type(node.op)]
             saved = self.frame
             self.value(node.left, env, depth+1)
+            # Keep the left operand's evaluation and all of its checked failures.
+            if ((self.modern or self.slot_reuse) and isinstance(node.right, ast.Constant)
+                    and type(node.right.value) is int
+                    and ((node.right.value == 0 and op in ('+', '-', '|', '^'))
+                         or (node.right.value == 1 and op in ('*', '/')))):
+                return
+            if (self.slot_reuse and op in ("/", "%") and isinstance(node.right, ast.Constant)
+                    and type(node.right.value) is int and 0 < node.right.value < 2**31):
+                self.alu(op, 2, node.right.value)
+                return
             safe = self.modern and not env and opt.bounds(node,self.facts) is not None
             if safe and isinstance(node.right,ast.Constant) and 0<=node.right.value<2**31:
                 self.alu(op,2,node.right.value)
@@ -475,15 +781,27 @@ class Compiler(Assembler):
         check(isinstance(target, ast.Name) and isinstance(args, ast.List)
               and isinstance(data, ast.List), "expected a named target and two lists")
         callee = self.account(target.id)
-        check(callee.target is not None, "CPI requires a pinned callee")
+        check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
         metas, used, signers = [], set(), []
+        limit=0
+        authority=None
         for entry in args.elts:
             check(isinstance(entry, ast.Call) and isinstance(entry.func, ast.Name)
-                  and entry.func.id in {"read", "write", "sign", "write_sign"}
+                  and entry.func.id in {"read", "write", "sign", "write_sign","authority","signers","read_all","write_all"}
                   and not entry.keywords and len(entry.args) == 1
                   and isinstance(entry.args[0], ast.Name), "invalid CPI account permission")
             mode = entry.func.id
+            if mode in {"signers","read_all","write_all"}:
+                check(self.p.remaining and self.p.remaining[2]=={"signers":"signers","read_all":"readonly","write_all":"writable"}[mode],"tail permission mismatch")
+                check(self.p.remaining and entry is args.elts[-1] and entry.args[0].id==self.p.remaining[0],"expected final declared signer list")
+                limit=self.p.remaining[1]
+                self.tail_used=True
+                continue
+            if mode=="authority":
+                check(self.p.remaining and self.p.remaining[2]=="signers" and authority is None,"expected single conditional authority")
+                authority=len(metas)
             a = self.account(entry.args[0].id)
+            check("fresh" not in a.flags or a.name in self.created or a.size is None,"create PDA before passing to CPI")
             check(a.name not in used and a != callee, "duplicate CPI account or target")
             used.add(a.name)
             writable = mode in ("write", "write_sign")
@@ -494,24 +812,25 @@ class Compiler(Assembler):
             elif signer:
                 check("signer" in a.flags, f"{a.name} has no signer privilege or PDA")
             metas.append((a, writable, signer))
+        check(authority is None or limit,"authority requires signer list")
         check(len(signers) <= 16, "too many PDA signers")
         payload = []
         for arg in data.elts:
             check(isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name)
-                  and arg.func.id in SIZES and len(arg.args) == 1 and not arg.keywords,
+                  and arg.func.id in SIZES and arg.func.id != "u32" and len(arg.args) == 1 and not arg.keywords,
                   "encode data with u8, u64 or pubkey")
             payload.append((SIZES[arg.func.id], arg.args[0]))
 
         saved = self.frame
         ix = self.reserve(40)
-        meta = self.reserve(max(1, len(metas)) * 16)
-        infos = self.reserve(max(1, len(metas)) * 56)
+        meta = self.reserve(max(1, len(metas)+limit) * 16)
+        infos = self.reserve(max(1, len(metas)+limit) * 56)
         size = sum(width for width, _ in payload)
         raw = self.reserve(max(1, size))
         seeds = self.reserve(max(1, len(signers)) * 16)
         # Adjacent classic transfers share the immutable instruction header,
         # metadata flags and fixed token lengths. Rebuild all account pointers.
-        reuse = self.modern and self.payment_pending and self.classic_payment(node)
+        reuse = self.modern and not self.typed_integers and self.payment_pending and self.classic_payment(node)
         for i, (a, writable, signer) in enumerate(metas):
             base,delta = self.relative_base(a,0)
             m, info = meta + 16*i, infos + 56*i
@@ -549,6 +868,16 @@ class Compiler(Assembler):
             else:
                 self.alu("&", 2, 0xffffff)
                 self.store(FP, info+48, 2)
+        if limit:
+            if authority is not None:
+                multi=self.label()
+                self.load(2,FP,self.extra)
+                self.branch("!=",2,0,multi)
+                self.load(2,self.base(metas[authority][0]),1,1)
+                self.check("!=",2,1,3)
+                self.frame_const(meta+authority*16+8,256)
+                self.mark(multi)
+            interfaces.forward(self,len(metas),limit,meta,infos)
         off = raw
         for width, expr in payload:
             if reuse and width==1:
@@ -583,7 +912,11 @@ class Compiler(Assembler):
         if not reuse:
             self.frame_ptr(ix, *self.relative_base(callee,8))
             self.frame_ptr(ix+8, FP, meta)
-            self.frame_const(ix+16, len(metas))
+            if limit:
+                self.load(3,FP,self.extra)
+                self.alu("+",3,len(metas))
+                self.store(FP,ix+16,3)
+            else:self.frame_const(ix+16, len(metas))
             if self.optimize:
                 self.alu("+",2,raw-meta)
                 self.store(FP,ix+24,2)
@@ -598,7 +931,8 @@ class Compiler(Assembler):
             self.alu("+",2,infos-signers[-1][0])
         else:
             self.pointer(2, FP, infos)
-        self.const(3, len(metas))
+        if limit:self.load(3,FP,ix+16)
+        else:self.const(3, len(metas))
         if self.modern and self.late and not signers:
             self.mov(4,2)  # aligned, valid stack address for an empty slice
         else:
@@ -608,7 +942,68 @@ class Compiler(Assembler):
         self.check("!=", 0, 0, 12)
         self.frame = saved
 
+    def indexed_address(self, node, write=False, env=None, depth=0):
+        # The IR must identify a contiguous numeric span inside one declared
+        # record. Recheck the physical bound even when source guards exist.
+        check(len(node.args)==3 and not node.keywords, "expected array span and index")
+        first, capacity, pos = node.args
+        check(isinstance(capacity,ast.Constant) and type(capacity.value) is int
+              and 1 <= capacity.value <= 1024, "invalid array capacity")
+        count=capacity.value
+        if isinstance(first,ast.Name):
+            check(not write, "cannot write input array")
+            account=None
+            fields,name=self.p.inputs,first.id
+        else:
+            account,_,_=self.field(first)
+            check(not write or {"mut","owned"} <= account.flags or account.name in self.created,
+                  "array assignment requires a writable, program-owned account")
+            fields,name=account.fields,first.attr
+        check(name.endswith("__0") and name in fields, "expected first array element")
+        off,kind=fields[name]
+        check(kind in ("u8","u64"), "expected numeric array")
+        width=SIZES[kind]
+        check(all(fields.get(name[:-1]+str(i))==(off+i*width,kind) for i in range(count)),
+              "noncontiguous array span")
+        self.value(pos,env,depth+1)
+        self.check(">=",2,count,13)
+        if width!=1:
+            self.alu("*",2,width)
+        if account is None:
+            self.load(4,FP,self.in_data)
+        else:
+            self.mov(4,self.base(account))
+        self.alu("+",4,2,reg=True)
+        return off,width
+
     def assign(self, target, expr):
+        if isinstance(target,ast.Call) and ast.unparse(target.func)=="__rbi_store64":
+            check(self.typed_integers and len(target.args)==2 and not target.keywords,"invalid region store")
+            a,off,kind=self.field(target.args[0])
+            check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
+            self.value(target.args[1])
+            self.check(">",2,int(kind[6:])-8,13)
+            saved=self.frame
+            ptr=self.reserve(8)
+            self.mov(4,self.base(a))
+            self.alu("+",4,2,reg=True)
+            self.store(FP,ptr,4)
+            self.value(expr)
+            self.load(4,FP,ptr)
+            self.store(4,off,2)
+            self.frame=saved
+            return
+        if isinstance(target,ast.Call) and isinstance(target.func,ast.Name) and target.func.id==INDEXED_ACCESS:
+            off,width=self.indexed_address(target,True)
+            saved=self.frame
+            ptr=self.reserve(8)
+            self.store(FP,ptr,4)
+            self.value(expr)
+            if width==1:self.check(">",2,255,11)
+            self.load(4,FP,ptr)
+            self.store(4,off,2,width)
+            self.frame=saved
+            return
         if isinstance(target, ast.Name):
             check(target.id in self.locals and self.locals[target.id][1],
                   "assignment requires a mutable var")
@@ -616,7 +1011,7 @@ class Compiler(Assembler):
             self.store(FP, self.locals[target.id][0], 2)
             return
         a, off, kind = self.field(target)
-        check(target.attr in a.fields and {"mut", "owned"} <= a.flags,
+        check(target.attr in a.fields and ({"mut", "owned"} <= a.flags or a.name in self.created),
               "field assignment requires a writable, program-owned data field")
         if kind == "pubkey":
             ref = self.key(expr, 4)
@@ -638,6 +1033,33 @@ class Compiler(Assembler):
                 self.check(">", 2, 255, 11)
             self.store(self.base(a), off, 2, SIZES[kind])
 
+    def fixed_token_call(self,node):
+        # Successful classic SPL Transfer, MintTo and Burn preserve data lengths
+        # and account owners. Never chain an unknown program or closure here.
+        if self.classic_payment(node):return True
+        if not isinstance(node,ast.Call) or len(node.args)!=3:return False
+        prog,metas,data=node.args
+        if not isinstance(prog,ast.Name):return False
+        account=self.account(prog.id)
+        if account.target==bytes(32):
+            return isinstance(metas,ast.List) and len(metas.elts)==2 and isinstance(data,ast.List) and len(data.elts)==5 and [ast.unparse(x) for x in data.elts[:4]]==["u8(2)","u8(0)","u8(0)","u8(0)"] and isinstance(data.elts[4],ast.Call) and ast.unparse(data.elts[4].func)=="u64"
+        target=address(SPL22) if "token_interface" in account.flags else account.target
+        if target not in (address(SPL),address(SPL22)):return False
+        if not isinstance(metas,ast.List) or not isinstance(data,ast.List):return False
+        if len(data.elts)==3:
+            tag,amount,decimals=data.elts
+            if ast.unparse(tag)=="u8(15)" and 3<=len(metas.elts)<=14:
+                return all(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id==t for n,t in [(amount,"u64"),(decimals,"u8")])
+        # Extension-capable transfers are terminal: a hook can change accounts.
+        if target==address(SPL22) and (self.next_transfer or len(data.elts)!=3):return False
+        if len(metas.elts)==4 and len(data.elts)==3:
+            tag,amount,decimals=data.elts
+            return ast.unparse(tag)=="u8(12)" and all(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id==t for n,t in [(amount,"u64"),(decimals,"u8")])
+        if len(metas.elts)!=3 or len(data.elts)!=2:return False
+        tag,amount=data.elts
+        return (ast.unparse(tag) in ("u8(7)","u8(8)") and isinstance(amount,ast.Call)
+                and isinstance(amount.func,ast.Name) and amount.func.id=="u64")
+
     def classic_payment(self,node):
         """Only classic SPL Transfer preserves both account layouts across a leg."""
         if not (isinstance(node,ast.Call) and len(node.args)==3):return False
@@ -653,12 +1075,98 @@ class Compiler(Assembler):
         return (ast.dump(tag)==ast.dump(ast.parse("u8(3)",mode="eval").body)
                 and isinstance(amount,ast.Call) and isinstance(amount.func,ast.Name) and amount.func.id=="u64")
 
+    def begin_loop(self, words):
+        dynamic=len(words)==9
+        check(len(words) in (7,9) and words[2:6] == ["in","0",".","."] and
+              isinstance(words[-1], str) and words[-1].isascii() and words[-1].isdigit(),
+              "expected for i in 0..N or 0..length limit N")
+        count = int(words[-1])
+        product = count * (self.loops[-1][-1] if self.loops else 1)
+        if words[0] == "while":
+            check(self.typed_integers and not dynamic and 2 <= count and product < 2**31,
+                  "invalid bounded while product")
+        else:
+            check(1 <= count and product <= 65535, "native loop bound product must be 1..65535")
+        check(len(self.loops) < 8, "loop nesting exceeds 8")
+        saved = self.frame, self.locals.copy(), self.p.names.copy()
+        end=bound=None
+        if dynamic:
+            check(words[7]=="limit" and words[6] in self.locals and not self.locals[words[6]][1],
+                  "runtime bound requires an immutable snapshot")
+            bound=self.locals[words[6]][0]
+            end=self.label()
+            self.load(2,FP,bound)
+            self.check(">",2,count,13)
+            self.branch("==",2,0,end)
+        grouped=bool(self.p.group and dynamic and words[6] in self.group_bounds)
+        if grouped:
+            self.load(2,FP,self.extra)
+            self.load(3,FP,bound)
+            self.check("!=",2,3,1,reg=True)
+        name = self.p.declare(words[1])
+        slot = self.reserve(8)
+        self.locals[name] = (slot, False)
+        self.const(2, 0)
+        self.store(FP, slot, 2)
+        start = self.label()
+        self.mark(start)
+        self.loops.append((start, slot, count, saved, end, bound, len(self.blocks), product))
+        if grouped:groups.begin(self)
+
+    def end_loop(self):
+        check(self.loops, "unexpected done")
+        start, slot, count, saved, end, bound, depth, _ = self.loops.pop()
+        check(len(self.blocks) == depth, "branch crosses loop boundary")
+        # The private immutable index starts at zero. Only this latch can
+        # increment it. The positive static bound excludes wraparound.
+        self.load(2, FP, slot)
+        self.alu("+", 2, 1)
+        self.store(FP, slot, 2)
+        if bound is not None:self.load(3,FP,bound)
+        self.repeat_bounds[len(self.insns)] = count - 1
+        self.branch("<", 2, count if bound is None else 3, start, reg=bound is not None)
+        if end is not None:self.mark(end)
+        if not self.loops:self.in_group=False
+        self.frame, self.locals, self.p.names = saved
+
     def statement(self, words):
         head = words[0]
         # Never rely on a field layout or owner after a CPI can change them.
         if head not in ("else", "end"):
             check(not self.called, "invoke must be the final operation on a path")
-        if head in ("var", "let"):
+        if self.loops:
+            if head=="invoke" and getattr(self,"in_group",False):
+                node=expression(words[1:] if len(words)==2 and isinstance(words[1],ast.expr) else words)
+                check(len(self.loops)==1 and (self.classic_payment(node) or (self.fixed_token_call(node) and self.account(node.args[0].id).target==bytes(32))),"group loop expects fixed payments")
+                self.invoke(node)
+                if self.reg_input:self.load(0,FP,self.in_data)
+                return
+            check(head not in ("close","close_pda","move_lamports","invoke","prove","accept"), "unsupported native loop effect")
+            if head in ("else","end"):
+                check(len(self.blocks) > self.loops[-1][-2], "branch crosses loop boundary")
+        if head == "validate_pda" and "=" not in words:
+            check(not self.blocks and not self.loops and not self.p.group,
+                  "PDA validation must be unconditional")
+            self.reg_input = False
+            self.validate_pdas("".join(words[1:]))
+            if self.optimize and self.p.inputs and not self.fixed:
+                self.load(0, FP, self.in_data)
+                self.reg_input = True
+        elif head in ("for", "while"):
+            self.begin_loop(words)
+        elif words == ["done"]:
+            self.end_loop()
+        elif head == "break":
+            check(words == ["break"] and self.typed_integers and self.loops and not self.p.group,
+                  "break requires a checked native loop without groups")
+            # Dynamic loops already have a zero-trip exit. Fixed loops only
+            # need an exit label when a break actually targets their latch.
+            start, slot, count, saved, end, bound, depth, product = self.loops[-1]
+            if end is None:
+                end = self.label()
+                self.loops[-1] = (start, slot, count, saved, end, bound, depth, product)
+            self.jump(end)
+        elif head in ("var", "let"):
             check(len(words) >= 4 and words[2] == "=", "expected var/let NAME = expression")
             name = self.p.declare(words[1])
             expr = expression(words[3:])
@@ -685,7 +1193,11 @@ class Compiler(Assembler):
                     self.emit(op,r,src,off,imm,text.replace(" r2,",f" r{r},"))
                 else:self.mov(r,2)
                 return
-            slot = self.reserve(8)
+            previous = self.slot_reuse.get(self.body_index)
+            slot = self.locals[previous][0] if previous is not None else self.reserve(8)
+            self.group_bounds.discard(name)
+            if self.p.group and head=="let" and (ast.unparse(expr)=="group_count()" or isinstance(expr,ast.Name) and expr.id in self.group_bounds):
+                self.group_bounds.add(name)
             self.locals[name] = (slot, head == "var")
             self.store(FP, slot, 2)
         elif head == "prove":
@@ -696,11 +1208,11 @@ class Compiler(Assembler):
             code = 13
             if "else" in words:
                 check(len(words) >= 4 and words[-2] == "else" and words[-1].isdigit()
-                      and 16 <= int(words[-1]) <= 0x7fffffff, "expected else ERROR (16..2147483647)")
+                      and (16 <= int(words[-1]) <= 0x7fffffff or (self.typed_integers and words[-1]=="11")), "expected else ERROR (16..2147483647)")
                 code = int(words[-1])
                 words = words[:-2]
             test=expression(words[1:])
-            self.condition(test, self.error(code))
+            self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
             if not self.blocks:
                 opt.learn(test,set(self.proof_facts),self.proof_facts)
             if self.modern and (not self.blocks or self.fixed):
@@ -729,13 +1241,61 @@ class Compiler(Assembler):
             else:
                 self.called = self.called or bool(then_called)
             self.mark(label)
-        elif head == "close":
+        elif head=="create_pda":
+            from .fresh import create
+            check(len(words)==2,"expected create_pda")
+            create(self,words[1])
+        elif head == "__rbi_call":
+            from .wide_calls import invoke
+            invoke(self, words)
+        elif head == "__rbi_zero_tail":
+            from .sbpf import MEMSET
+            check(self.typed_integers and not self.loops and len(words) == 2 and isinstance(words[1], str),
+                  "expected checked zero_tail account")
+            account = self.account(words[1])
+            check({"mut", "owned", "prefix"} <= account.flags and account.minimum,
+                  "zero_tail requires a writable owned prefix")
+            # Entry checked data length >= minimum. No resize or CPI may
+            # invalidate this borrow. A zero-length range needs no syscall.
+            done = self.label()
+            base = self.base(account)
+            self.load(3, base, 80)
+            self.branch("==", 3, account.minimum, done)
+            self.alu("-", 3, account.minimum)
+            self.pointer(1, base, 88 + account.minimum)
+            self.const(2, 0)
+            self.syscall(MEMSET)
+            if self.reg_input:
+                self.load(0, FP, self.in_data)
+            self.mark(done)
+        elif head == "move_lamports":
+            check(self.typed_integers and len(words)==2 and isinstance(words[1],ast.Call),"expected move_lamports(source, recipient, amount)")
+            args=words[1].args
+            check(len(args)==3 and all(isinstance(x,ast.Name) for x in args[:2]),"expected source, recipient, amount")
+            src,dst=(self.account(n.id) for n in args[:2])
+            check(src!=dst and {"mut","owned"}<=src.flags and "mut" in dst.flags,"expected distinct writable accounts and owned source")
+            arg=args[2]
+            check((isinstance(arg,ast.Name) and arg.id in self.p.inputs and self.p.inputs[arg.id][1]=="u64") or
+                  (isinstance(arg,ast.Attribute) and self.field(arg)[2]=="u64"),"expected u64 amount")
+            self.value(args[2])
+            x,y=self.base(src,4),self.base(dst,5)
+            self.load(3,x,72)
+            self.check("<",3,2,11,reg=True)
+            self.alu("-",3,2,reg=True)
+            self.store(x,72,3)
+            self.load(3,y,72)
+            self.alu("+",3,2,reg=True)
+            self.check("<",3,2,11,reg=True)
+            self.store(y,72,3)
+        elif head in ("close","close_pda"):
             check(len(words)==2 and isinstance(words[1],ast.Call),"expected close(state, recipient)")
             call=words[1]
             check(not call.keywords and len(call.args)==2 and all(isinstance(x,ast.Name) for x in call.args),"expected two accounts")
             src,dst=(self.account(n.id) for n in call.args)
             check(src!=dst and {"owned","mut"}<=src.flags and "mut" in dst.flags,"close requires distinct writable accounts and owned source")
-            check("signer" in src.flags,"close requires the state signature")
+            if head=="close_pda":
+                check(self.typed_integers and src.name in self.signed,"close_pda requires a local PDA")
+            else:check("signer" in src.flags,"close requires the state signature")
             check(src.size is not None and src.size<=4096,"close requires fixed layout up to 4096 bytes")
             x,y=self.base(src,4),self.base(dst,5)
             self.load(2,x,72)
@@ -751,7 +1311,12 @@ class Compiler(Assembler):
         elif head == "invoke":
             node=expression(words[1:] if len(words)==2 and isinstance(words[1],ast.expr) else words)
             self.invoke(node)
-            if self.payment_pending:
+            if self.typed_integers and (self.payment_pending or self.next_transfer):
+                check(self.fixed_token_call(node),"unsupported CPI sequence or nonterminal extension-capable transfer")
+                self.payment_pending=self.next_transfer
+                self.called=not self.next_transfer
+                if self.reg_input and self.next_transfer:self.load(0,FP,self.in_data)
+            elif self.payment_pending:
                 check(self.classic_payment(node),"second leg must be a classic SPL transfer")
                 self.payment_pending=False
                 self.called=True
@@ -773,20 +1338,51 @@ class Compiler(Assembler):
     def build(self, verify_all=False):
         self.verification = None
         self.verify_all = verify_all or bool(self.p.contracts)
+        if self.typed_integers:
+            check(not self.verify_all, "typed integer verification is not supported")
+        if any(row[0] == "__rbi_zero_tail" for _, row in self.p.body):
+            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
+                  "zero_tail verification is not supported")
+        if self.indexed:
+            check(not self.verify_all and not any(w[0]=="prove" for _,w in self.p.body),
+                  "indexed collection verification is not supported")
+        if self.native_loops:
+            check(not self.verify_all and not any(w[0]=="prove" for _,w in self.p.body),
+                  "native loop verification is not supported")
         if self.verify_all:
             from copy import deepcopy
             original = deepcopy(self.p)
         self.sections.append(("account checks", 0))
-        if not schedule.layout(self):self.parse_input()
+        self.clock=None
+        needs_clock=self.typed_integers and any(isinstance(x,ast.Call) and isinstance(x.func,ast.Name) and x.func.id=="clock_slot" for _,row in self.p.body for t in row if isinstance(t,ast.expr) for x in ast.walk(t))
+        if needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
+        if needs_clock:
+            self.clock=self.reserve(40)
+            self.pointer(1,FP,self.clock)
+            self.emit(0x85,imm=0xd56b5fe9,text="call sol_get_clock_sysvar")
+            self.check("!=",0,0,13)
         self.called = False
         line = 0
         saved_body=self.p.body
         try:
-            for line, name, seeds in self.p.pdas:
-                self.sections.append((f"line {line} PDA", len(self.insns)))
-                self.derive(name, seeds)
-            # All syscalls preceding the body have finished. Every CPI is
-            # terminal, so r0 remains usable as an input pointer until then.
+            ordered = {i: "".join(row[1:]) for i, (_, row) in enumerate(self.p.body)
+                       if row[0] == "validate_pda" and "=" not in row}
+            self.ordered_pdas = set(ordered.values())
+            if ordered:
+                names = [name for _, name, _ in self.p.pdas]
+                check(self.typed_integers and not self.p.group and len(ordered) == len(self.ordered_pdas)
+                      and self.ordered_pdas.issubset(names), "invalid ordered PDA validation")
+                # Decoded IR must not write through an account or invoke any
+                # program before the unconditional validation barrier.
+                for _, row in self.p.body[:max(ordered)]:
+                    # Wide calls can only write a pair of mutable locals.
+                    # invoke() checks both targets and emit() restricts the
+                    # callee to pure scalar expressions in an isolated frame.
+                    check(row[0] in ("let", "var", "require", "if", "else", "end", "for", "while", "done", "break", "validate_pda", "__rbi_call")
+                          or (len(row) == 3 and row[1] == "=" and isinstance(row[0], str)
+                              and row[0].isidentifier()), "account effect before PDA validation")
+            self.validate_pdas()
+            # Explicit validation points reload the input pointer after the syscall.
             if self.optimize and self.p.inputs and not self.fixed:
                 self.sections.append(("input pointer", len(self.insns)))
                 self.load(0, FP, self.in_data)
@@ -803,6 +1399,13 @@ class Compiler(Assembler):
             scopes=[]
             uses=schedule.live_after(self.p.body) if self.fixed else {}
             self.payment_pending=False
+            # Keep existing binaries stable when even the sum of declared
+            # locals fits the remaining frame. Typed locals are stack-only.
+            self.slot_reuse = {}
+            if self.typed_integers and not self.modern:
+                declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
+                if self.frame + 8 * declared > 4096:
+                    self.slot_reuse = schedule.local_storage(self.p.body)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
@@ -815,11 +1418,13 @@ class Compiler(Assembler):
                 if self.fixed and (words[0]=="if" or "=" in words and words[0] not in ("let","var")):
                     self.facts={k:v for k,v in self.facts.items() if isinstance(k,tuple) or k.isidentifier()}
                 self.sections.append((f"line {line} {words[0]}", len(self.insns)))
-                if self.modern:
+                if self.modern or self.slot_reuse:
                     words=[opt.Fold().visit(t) if isinstance(t,ast.expr) else t for t in words]
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
                 self.successors=uses.get(line,set())
                 self.statement(words)
+            check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
+            check(not self.loops, "missing done")
             check(not self.blocks, "missing end")
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {line}: {exc}") from exc
@@ -859,7 +1464,12 @@ class Compiler(Assembler):
             schedule.pair_keys(self)
             schedule.snapshots(self)
             schedule.forward_loads(self)
+        if self.slot_reuse and self.optimize:
+            # Reuse the existing basic-block pass. It invalidates loads at
+            # every join and syscall and remaps labels and loop latches.
+            schedule.forward_loads(self)
         self.sections.append(("returns", len(self.insns)))
+        check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
             try:

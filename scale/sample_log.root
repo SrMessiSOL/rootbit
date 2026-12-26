@@ -1,0 +1,9 @@
+program samples
+checked integers
+input sample:i32 keep:u64
+account stream signer mut owned n:u64 items:i32[n<=4] last:i32
+push(stream.items, sample)
+slice snapshot = stream.items[0..len(stream.items)]
+truncate(stream.items, keep)
+stream.last = snapshot[len(snapshot) - 1]
+accept

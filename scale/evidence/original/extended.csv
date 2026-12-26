@@ -1,0 +1,568 @@
+curve,param,owner,case,data,original,rootbit,changes,same_cpi,cu_spl,cu_rb
+0,0,0,init,0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7864,3321
+0,0,0,swap,0101000000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,0102000000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,0111000000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,01e9030000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,013f9c0000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,01a0860100000000000000000000000000,ok,ok,[],True,11795,5001
+0,0,0,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,9554,4138
+0,0,0,swap,018b920000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,017ebb0000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,0116bf0000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,swap,014f0a0000000000000000000000000000,ok,ok,[],True,12034,5209
+0,0,0,reverse,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7482,2792
+0,0,0,reverse,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7482,2792
+0,0,0,reverse,0111000000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,01e9030000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,013f9c0000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,01a0860100000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,9543,4139
+0,0,0,reverse,01dd890000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,0180310000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,01597e0000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,reverse,01f7a50000000000000000000000000000,ok,ok,[],True,12015,5210
+0,0,0,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,0,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,0,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,0,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,0,deposit,023f9c00000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,0,deposit,02a08601000000000000000000000000800000000000000080,ok,ok,[],True,13586,6453
+0,0,0,deposit,02809698000000000000000000000000800000000000000080,ok,ok,[],True,13586,6453
+0,0,0,deposit,02f44300000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,0,deposit,02a42600000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7335,2623
+0,0,0,deposit,026d0100000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,0,deposit,02491e00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7335,2623
+0,0,0,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7744,2687
+0,0,0,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7744,2687
+0,0,0,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7744,2687
+0,0,0,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7744,2687
+0,0,0,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,withdraw,034c6b00000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,withdraw,03ef0a00000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7744,2687
+0,0,0,withdraw,03734500000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,withdraw,035b9600000000000000000000000000000000000000000000,ok,ok,[],True,14009,6255
+0,0,0,single-in,0401000000000000000000000000000000,ok,ok,[],True,36170,6500
+0,0,0,single-in-other,0401000000000000000000000000000000,ok,ok,[],True,36172,6510
+0,0,0,single-in,0402000000000000000000000000000000,ok,ok,[],True,36170,6493
+0,0,0,single-in-other,0402000000000000000000000000000000,ok,ok,[],True,36180,6515
+0,0,0,single-in,0411000000000000000000000000000000,ok,ok,[],True,43006,7262
+0,0,0,single-in-other,0411000000000000000000000000000000,ok,ok,[],True,42890,7283
+0,0,0,single-in,04e9030000000000000000000000000000,ok,ok,[],True,43088,7298
+0,0,0,single-in-other,04e9030000000000000000000000000000,ok,ok,[],True,43079,7297
+0,0,0,single-in,043f9c0000000000000000000000000000,ok,ok,[],True,56960,9267
+0,0,0,single-in-other,043f9c0000000000000000000000000000,ok,ok,[],True,50189,8479
+0,0,0,single-in,04a0860100000000000000000000000000,ok,ok,[],True,57069,9211
+0,0,0,single-in-other,04a0860100000000000000000000000000,ok,ok,[],True,57018,9223
+0,0,0,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,81831,11272
+0,0,0,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,75136,10626
+0,0,0,single-in,049a180000000000000000000000000000,ok,ok,[],True,50234,8455
+0,0,0,single-in-other,049a180000000000000000000000000000,ok,ok,[],True,49871,8060
+0,0,0,single-in,0496330000000000000000000000000000,ok,ok,[],True,50225,8450
+0,0,0,single-in-other,0496330000000000000000000000000000,ok,ok,[],True,50235,8485
+0,0,0,single-in,04333d0000000000000000000000000000,ok,ok,[],True,50167,8479
+0,0,0,single-in-other,04333d0000000000000000000000000000,ok,ok,[],True,50175,8503
+0,0,0,single-in,04750d0000000000000000000000000000,ok,ok,[],True,49861,8045
+0,0,0,single-in-other,04750d0000000000000000000000000000,ok,ok,[],True,49870,8077
+0,0,0,single-out,0501000000000000000000000000000080,ok,ok,[],True,36723,6593
+0,0,0,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,36716,6558
+0,0,0,single-out,0502000000000000000000000000000080,ok,ok,[],True,36722,6574
+0,0,0,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,36710,6557
+0,0,0,single-out,0511000000000000000000000000000080,ok,ok,[],True,43425,7346
+0,0,0,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,43542,7344
+0,0,0,single-out,05e9030000000000000000000000000080,ok,ok,[],True,43625,7358
+0,0,0,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,43630,7340
+0,0,0,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,57500,9321
+0,0,0,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,57418,9328
+0,0,0,single-out,05a0860100000000000000000000000080,ok,ok,[],True,57635,9310
+0,0,0,single-out-other,05a0860100000000000000000000000080,ok,ok,[],True,28774,6206
+0,0,0,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,29508,6293
+0,0,0,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,29502,6276
+0,0,0,single-out,05fc380000000000000000000000000080,ok,ok,[],True,50715,8526
+0,0,0,single-out-other,05fc380000000000000000000000000080,ok,ok,[],True,50714,8506
+0,0,0,single-out,05fa570000000000000000000000000080,ok,ok,[],True,50719,8530
+0,0,0,single-out-other,05fa570000000000000000000000000080,ok,ok,[],True,57472,9347
+0,0,0,single-out,05bea70000000000000000000000000080,ok,ok,[],True,57410,9324
+0,0,0,single-out-other,05bea70000000000000000000000000080,ok,ok,[],True,57409,9352
+0,0,0,single-out,050aaa0000000000000000000000000080,ok,ok,[],True,57411,9297
+0,0,0,single-out-other,050aaa0000000000000000000000000080,ok,ok,[],True,57470,9348
+0,0,2,init,000300000000000000e8030000000000000200000000000000e8030000000000000300000000000000e80300000000000001000000000000000400000000000000000000000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7862,3377
+0,0,2,swap,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7127,2640
+0,0,2,no-host,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6884,2614
+0,0,2,swap,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7638,2661
+0,0,2,no-host,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7395,2635
+0,0,2,swap,0111000000000000000000000000000000,ok,ok,[],True,42828,10143
+0,0,2,no-host,0111000000000000000000000000000000,ok,ok,[],True,40022,8710
+0,0,2,swap,01e9030000000000000000000000000000,ok,ok,[],True,43137,10128
+0,0,2,no-host,01e9030000000000000000000000000000,ok,ok,[],True,40331,8695
+0,0,2,swap,013f9c0000000000000000000000000000,ok,ok,[],True,49978,10894
+0,0,2,no-host,013f9c0000000000000000000000000000,ok,ok,[],True,47172,9461
+0,0,2,swap,01a0860100000000000000000000000000,ok,ok,[],True,49979,10936
+0,0,2,no-host,01a0860100000000000000000000000000,ok,ok,[],True,47173,9503
+0,0,2,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,10216,7551
+0,0,2,no-host,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,10001,7267
+0,0,2,swap,0186b60000000000000000000000000000,ok,ok,[],True,49979,10914
+0,0,2,no-host,0186b60000000000000000000000000000,ok,ok,[],True,47173,9481
+0,0,2,swap,0194810000000000000000000000000000,ok,ok,[],True,49971,10976
+0,0,2,no-host,0194810000000000000000000000000000,ok,ok,[],True,47165,9543
+0,0,2,swap,01103d0000000000000000000000000000,ok,ok,[],True,49977,10928
+0,0,2,no-host,01103d0000000000000000000000000000,ok,ok,[],True,47171,9495
+0,0,2,swap,01343d0000000000000000000000000000,ok,ok,[],True,49977,10912
+0,0,2,no-host,01343d0000000000000000000000000000,ok,ok,[],True,47171,9479
+0,0,2,reverse,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7116,2641
+0,0,2,reverse,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7627,2662
+0,0,2,reverse,0111000000000000000000000000000000,ok,ok,[],True,42811,10157
+0,0,2,reverse,01e9030000000000000000000000000000,ok,ok,[],True,43125,10129
+0,0,2,reverse,013f9c0000000000000000000000000000,ok,ok,[],True,49948,10921
+0,0,2,reverse,01a0860100000000000000000000000000,ok,ok,[],True,49953,10919
+0,0,2,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,10205,7532
+0,0,2,reverse,01a0070000000000000000000000000000,ok,ok,[],True,43122,10141
+0,0,2,reverse,01b6530000000000000000000000000000,ok,ok,[],True,49961,10965
+0,0,2,reverse,0118ad0000000000000000000000000000,ok,ok,[],True,49955,10919
+0,0,2,reverse,0101c20000000000000000000000000000,ok,ok,[],True,49955,10889
+0,0,2,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,2,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,2,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,2,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7321,2623
+0,0,2,deposit,023f9c00000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,2,deposit,02a08601000000000000000000000000800000000000000080,ok,ok,[],True,13586,6453
+0,0,2,deposit,02809698000000000000000000000000800000000000000080,ok,ok,[],True,13586,6453
+0,0,2,deposit,02832800000000000000000000000000800000000000000080,ok,ok,[],True,13613,6475
+0,0,2,deposit,021c6700000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,2,deposit,02bb6100000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,2,deposit,02e55800000000000000000000000000800000000000000080,ok,ok,[],True,13602,6475
+0,0,2,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7823,2884
+0,0,2,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7823,2890
+0,0,2,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7823,2890
+0,0,2,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7980,2888
+0,0,2,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,withdraw,03a6ad00000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,withdraw,033f8b00000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,withdraw,03bf1300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7990,2888
+0,0,2,withdraw,03ffa300000000000000000000000000000000000000000000,ok,ok,[],True,16303,7605
+0,0,2,single-in,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6521,2586
+0,0,2,single-in-other,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6526,2602
+0,0,2,single-in,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,29207,2605
+0,0,2,single-in-other,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,29212,2621
+0,0,2,single-in,0411000000000000000000000000000000,ok,ok,[],True,43124,7686
+0,0,2,single-in-other,0411000000000000000000000000000000,ok,ok,[],True,43000,7691
+0,0,2,single-in,04e9030000000000000000000000000000,ok,ok,[],True,43534,7698
+0,0,2,single-in-other,04e9030000000000000000000000000000,ok,ok,[],True,43527,7689
+0,0,2,single-in,043f9c0000000000000000000000000000,ok,ok,[],True,57377,9597
+0,0,2,single-in-other,043f9c0000000000000000000000000000,ok,ok,[],True,50619,8510
+0,0,2,single-in,04a0860100000000000000000000000000,ok,ok,[],True,57446,9637
+0,0,2,single-in-other,04a0860100000000000000000000000000,ok,ok,[],True,57448,9635
+0,0,2,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,82290,11690
+0,0,2,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,75506,10865
+0,0,2,single-in,0460b00000000000000000000000000000,ok,ok,[],True,57308,9603
+0,0,2,single-in-other,0460b00000000000000000000000000000,ok,ok,[],True,50698,8872
+0,0,2,single-in,04789e0000000000000000000000000000,ok,ok,[],True,57315,9619
+0,0,2,single-in-other,04789e0000000000000000000000000000,ok,ok,[],True,50604,8841
+0,0,2,single-in,048e590000000000000000000000000000,ok,ok,[],True,57405,9590
+0,0,2,single-in-other,048e590000000000000000000000000000,ok,ok,[],True,50600,8842
+0,0,2,single-in,04ee8d0000000000000000000000000000,ok,ok,[],True,57320,9649
+0,0,2,single-in-other,04ee8d0000000000000000000000000000,ok,ok,[],True,50672,8872
+0,0,2,single-out,0501000000000000000000000000000080,ok,ok,[],True,39682,8660
+0,0,2,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,39670,8643
+0,0,2,single-out,0502000000000000000000000000000080,ok,ok,[],True,39679,8667
+0,0,2,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,46375,9426
+0,0,2,single-out,0511000000000000000000000000000080,ok,ok,[],True,46506,9460
+0,0,2,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,46499,9454
+0,0,2,single-out,05e9030000000000000000000000000080,ok,ok,[],True,46579,9448
+0,0,2,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,46592,9426
+0,0,2,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,60475,11387
+0,0,2,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,60390,11414
+0,0,2,single-out,05a0860100000000000000000000000080,ok,ok,[],True,60593,11407
+0,0,2,single-out-other,05a0860100000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30247,7214
+0,0,2,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30249,7231
+0,0,2,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30244,7214
+0,0,2,single-out,05292e0000000000000000000000000080,ok,ok,[],True,53752,10637
+0,0,2,single-out-other,05292e0000000000000000000000000080,ok,ok,[],True,53678,10639
+0,0,2,single-out,050b3f0000000000000000000000000080,ok,ok,[],True,53663,10606
+0,0,2,single-out-other,050b3f0000000000000000000000000080,ok,ok,[],True,53733,10637
+0,0,2,single-out,0515980000000000000000000000000080,ok,ok,[],True,60461,11413
+0,0,2,single-out-other,0515980000000000000000000000000080,ok,ok,[],True,60451,11412
+0,0,2,single-out,05060f0000000000000000000000000080,ok,ok,[],True,53373,10201
+0,0,2,single-out-other,05060f0000000000000000000000000080,ok,ok,[],True,53684,10583
+1,7,0,init,0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010700000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7872,3322
+1,7,0,swap,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7027,2326
+1,7,0,swap,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7027,2326
+1,7,0,swap,0111000000000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,01e9030000000000000000000000000000,ok,ok,[],True,11532,4714
+1,7,0,swap,013f9c0000000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,01a0860100000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7083,2323
+1,7,0,swap,01077a0000000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,01136b0000000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,0108010000000000000000000000000000,ok,ok,[],True,11530,4714
+1,7,0,swap,01f71f0000000000000000000000000000,ok,ok,[],True,11532,4714
+1,7,0,reverse,0101000000000000000000000000000000,ok,ok,[],True,11415,4702
+1,7,0,reverse,0102000000000000000000000000000000,ok,ok,[],True,11415,4702
+1,7,0,reverse,0111000000000000000000000000000000,ok,ok,[],True,11415,4702
+1,7,0,reverse,01e9030000000000000000000000000000,ok,ok,[],True,11415,4702
+1,7,0,reverse,013f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,reverse,01a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,reverse,0140310000000000000000000000000000,ok,ok,[],True,11415,4702
+1,7,0,reverse,01a3a10000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,reverse,01e6b60000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,reverse,0180590000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6976,2311
+1,7,0,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,0,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,0,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,0,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,0,deposit,023f9c00000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,0,deposit,02a08601000000000000000000000000800000000000000080,ok,ok,[],True,15710,6691
+1,7,0,deposit,02809698000000000000000000000000800000000000000080,ok,ok,[],True,15710,6691
+1,7,0,deposit,02fe5200000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,0,deposit,021ca400000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,0,deposit,022e2400000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9376,2860
+1,7,0,deposit,02ff2a00000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,0,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9761,2914
+1,7,0,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9761,2914
+1,7,0,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9761,2914
+1,7,0,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9761,2914
+1,7,0,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,withdraw,03ef9300000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,withdraw,031a3400000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,withdraw,03af1200000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9772,2924
+1,7,0,withdraw,03379a00000000000000000000000000000000000000000000,ok,ok,[],True,16026,6482
+1,7,0,single-in,0401000000000000000000000000000000,ok,ok,[],True,13496,4976
+1,7,0,single-in-other,0401000000000000000000000000000000,ok,ok,[],True,14581,5139
+1,7,0,single-in,0402000000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,0402000000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,0411000000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,0411000000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,04e9030000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,04e9030000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,043f9c0000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,043f9c0000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,04a0860100000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,04a0860100000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,11268,3910
+1,7,0,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,12353,4074
+1,7,0,single-in,0425040000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,0425040000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,047b580000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,047b580000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,0466b50000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,0466b50000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-in,0479150000000000000000000000000000,ok,ok,[],True,13500,4974
+1,7,0,single-in-other,0479150000000000000000000000000000,ok,ok,[],True,14585,5137
+1,7,0,single-out,0501000000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,0502000000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,0511000000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,05e9030000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,15961,5234
+1,7,0,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,14876,5072
+1,7,0,single-out,05a0860100000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,05a0860100000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,15067,4183
+1,7,0,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,13983,4020
+1,7,0,single-out,05a9880000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,05a9880000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,0584ad0000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,0584ad0000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,05d2b30000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,05d2b30000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,0,single-out,0515580000000000000000000000000080,ok,ok,[],True,17643,5245
+1,7,0,single-out-other,0515580000000000000000000000000080,ok,ok,[],True,16558,5083
+1,7,2,init,000300000000000000e8030000000000000200000000000000e8030000000000000300000000000000e80300000000000001000000000000000400000000000000010700000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7870,3378
+1,7,2,swap,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7130,2640
+1,7,2,no-host,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6887,2614
+1,7,2,swap,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7404,2661
+1,7,2,no-host,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7161,2635
+1,7,2,swap,0111000000000000000000000000000000,ok,ok,[],True,19712,8105
+1,7,2,no-host,0111000000000000000000000000000000,ok,ok,[],True,16906,6672
+1,7,2,swap,01e9030000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,01e9030000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,013f9c0000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,013f9c0000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,01a0860100000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,01a0860100000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7773,2751
+1,7,2,no-host,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7530,2725
+1,7,2,swap,01089e0000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,01089e0000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,01fc950000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,01fc950000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,014c830000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,014c830000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,swap,01b9750000000000000000000000000000,ok,ok,[],True,20027,8101
+1,7,2,no-host,01b9750000000000000000000000000000,ok,ok,[],True,17221,6668
+1,7,2,reverse,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7119,2641
+1,7,2,reverse,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7295,2662
+1,7,2,reverse,0111000000000000000000000000000000,ok,ok,[],True,20676,8240
+1,7,2,reverse,01e9030000000000000000000000000000,ok,ok,[],True,20991,8236
+1,7,2,reverse,013f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,reverse,01a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,reverse,01396d0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,reverse,012bb80000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,reverse,01fb2f0000000000000000000000000000,ok,ok,[],True,20991,8236
+1,7,2,reverse,0176840000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7666,2739
+1,7,2,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,2,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,2,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,2,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8888,2850
+1,7,2,deposit,023f9c00000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,2,deposit,02a08601000000000000000000000000800000000000000080,ok,ok,[],True,15710,6691
+1,7,2,deposit,02809698000000000000000000000000800000000000000080,ok,ok,[],True,15710,6691
+1,7,2,deposit,021b5e00000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,2,deposit,02828900000000000000000000000000800000000000000080,ok,ok,[],True,15719,6702
+1,7,2,deposit,02ed1000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9367,2860
+1,7,2,deposit,021d1d00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9376,2860
+1,7,2,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9841,3111
+1,7,2,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9840,3117
+1,7,2,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9840,3117
+1,7,2,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,9997,3115
+1,7,2,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03872b00000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03342a00000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03315200000000000000000000000000000000000000000000,ok,ok,[],True,18320,7832
+1,7,2,withdraw,03951c00000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,10008,3125
+1,7,2,single-in,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6524,2586
+1,7,2,single-in-other,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6529,2602
+1,7,2,single-in,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8922,2605
+1,7,2,single-in-other,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,10006,2621
+1,7,2,single-in,0411000000000000000000000000000000,ok,ok,[],True,13619,5380
+1,7,2,single-in-other,0411000000000000000000000000000000,ok,ok,[],True,14704,5543
+1,7,2,single-in,04e9030000000000000000000000000000,ok,ok,[],True,13945,5376
+1,7,2,single-in-other,04e9030000000000000000000000000000,ok,ok,[],True,15030,5539
+1,7,2,single-in,043f9c0000000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,043f9c0000000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-in,04a0860100000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,04a0860100000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,11702,4312
+1,7,2,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,12787,4476
+1,7,2,single-in,047f2a0000000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,047f2a0000000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-in,0411670000000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,0411670000000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-in,04b1b50000000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,04b1b50000000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-in,0471a90000000000000000000000000000,ok,ok,[],True,13934,5376
+1,7,2,single-in-other,0471a90000000000000000000000000000,ok,ok,[],True,15019,5539
+1,7,2,single-out,0501000000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,0502000000000000000000000000000080,ok,ok,[],True,18921,7320
+1,7,2,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,17836,7158
+1,7,2,single-out,0511000000000000000000000000000080,ok,ok,[],True,18921,7320
+1,7,2,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,17836,7158
+1,7,2,single-out,05e9030000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,05a0860100000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,05a0860100000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,18027,6268
+1,7,2,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,16943,6105
+1,7,2,single-out,05cd410000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,05cd410000000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,053e7a0000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,053e7a0000000000000000000000000080,ok,ok,[],True,19518,7169
+1,7,2,single-out,050f8e0000000000000000000000000080,ok,ok,[],True,18921,7320
+1,7,2,single-out-other,050f8e0000000000000000000000000080,ok,ok,[],True,17836,7158
+1,7,2,single-out,05c0980000000000000000000000000080,ok,ok,[],True,20603,7331
+1,7,2,single-out-other,05c0980000000000000000000000000080,ok,ok,[],True,19518,7169
+2,23456,0,init,000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002a05b000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7872,3321
+2,23456,0,swap,0101000000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,0102000000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,0111000000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,01e9030000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,013f9c0000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,01a0860100000000000000000000000000,ok,ok,[],True,11826,5018
+2,23456,0,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7617,2835
+2,23456,0,swap,0158250000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,017d610000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,011f300000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,swap,01dc8d0000000000000000000000000000,ok,ok,[],True,12064,5226
+2,23456,0,reverse,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7514,2809
+2,23456,0,reverse,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7514,2809
+2,23456,0,reverse,0111000000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,01e9030000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,013f9c0000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,01a0860100000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,9573,4156
+2,23456,0,reverse,011a830000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,019bbe0000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,01bd810000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,reverse,0161560000000000000000000000000000,ok,ok,[],True,12045,5227
+2,23456,0,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,023f9c00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02a08601000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02809698000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02011a00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02630700000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02aa6f00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,deposit,02f97b00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,0,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7767,2714
+2,23456,0,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7767,2714
+2,23456,0,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7767,2714
+2,23456,0,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7767,2714
+2,23456,0,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,03b1a400000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,03b4ae00000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,031c9000000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,withdraw,03ce5100000000000000000000000000000000000000000000,ok,ok,[],True,14032,6282
+2,23456,0,single-in,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,0411000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,0411000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,04e9030000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,04e9030000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,043f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,043f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,04a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,04a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,04ddb10000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,04ddb10000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,047b7c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,047b7c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,045e0b0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,045e0b0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-in,04aeaa0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,0,single-in-other,04aeaa0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,0,single-out,0501000000000000000000000000000080,ok,ok,[],True,36749,6594
+2,23456,0,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,36742,6558
+2,23456,0,single-out,0502000000000000000000000000000080,ok,ok,[],True,36748,6588
+2,23456,0,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,36736,6557
+2,23456,0,single-out,0511000000000000000000000000000080,ok,ok,[],True,43448,7328
+2,23456,0,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,43568,7344
+2,23456,0,single-out,05e9030000000000000000000000000080,ok,ok,[],True,43645,7384
+2,23456,0,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,43656,7340
+2,23456,0,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,50736,8568
+2,23456,0,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,57444,9328
+2,23456,0,single-out,05a0860100000000000000000000000080,ok,ok,[],True,57658,9332
+2,23456,0,single-out-other,05a0860100000000000000000000000080,ok,ok,[],True,28800,6206
+2,23456,0,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,29535,6301
+2,23456,0,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,29528,6276
+2,23456,0,single-out,05d8630000000000000000000000000080,ok,ok,[],True,50744,8544
+2,23456,0,single-out-other,05d8630000000000000000000000000080,ok,ok,[],True,57490,9301
+2,23456,0,single-out,0572860000000000000000000000000080,ok,ok,[],True,50801,8531
+2,23456,0,single-out-other,0572860000000000000000000000000080,ok,ok,[],True,57504,9311
+2,23456,0,single-out,050c310000000000000000000000000080,ok,ok,[],True,50795,8567
+2,23456,0,single-out-other,050c310000000000000000000000000080,ok,ok,[],True,50793,8522
+2,23456,0,single-out,05efb20000000000000000000000000080,ok,ok,[],True,57529,9285
+2,23456,0,single-out-other,05efb20000000000000000000000000080,ok,ok,[],True,57434,9379
+2,23456,2,init,000300000000000000e8030000000000000200000000000000e8030000000000000300000000000000e8030000000000000100000000000000040000000000000002a05b000000000000000000000000000000000000000000000000000000000000,ok,ok,[],True,7870,3377
+2,23456,2,swap,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7130,2639
+2,23456,2,no-host,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,6887,2613
+2,23456,2,swap,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7671,2660
+2,23456,2,no-host,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7428,2634
+2,23456,2,swap,0111000000000000000000000000000000,ok,ok,[],True,42881,10161
+2,23456,2,no-host,0111000000000000000000000000000000,ok,ok,[],True,40075,8728
+2,23456,2,swap,01e9030000000000000000000000000000,ok,ok,[],True,43190,10146
+2,23456,2,no-host,01e9030000000000000000000000000000,ok,ok,[],True,40384,8713
+2,23456,2,swap,013f9c0000000000000000000000000000,ok,ok,[],True,50031,10912
+2,23456,2,no-host,013f9c0000000000000000000000000000,ok,ok,[],True,47225,9479
+2,23456,2,swap,01a0860100000000000000000000000000,ok,ok,[],True,50030,10936
+2,23456,2,no-host,01a0860100000000000000000000000000,ok,ok,[],True,47224,9503
+2,23456,2,swap,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8307,3263
+2,23456,2,no-host,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8064,3237
+2,23456,2,swap,0128990000000000000000000000000000,ok,ok,[],True,50032,10932
+2,23456,2,no-host,0128990000000000000000000000000000,ok,ok,[],True,47226,9499
+2,23456,2,swap,01773e0000000000000000000000000000,ok,ok,[],True,50028,10954
+2,23456,2,no-host,01773e0000000000000000000000000000,ok,ok,[],True,47222,9521
+2,23456,2,swap,01ec4f0000000000000000000000000000,ok,ok,[],True,50029,10958
+2,23456,2,no-host,01ec4f0000000000000000000000000000,ok,ok,[],True,47223,9525
+2,23456,2,swap,01bb260000000000000000000000000000,ok,ok,[],True,50029,10972
+2,23456,2,no-host,01bb260000000000000000000000000000,ok,ok,[],True,47223,9539
+2,23456,2,reverse,0101000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7119,2640
+2,23456,2,reverse,0102000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7660,2661
+2,23456,2,reverse,0111000000000000000000000000000000,ok,ok,[],True,42863,10146
+2,23456,2,reverse,01e9030000000000000000000000000000,ok,ok,[],True,43178,10138
+2,23456,2,reverse,013f9c0000000000000000000000000000,ok,ok,[],True,50015,10943
+2,23456,2,reverse,01a0860100000000000000000000000000,ok,ok,[],True,50012,10925
+2,23456,2,reverse,0180969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,10235,7554
+2,23456,2,reverse,012d720000000000000000000000000000,ok,ok,[],True,50015,10955
+2,23456,2,reverse,0128be0000000000000000000000000000,ok,ok,[],True,50012,10891
+2,23456,2,reverse,01471e0000000000000000000000000000,ok,ok,[],True,49877,10923
+2,23456,2,reverse,01aa7b0000000000000000000000000000,ok,ok,[],True,50012,10925
+2,23456,2,deposit,02010000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02020000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02110000000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02e90300000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,023f9c00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02a08601000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02809698000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,029d9d00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,029d9d00000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,02ab4100000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,deposit,020a3800000000000000000000000000800000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3922,2148
+2,23456,2,withdraw,03010000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7846,2911
+2,23456,2,withdraw,03020000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7846,2917
+2,23456,2,withdraw,03110000000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,7846,2917
+2,23456,2,withdraw,03e90300000000000000000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(20))))",[],True,8003,2915
+2,23456,2,withdraw,033f9c00000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,03a08601000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,03809698000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,033f4400000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,0370bb00000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,03059e00000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,withdraw,0350a400000000000000000000000000000000000000000000,ok,ok,[],True,16326,7632
+2,23456,2,single-in,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,0401000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,0402000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,0411000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,0411000000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,04e9030000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,04e9030000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,043f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,043f9c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,04a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,04a0860100000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,0480969800000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,04d2260000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,04d2260000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,04992d0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,04992d0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,046a4c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,046a4c0000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-in,04e5780000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2085
+2,23456,2,single-in-other,04e5780000000000000000000000000000,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(27))))",[],True,3332,2109
+2,23456,2,single-out,0501000000000000000000000000000080,ok,ok,[],True,39708,8674
+2,23456,2,single-out-other,0501000000000000000000000000000080,ok,ok,[],True,39696,8643
+2,23456,2,single-out,0502000000000000000000000000000080,ok,ok,[],True,39703,8673
+2,23456,2,single-out-other,0502000000000000000000000000000080,ok,ok,[],True,46401,9426
+2,23456,2,single-out,0511000000000000000000000000000080,ok,ok,[],True,46415,9458
+2,23456,2,single-out-other,0511000000000000000000000000000080,ok,ok,[],True,46525,9454
+2,23456,2,single-out,05e9030000000000000000000000000080,ok,ok,[],True,46607,9448
+2,23456,2,single-out-other,05e9030000000000000000000000000080,ok,ok,[],True,46618,9426
+2,23456,2,single-out,053f9c0000000000000000000000000080,ok,ok,[],True,53697,10645
+2,23456,2,single-out-other,053f9c0000000000000000000000000080,ok,ok,[],True,60416,11414
+2,23456,2,single-out,05a0860100000000000000000000000080,ok,ok,[],True,60627,11479
+2,23456,2,single-out-other,05a0860100000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30273,7214
+2,23456,2,single-out,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30275,7239
+2,23456,2,single-out-other,0580969800000000000000000000000080,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",[],True,30270,7214
+2,23456,2,single-out,05d6310000000000000000000000000080,ok,ok,[],True,53786,10605
+2,23456,2,single-out-other,05d6310000000000000000000000000080,ok,ok,[],True,53752,10638
+2,23456,2,single-out,0502b70000000000000000000000000080,ok,ok,[],True,60392,11479
+2,23456,2,single-out-other,0502b70000000000000000000000000080,ok,ok,[],True,60496,11417
+2,23456,2,single-out,0519170000000000000000000000000080,ok,ok,[],True,53411,10227
+2,23456,2,single-out-other,0519170000000000000000000000000080,ok,ok,[],True,53780,10658
+2,23456,2,single-out,05522c0000000000000000000000000080,ok,ok,[],True,53761,10663
+2,23456,2,single-out-other,05522c0000000000000000000000000080,ok,ok,[],True,53706,10590

@@ -1,0 +1,35 @@
+program deposit
+checked integers
+input tag:u8 amount:u128
+account owner signer
+account market mut owned mint:pubkey authority:pubkey mode:u8 total:u128 vault:u128
+account portfolio mut owned wallet:pubkey identity:pubkey capital:u128 valid:u8 active:u64 closing:u8 pnl:i128 credits:i128
+account user mut token
+account custody mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),market.authority,spl.key,market.mint]
+require tag == 3 else 16
+require market.mode == 0 else 17
+require user.authority == owner.key
+require user.mint == market.mint
+require custody.mint == market.mint
+require custody.authority == market.authority
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+let qty:u64 = u64(amount)
+require user.balance >= qty else 18
+require custody.balance <= 18446744073709551615 - qty
+require portfolio.wallet == owner.key
+require portfolio.identity == portfolio.key
+require market.total <= market.vault
+require market.vault <= 10000000000000000
+require portfolio.capital <= market.total
+if amount != 0
+    portfolio.capital = portfolio.capital + amount
+    portfolio.valid = 0
+    market.total = market.total + amount
+    market.vault = market.vault + amount
+    require market.vault <= 10000000000000000
+end
+invoke(spl,[write(user),write(custody),sign(owner)],[u8(3),u64(qty)])
+accept

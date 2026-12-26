@@ -1,0 +1,9 @@
+program region_io
+checked integers
+input offset:u64
+account source
+account dest mut owned region:opaque16
+let raw:u128 = load128(source, offset)
+store64(dest.region, 0, u64(raw % 18446744073709551616))
+store64(dest.region, 8, u64(raw / 18446744073709551616))
+accept

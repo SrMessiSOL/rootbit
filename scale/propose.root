@@ -1,0 +1,36 @@
+program propose
+checked integers
+input op:u8 payload:u64
+account admin signer mut
+account vault mut owned kind:u8 version:u8 authority:pubkey delay:i64 counter:u64
+account proposal fresh mut kind:u8 version:u8 parent:pubkey eta:i64 action:u8 amount:u64 destination:pubkey
+account dest
+callee system "11111111111111111111111111111111"
+account clock clockvar
+account rent rentvar
+pda proposal = ["proposal", vault.key, le64(vault.counter)]
+require vault.kind == 1
+require vault.version == 1
+require vault.authority == admin.key else 6007
+if op == 1
+    require payload > 0 else 6004
+else
+    require op == 4
+    require payload > 0 else 6000
+    require payload <= 2592000 else 6000
+end
+let due:i64 = clock.unix_timestamp + vault.delay
+vault.counter = vault.counter + 1
+create_pda(admin, proposal, system, rent)
+proposal.kind = 2
+proposal.version = 1
+proposal.parent = vault.key
+proposal.eta = due
+proposal.amount = payload
+if op == 1
+    proposal.action = 0
+    proposal.destination = dest.key
+else
+    proposal.action = 1
+end
+accept

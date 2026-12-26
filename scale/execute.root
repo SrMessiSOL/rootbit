@@ -1,0 +1,32 @@
+program execute
+checked integers
+input op:u8 nonce:u64
+account vault mut owned kind:u8 version:u8 authority:pubkey delay:i64 counter:u64
+account proposal mut owned kind:u8 version:u8 parent:pubkey eta:i64 action:u8 amount:u64 destination:pubkey
+account admin mut
+account dest mut
+account clock clockvar
+account rent rentvar
+pda proposal = ["proposal", vault.key, le64(nonce)]
+require op == 2
+require vault.kind == 1
+require vault.version == 1
+require proposal.kind == 2
+require proposal.version == 1
+require proposal.parent == vault.key else 6006
+require vault.authority == admin.key else 6007
+require clock.unix_timestamp >= proposal.eta else 6001
+if proposal.action == 0
+    require proposal.destination == dest.key else 6002
+    require vault.lamports >= proposal.amount else 6003
+    let floor:u64 = (vault.size + 128) * rent.per_byte
+    require vault.lamports - proposal.amount >= floor else 6003
+    move_lamports(vault, dest, proposal.amount)
+else
+    require proposal.action == 1
+    require proposal.amount > 0 else 6000
+    require proposal.amount <= 2592000 else 6000
+    vault.delay = i64(proposal.amount)
+end
+close_pda(proposal, admin)
+accept

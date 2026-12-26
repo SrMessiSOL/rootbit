@@ -1,0 +1,34 @@
+program asks
+checked integers
+input op:u8 metadata:u8 offered:u64 price:u64 bump:u8
+account maker
+account taker signer
+account sell mut token
+account receive mut token
+account pay mut token
+account buy mut token
+account left
+account right
+account delegate
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda delegate = ["stateless_offer",maker.key,left.key,right.key,le64(offered),le64(price),explicit_bump(bump)]
+pda sell = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,left.key]
+pda buy = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),taker.key,spl.key,left.key]
+pda receive = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,right.key]
+pda pay = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),taker.key,spl.key,right.key]
+require op == 0
+require metadata == 0
+require sell.delegate_option == 1
+require sell.delegated_amount == offered else 1003
+require sell.delegate == delegate.key
+require sell.mint == left.key
+require buy.mint == left.key
+require receive.mint == right.key
+require pay.mint == right.key
+require sell.authority == maker.key
+require receive.authority == maker.key
+require pay.authority == taker.key
+require buy.authority == taker.key
+invoke(spl,[write(sell),write(buy),sign(delegate)],[u8(3),u64(offered)])
+invoke(spl,[write(pay),write(receive),sign(taker)],[u8(3),u64(price)])
+accept

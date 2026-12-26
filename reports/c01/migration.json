@@ -1,0 +1,109 @@
+{
+  "projects": {
+    "amounts": {
+      "artifacts": {
+        "3.7.3": {
+          "idl": "c0080b180df310db16f378bd319f5065b469d8040893c397cff8565be4d7bec1",
+          "mjs": "94a66d2e97f4094ec5957c012f94101dcf98d1fb50a2a84560fe8cbf8f99b222",
+          "rbb": "82a5f493c683ddcc84f6fda06361195c6ee429fc385b0bbfbd343b5ac3796df4",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "306067d9f0499f62fdaf8c30718305bee87cd3060c49d66740e997f3699ba094",
+          "test": "63a513eba20ab076087f697a7882618430d5ecd9168d57272eb9e8fdf357ce80",
+          "ts": "28afd082f004f0838bf5d67d5826099e1e50e016d0c715bdfc993bab13a9f532"
+        },
+        "4.0.0.dev6": {
+          "idl": "c0080b180df310db16f378bd319f5065b469d8040893c397cff8565be4d7bec1",
+          "mjs": "94a66d2e97f4094ec5957c012f94101dcf98d1fb50a2a84560fe8cbf8f99b222",
+          "rbb": "82a5f493c683ddcc84f6fda06361195c6ee429fc385b0bbfbd343b5ac3796df4",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "306067d9f0499f62fdaf8c30718305bee87cd3060c49d66740e997f3699ba094",
+          "test": "63a513eba20ab076087f697a7882618430d5ecd9168d57272eb9e8fdf357ce80",
+          "ts": "28afd082f004f0838bf5d67d5826099e1e50e016d0c715bdfc993bab13a9f532"
+        }
+      },
+      "differences": [],
+      "inputs": {
+        ".gitignore": "2e906bb4069b02f3c521948d3b55b119415d14787b06cd2bc2805746edae0c41",
+        "LICENSE": "b902bd928a7d845fcdb2810c511cd30128dd38696a53a3ecd9ae920f1945fa87",
+        "README.md": "5e5db88383d40626352fd69c97d17469a1ded8446e0be6b65306acc06a2dc9a3",
+        "Rootbit.json": "45a31a49aba7ef71ca8cfe9d92166f6a58fb75c0762db42a432c5c2fdfee7468",
+        "Rootbit.lock": "f264519eea739aebe5868e90e0583d08e04b124865e0ca05f8e6a02d356f06d8",
+        "src/main.root": "ff0e4dcc337a91754ca812eba3be2cdc9967e181d0cbfe77f623b033995e39c7",
+        "tests/cases.json": "8955e8e541cfd2b22b453df971f13e4553304ad5adb9c722ef29d7ad0b78ee4e",
+        "vendor/0fea609e9eadc2c53db4b11c22dbd75fbc4f920ef8756396374944b6967457d2.root": "0fea609e9eadc2c53db4b11c22dbd75fbc4f920ef8756396374944b6967457d2"
+      },
+      "legacy_ir_rebuild": true,
+      "source_preserved": true
+    },
+    "bounded": {
+      "artifacts": {
+        "3.7.3": {
+          "idl": "ecc002bec72f0408b00b6c144f230830f3a83a47b587964e01e3ea72f630d4f7",
+          "mjs": "6a8579640b04b5cfc6a1c40e52476da2aea737274868df2e20bfa96e1694bb94",
+          "rbb": "07f7397f25aca77820842f5f64ae98c8377571f7200eaaeab9fbb2cea69d0834",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "c0a64d22b911aaaef4c9701e3e65fb32cdda371bbdbf23573fa79d40e2c29145",
+          "test": "a86966b6886b5966f7c7f97eedfcd17b7613cf5ce6375a869486c2d5507346b7",
+          "ts": "feef8d842132df634a8915cf3fabc50250aa4854a605373074c3aaccfe567d52"
+        },
+        "4.0.0.dev6": {
+          "idl": "ecc002bec72f0408b00b6c144f230830f3a83a47b587964e01e3ea72f630d4f7",
+          "mjs": "6a8579640b04b5cfc6a1c40e52476da2aea737274868df2e20bfa96e1694bb94",
+          "rbb": "07f7397f25aca77820842f5f64ae98c8377571f7200eaaeab9fbb2cea69d0834",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "c0a64d22b911aaaef4c9701e3e65fb32cdda371bbdbf23573fa79d40e2c29145",
+          "test": "a86966b6886b5966f7c7f97eedfcd17b7613cf5ce6375a869486c2d5507346b7",
+          "ts": "feef8d842132df634a8915cf3fabc50250aa4854a605373074c3aaccfe567d52"
+        }
+      },
+      "differences": [],
+      "inputs": {
+        ".gitignore": "2e906bb4069b02f3c521948d3b55b119415d14787b06cd2bc2805746edae0c41",
+        "LICENSE": "b902bd928a7d845fcdb2810c511cd30128dd38696a53a3ecd9ae920f1945fa87",
+        "README.md": "706672ed8998e18def570b1e75e04e05ea4bd4f77ece27c3ec7a7738f9822f73",
+        "Rootbit.json": "4165576a1b88c970c4a8b2b526470e35d766e1f391b5eafef85b6f6922fc7f77",
+        "Rootbit.lock": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "src/main.root": "3f0fa02bd69adbd58ef715d48eb7bb9b4b9caeaea7294d95a68ef284fe282a7e",
+        "tests/cases.json": "0352406c7e56a68ce3308e8ec7fbac00d58b0b99ab60d8daf7053eb4b75b50ba"
+      },
+      "legacy_ir_rebuild": true,
+      "source_preserved": true
+    },
+    "fresh": {
+      "artifacts": {
+        "3.7.3": {
+          "idl": "2a9cc9ca119b3792dbaab6b5d864259a92a5df5baf9df67dd39690de9ce4b7c3",
+          "mjs": "5185bcec7afd642fc581827db18f555929fd338a0ac4fbdf13e60dd8e17a9f5b",
+          "rbb": "1370d7f8554b7e8b98069197dedf71bcd102172896c0d0f4e612957cef1f3460",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "c0a64d22b911aaaef4c9701e3e65fb32cdda371bbdbf23573fa79d40e2c29145",
+          "test": "a86966b6886b5966f7c7f97eedfcd17b7613cf5ce6375a869486c2d5507346b7",
+          "ts": "d1cda1e2fa6a91af69056d258df7a1988b0f2b7c7aa43a6e56ddf404df3d0f73"
+        },
+        "4.0.0.dev6": {
+          "idl": "2a9cc9ca119b3792dbaab6b5d864259a92a5df5baf9df67dd39690de9ce4b7c3",
+          "mjs": "5185bcec7afd642fc581827db18f555929fd338a0ac4fbdf13e60dd8e17a9f5b",
+          "rbb": "1370d7f8554b7e8b98069197dedf71bcd102172896c0d0f4e612957cef1f3460",
+          "rs": "534e9953c587716010667c56a449cf5b3f0341cddabdb71bd00f99ce26223df8",
+          "so": "c0a64d22b911aaaef4c9701e3e65fb32cdda371bbdbf23573fa79d40e2c29145",
+          "test": "a86966b6886b5966f7c7f97eedfcd17b7613cf5ce6375a869486c2d5507346b7",
+          "ts": "d1cda1e2fa6a91af69056d258df7a1988b0f2b7c7aa43a6e56ddf404df3d0f73"
+        }
+      },
+      "differences": [],
+      "inputs": {
+        ".gitignore": "020c2606e8ed484089c2083e0be438b9d0736bee1558a6b76af0d58bd23f69cf",
+        "Rootbit.json": "60c0a98c8c06e0c82f1c5a78a1d6a25991b4d112900fcc3e2136be0817ef8dbd",
+        "Rootbit.lock": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+        "src/main.root": "83a4489c74f1176d4c0f351799d4ed174e8ef565592878005530f6a265934f07",
+        "tests/cases.json": "0352406c7e56a68ce3308e8ec7fbac00d58b0b99ab60d8daf7053eb4b75b50ba"
+      },
+      "legacy_ir_rebuild": true,
+      "source_preserved": true
+    }
+  },
+  "wheel_sha256": {
+    "3.7.3": "61888b9520187e9b197e7826af21c5f5b4e3123d92a8491fa39a6a65920a3d6a",
+    "4.0.0.dev6": "789f560afe892ebe173dceec04b71ed8ab0a6ff9ee81af2b1ce3baa487528b62"
+  }
+}

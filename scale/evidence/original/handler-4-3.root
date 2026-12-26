@@ -1,0 +1,99 @@
+program handler
+checked integers
+fn charge(q:u64, n:u64, d:u64) -> u64
+    var cost:u64 = 0
+    if q > 0
+    if n > 0
+        let product:u128 = u128(q) * u128(n)
+        cost = u64(product / u128(d))
+        if cost == 0
+            cost = 1
+        end
+    end
+    end
+    return cost
+endfn
+input op:u8 amount:u64 bounda:u64 boundb:u64
+account pool owned version:u8 initialized:u8 bump:u8 tokenprogram:pubkey a:pubkey b:pubkey lp:pubkey ma:pubkey mb:pubkey fee:pubkey tn:u64 td:u64 onum:u64 od:u64 wn:u64 wd:u64 hn:u64 hd:u64 curve:u8 parameter:u64 p1:u64 p2:u64 p3:u64
+account authority
+account trader signer
+account mint mut flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account shares mut token
+account left mut token
+account right mut token
+account usera mut token
+account userb mut token
+account fee mut token
+account ma flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account mb flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee spl1 "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee spl2 "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+require op == 3
+require pool.version == 1
+require pool.initialized == 1
+require pool.bump == bump_of(authority)
+require pool.tokenprogram == spl.key
+require pool.curve <= 2 else 25
+require mint.key == pool.lp
+require mint.owner == spl.key
+require mint.flag == 1
+require mint.ownerkey == authority.key
+require mint.live == 1
+require mint.supply > 0
+require left.authority == authority.key
+require right.authority == authority.key
+require amount > 0 else 20
+require left.key == pool.a
+require right.key == pool.b
+require left.mint == pool.ma
+require right.mint == pool.mb
+require shares.mint == mint.key
+require usera.mint == pool.ma
+require userb.mint == pool.mb
+require ma.key == pool.ma
+require mb.key == pool.mb
+require fee.key == pool.fee else 19
+require fee.mint == pool.lp
+let tax:u64 = charge(amount,pool.wn,pool.wd)
+let q:u64 = amount - tax
+var x:u128 = u128(left.balance)
+var y:u128 = u128(right.balance)
+var price:u128 = 1
+if pool.curve == 1
+    price = u128(pool.parameter)
+    x = (x + y * price) / 2
+    y = x
+end
+if pool.curve == 2
+    y = y + u128(pool.parameter)
+end
+let supply:u128 = u128(mint.supply)
+let a:u128 = u128(q) * x
+let b:u128 = u128(q) * y
+var qa:u64 = u64(a / supply)
+var qb:u64 = u64(b / price / supply)
+require qa > 0 else 20
+require qb > 0 else 20
+if qa > left.balance
+    qa = left.balance
+end
+if qb > right.balance
+    qb = right.balance
+end
+require qa >= bounda else 16
+require qb >= boundb else 16
+require usera.balance <= 18446744073709551615 - qa else 22
+require userb.balance <= 18446744073709551615 - qb else 22
+if tax > 0
+invoke(spl,[write(shares),read(mint),write(fee),sign(trader)],[u8(12),u64(tax),u8(mint.decimals)])
+invoke(spl,[write(shares),write(mint),sign(trader)],[u8(8),u64(q)])
+invoke(spl,[write(left),read(ma),write(usera),sign(authority)],[u8(12),u64(qa),u8(ma.decimals)])
+invoke(spl,[write(right),read(mb),write(userb),sign(authority)],[u8(12),u64(qb),u8(mb.decimals)])
+else
+invoke(spl,[write(shares),write(mint),sign(trader)],[u8(8),u64(q)])
+invoke(spl,[write(left),read(ma),write(usera),sign(authority)],[u8(12),u64(qa),u8(ma.decimals)])
+invoke(spl,[write(right),read(mb),write(userb),sign(authority)],[u8(12),u64(qb),u8(mb.decimals)])
+end
+accept

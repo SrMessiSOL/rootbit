@@ -251,3 +251,63 @@ Non-generic multiline functions accept trailing decimal u64 defaults. Calls supp
 Compile the full example with `python3 rootbit.py --compact-errors --range-opt compare/full.root -o full.so`. The range profile is opt-in. It implies the fused arithmetic profile. Compact errors merge built-in failures, while explicit user error codes remain distinct.
 
 Run `python3 compare/proof34.py --range-opt` from the source checkout with the verification dependencies installed. The command checks all fourteen selectors against the compiled ELF and prints one JSON report. Read the [assumptions and replay instructions](compare/RANGE35.md) before interpreting the results.
+
+## Bounded arrays, views and dynamic ranges (experimental)
+
+~~~text
+program portfolio
+input start:u64 endAt:u64
+account book signer mut owned count:u64 positions:u64[count<=128] total:u64
+slice window = book.positions[start..endAt]
+var sum = 0
+for i in 0..len(window)
+    sum = sum + window[i]
+done
+book.total = sum
+accept
+~~~
+
+The layout reserves one u64 length and 128 packed u64 slots in this example.
+The active length may be zero. Read and write only indices below the current
+length. Bind the length to a preceding u64 in the same record, once per array.
+Use `push(book.positions, amount)` to append and `truncate(book.positions, n)`
+to reduce the length. A full push or length increase via truncate fails.
+Only a mutable program-owned account supports these operations. Inactive
+bytes remain in the account. No reallocation occurs. Inputs have the same
+fixed-capacity representation and are read-only.
+
+Use u8 or u64 elements and a literal capacity from 1 through 1024 subject
+to ABI, transaction and resource limits. Index and slice endpoints use a
+scalar name, field or literal. Evaluate complex expressions in a local first.
+A slice captures a half-open range and refers to the same storage. It may
+be empty. It may be sliced again. Writes are visible through all overlapping
+views. If the original span no longer fits the active array, using the view
+fails. A slice cannot resize its backing array.
+
+Use `for i in 0..n limit 128` for an independent runtime count. A bounded
+length supplies its own cap. The loop captures the count once, skips zero
+and rejects a value above its cap before the first iteration. The nested
+cap product must fit 65535. Bounds errors return 13 in the standard build.
+The active index is immutable. Use the standard compiler error settings
+when preserving precise error codes. Formal proof requests for the new
+indexed operations and runtime loops remain unsupported.
+See [evidence and limitations](scale/COLLECTIONS.md).
+
+## Native counted loops (experimental branch)
+
+~~~text
+program count
+account cell signer mut owned value:u64
+for i in 0..100
+    cell.value = cell.value + i
+done
+accept
+~~~
+
+The index is an immutable local u64. A successful instruction adds 4950.
+A checked overflow rejects the transaction. Unlike expanded loops, the index
+is a runtime value. Array capacity is specified separately. Native bodies may contain
+scalar operations, local variables, guards and branches. CPI, close and
+formal verification are unsupported inside native loops. The compiler
+rejects proof requests for programs using this mode. The ELF may be much
+smaller at the cost of more CU. See [decisions and evidence](scale/NATIVE_LOOPS.md).

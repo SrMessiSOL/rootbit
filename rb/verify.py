@@ -21,6 +21,7 @@ class State:
         self.env, self.types, self.conditions = {}, {}, []
         self.calls = []
         self.quantities = []
+        self.withheld = {}
         self.trace = []
         self.checked = 0
         self.obligations = []
@@ -33,8 +34,8 @@ class State:
             for field in ('key','owner'):
                 self.declare(name+'.'+field,'pubkey')
             if 'clockvar' in acc.flags:
-                clock_key = int.from_bytes(address('SysvarC1ock11111111111111111111111111111111'), 'little')
-                self.conditions.append(self.env[name+'.key'] == clock_key)
+                canonical = int.from_bytes(address('SysvarC1ock11111111111111111111111111111111'), byteorder='little')
+                self.conditions.append(canonical == self.env[name + '.key'])
         self.initial = self.env.copy()
         keys = [self.env[k+'.key'] for k in program.accounts]
         if len(keys)>1:
@@ -44,12 +45,12 @@ class State:
         value=z.Int('in.'+name)
         self.env[name]=value
         self.types[name]=kind
-        self.conditions.extend([value>=0,value<2**{'u8':8,'u64':64,'pubkey':256}[kind]])
+        self.conditions.extend([value>=0,value<2**{'u32':32,'u8':8,'u64':64,'pubkey':256}[kind]])
 
     def fork(self):
         from copy import copy
         other=copy(self)
-        for k in ('conditions','env','calls','quantities','trace','obligations','scopes'):
+        for k in ('conditions','env','calls','quantities','withheld','trace','obligations','scopes'):
             setattr(other,k,getattr(self,k).copy())
         return other
 
@@ -170,7 +171,7 @@ class State:
                         if key.startswith(account+'.') and key!=account+'.key':
                             changed.append(key)
                             self.env[key]=z.FreshInt('external')
-                            self.conditions.extend([self.env[key]>=0,self.env[key]<2**{'pubkey':256,'u64':64,'u8':8}[kind]])
+                            self.conditions.extend([self.env[key]>=0,self.env[key]<2**{'pubkey':256,'u64':64,'u32':32,'u8':8}[kind]])
             self.calls.append(dict(operation='custom_interface',interface=spec,unconstrained=changed))
             return
         modes=[m.func.id for m in metas.elts]
@@ -224,6 +225,10 @@ class State:
                 decimals(mint,2)
             self.conditions.append(self.env[src+'.mint']==self.env[mint+'.key'])
         for acct in (src,dst):expect(acct,'token2022' if modern else 'token')
+        check(src!=dst,'self-transfers are outside the token accounting model')
+        if operation=='transfer_fee_checked':
+            self.withheld[dst]=self.withheld.get(dst,0)+fee
+            self.conditions.append(self.withheld[dst]<=MAX)
         n=self.value(amount)
         self.quantities.append(n)
         self.conditions.extend([self.env[src+'.mint']==self.env[dst+'.mint'],n>=fee])
@@ -251,13 +256,22 @@ class State:
         elif '=' in row:
             i=row.index('=')
             key=ast.unparse(expression(row[:i]))
-            check(self.types.get(key)!='pubkey','unsupported pubkey store')
+            if self.types.get(key) == 'pubkey' and self.types.get(ast.unparse(row[i + 1])) != 'pubkey':
+                check(False, 'expected pubkey')
             v=self.value(row[i+1])
             self.env[key]=self.bounded(v,255) if self.types.get(key)=='u8' else v
         else:raise ValueError('unsupported verification statement '+head)
 
 
 def paths(program):
+    check(not any(row[0] == "__rbi_call" for _, row in program.body),
+          "wide native verification is not supported")
+    check(not any(row[0] == "__rbi_zero_tail" for _, row in program.body),
+          "zero_tail verification is not supported")
+    check(not any("runtime_data" in a.flags for a in program.accounts.values()),
+          "runtime_data verification is not supported")
+    if any(row[0] in ("for", "while", "break") for _,row in program.body):
+        raise ValueError("native loop verification is not supported")
     active=[State(program)]
     stack=[]
     for line,row in program.body[:-1]:
@@ -300,6 +314,29 @@ def solve(s,goal=None):
     return {k:str(model.eval(x,model_completion=True)) for k,x in s.initial.items()}
 
 
+def token_accounting(state):
+    """Prove a separate balance equation for each mint on this accepting path."""
+    if not state.calls or any(c['operation']=='custom_interface' for c in state.calls):
+        return []
+    tokens=[name for name,a in state.p.accounts.items() if a.flags & {'token','token2022'}]
+    mints=[name for name,a in state.p.accounts.items() if 'mint2022' in a.flags]
+    reports=[]
+    for account in tokens:
+        mint=state.initial[account+'.mint']
+        delta=sum(z.If(state.initial[t+'.mint']==mint,
+                       state.env[t+'.balance']-state.initial[t+'.balance']+state.withheld.get(t,0),0)
+                  for t in tokens)
+        supply=sum(z.If(state.initial[m+'.key']==mint,
+                        state.env[m+'.supply']-state.initial[m+'.supply'],0) for m in mints)
+        witness=solve(state,delta==supply)
+        if witness is not None:
+            raise VerificationError(dict(status='counterexample',property='token accounting',
+                                         account=account,path=state.trace,inputs=witness))
+        reports.append(dict(mint_of=account,status='proved',
+                            equation='balance delta + withheld delta = supply delta'))
+    return reports
+
+
 def verify(program):
     check(program.contracts or any(row[0]=='prove' for _,row in program.body),'verification needs a contract or prove statement')
     check(not program.functions,'inline functions before SMT verification')
@@ -312,7 +349,7 @@ def verify(program):
             if witness is not None:
                 raise VerificationError(dict(status='counterexample',line=line,property=ast.unparse(test),
                                              path=state.trace,inputs=witness))
-        results.append(dict(proofs=state.obligations,branches=state.trace,transfers=state.calls,checked_ranges=state.checked))
+        results.append(dict(token_accounting=token_accounting(state),proofs=state.obligations,branches=state.trace,transfers=state.calls,checked_ranges=state.checked))
     if results and not program.contracts and not any(r['proofs'] for r in results):
         raise VerificationError(dict(status='inconclusive',reason='no reachable proof obligations'))
     if not results:raise VerificationError(dict(status='inconclusive',reason='no accepting paths'))

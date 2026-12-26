@@ -1,0 +1,9 @@
+program royalty
+checked integers
+input amount:u128 bps:u16
+account ledger signer mut owned payout:u64 remainder:u16
+require bps <= 10000 else 31
+let numerator:u128 = amount * u128(bps)
+ledger.payout = u64(numerator / 10000)
+ledger.remainder = u16(numerator % 10000)
+accept

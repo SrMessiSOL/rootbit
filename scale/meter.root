@@ -1,0 +1,9 @@
+program meter
+input start:u64 endAt:u64 step:u64
+account samples signer mut owned count:u64 readings:u8[count<=256]
+slice prefix = samples.readings[0..endAt]
+slice window = prefix[start..len(prefix)]
+for i in 0..len(window)
+    window[i] = window[i] + step
+done
+accept

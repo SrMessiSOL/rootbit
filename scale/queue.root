@@ -1,0 +1,10 @@
+program orders
+input units:u64 drop:u64
+account queue signer mut owned count:u64 entries:u64[count<=96]
+push(queue.entries, units)
+slice remaining = queue.entries[drop..len(queue.entries)]
+for i in 0..len(remaining)
+    queue.entries[i] = remaining[i]
+done
+truncate(queue.entries, len(remaining))
+accept

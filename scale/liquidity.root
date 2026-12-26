@@ -1,0 +1,68 @@
+program liquidity
+checked integers
+fn proportional(amount:u64, balance:u64, supply:u64, mode:u8) -> u64
+    let product:u128 = u128(amount) * u128(balance)
+    var quantity:u64 = u64(product / u128(supply))
+    require quantity > 0 else 6010
+    if mode == 2
+        if product % u128(supply) > 0
+            quantity = quantity + 1
+        end
+    end
+    return quantity
+endfn
+input op:u8 amount:u64 bounda:u64 boundb:u64
+# include pool_state.inc
+account usera mut token
+account userb mut token
+account left mut token
+account right mut token
+account shares mut token
+account mint mut flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+# include pool_guards.inc
+require pool.wn == 0
+require pool.a == left.key
+require pool.b == right.key
+require pool.ma == left.mint
+require pool.mb == right.mint
+require left.authority == authority.key
+require right.authority == authority.key
+require usera.authority == trader.key
+require userb.authority == trader.key
+require shares.authority == trader.key
+require usera.mint == left.mint
+require userb.mint == right.mint
+require mint.key == pool.lp
+require shares.mint == mint.key
+require mint.owner == spl.key
+require mint.flag == 1
+require mint.ownerkey == authority.key
+require mint.live == 1
+require mint.supply > 0
+require amount > 0
+let qa:u64 = proportional(amount,left.balance,mint.supply,op)
+let qb:u64 = proportional(amount,right.balance,mint.supply,op)
+if op == 2
+    require qa <= bounda else 6003
+    require qb <= boundb else 6003
+    require shares.balance <= 18446744073709551615 - amount
+    require mint.supply <= 18446744073709551615 - amount
+    require left.balance <= 18446744073709551615 - qa
+    require right.balance <= 18446744073709551615 - qb
+    invoke(spl,[write(usera),write(left),sign(trader)],[u8(3),u64(qa)])
+    invoke(spl,[write(userb),write(right),sign(trader)],[u8(3),u64(qb)])
+    invoke(spl,[write(mint),write(shares),sign(authority)],[u8(7),u64(amount)])
+else
+    require op == 3
+    require qa >= bounda else 6003
+    require qb >= boundb else 6003
+    require amount <= mint.supply
+    require usera.balance <= 18446744073709551615 - qa
+    require userb.balance <= 18446744073709551615 - qb
+    invoke(spl,[write(shares),write(mint),sign(trader)],[u8(8),u64(amount)])
+    invoke(spl,[write(left),write(usera),sign(authority)],[u8(3),u64(qa)])
+    invoke(spl,[write(right),write(userb),sign(authority)],[u8(3),u64(qb)])
+end
+accept

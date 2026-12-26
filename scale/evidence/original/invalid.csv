@@ -1,0 +1,14 @@
+case,original,rootbit,same_cpi
+invalid-fees,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(23))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(23))))",True
+invalid-price,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(26))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(26))))",True
+invalid-offset,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(26))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(26))))",True
+reinitialize,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))",True
+authority,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",True
+fee,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(19))))",True
+wrong-mint,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",True
+source-alias,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True
+dest-alias,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True
+vault-alias,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",True
+program,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(24))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(24))))",True
+truncated,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True
+unknown,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))","TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(14))))",True

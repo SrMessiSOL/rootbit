@@ -1,0 +1,13 @@
+implementation,stage,cu,calls
+rootbit,entry,198,0
+rootbit,checks,1919,0
+rootbit,math,2896,0
+rootbit,all,5096,2
+rust,entry,2072,0
+rust,checks,4372,0
+rust,math,5274,0
+rust,all,8913,2
+anchor,entry,2072,0
+anchor,checks,4492,0
+anchor,math,5396,0
+anchor,all,9025,2

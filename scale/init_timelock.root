@@ -1,0 +1,18 @@
+program initialize
+checked integers
+input tag:u8 id:u64 delay:i64
+account admin signer mut
+account vault fresh mut kind:u8 version:u8 authority:pubkey delay:i64 counter:u64
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda vault = ["vault", admin.key, le64(id)]
+require tag == 0
+require delay > 0 else 6000
+require delay <= 2592000 else 6000
+create_pda(admin, vault, system, rent)
+vault.kind = 1
+vault.version = 1
+vault.authority = admin.key
+vault.delay = delay
+vault.counter = 0
+accept

@@ -1,0 +1,7 @@
+program amounts
+use units
+input amount:u64
+account state signer mut owned whole:u64 remainder:u64
+state.whole = whole_sol(amount)
+state.remainder = sub_sol(amount)
+accept

@@ -1,0 +1,45 @@
+program withdraw
+checked integers
+input tag:u8 amount:u128
+account owner signer
+account market mut owned mint:pubkey authority:pubkey mode:u8 total:u128 vault:u128
+account portfolio mut owned wallet:pubkey identity:pubkey capital:u128 valid:u8 active:u64 closing:u8 pnl:i128 credits:i128
+account user mut token
+account custody mut token
+account authority
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = ["vault",market.key]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),market.authority,spl.key,market.mint]
+require tag == 4 else 16
+require market.mode == 0 else 17
+require user.authority == owner.key
+require user.mint == market.mint
+require custody.mint == market.mint
+require custody.authority == market.authority
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+let qty:u64 = u64(amount)
+require custody.balance >= qty else 18
+require user.balance <= 18446744073709551615 - qty
+require portfolio.wallet == owner.key
+require portfolio.identity == portfolio.key
+require market.total <= market.vault
+require market.vault <= 10000000000000000
+require portfolio.capital <= market.total
+require market.authority == authority.key
+if amount != 0
+    require portfolio.active == 0 else 19
+    require portfolio.closing == 0 else 20
+    require portfolio.pnl >= 0 else 21
+    require portfolio.credits <= 0
+    require portfolio.capital >= amount else 22
+    let after:u128 = portfolio.capital - amount
+    let equity:i128 = i128(after) + portfolio.pnl + portfolio.credits
+    require equity >= 0 else 23
+    portfolio.capital = after
+    portfolio.valid = 0
+    market.total = market.total - amount
+    market.vault = market.vault - amount
+end
+invoke(spl,[write(custody),write(user),sign(authority)],[u8(3),u64(qty)])
+accept

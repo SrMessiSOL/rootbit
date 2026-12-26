@@ -1,0 +1,40 @@
+program initialize
+checked integers
+struct Bucket kind:u8 capacity:u64 window:u64 available:u64 carry:u64
+fn Bucket.setup(mut self, k:u8, cap:u64, span:u64)
+    require k <= 1
+    require cap > 0 else 6001
+    require span > 0 else 6001
+    self.kind = k
+    self.capacity = cap
+    self.window = span
+    self.available = cap
+    self.carry = 0
+endfn
+input tag:u8 id:u64 first:u8 cap:u64 span:u64 second:u8 limit2:u64 period:u64
+account admin signer mut
+account vault fresh mut kind:u8 version:u8 bump:u8 id:u64 authority:pubkey mint:pubkey last:i64 a:Bucket b:Bucket
+account mint
+account custody mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee associated "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+callee system "11111111111111111111111111111111"
+account clock clockvar
+account rent rentvar
+pda vault = ["vault", admin.key, le64(id)]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"), vault.key, spl.key, mint.key]
+require tag == 0
+require mint.owner == spl.key
+require mint.size == 82
+create_pda(admin, vault, system, rent)
+vault.kind = 1
+vault.version = 1
+vault.bump = bump_of(vault)
+vault.id = id
+vault.authority = admin.key
+vault.mint = mint.key
+vault.last = clock.unix_timestamp
+vault.a.setup(first, cap, span)
+vault.b.setup(second, limit2, period)
+invoke(associated, [write_sign(admin),write(custody),read(vault),read(mint),read(system),read(spl)], [u8(1)])
+accept

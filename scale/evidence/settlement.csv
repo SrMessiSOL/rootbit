@@ -1,0 +1,7 @@
+case,input,minimum,spent,paid,cu
+swap,1000,1,1000,1976,5013
+slippage,1000,9000,0,0,2722
+funds,30000,1,0,0,4011
+frozen,1000,1,0,0,102
+overflow,1000,1,0,0,2819
+resume,100,0,100,193,5015

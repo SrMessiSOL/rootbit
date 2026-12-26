@@ -1,0 +1,16 @@
+program split_fees
+checked integers
+fn ceil_fee(atoms:u128, rate:u16) -> u128 = (atoms * u128(rate) + 9999) / 10000
+input delta:u128 fee:u16 share:u16
+account result signer mut owned atoms:u128 total:u128 provider:u128 insurance:u128
+require fee <= 10000 else 16
+require share <= 10000 else 16
+require delta % 1000000000000 == 0 else 16
+let quantity:u128 = delta / 1000000000000
+let charge:u128 = ceil_fee(quantity,fee)
+let funding:u128 = charge * u128(share) / 10000
+result.atoms = quantity
+result.total = charge
+result.provider = charge - funding
+result.insurance = funding
+accept
