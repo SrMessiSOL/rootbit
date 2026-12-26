@@ -554,9 +554,10 @@ class Compiler(Assembler):
                 self.const(2,0)
                 self.mark(done)
                 return
-            if self.typed_integers and name=="clock_slot":
+            if self.typed_integers and name in ("clock_slot", "clock_unix_timestamp"):
                 check(not node.args and not node.keywords and self.clock is not None,"invalid clock read")
-                self.load(2,FP,self.clock)
+                # The Solana Clock holds five consecutive 64-bit fields.
+                self.load(2, FP, self.clock + (32 if name == "clock_unix_timestamp" else 0))
                 return
             if self.typed_integers and name=="is_zero":
                 check(not node.keywords and len(node.args)==3 and isinstance(node.args[0],ast.Name),"invalid account range")
@@ -1376,7 +1377,11 @@ class Compiler(Assembler):
             original = deepcopy(self.p)
         self.sections.append(("account checks", 0))
         self.clock=None
-        needs_clock=self.typed_integers and any(isinstance(x,ast.Call) and isinstance(x.func,ast.Name) and x.func.id=="clock_slot" for _,row in self.p.body for t in row if isinstance(t,ast.expr) for x in ast.walk(t))
+        needs_clock = self.typed_integers and any(
+            isinstance(x, ast.Call) and isinstance(x.func, ast.Name)
+            and x.func.id in ("clock_slot", "clock_unix_timestamp")
+            for _, row in self.p.body for t in row if isinstance(t, ast.expr) for x in ast.walk(t)
+        )
         if needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
         if needs_clock:
             self.clock=self.reserve(40)

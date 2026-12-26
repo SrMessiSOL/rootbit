@@ -51,6 +51,12 @@ RECEIPT = pack("<BQ", 13, 2)
 
 
 class DispatchEnvelope(unittest.TestCase):
+    def test_timestamp_types(self):
+        for declaration in ("let when:u64 = clock_unix_timestamp()",
+                            "let when:i64 = clock_unix_timestamp(0)"):
+            with self.assertRaisesRegex(ValueError, "expected entry clock_unix_timestamp"):
+                bundle([(11, FINISH.replace("accept", declaration + "\naccept"))])
+
     def test_exact_variant_contract(self):
         self.assertEqual(bundle(ROUTES, decode_first=True),
                          bundle(ROUTES, decode_first=True, wire_variants=True))
@@ -91,6 +97,35 @@ class DispatchEnvelope(unittest.TestCase):
 
 @unittest.skipIf(LiteSVM is None, "solders required")
 class OnChainEnvelope(unittest.TestCase):
+    def test_depot_timestamp(self):
+        from solders.clock import Clock
+        stamp = """program depot
+checked integers
+input tag:u8 hint:i64
+account receipt mut owned slot:u64 received:i64
+receipt.received = clock_unix_timestamp()
+receipt.slot = clock_slot()
+require receipt.received == clock_unix_timestamp() else 74
+accept
+"""
+        for include_slot in (True, False):
+            handler = stamp if include_slot else stamp.replace("receipt.slot = clock_slot()", "")
+            code = bundle([(1, handler)])
+            self.assertEqual(code[120::8].count(0x85), 1)
+            for when in (-(1 << 63), -1, 0, 1738265400, (1 << 63) - 1):
+                pid, key = (Pubkey.from_bytes(bytes([i]) * 32) for i in (151, 152))
+                payer = Keypair.from_seed(bytes([153]) * 32)
+                vm = LiteSVM()
+                vm.add_program(pid, code)
+                vm.set_clock(Clock(811, 91, 12, 94, when))
+                vm.set_account(payer.pubkey(), Account(10**9, b"", SYSTEM))
+                vm.set_account(key, Account(10**8, bytes(16), pid))
+                ix = Instruction(pid, pack("<Bq", 1, 557), [AccountMeta(key, False, True)])
+                tx = Transaction.new_signed_with_payer([ix], payer.pubkey(), [payer], vm.latest_blockhash())
+                result = vm.send_transaction(tx)
+                self.assertNotIsInstance(result, FailedTransactionMetadata)
+                self.assertEqual(vm.get_account(key).data, pack("<Qq", 811 if include_slot else 0, when))
+
     @classmethod
     def setUpClass(cls):
         cls.legacy = bundle(ROUTES, errors=ERR)

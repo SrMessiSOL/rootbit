@@ -265,6 +265,7 @@ def expand(source):
                         "store64",
                         "data_len",
                         "clock_slot",
+                        "clock_unix_timestamp",
                         "mul_div_floor",
                         "len",
                     }

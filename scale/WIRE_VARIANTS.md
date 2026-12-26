@@ -33,3 +33,21 @@ indistinguishable from an intentional message of that length. The linker
 does not infer a schema, change the signed branch range or prove global
 behavior. The shop tests exercise the runtime contract and the independent
 irrigation tests locate dynamic writes in the resulting executable.
+
+## Checking elapsed seconds
+
+One layout can carry a publication time in seconds. A slot alone cannot
+establish elapsed seconds. A depot must stamp its receipt with the signed
+Unix time from the same Solana Clock read as the slot, including pre-epoch
+values. An unrelated hint in the message must have no effect. Make this
+an entry-only checked expression, `let received:i64 = clock_unix_timestamp()`.
+Reject parameters and implicit unsigned reinterpretation. As with
+`clock_slot()`, a failed sysvar read fails the instruction.
+The runtime supplies this time. No proof of time accuracy or monotonicity
+is implied.
+
+The first implementation treated the raw clock word as a magnitude.
+The negative-time receipt comparison failed. Using the normal signed
+field decoder preserves both the sign and the magnitude. The regression
+checks both signed endpoints with and without reading a slot, including
+the number of Clock calls in the emitted image.

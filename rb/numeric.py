@@ -409,7 +409,8 @@ class Lower:
                 if name in ("key_at", "key_matches"):
                     offset = value(expr.children[0], args).lo
                     return Value(kind, self.bind(f"{name}({node.args[0].id}, {offset}, {node.args[2].id})"))
-                if name=="clock_slot":return Value(kind,self.bind("clock_slot()"))
+                if name in ("clock_slot", "clock_unix_timestamp"):
+                    return self.unpack(kind, [self.bind(name + "()")])
                 if name=="bump_of":return Value(kind,self.bind(ast.unparse(node)))
                 if name=="is_zero":
                     offset=value(expr.children[0],args).lo

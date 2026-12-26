@@ -7,6 +7,7 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 ## What changed
 
 * [Exact instruction layouts](scale/WIRE_VARIANTS.md) can share a selector and account count when a link recipe opts into dispatch by message length.
+  Checked entry expressions can also read signed Unix seconds from the Solana Clock with `clock_unix_timestamp()`.
 
 * [Signed 128-bit record members](scale/SIGNED_RECORDS.md) use the same two's-complement representation as direct fields. Both fixed and runtime-sized regions support checked reads and writes. A sensor calibration program exercises signed endpoints, conversions, bounds and rollback.
 

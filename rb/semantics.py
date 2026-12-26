@@ -106,6 +106,8 @@ class Analyzer:
                 return "u64"
             if name == "bump_of":
                 return "u8"
+            if name == "clock_unix_timestamp":
+                return "i64"
             if name in INTS or name in self.records:
                 return name
             if name in ("load8", "load16", "load32", "load64", "is_zero", "clock_slot", "data_len"):
@@ -164,6 +166,9 @@ class Analyzer:
                       and not self.context[2][n.args[0].id].external, "expected local PDA")
             elif name == "clock_slot":
                 check(t == "u64" and not n.args and self.key is None, "expected entry clock_slot()")
+            elif name == "clock_unix_timestamp":
+                check(t == "i64" and not n.args and self.key is None,
+                      "expected entry clock_unix_timestamp()")
             elif name in ("load8", "load16", "load32", "load64", "load128", "is_zero", "data_len"):
                 check(
                     t == ("u128" if name == "load128" else "u64")
