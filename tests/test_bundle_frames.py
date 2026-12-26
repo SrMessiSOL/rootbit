@@ -47,6 +47,24 @@ ROUTES = [(1, ADD), (2, REMOVE), (3, CLEAR), (4, ADD)]
 
 @unittest.skipUnless(find_spec("z3"), "install z3-solver for linked write frames")
 class BundleFrames(unittest.TestCase):
+    def test_handler_calls_target_only_entries(self):
+        from struct import unpack_from
+        for outline in (True, False):
+            options = dict(long_dispatch=True, decode_first=True, outline=outline)
+            image = bundle(ROUTES, **options)
+            report = check_bundle(ROUTES, image, **options)
+            first = report["handlers"][0]["start"]
+            for i, handler in enumerate(report["handlers"]):
+                at = first - 2 * len(report["handlers"]) + 2 * i
+                pos = 120 + at * 8
+                self.assertEqual(image[pos:pos+4], bytes([0x85, 0x10, 0, 0]))
+                self.assertEqual(image[pos+8:pos+16], bytes([0x95]) + bytes(7))
+                self.assertEqual(at + 1 + unpack_from("<i", image, pos+4)[0], handler["start"])
+                damaged = bytearray(image)
+                pack_into("<i", damaged, pos+4, handler["sites"][0]["pc"] - at - 1)
+                with self.assertRaisesRegex(ValueError, "external jump"):
+                    check_bundle(ROUTES, bytes(damaged), **options)
+
     def test_same_selector_and_account_count(self):
         routes = [(7, CLEAR), (7, ADD)]
         options = dict(decode_first=True, wire_variants=True, outline=True)

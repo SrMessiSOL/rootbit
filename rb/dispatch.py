@@ -7,21 +7,13 @@ from .language import Program, check
 from . import ir
 
 
-def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
-           decode_first=False, allow_extra_accounts=False, wire_variants=False, _trace=None):
-    # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
-    check(type(outline) is bool and (not outline or share), "outlining requires shared code")
-    check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
-    check(type(decode_first) is bool and type(allow_extra_accounts) is bool
-          and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
-    check(type(wire_variants) is bool and
-          (not wire_variants or (decode_first and not allow_trailing_input)),
-          "wire variants require decode_first with exact input sizes")
+def _error_map(errors, decode_first):
     # Only explicit application errors and named ABI checks may be mapped.
     # Solana encodes Custom(0) as 1<<32. Returning literal zero means success.
     errors = dict(errors or {})
     alias_pairs = set()
     for key, value in errors.items():
+        check(isinstance(key, str), "expected error name")
         if key.startswith("alias."):
             parts = key.split(".")
             check(decode_first and len(parts) == 3 and all(parts[1:]),
@@ -54,6 +46,27 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             errors[key] = 18 << 32
         elif value == 0:
             errors[key] = 1 << 32
+    return errors, alias_pairs
+
+
+def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
+           decode_first=False, allow_extra_accounts=False, wire_variants=False,
+           long_dispatch=False, handler_errors=None, _trace=None):
+    # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
+    check(type(outline) is bool and (not outline or share), "outlining requires shared code")
+    check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
+    check(type(decode_first) is bool and type(allow_extra_accounts) is bool
+          and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
+    check(type(wire_variants) is bool and
+          (not wire_variants or (decode_first and not allow_trailing_input)),
+          "wire variants require decode_first with exact input sizes")
+    check(type(long_dispatch) is bool, "expected explicit long dispatch policy")
+    errors, alias_pairs = _error_map(errors, decode_first)
+    local_errors = {}
+    for source, overrides in dict(handler_errors or {}).items():
+        mapping, _ = _error_map(overrides, decode_first)
+        check(all(k.startswith("custom.") for k in mapping), "expected handler custom error")
+        local_errors[source] = mapping
     a = Assembler()
     unused_pairs = alias_pairs.copy()
     groups = {}
@@ -82,7 +95,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     if decode_first:
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
-    for source in dict.fromkeys(s for items in groups.values() for s in items):
+    sources = dict.fromkeys(s for items in groups.values() for s in items)
+    check(local_errors.keys() <= sources.keys(), "unknown handler error source")
+    for source in sources:
         blob, typed = ir.encode_typed(source)
         # Normalize comparisons only if the physical local count alone
         # already requires slot reuse. Keep small handlers byte-stable.
@@ -100,7 +115,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
-        compiler.abi_errors = errors
+        compiler.abi_errors = {**errors, **local_errors.get(source, {})}
         if alias_pairs:
             compiler.unused_alias_pairs = unused_pairs
         compiler.allow_trailing_input = allow_trailing_input
@@ -266,8 +281,19 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     retained = {} if _trace is not None else None
     shared = share_regions(checked, bodies, retained=retained)
     pc = len(a.insns)
+    if long_dispatch:
+        pc += 2 * len(bodies)
+    starts_by_source = {}
     for s, code in bodies.items():
-        a.labels[labels[s]] = pc
+        starts_by_source[s] = pc
+        if long_dispatch:
+            a.mark(labels[s])
+            distance = pc - len(a.insns) - 1
+            check(0 < distance < 1 << 31, "dispatch call out of range")
+            a.emit(0x85, src=1, imm=distance, text="call checked handler")
+            a.emit(0x95, text="return handler status")
+        else:
+            a.labels[labels[s]] = pc
         if _trace is not None:
             _trace.place(s, pc, len(code) // 8, retained.get(s))
         pc += len(code) // 8
@@ -278,7 +304,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         pc += len(tail) // 8
     for s, tail in tails.items():
         code = bytearray(bodies[s])
-        delta = offsets[tail] - a.labels[labels[s]] - len(code) // 8
+        delta = offsets[tail] - starts_by_source[s] - len(code) // 8
         for i in range(0, len(code), 8):
             if code[i : i + 2] == bytes([0x85, 0x10]):
                 rel = struct.unpack_from("<i", code, i + 4)[0]
@@ -287,7 +313,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 check(-(1 << 31) <= rel + delta < (1 << 31), "native call out of range")
                 struct.pack_into("<i", code, i + 4, rel + delta)
         bodies[s] = bytes(code)
-    # Only dispatcher branches need to reach a body with a signed i16.
+    # Dispatcher branches must reach a body or its local stub with a signed i16.
     # Internal branches move with the handler. Calls to separate tails use i32.
     for site, (_, _, _, target, _, _) in enumerate(a.insns):
         if isinstance(target, str):

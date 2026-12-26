@@ -51,6 +51,15 @@ RECEIPT = pack("<BQ", 13, 2)
 
 
 class DispatchEnvelope(unittest.TestCase):
+    def test_local_error_contract(self):
+        self.assertEqual(bundle(ROUTES), bundle(ROUTES, handler_errors={}, long_dispatch=False))
+        for options in (dict(long_dispatch=1), dict(handler_errors={SET: {"custom.72": -1}}),
+                        dict(handler_errors={FINISH + " ": {"custom.72": 71}}),
+                        dict(handler_errors={FINISH: {"alias": 71}}),
+                        dict(handler_errors={FINISH: {"accounts": 71}})):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                bundle(ROUTES, **options)
+
     def test_invalid_role_pair(self):
         for previous in ("shop", "unknown", "tech.other", ""):
             with self.assertRaisesRegex(ValueError, "alias pair"):
@@ -104,6 +113,28 @@ class DispatchEnvelope(unittest.TestCase):
 
 @unittest.skipIf(LiteSVM is None, "solders required")
 class OnChainEnvelope(unittest.TestCase):
+    def test_distant_reports(self):
+        # Distinct departments use the same report layout, with their own
+        # codes. Crossing 32K instructions forces a real long call.
+        update = "shop.done = shop.done + count"
+        reports = [FINISH.replace("program complete", f"program station{i}").replace(
+            update, "\n".join([update] * 96)) for i in range(44)]
+        routes = [(i + 30, s) for i, s in enumerate(reports)] + [(11, FINISH), (11, ACK)]
+        with self.assertRaisesRegex(ValueError, "signed 16-bit reach"):
+            bundle(routes, decode_first=True)
+        local = {reports[0]: {"custom.72": 0}, ACK: {"custom.72": 71}}
+        code = bundle(routes, decode_first=True, long_dispatch=True, handler_errors=local,
+                      errors={**ERR, "custom.72": 70})
+        self.assertGreater(len(code), 120 + 32768 * 8)
+        self.check_call(code, pack("<BQ", 30, 1), "TS", 0)
+        self.check_call(code, pack("<BQ", 73, 1), "TS", 70)
+        self.check_call(code, JOB, "TS")
+        self.check_call(code, JOB, "TSS")
+        self.check_call(code, pack("<BQ", 11, 9), "TS", 70)
+        self.check_call(code, pack("<BQ", 11, 9), "TSS", 71)
+        self.check_call(code, JOB, "TSX", 61)
+        self.check_call(code, JOB[:-1], "", "InvalidInstructionData")
+
     def test_depot_timestamp(self):
         from solders.clock import Clock
         stamp = """program depot
