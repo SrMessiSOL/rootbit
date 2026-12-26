@@ -590,7 +590,8 @@ class Compiler(Assembler):
                 check(not node.keywords and len(node.args)==(3 if name=="key_at" else 2) and isinstance(node.args[0],ast.Name),"invalid account read")
                 a=self.account(node.args[0].id)
                 if name=="owned_by_key":
-                    self.key_constant(self.base(a),40,address(ast.literal_eval(node.args[1])),4<<32)
+                    status = self.abi_errors.get("owner." + a.name, 4 << 32)
+                    self.key_constant(self.base(a),40,address(ast.literal_eval(node.args[1])),status)
                     self.const(2,1)
                     return
                 size={"load8":1,"load16":2,"load32":4,"load64":8,"key_at":32}[name]
@@ -1253,10 +1254,11 @@ class Compiler(Assembler):
             check(self.typed_integers and not self.loops and len(words) == 2 and isinstance(words[1], str),
                   "expected checked zero_tail account")
             account = self.account(words[1])
-            check({"mut", "owned", "prefix"} <= account.flags and account.minimum,
-                  "zero_tail requires a writable owned prefix")
-            # Entry checked data length >= minimum. No resize or CPI may
-            # invalidate this borrow. A zero-length range needs no syscall.
+            check({"mut", "owned"} <= account.flags and account.minimum
+                  and account.flags.intersection({"prefix", "grow"}),
+                  "zero_tail requires a writable owned prefix or grow layout")
+            # Entry checked the prefix or grew the account after parsing all
+            # pointers. Both guarantee length >= minimum before this borrow.
             done = self.label()
             base = self.base(account)
             self.load(3, base, 80)

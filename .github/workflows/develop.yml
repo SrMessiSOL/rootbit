@@ -1,0 +1,36 @@
+name: Rootbit v4 regression tests
+on:
+  push:
+    branches: [develop, experiment/v4-independent-dispatch]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned solvers and VM
+        run: |
+          python3 -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          python3 -I -c 'from solders.litesvm import LiteSVM; LiteSVM()'
+      - name: Run compiler, signed transaction and binary regressions
+        run: bash tools/regressions.sh
+      - name: Check source analysis, independent assignments and distributions
+        run: |
+          python3 -I -B scale/check_analysis.py
+          python3 -I -B scale/second_frozen/test_assignment.py
+          python3 tools/refresh.py --check
+          python3 -I -S tools/check_playground_imports.py

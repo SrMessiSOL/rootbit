@@ -314,8 +314,8 @@ class Analyzer:
                           and isinstance(node.args[0], ast.Name), "expected zero_tail(account) at entry")
                     name = node.args[0].id
                     role = roles.get(name)
-                    check(role and role.owned and role.writable and role.layout == "prefix"
-                          and name in mutable, "zero_tail requires a writable owned prefix")
+                    check(role and role.owned and role.writable and role.layout in ("prefix", "grow")
+                          and name in mutable, "zero_tail requires a writable owned prefix or grow layout")
                     statements.append(Statement(line, "zero_tail", name))
                     writes.append(name)
                 elif s.startswith("store64("):

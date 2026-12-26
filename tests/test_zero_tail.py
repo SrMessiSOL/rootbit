@@ -78,7 +78,9 @@ class Tail(unittest.TestCase):
 
     def test_semantic_rejections(self):
         for start, invalid in [
-            ("mut owned prefix", "mut owned grow"),
+            ("mut owned prefix", "mut grow"),
+            ("mut owned prefix", "owned grow"),
+            ("mut owned prefix", "mut owned grow prefix"),
             ("mut owned prefix", "mut prefix"),
             ("mut owned prefix", "owned prefix"),
             ("mut owned prefix", "mut owned"),
@@ -113,7 +115,7 @@ accept
 """))
 
     def test_recheck_physical_ir(self):
-        for flags in ("mut owned", "mut owned grow", "prefix owned", "prefix mut"):
+        for flags in ("mut owned", "prefix owned", "prefix mut"):
             text = f"""program sealed
 account row {flags} item:u64
 let __rbi_marker = 0
@@ -123,6 +125,43 @@ accept"""
                 blob = ir.encode("placeholder")
             with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, "writable owned prefix"):
                 compile_program(blob)
+
+    def test_grow_rules(self):
+        journal = JOURNAL.replace("owned prefix", "owned grow")
+        raw, typed = ir.encode_typed(journal)
+        self.assertEqual(raw[:5], ir.EXTENDED + bytes([ir.CHECKED | ir.ZERO_TAIL]))
+        self.assertIn("log", typed.analysis.entry.writes)
+        with self.assertRaisesRegex(ValueError, "zero_tail verification"):
+            verify.paths(Program(raw))
+        for invalid in ("mut grow", "owned grow", "mut owned grow prefix"):
+            physical = f"""program sealed
+account row {invalid} item:u64
+let __rbi_marker = 0
+__rbi_zero_tail row
+accept"""
+            with patch("rb.numeric.lower", return_value=(physical, {})):
+                blob = ir.encode("placeholder")
+            with self.subTest(flags=invalid), self.assertRaises(ValueError):
+                compile_program(blob)
+
+    @unittest.skipIf(LiteSVM is None, "solders required")
+    def test_grow_vm(self):
+        source = JOURNAL.replace("owned prefix", "owned grow")
+        for optimize in (True, False):
+            elf = compile_program(ir.encode(source), optimize=optimize)[0]
+            old = compile_program(ir.encode(source.replace("zero_tail(log)", "log.seq = 5")),
+                                  optimize=optimize)[0]
+            for length in (0, 1, 7, 8, 9, 10, 16, 17, 18, 266, 10249, 65546):
+                with self.subTest(length=length, optimize=optimize):
+                    dirty = (b"\0" + b"\xa5" * length)[:length]
+                    header = b"\0" + (9).to_bytes(8, "little")
+                    self.execute(elf, 9, dirty, header + bytes(max(0, length - 9)))
+                    self.execute(old, 9, dirty, header + dirty[9:])
+                    self.execute(elf, 42, dirty, dirty, reason="Custom(91)")
+            busy = b"\1" + bytes(8) + b"unchanged"
+            self.execute(elf, 9, busy, b"\1" + (9).to_bytes(8, "little") + busy[9:])
+            self.execute(elf, 9, b"", b"", writable=False, reason="Custom(4)")
+            self.execute(elf, 9, b"", b"", foreign=True, reason="Custom(9)")
 
     @unittest.skipIf(LiteSVM is None, "solders required")
     def test_vm(self):
