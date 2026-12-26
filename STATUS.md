@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Exact instruction layouts](scale/WIRE_VARIANTS.md) can share a selector and account count when a link recipe opts into dispatch by message length.
+
 * [Signed 128-bit record members](scale/SIGNED_RECORDS.md) use the same two's-complement representation as direct fields. Both fixed and runtime-sized regions support checked reads and writes. A sensor calibration program exercises signed endpoints, conversions, bounds and rollback.
 
 * [Runtime account regions](scale/DYNAMIC_TAIL.md) let one program index packed records after a declared header. The [word checker](scale/WRITE_FRAMES.md) checks suffix stores and clears. Experimental [record checks](scale/RECORD_FRAMES.md) cover narrow and wide field writes. [Linked checks](scale/LINKED_FRAMES.md) repeat the local obligations on the final bundle. Whole-program contracts still reject these effects.

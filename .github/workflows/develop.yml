@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -100,7 +100,8 @@ jobs:
           for suite in write record bundle; do
             git show "$HEAD_SHA:tests/test_${suite}_frames.py" > "$RUNNER_TEMP/checks/test_${suite}_frames.py"
           done
+          git show "$HEAD_SHA:tests/test_dispatch_envelope.py" > "$RUNNER_TEMP/checks/test_dispatch_envelope.py"
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
             -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \
-            -e PYTHONPATH=/compiler survey-toolchain python -B -m unittest discover -s /checks -p 'test_*_frames.py' -v
+            -e PYTHONPATH=/compiler survey-toolchain python -B -m unittest discover -s /checks -p 'test_*.py' -v

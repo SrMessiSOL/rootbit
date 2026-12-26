@@ -47,6 +47,17 @@ ROUTES = [(1, ADD), (2, REMOVE), (3, CLEAR), (4, ADD)]
 
 @unittest.skipUnless(find_spec("z3"), "install z3-solver for linked write frames")
 class BundleFrames(unittest.TestCase):
+    def test_same_selector_and_account_count(self):
+        routes = [(7, CLEAR), (7, ADD)]
+        options = dict(decode_first=True, wire_variants=True, outline=True)
+        image = bundle(routes, **options)
+        handlers = check_bundle(routes, image, **options)["handlers"]
+        self.assertEqual([h["selectors"] for h in handlers], [[7], [7]])
+        self.assertEqual([h["sites"][0]["kind"] for h in handlers], ["clear", "word"])
+        self.assertLess(handlers[0]["sites"][0]["pc"], handlers[1]["start"])
+        with self.assertRaisesRegex(ValueError, "ambiguous selector wire size"):
+            check_bundle(routes, image, decode_first=True)
+
     def test_relocation_and_multiple_tags(self):
         for outline in (True, False):
             options = dict(outline=outline, decode_first=True, allow_extra_accounts=True)

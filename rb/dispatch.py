@@ -8,12 +8,15 @@ from . import ir
 
 
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
-           decode_first=False, allow_extra_accounts=False, _trace=None):
+           decode_first=False, allow_extra_accounts=False, wire_variants=False, _trace=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
     check(type(decode_first) is bool and type(allow_extra_accounts) is bool
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
+    check(type(wire_variants) is bool and
+          (not wire_variants or (decode_first and not allow_trailing_input)),
+          "wire variants require decode_first with exact input sizes")
     # Only explicit application errors and named ABI checks may be mapped.
     # Solana encodes Custom(0) as 1<<32. Returning literal zero means success.
     errors = dict(errors or {})
@@ -175,24 +178,37 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.branch("==", 4, 0, "bad")
     a.load(4, 3, 8, 1)
     labels = {s: a.label() for s in bodies}
+
+    def select_accounts(candidates):
+        check(len({arity[s] for s in candidates}) == len(candidates),
+              "ambiguous selector and arity")
+        if len(candidates) == 1:
+            handler = candidates[0]
+            a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
+            a.jump(labels[handler])
+        else:
+            # Select once. Never retry a shorter layout on validation failure.
+            for s in sorted(candidates, key=arity.get, reverse=True):
+                a.branch(">=" if allow_extra_accounts else "==", 2, arity[s], labels[s])
+            a.jump("arity")
+
     for tag, variants in sorted(groups.items()):
         if decode_first:
-            handler = variants[0]
-            check(len({widths[s] for s in variants}) == 1, "ambiguous selector wire size")
-            check(len({arity[s] for s in variants}) == len(variants),
-                  "ambiguous selector and arity")
+            layouts_by_size = {}
+            for s in variants:
+                layouts_by_size.setdefault(widths[s], []).append(s)
+            check(wire_variants or len(layouts_by_size) == 1, "ambiguous selector wire size")
             skip = a.label()
             a.branch("!=", 4, tag, skip)
             a.load(5, 3)
-            a.branch("<" if allow_trailing_input else "!=", 5, widths[handler], "bad")
-            if len(variants) == 1:
-                a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
-                a.jump(labels[handler])
-            else:
-                # Select once. Never retry a shorter layout on validation failure.
-                for s in sorted(variants, key=arity.get, reverse=True):
-                    a.branch(">=" if allow_extra_accounts else "==", 2, arity[s], labels[s])
-                a.jump("arity")
+            sizes = sorted(layouts_by_size)
+            for width in sizes[:-1]:
+                following = a.label()
+                a.branch("!=", 5, width, following)
+                select_accounts(layouts_by_size[width])
+                a.mark(following)
+            a.branch("<" if allow_trailing_input else "!=", 5, sizes[-1], "bad")
+            select_accounts(layouts_by_size[sizes[-1]])
             a.mark(skip)
         elif any((tag,s) in choices for s in variants):
             skip=a.label()

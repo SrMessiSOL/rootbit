@@ -1,0 +1,35 @@
+# Exact instruction layouts in one program
+
+## Contract
+
+A repair shop accepts two work reports with the same selector and the same
+technician and shop accounts. One uses a compact count. The other uses a
+wide count and optionally validates a receipt. Routing must pick the exact
+declared message length first and the account count second. An unknown
+length must fail with the instruction error even if accounts are missing.
+A known length with no valid account count must fail with the account error.
+A failed signature, receipt or post-write check must roll back. Never retry
+another handler after selecting one.
+
+Use ordinary checked declarations such as `input tag:u8 count:u8` and
+`input tag:u8 count:u64`. Only the link recipe opts in.
+
+~~~python
+bundle([(11, compact), (11, wide), (11, receipt)],
+       decode_first=True, wire_variants=True)
+~~~
+
+The original decoder rejects mixed widths. Dispatching only on account
+count cannot distinguish these two reports. A second tag would change the
+wire contract. Keep the old default and its output for existing programs.
+Require exact input sizes, a one-byte selector and fixed account declarations.
+Reject duplicate selector, size and account-count combinations. With
+`allow_extra_accounts=True` the largest matching declared prefix wins
+within the selected width. Otherwise require exact account count.
+
+This selects fixed layouts. Handlers must validate any internal lengths,
+counts, flags and contents. Truncation to a different valid layout is
+indistinguishable from an intentional message of that length. The linker
+does not infer a schema, change the signed branch range or prove global
+behavior. The shop tests exercise the runtime contract and the independent
+irrigation tests locate dynamic writes in the resulting executable.

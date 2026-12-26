@@ -51,6 +51,17 @@ RECEIPT = pack("<BQ", 13, 2)
 
 
 class DispatchEnvelope(unittest.TestCase):
+    def test_exact_variant_contract(self):
+        self.assertEqual(bundle(ROUTES, decode_first=True),
+                         bundle(ROUTES, decode_first=True, wire_variants=True))
+        for options in (dict(wire_variants=True), dict(wire_variants=1, decode_first=True),
+                        dict(wire_variants=True, decode_first=True, allow_trailing_input=True)):
+            with self.assertRaisesRegex(ValueError, "exact input sizes"):
+                bundle(ROUTES, **options)
+        with self.assertRaisesRegex(ValueError, "ambiguous selector and arity"):
+            bundle([(11, FINISH), (11, SET), (11, FINISH.replace("complete", "again"))],
+                   decode_first=True, wire_variants=True)
+
     def test_options(self):
         self.assertEqual(bundle(ROUTES), bundle(ROUTES, decode_first=False, allow_extra_accounts=False))
         for options in (
@@ -187,6 +198,30 @@ class OnChainEnvelope(unittest.TestCase):
                     self.check_call(code, JOB, "TSSX", "NotEnoughAccountKeys")
         with self.assertRaisesRegex(ValueError, "ambiguous selector and arity"):
             bundle([(11, FINISH), (11, FINISH.replace("complete", "second"))], decode_first=True)
+
+    def test_wire_variants(self):
+        compact = FINISH.replace("count:u64", "count:u8").replace(
+            "shop.done + count", "shop.done + u64(count) + 1")
+        routes = [(11, compact), (11, ACK), (11, FINISH), (12, SET)]
+        short = bytes([11, 2])
+        for order in (routes, routes[::-1]):
+            for extra in (True, False):
+                code = bundle(order, decode_first=True, wire_variants=True,
+                              allow_extra_accounts=extra, errors=ERR)
+                self.check_call(code, short, "TS", expected=(6, 10))
+                self.check_call(code, JOB, "TS")
+                self.check_call(code, JOB, "TSS")
+                self.check_call(code, JOB, "TSX", 61)
+                self.check_call(code, QUOTA, "S", expected=(3, 17))
+                self.check_call(code, short, "T", "NotEnoughAccountKeys")
+                self.check_call(code, short, "TS", 62, flags="unsigned")
+                self.check_call(code, bytes([11, 7]), "TS", 72)
+                if extra:
+                    self.check_call(code, short, "TSX", expected=(6, 10))
+                else:
+                    self.check_call(code, short, "TSX", "NotEnoughAccountKeys")
+                for width in (0, 1, 3, 8, 10):
+                    self.check_call(code, (JOB + b"+")[:width], "", "InvalidInstructionData")
 
     def test_tail_and_aliases(self):
         for code in self.strict, self.extra:
