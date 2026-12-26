@@ -75,7 +75,8 @@ A view requires at least eight bytes per record. The suffix may exceed
 that layout limit. Its storage is provided by the account. Runtime
 bounds do not guarantee a program fits a given compute budget.
 Zeroing and raw stores operate on bytes and do not validate record
-invariants. Symbolic verification for suffix writes remains unsupported.
+invariants. The [local frame checker](WRITE_FRAMES.md) checks each physical
+suffix store or clear separately. Whole-program verification remains unsupported.
 
 ~~~sh
 python -B -m unittest discover -s tests -p 'test_*tail*.py'
