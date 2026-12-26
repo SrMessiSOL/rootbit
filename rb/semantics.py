@@ -8,6 +8,7 @@ from .language import (
 )
 from .typed_calls import Signature
 from .effects import AccountRole, derive, invocation
+from .record_views import READ_I128, WRITE_I128
 
 INTS = {s + str(w) for s in "iu" for w in (8, 16, 32, 64, 128, 256)}
 OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod)
@@ -111,6 +112,8 @@ class Analyzer:
                 return "u64"
             if name in ("load128", "mul_div_floor"):
                 return "u128"
+            if name in (READ_I128, WRITE_I128):
+                return "i128" if name == READ_I128 else "u128"
             return self.callee(n).result
         return None
 
@@ -180,6 +183,11 @@ class Analyzer:
                     )
                 if name in ("load8", "load16", "load32", "load64", "load128", "is_zero"):
                     children = (self.expr(n.args[1], "u64"),)
+            elif name in (READ_I128, WRITE_I128):
+                source, result = ("u128", "i128") if name == READ_I128 else ("i128", "u128")
+                check(self.key is None and len(n.args) == 1 and t == result,
+                      "invalid signed record access")
+                children = (self.expr(n.args[0], source),)
             elif name == "len":
                 check(t == "u64" and len(n.args) == 1, "expected len(view)")
                 path = ast.unparse(n.args[0])
@@ -699,6 +707,8 @@ def analyze(source, strict=True):
     from .codec import MAX_SOURCE
 
     check(len(source) <= MAX_SOURCE, "source too large")
+    if "__rbi_view_" in source:
+        check("__rbi_view_" not in re.sub(r"#.*", "", source), "reserved record expression")
     from .record_views import expand
     expanded=expand(source)
     strict = strict or expanded != source or bool(re.search(r"(?m)^\s*validate_pda\s+\w", source))

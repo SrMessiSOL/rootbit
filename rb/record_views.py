@@ -11,6 +11,11 @@ import re
 from .codec import MAX_SOURCE
 from .language import check, ident
 
+# Private typed expressions. These disappear before physical IR encoding.
+READ_I128 = "__rbi_view_read_i128"
+WRITE_I128 = "__rbi_view_write_i128"
+_NUMERIC = {"u8", "u16", "u32", "u64", "u128", "i128"}
+
 
 @dataclass(frozen=True)
 class Member:
@@ -77,7 +82,7 @@ class Loan:
 
     def window(self, key):
         f = self.member(key)
-        check(f.kind in ("u8", "u16", "u32", "u64", "u128"), "expected unsigned member")
+        check(f.kind in _NUMERIC, "expected unsigned or i128 member")
         start = min(f.offset, self.layout.width - 8)
         # One word may straddle the last member. Move its start to the left
         # to keep reads and writes inside the record, even on the final item.
@@ -86,8 +91,10 @@ class Loan:
 
     def read(self, key):
         f = self.member(key)
-        check(f.kind in ("u8", "u16", "u32", "u64", "u128"), "expected unsigned member")
+        check(f.kind in _NUMERIC, "expected unsigned or i128 member")
         load = f"load{f.width * 8}({self.account}, {self.at(self.origin + f.offset)})"
+        if f.kind == "i128":
+            return f"{READ_I128}({load})"
         return load if f.width >= 8 else f"{f.kind}({load})"
 
     def write(self, key, rhs, tmp):
@@ -97,6 +104,10 @@ class Loan:
         region = f"tail({self.account})" if self.region is None else f"{self.account}.{self.region}"
         target = f"store64({region}, {self.pos} + "
         if f.width == 16:
+            if f.kind == "i128":
+                bits = tmp + "bits"
+                lines.append(f"let {bits}:u128 = {WRITE_I128}({tmp})")
+                tmp = bits
             lines.append(f"{target}{start}, u64({tmp} % {1 << 64}))")
             lines.append(f"{target}{start + 8}, u64({tmp} / {1 << 64}))")
         elif f.width == 8:

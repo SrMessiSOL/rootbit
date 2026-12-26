@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Signed 128-bit record members](scale/SIGNED_RECORDS.md) use the same two's-complement representation as direct fields. Both fixed and runtime-sized regions support checked reads and writes. A sensor calibration program exercises signed endpoints, conversions, bounds and rollback.
+
 * [Runtime account regions](scale/DYNAMIC_TAIL.md) let one program index packed records after a declared header. The account length sets the bound at execution time. Suffix stores are experimental and have no symbolic proof support.
 
 * [Checked integers](scale/INTEGERS.md), [collections](scale/COLLECTIONS.md), [records](scale/RECORD_VIEWS.md), [bounded loops](scale/WHILE.md), native calls and account data views extend v4. The [binary format](VERSIONING.md) distinguishes legacy encodings from new capability bits. The [source analysis](scale/P0.md) is still partial. A typed entry does not certify its emitted code. Some constructs retain legacy lowering.

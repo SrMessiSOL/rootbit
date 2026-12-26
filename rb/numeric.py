@@ -6,6 +6,7 @@ from typing import NamedTuple
 from .language import check, ident
 from .wide import M, limb_op
 from .codec import MAX_SOURCE
+from .record_views import READ_I128, WRITE_I128
 
 TYPES = {s + str(n) for s in "iu" for n in (8, 16, 32, 64, 128)}
 MARK = "__rbi_"
@@ -428,6 +429,11 @@ class Lower:
                     offset=", "+value(expr.children[0],args).lo if expr.children else ""
                     return Value(kind,self.bind(f"{name}({node.args[0].id}{offset})"))
                 operands=[value(child,args) for child in expr.children]
+                if name == READ_I128:
+                    v = operands[0]
+                    return self.unpack("i128", (v.lo, v.hi))
+                if name == WRITE_I128:
+                    return Value("u128", *self.twos(*operands[0]))
                 if name in self.records and receiver is None:
                     return dict(zip(self.records[name], operands, strict=True))
                 if name=="mul_div_floor":
