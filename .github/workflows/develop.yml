@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -95,8 +95,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/checks/tools"
           git show "$HEAD_SHA:tools/check_writes.py" > "$RUNNER_TEMP/checks/tools/check_writes.py"
-          git show "$HEAD_SHA:tests/test_write_frames.py" > "$RUNNER_TEMP/checks/test_write_frames.py"
+          git show "$HEAD_SHA:tools/check_records.py" > "$RUNNER_TEMP/checks/tools/check_records.py"
+          git show "$HEAD_SHA:tools/check_bundle.py" > "$RUNNER_TEMP/checks/tools/check_bundle.py"
+          for suite in write record bundle; do
+            git show "$HEAD_SHA:tests/test_${suite}_frames.py" > "$RUNNER_TEMP/checks/test_${suite}_frames.py"
+          done
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
             -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \
-            -e PYTHONPATH=/compiler survey-toolchain python -B /checks/test_write_frames.py -v
+            -e PYTHONPATH=/compiler survey-toolchain python -B -m unittest discover -s /checks -p 'test_*_frames.py' -v

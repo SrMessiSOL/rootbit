@@ -8,7 +8,7 @@ from . import ir
 
 
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False,
-           decode_first=False, allow_extra_accounts=False):
+           decode_first=False, allow_extra_accounts=False, _trace=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
@@ -88,7 +88,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if decode_first:
             check(not p.remaining, "decode_first requires fixed declared accounts")
             widths[source] = p.input_size
-        compiler = Compiler(p)
+        compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
         compiler.abi_errors = errors
         compiler.allow_trailing_input = allow_trailing_input
@@ -237,10 +237,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.mark("alias")
     a.finish(errors.get("alias", 2))
     from .outline import share_regions
-    shared = share_regions(checked, bodies)
+    retained = {} if _trace is not None else None
+    shared = share_regions(checked, bodies, retained=retained)
     pc = len(a.insns)
     for s, code in bodies.items():
         a.labels[labels[s]] = pc
+        if _trace is not None:
+            _trace.place(s, pc, len(code) // 8, retained.get(s))
         pc += len(code) // 8
     pc += len(shared) // 8
     # Intern whole native sections only. Internal calls stay relative.

@@ -251,21 +251,41 @@ def check_writes(text, optimize=True):
     compiler = TracedCompiler(program, optimize)
     compiler.ranges = []
     image, _ = compiler.build()
-    require([(i, site) for i, site, _ in compiler.ranges] == expected,
-            "missing or reordered dynamic write")
     code = decode(image)
-    protected = {a.slot for a in program.accounts.values() if a.slot is not None}
-    protected.update((compiler.in_data, compiler.pid))
+    sites = inspect_sites(compiler, expected, code, entrances(code))
+    return dict(scope="standalone dynamic write frames", optimized=optimize,
+                ir_sha256=sha256(blob).hexdigest(), elf_sha256=sha256(image).hexdigest(),
+                sites=sites)
+
+
+def entrances(code):
+    """Collect every direct edge in the whole image, including relative calls."""
     incoming = {}
     for pc, (op, _, src, off, imm) in enumerate(code):
         if op in BRANCHES:
-            incoming.setdefault(pc+1+off, []).append(pc)
+            dest = pc + 1 + off
         elif op == 0x85 and src == 1:
-            incoming.setdefault(pc+1+imm, []).append(pc)
-        elif op & 7 in (5, 6):
-            require(op in (0x85, 0x95) and src == 0, f"unsupported control flow at PC {pc}")
+            dest = pc + 1 + imm
+        else:
+            if op & 7 in (5, 6):
+                require(op in (0x85, 0x95) and src == 0, f"unsupported control flow at PC {pc}")
+            continue
+        require(0 <= dest < len(code) and code[dest][0] != 0, f"invalid target at PC {pc}")
+        incoming.setdefault(dest, []).append(pc)
+    return incoming
+
+
+def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, retained=None):
+    """Apply the same local obligations to standalone or relocated instructions."""
+    require([(i, site) for i, site, _ in compiler.ranges] == expected,
+            "missing or reordered dynamic write")
+    program = compiler.p
+    limit = len(code) if size is None else start + size
+    require(0 <= start < limit <= len(code), "invalid handler range")
+    protected = {a.slot for a in program.accounts.values() if a.slot is not None}
+    protected.update((compiler.in_data, compiler.pid))
     sites = []
-    previous = 0
+    previous = start
     for index, (kind, name), marker in compiler.ranges:
         account = program.accounts[name]
         require({"owned", "mut"} <= account.flags and not account.alias and
@@ -274,8 +294,16 @@ def check_writes(text, optimize=True):
         count = 6 if kind == "word" else 2
         section = compiler.sections[marker:marker+count]
         pcs = [pc for label, pc in section if label == "frame boundary"]
-        require(len(pcs) == count and pcs == sorted(pcs) and previous <= pcs[0] < pcs[-1] <= len(code),
+        require(len(pcs) == count and pcs == sorted(pcs) and 0 <= pcs[0] < pcs[-1],
                 "unexpected statement boundaries")
+        shift = start
+        if retained is not None:
+            first = retained.get(pcs[0])
+            require(first is not None and all(retained.get(i) == first + i - pcs[0]
+                    for i in range(pcs[0], pcs[-1])), "write split during outlining")
+            shift += first - pcs[0]
+        pcs = [pc + shift for pc in pcs]
+        require(previous <= pcs[0] < pcs[-1] <= limit, "site outside handler")
         previous = pcs[-1]
         for dest in range(pcs[0]+1, pcs[-1]):
             require(all(pcs[0] <= origin < pcs[-1] for origin in incoming.get(dest, ())),
@@ -284,9 +312,7 @@ def check_writes(text, optimize=True):
               clear_site(code, account, pcs, compiler))
         sites.append(dict(kind=kind, account=name, header=account.minimum,
                           ir_line=program.body[index][0], pc=pc))
-    return dict(scope="standalone dynamic write frames", optimized=optimize,
-                ir_sha256=sha256(blob).hexdigest(), elf_sha256=sha256(image).hexdigest(),
-                sites=sites)
+    return sites
 
 
 def main():

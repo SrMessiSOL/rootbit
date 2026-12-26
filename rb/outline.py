@@ -175,7 +175,7 @@ def call(c, bias, saves):
     return a.encode_linked()[0], pc
 
 
-def rewrite(body, sites, base, total):
+def rewrite(body, sites, base, total, retained=None):
     """Translate every original edge, including forward branches over a call."""
     c, remap, code, pending = body.c, {}, bytearray(), []
     pc = 0
@@ -189,6 +189,10 @@ def rewrite(body, sites, base, total):
             check(-(1 << 31) <= rel < (1 << 31), "outlined call out of range")
             code[(at + site)*8+4:(at + site)*8+8] = pack("<i", rel)
             continue
+        # A replaced region starts with a call stub. Only unchanged words
+        # belong in the proof map, including branches with relocated offsets.
+        if retained is not None:
+            retained[pc] = at
         op, d, s, off, k, _ = c.insns[pc]
         if op in BRANCH:
             pending.append((at, c.labels[off]))
@@ -203,7 +207,7 @@ def rewrite(body, sites, base, total):
     return bytes(code)
 
 
-def share_regions(compiled, bodies):
+def share_regions(compiled, bodies, *, retained=None):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
     if len(compiled) < 2:
         return b""
@@ -262,7 +266,8 @@ def share_regions(compiled, bodies):
     pos = 0
     for key in bodies:
         if sites[key]:
-            bodies[key] = rewrite(info[key], sites[key], pos, total)
+            mapping = None if retained is None else retained.setdefault(key, {})
+            bodies[key] = rewrite(info[key], sites[key], pos, total, mapping)
         pos += len(bodies[key]) // 8
     check(pos == total, "dispatch relocation size mismatch")
     return bytes(tail)
