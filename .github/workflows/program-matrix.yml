@@ -52,6 +52,16 @@ jobs:
       - name: Compare group traversal and late rollback across shipment transactions
         working-directory: rootbit
         run: python -B -m scale.collections.shipment > ../report/shipment.json
+      - name: Scale the record catalog and the number of writable jobs independently
+        working-directory: rootbit
+        run: |
+          python -B -m scale.collections.selection > ../report/selection.json
+          python -B -m scale.collections.selection --summary ../report/selection.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Recheck quotient reuse and relocated shared loads
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_paired_ratios > ../report/paired-ratios.json
+          PYTHONPATH=tests python -B -m test_shared_calls > ../report/shared-calls.txt
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

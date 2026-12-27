@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Selected indices](scale/SELECTED_INDICES.md) carry the bound from a validated slot or remainder to its linked field reads. Two independent scaling tests cover 2 to 64 records, one to eight writable jobs and rollback across instructions.
+* [Paired ratios](scale/PAIRED_RATIOS.md) reuse checked unsigned quotients. [Shared calls](scale/SHARED_CALLS.md) support shifted frames and indirect account bases. [Zero public keys](scale/ZERO_KEY.md) clear a fixed key field without borrowing a blank account.
+
 * [Record bounds](scale/RECORD_BOUNDS.md) remove repeated scalar checks inside fixed loops and reuse immutable account searches. [Ordered owned groups](scale/OWNED_GROUPS.md) validate a bounded list of records in traversal order and permit subsequent passes to reuse the metadata.
 * [Wide division](scale/LIMB_DIVISION.md) reduces code and compute for checked unsigned quotients and remainders. [Shared numeric reads](scale/SHARED_NUMERIC.md) extend the linked checker to callers of a restricted leaf helper.
 

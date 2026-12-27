@@ -10,6 +10,7 @@ class Access(NamedTuple):
     stride: int
     offset: int
     guard: int | None
+    origin: str = "loop"
 
 
 def exact_length(body, i):
@@ -109,7 +110,10 @@ def emit(c, access, account):
     from .language import check
 
     index, mutable = c.locals[access.name]
-    check(not mutable and c.loops and c.loops[-1][1] == index, "lost induction index")
+    if access.origin == "loop":
+        check(not mutable and c.loops and c.loops[-1][1] == index, "lost induction index")
+    else:
+        check(mutable == (access.origin == "guard"), "lost selection witness")
     c.load(4, 10, index)
     if access.stride != 1:
         c.alu("*", 4, access.stride)

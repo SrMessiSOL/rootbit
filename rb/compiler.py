@@ -712,8 +712,8 @@ class Compiler(Assembler):
                 index = node.args[1]
                 access = self.record_accesses.get(getattr(self, "body_index", None)) if not env else None
                 if access and size <= 8:
-                    from .record_bounds import emit
-                    self.load(2, 4, emit(self, access, a), size)
+                    from .selected import read
+                    read(self, access, a, size)
                     return
                 if (size <= 8 and a.minimum and isinstance(index, ast.Constant)
                         and type(index.value) is int and 0 <= index.value <= a.minimum - size
@@ -1220,6 +1220,14 @@ class Compiler(Assembler):
         check(target.attr in a.fields and ({"mut", "owned"} <= a.flags or a.name in self.created),
               "field assignment requires a writable, program-owned data field")
         if kind == "pubkey":
+            from .semantics import zero_key_literal
+            if zero_key_literal(expr):
+                check(self.typed_integers, "zero_key requires checked integers")
+                base = self.base(a)
+                self.const(2, 0)
+                for word in range(0, 32, 8):
+                    self.store(base, off+word, 2)
+                return
             ref = self.key(expr, 4)
             check(ref, "assignment requires a pubkey")
             base = self.base(a)
@@ -1667,6 +1675,8 @@ class Compiler(Assembler):
         self.verification = None
         self.lookup_accounts = {}
         self.ordered_passes = []
+        self.record_reuse = {}
+        self.last_record = None
         self.record_accesses = {}
         if self.record_bounds and self.typed_ranges and self.typed_integers and self.optimize and self.native_loops:
             from .record_bounds import plan
@@ -1774,12 +1784,23 @@ class Compiler(Assembler):
                 if self.frame + 8 * declared > 4096:
                     self.slot_reuse = schedule.local_storage(self.p.body)
             facts = None
+            selection_gates, erased = set(), set()
+            if (self.record_bounds and local_ranges and not self.modern and not self.free
+                    and not self.slot_reuse and not self.outlining):
+                from .selected import selections, dead_addresses
+                selected = selections(self.p, skipped, saved_body)
+                self.record_accesses.update(selected)
+                selection_gates = {s.loop for s in selected.values()}
+                erased = dead_addresses(saved_body, self.record_accesses)
             if local_ranges:
                 from .typed_ranges import Facts
                 facts = Facts(self.p)
                 self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips:
+                    continue
+                if idx in erased:
+                    self.p.declare(words[1])
                     continue
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
@@ -1801,6 +1822,9 @@ class Compiler(Assembler):
                 self.intervals = (None if line in writes or words[0] in
                                   ("__rbi_zero_tail", "__rbi_close_owned") else facts)
                 self.statement(words)
+                if idx in selection_gates and words[0] == "require":
+                    from .selected import forward_guard
+                    forward_guard(self, self.sections[section][1])
                 if facts is not None:
                     if words[0] == "if":
                         from .typed_ranges import comparison, ordered_guard
@@ -1816,7 +1840,7 @@ class Compiler(Assembler):
                     elif words[0] in ("end", "done"):
                         facts.leave()
                 if (line in writes or words[0] == "__rbi_lookup" or idx in self.ordered_passes
-                        or idx in self.record_accesses or idx in record_loops
+                        or idx in self.record_accesses or idx in record_loops or idx in selection_gates
                         or (line in key_lines and self.sections[section][1] < len(self.insns))
                         or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned"))):
                     self.write_sections.append((section, len(self.sections)))

@@ -100,9 +100,9 @@ class Policies(unittest.TestCase):
 
     def test_word_division_uses_two_digits(self):
         compiler, _ = build(PRESS)
-        self.assertEqual(sorted(compiler.repeat_bounds.values()), [1, 1])
+        self.assertEqual(sorted(compiler.repeat_bounds.values()), [1])
         generic, _ = build(METER)
-        self.assertEqual(sorted(generic.repeat_bounds.values()), [63, 63, 63])
+        self.assertEqual(sorted(generic.repeat_bounds.values()), [63])
         literal, _ = build(ROUND.replace("u128(limit)", "10000"))
         self.assertFalse(literal.repeat_bounds)
 

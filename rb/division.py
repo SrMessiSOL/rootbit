@@ -244,6 +244,10 @@ def emit(c, node, env, depth):
     frame = c.frame
     saved = {}
     simple = direct(c, node, env, depth)
+    if simple:
+        from .paired_ratios import reuse
+        if reuse(c, node):
+            return
     word_divisor = (not env and c.intervals is not None
                     and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
     small = (simple and word_divisor and isinstance(node.args[2], ast.Constant)

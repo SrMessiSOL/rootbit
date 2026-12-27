@@ -63,9 +63,11 @@ def induction(c, code, incoming, pos, start, limit, retained, *, group=False):
 def source_formula(c, spec, pos, index):
     """Derive the two endpoints independently from dominating immutable definitions."""
     row = c.p.body[spec.loop][1]
-    require(len(row) == 7 and row[1] == spec.name and int(row[-1]) == spec.count
-            and 1 < spec.count <= 65535, "incorrect induction domain")
-    terms = {row[1]: (0, 1)}
+    require(1 < spec.count <= 65535, "incorrect index domain")
+    if spec.origin == "loop":
+        require(len(row) == 7 and row[1] == spec.name and int(row[-1]) == spec.count,
+                "incorrect induction domain")
+    terms = {spec.name: (0, 1)}
     branches = []
 
     def pair(expr):
@@ -159,6 +161,58 @@ def length_gate(c, spec, code, incoming, read, account, start, limit, retained):
     return extent
 
 
+def selection(c, spec, code, incoming, read, start, limit, retained):
+    """Verify the selected private word, the establishing edge and its whole lifetime."""
+    from tools.check_keys import Window
+    from rb.typed_ranges import ordered_guard
+
+    line, row = c.p.body[spec.loop]
+    local = dict(c.sections)[f"line {line} {row[0]}"]
+    require(retained is None, "selected frame crosses outlined region")
+    at = start+local
+    require(start <= at < read < limit, "selection outside handler")
+    w = Window(code, at, read, False, limit)
+    if spec.origin == "guard":
+        require(row[0] == "require" and isinstance(row[1], ast.Compare), "missing index guard")
+        test = ordered_guard(c.p.body, spec.loop, row[1]) or row[1]
+        require(len(test.ops) == 1 and isinstance(test.ops[0], ast.Lt)
+                and isinstance(test.left, ast.Name) and test.left.id == spec.name
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value == spec.count, "wrong selection predicate")
+        status = c.abi_errors.get("custom."+row[3], int(row[3])) if len(row) == 4 else 13
+        if code[at][0] == 0x35:
+            require(at > start and not incoming.get(at), "alternate selection guard entrance")
+            slot = instruction(code, at-1, 0x7b, 10, 2, None)[3]
+        else:
+            slot = w.take(0x79, 2, 10, None)[3]
+        w.reject(0x35, 2, 0, status, spec.count)
+    else:
+        expr = row[-1]
+        require(spec.origin == "remainder" and row[0] == "let" and row[1] == spec.name
+                and isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Mod)
+                and isinstance(expr.right, ast.Constant) and expr.right.value == spec.count,
+                "wrong remainder predicate")
+        w.take(0x79, 2, 10, None)
+        if code[w.pc][0] == 0x97:
+            w.take(0x97, 2, imm=spec.count)
+        else:
+            w.take(0xb7, 3, imm=spec.count)
+            w.reject(0x15, 3, 0, 11)
+            w.take(0x9f, 2, 3)
+        slot = w.take(0x7b, 10, 2, None)[3]
+    require(-4096 <= slot <= -8 and slot % 8 == 0, "invalid selection slot")
+    # Local compares and checked arithmetic may branch within the span.
+    # Every predecessor of the protected span must pass through the gate.
+    require(not any(incoming.get(j) for j in range(at+1, w.pc))
+            and all(w.pc <= src < read for j in range(w.pc, read+1)
+                    for src in incoming.get(j, ())),
+            "alternate entry after index selection")
+    require(not any(code[j][0] == 0x85 for j in range(w.pc, read)),
+            "call after index selection")
+    protect(code, w.pc, read, [slot])
+    return at, slot
+
+
 def check_address(c, code, incoming, pos, pc, account, index, width, start, limit, retained):
     spec = c.record_accesses[pos]
     require(account.flags <= {"owned", "mut", "signer", "prefix"} and not account.alias
@@ -168,8 +222,13 @@ def check_address(c, code, incoming, pos, pc, account, index, width, start, limi
         extent = length_gate(c, spec, code, incoming, pc, account, start, limit, retained)
     source_formula(c, spec, pos, index)
     prove_record(spec.count, spec.stride, spec.offset, width, extent)
-    _, header, latch, _, slot = induction(c, code, incoming, spec.loop, start, limit, retained)
-    require(header <= pc < latch, "read outside record loop")
+    if spec.origin == "loop":
+        _, header, latch, _, slot = induction(c, code, incoming, spec.loop, start, limit, retained)
+        require(header <= pc < latch, "read outside record loop")
+        evidence = dict(loop=header, latch=latch)
+    else:
+        gate, slot = selection(c, spec, code, incoming, pc, start, limit, retained)
+        evidence = dict(gate=gate, origin=spec.origin)
     instruction(code, pc, 0x79, 4, 10, slot)
     pc += 1
     if spec.stride != 1:
@@ -177,7 +236,7 @@ def check_address(c, code, incoming, pos, pc, account, index, width, start, limi
         pc += 1
     reg, pc = account_base(code, pc, account)
     instruction(code, pc, 0x0f, 4, reg)
-    return pc+1, dict(loop=header, latch=latch, count=spec.count, stride=spec.stride,
+    return pc+1, dict(**evidence, count=spec.count, stride=spec.stride,
                       offset=spec.offset, extent=extent, slot=slot)
 
 

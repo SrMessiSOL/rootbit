@@ -61,19 +61,21 @@ subtractions still determine floor, ceiling or strict rounding.
 
 Run `python -B -m unittest discover -s tests -p test_limb_division.py -v`.
 The [paired cases](../tests/test_limb_division.py) disable only direct
-division in the control. Both images must agree with the independent
+division in the control. This also prevents the later
+[quotient reuse](PAIRED_RATIOS.md) that depends on direct lowering.
+Both images must agree with the independent
 integer model and each other on the signed receipts. The optimized
 image must respect its static instruction bound.
 
 | Workload | Cases | Prior bytes | Current bytes | Prior total CU | Current total CU |
 |---|---:|---:|---:|---:|---:|
-| Meter with u128 scale | 81 | 2,824 | 2,528 | 126,581 | 110,231 |
-| Press with u64 batch | 109 | 1,896 | 1,736 | 92,903 | 17,423 |
+| Meter with u128 scale | 81 | 2,824 | 1,920 | 126,581 | 43,698 |
+| Press with u64 batch | 109 | 1,896 | 1,296 | 92,903 | 12,462 |
 
 The meter used fewer CU on 78 cases and the press on 103. The rest tied.
 Additional controls cover a prior error, a late rollback, signed endpoints
 and rounding. The program computing ceiling and strict quotients with a
-constant batch size of 10,000 shrank from 2,656 to 1,904 bytes.
+constant batch size of 10,000 shrank from 2,656 to 1,704 bytes.
 
 An initial version normalized the entire dividend when d > B. For
 2^127 divided by B+1 it increased a paired quotient and remainder

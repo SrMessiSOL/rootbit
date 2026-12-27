@@ -39,6 +39,12 @@ class Body:
     writes: tuple
 
 
+def zero_key_literal(node):
+    """Recognize the checked literal only in a fixed public key assignment."""
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "zero_key" and not node.args and not node.keywords)
+
+
 class Analyzer:
     def __init__(self, records, signatures):
         self.records = records
@@ -696,12 +702,13 @@ class Analyzer:
                             root, _, field = name.partition(".")
                             role = self.context[0].get(root)
                             node = parse(rhs)
+                            clear = zero_key_literal(node) and (None, "zero_key") not in self.signatures
                             check(
                                 role and (role.owned or role.layout == "fresh") and field not in ("owner", "key")
-                                and isinstance(node, (ast.Attribute, ast.Name, ast.Subscript)),
+                                and (clear or isinstance(node, (ast.Attribute, ast.Name, ast.Subscript))),
                                 "expected writable owned pubkey assignment",
                             )
-                            value = self.key_operand(node)
+                            value = Expr("pubkey", node) if clear else self.key_operand(node)
                         else:
                             value = self.expr(parse(rhs), self.lookup(name))
                         writes.append(loan_target.get(root, root) + name[len(root):])

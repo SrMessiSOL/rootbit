@@ -109,20 +109,42 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
         scoped = member or base.id in compiler.lookup_accounts
         span = (1 if direct else 7) + int(account.reg is None and not scoped)
         record = compiler.record_accesses.get(idx)
+        reuse = compiler.record_reuse.get(idx)
         if record:
-            span = 3 + int(record.stride != 1) + int(account.reg is None)
+            span = 1 if reuse is not None else 3 + int(record.stride != 1) + int(account.reg is None)
         name, stop = compiler.sections[section]
         require(name == "scalar read end", "missing read boundary")
         lo, end = relocate_site([stop-span, stop], start, retained, previous, limit,
                                 incoming, "scalar read")
         if record:
             from tools.check_induction import check_address
-            pc, proof = check_address(compiler, code, incoming, idx, lo, account, offset.id,
-                                      width, start, limit, retained)
+            if reuse is None:
+                pc, proof = check_address(compiler, code, incoming, idx, lo, account, offset.id,
+                                          width, start, limit, retained)
+            else:
+                from tools.check_induction import prove_record, source_formula
+                prev = result[-1]
+                prior = compiler.record_accesses[reuse]
+                require(reuse == reads[len(result)-1][0] and prev["account"] == base.id
+                        and prior._replace(offset=record.offset) == record, "different record base")
+                source_formula(compiler, record, idx, offset.id)
+                proof = dict(prev.get("induction") or prev["selection"], offset=record.offset)
+                prove_record(record.count, record.stride, record.offset, width, proof["extent"])
+                require(not any(incoming.get(j) for j in range(previous, lo+1))
+                        and all((op, d, s) in ((0x79, 2, 10), (0x7b, 10, 2))
+                                and off != proof["slot"] for op, d, s, off, _ in code[previous:lo]),
+                        "invalid retained record base")
+                pc = lo
             require(pc == end-1, "invalid record read length")
             instruction(code, pc, LOAD[width], 2, 4, 88+record.offset)
-            result.append(dict(account=base.id, width=width, ir_line=program.body[idx][0],
-                               pc=pc, start=lo, kind="record", induction=proof))
+            site = dict(account=base.id, width=width, ir_line=program.body[idx][0], pc=pc, start=lo)
+            if reuse is not None:
+                site["base_from"] = prev["pc"]
+            if record.origin == "loop":
+                site.update(kind="record", induction=proof)
+            else:
+                site.update(kind="selected", selection=proof)
+            result.append(site)
             previous = end
             continue
         if scoped:

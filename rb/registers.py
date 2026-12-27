@@ -184,6 +184,10 @@ def short_operand(c, start, live, outside):
 def retire_private(c):
     """Shorten independent arithmetic and discard unobserved full spills."""
     outside = input_reads(c)
+    # The bound and data origin of an affine record load are checked
+    # separately. A relocated record read cannot observe a private spill.
+    if getattr(c, "record_accesses", None):
+        outside.update(pc for name, pc in c.sections if name == "record field")
     if not outside:
         return
     live = liveness(c, outside)

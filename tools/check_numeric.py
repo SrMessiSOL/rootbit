@@ -155,9 +155,11 @@ def prelude(compiler, code, incoming, start, end, limit):
     require(win.pc == end, "unexpected numeric prologue")
     return bases, slots
 
-def verify_access(win, compiler, account, off, count, width, write, slots, frame=10):
+
+def verify_access(win, compiler, account, off, count, width, write, slots, frame=10, bias=0):
     """Follow r4 and an optional spill through a scalar assignment."""
     def local(slot):
+        slot += bias
         require(-4096 <= slot <= -8 and slot % 8 == 0 and slot not in slots,
                 "overlapping numeric slot")
         return slot
@@ -172,7 +174,9 @@ def verify_access(win, compiler, account, off, count, width, write, slots, frame
     if account is not None and account.reg is not None:
         win.take(0xbf, 4, account.reg)
     else:
-        win.take(0x79, 4, 10, compiler.in_data if account is None else account.slot)
+        slot = compiler.in_data if account is None else account.slot
+        require(slot in slots, "missing numeric base")
+        win.take(0x79, 4, frame, slot-bias)
     win.take(0x0f, 4, 2)
     spill = None
     if write:
@@ -256,30 +260,34 @@ def inspect_numeric(compiler, code, incoming, *, start, size, retained, shared=N
     lo, body = relocate_site([0, first], start, retained, start, limit, incoming, "numeric ABI")
     require(lo == start, "moved numeric prologue")
     bases, slots = prelude(compiler, code, incoming, start, body, limit)
+    live = None
+    if retained and compiler.register_alloc:
+        from rb.registers import liveness
+        live = liveness(compiler)
     previous = body
     sites = []
     for line, account, offset, count, width, write in declarations:
         require(line in bounds, "unmapped numeric selection")
         origin, following = bounds[line]
         moved = retained is not None and origin not in retained
+        bias = 0
         link = {}
         if moved:
             from tools.check_shared import region
-            require(not write and account is not None and account.reg is not None,
-                    "unsupported shared numeric address")
-            call, entry, stop, lo, end, resume = region(
-                compiler, code, incoming, start, limit, retained, shared, slots, origin, following)
+            require(not write, "unsupported shared numeric address")
+            call, entry, stop, lo, end, resume, bias = region(
+                compiler, code, incoming, start, limit, retained, shared, slots, origin, following, live)
             relocate_site([lo, end], 0, None, entry, stop, incoming, "shared numeric selection")
             require(call >= previous or sites and sites[-1].get("call_pc") == call
                     and sites[-1]["end"] <= lo, "unordered shared numeric access")
-            link = dict(call_pc=call, callee=entry)
+            link = dict(call_pc=call, callee=entry, frame_bias=bias)
         else:
             lo, end = relocate_site(bounds[line], start, retained, previous, limit,
                                     incoming, "numeric selection")
             stop, resume = limit, end
         win = Window(code, lo, end, False, stop)
         pc, guard, spill = verify_access(win, compiler, account, offset, count, width, write,
-                                        slots, 1 if moved else 10)
+                                        slots, 1 if moved else 10, bias)
         name = account.name if account is not None else None
         sites.append(dict(kind="write" if write else "read", account=name,
                           offset=offset - (88 if account is not None else 0),
