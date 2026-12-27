@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
+
 * [Fixed precision powers](scale/FIXED_POWERS.md) use inductive loop bounds for floor-rounded products. The signed grid varies catalog size, writable accounts, adjustments, selectors and exponent length. The paired finance report also tracks the power schedule on its own.
 * [Large fixed records](scale/LARGE_RECORDS.md) can end in an opaque region beyond a short displacement. Linked checks cover high offsets and optionally fixed word stores. [Dispatch](scale/DISPATCH_ENVELOPE.md) supports a minimum input size per exact arity.
 * [Nested sharing](scale/NESTED_CALLS.md) can extract one common suffix across helpers on request. The zero-increase CU policy leaves both measured examples inline.
