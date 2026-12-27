@@ -96,13 +96,13 @@ def encode(source,metadata=None,*,native_loops=False):
     return encode_typed(source, metadata, native_loops=native_loops)[0]
 
 
-def encode_typed(source, metadata=None, *, native_loops=False, compact_predicates=False):
+def encode_typed(source, metadata=None, *, native_loops=False, compact_predicates=False, scalar_words=False):
     from .language import expression
     from .frontend import lower
     from .wide import lower as lower_wide
     from .numeric import lower as lower_numeric
     models = []
-    source, integer_layout = lower_numeric(source, models=models, compact_predicates=compact_predicates)
+    source, integer_layout = lower_numeric(source, models=models, compact_predicates=compact_predicates, scalar_words=scalar_words)
     source=lower_wide(lower(source,metadata,native_loops=native_loops or integer_layout is not None,
                           typed_spans=integer_layout is not None))
     if metadata is not None and integer_layout is not None:
