@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Register lifetimes](scale/REGISTER_LIFETIMES.md) can remove dead frame stores and keep short-lived checked values in registers. Outlined calls preserve live results for each caller. An ELF profiler measures physical slots by region.
+
 * [Counted messages and compact arithmetic](scale/COMPACT_FAMILIES.md) let a checked body handle several exact wire lengths and reduce wide arithmetic with literal divisors. Optional content matching finds common regions across nonadjacent handlers.
 
 * [Repeated arithmetic](scale/REPEATED_REGIONS.md) can share checked code within a single handler on request, including signed and unsigned two-word calculations.

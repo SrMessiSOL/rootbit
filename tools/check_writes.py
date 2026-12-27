@@ -391,7 +391,7 @@ def word_site(code, account, pcs, protected):
     return end-1
 
 
-def check_writes(text, optimize=True, *, compact_math=False):
+def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False):
     require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
@@ -400,6 +400,8 @@ def check_writes(text, optimize=True, *, compact_math=False):
     require(expected, "no dynamic writes")
     compiler = TracedCompiler(program, optimize)
     compiler.compact_math = compact_math
+    require(type(register_alloc) is bool, "expected explicit register policy")
+    compiler.register_alloc = register_alloc
     compiler.ranges = []
     image, _ = compiler.build()
     code = decode(image)

@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -106,6 +106,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/head/scale"
           git show "$HEAD_SHA:scale/swap.root" > "$RUNNER_TEMP/head/scale/swap.root"
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
+          git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
+          for suite in register_vm registers profile_elf; do
+            git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
+          done
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
             -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \

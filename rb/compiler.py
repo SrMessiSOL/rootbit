@@ -59,6 +59,7 @@ class Compiler(Assembler):
         self.precision = False
         self.compact_wide=False
         self.compact_math = False
+        self.register_alloc = False
         self.counted_input = None
         self.fused=False
         self.optimize = optimize
@@ -1593,7 +1594,7 @@ class Compiler(Assembler):
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
                 self.successors=uses.get(line,set())
                 self.statement(words)
-                if line in writes:
+                if line in writes or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned")):
                     self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
             check(not self.loops, "missing done")
@@ -1641,6 +1642,9 @@ class Compiler(Assembler):
             # every join and syscall and remaps labels and loop latches.
             schedule.forward_loads(self)
         self.sections.append(("returns", len(self.insns)))
+        if self.register_alloc and self.typed_integers and self.optimize:
+            from .registers import allocate
+            allocate(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -1652,9 +1656,11 @@ class Compiler(Assembler):
         return elf(code), assembly
 
 
-def compile_program(blob, optimize=True, *, compact_math=False):
+def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
     compiler.compact_math = compact_math
+    compiler.register_alloc = register_alloc
     return compiler.build()
 

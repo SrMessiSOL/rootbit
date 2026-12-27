@@ -91,11 +91,12 @@ def _counted(program, typed, policy):
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
-           _trace=None):
+           register_alloc=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(match_by_content) is bool and (not match_by_content or outline),
           "content matching requires outlining")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
@@ -163,6 +164,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
         compiler.compact_math = compact_math
+        compiler.register_alloc = register_alloc
         if source in counted_inputs:
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input
@@ -373,4 +375,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if isinstance(target, str):
             delta = a.labels[target] - site - 1
             check(-32768 <= delta <= 32767, "dispatch branch exceeds signed 16-bit reach")
+    if _layout is not None:
+        pos = len(a.insns)
+        _layout.append(("dispatch", 0, pos))
+        for i, code in enumerate(bodies.values(), 1):
+            end = pos + len(code) // 8
+            _layout.append((f"handler {i}", pos, end))
+            pos = end
+        _layout.append(("shared", pos, pos + len(shared) // 8))
+        _layout.append(("native", pos + len(shared) // 8, pc))
     return elf(a.encode_linked()[0] + b"".join(bodies.values()) + shared + b"".join(offsets))

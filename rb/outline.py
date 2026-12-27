@@ -156,7 +156,7 @@ def closed(left, right, lo, hi, shift, minimum=MIN):
                 yield a, b
 
 
-def procedure(body, start, end, spill):
+def procedure(body, start, end, spill, needed=-1):
     f = Assembler()
     outputs = set()
     for i in range(start, end):
@@ -179,16 +179,18 @@ def procedure(body, start, end, spill):
                 s = 1
         f.emit(op, d, s, off, k, text)
     f.mark(str(end))
-    saves = {r: spill - r * 8 for r in sorted(outputs)}
+    saves = {r: spill - r * 8 for r in sorted(outputs) if needed & (1 << r)}
     for reg, off in saves.items():
         f.store(1, off, reg)
     return f.link()[0], saves
 
 
-def call(c, bias, saves):
+def call(c, bias, saves, live=-1):
     a = Assembler()
-    a.store(FP, -c.peak - 8, 0)
-    a.store(FP, -c.peak - 16, 1)
+    if live & 1:
+        a.store(FP, -c.peak - 8, 0)
+    if live & 2:
+        a.store(FP, -c.peak - 16, 1)
     a.pointer(1, FP, bias)
     pc = len(a.insns)
     a.emit(0x85, src=1)
@@ -196,9 +198,12 @@ def call(c, bias, saves):
     a.emit(0x95)
     a.mark("ok")
     for reg, off in saves.items():
-        a.load(reg, FP, off + bias)
-    a.load(1, FP, -c.peak - 16)
-    a.load(0, FP, -c.peak - 8)
+        if live & (1 << reg):
+            a.load(reg, FP, off + bias)
+    if live & 2:
+        a.load(1, FP, -c.peak - 16)
+    if live & 1:
+        a.load(0, FP, -c.peak - 8)
     return a.encode_linked()[0], pc
 
 
@@ -269,6 +274,8 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
         return b""
     info = {key: describe(c) for key, c in compiled.items()}
     keys = [k for k in compiled if info[k] is not None]
+    from .registers import liveness
+    live = {k: liveness(compiled[k]) for k in keys if getattr(compiled[k], "register_alloc", False)}
     sites = defaultdict(dict)
     tail = bytearray()
     def free(key, lo, hi):
@@ -278,8 +285,16 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
         spill = -max(compiled[k].peak + bias for k, _, bias in group) - 16
         if spill - 72 + min(bias for _, _, bias in group) < -4096:
             return
-        fn, saves = procedure(a, x, y, spill)
-        calls = [(k, shift, *call(compiled[k], bias, saves)) for k, shift, bias in group]
+        # The shared epilogue must export every result needed by any
+        # successor. Each stub restores only its own continuation's inputs.
+        masks = [live[k][y + shift] if live.get(k) is not None else -1
+                 for k, shift, _ in group]
+        needed = 0
+        for mask in masks:
+            needed |= mask
+        fn, saves = procedure(a, x, y, spill, needed)
+        calls = [(k, shift, *call(compiled[k], bias, saves, mask))
+                 for (k, shift, bias), mask in zip(group, masks)]
         if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
             return
         for k, shift, stub, pc in calls:

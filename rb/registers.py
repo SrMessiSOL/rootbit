@@ -1,0 +1,142 @@
+"""Conservative allocation of private scalar spills in checked handlers."""
+from .sbpf import ALU, FP, JUMPS, LOAD, STORE
+from .schedule import compact
+
+BRANCH = {5} | set(JUMPS.values()) | {x + 8 for x in JUMPS.values()}
+ARITH = set(ALU.values()) | {x + 8 for x in ALU.values()}
+READ = set(LOAD.values())
+WRITE = set(STORE.values())
+REGS = (1 << 11) - 1
+STACK = ((1 << 512) - 1) << 11
+ALL = REGS | STACK
+
+
+def word(off):
+    return 1 << (10 - off // 8) if -4096 <= off <= -8 and off % 8 == 0 else 0
+
+
+def effects(op, d, s, off):
+    """Return masks of possible reads and certain definitions.
+
+    Assume indirect reads may observe the entire frame. Only an aligned
+    full-word direct write kills a stack value. A syscall can see every
+    register and every byte. Unknown operations have the same barrier.
+    """
+    dst, src = 1 << d, 1 << s
+    if op == 0:
+        return 0, 0
+    if op in (0xb7, 0x18):
+        return 0, dst
+    if op == 0xbf:
+        return src, dst
+    if op in BRANCH:
+        return (0 if op == 5 else dst | (src if op & 8 else 0)), 0
+    if op in ARITH:
+        return dst | (src if op & 8 else 0), dst
+    if op in READ:
+        slot = word(off) if s == FP and op == LOAD[8] else 0
+        return src | (slot or STACK), dst
+    if op in WRITE:
+        slot = word(off) if d == FP and op == STORE[8] else 0
+        return dst | src, slot
+    if op == 0x95:
+        return 1, 0
+    return ALL, 0
+
+
+def liveness(c):
+    """Before each instruction, including all branch targets and loop latches."""
+    code = c.insns
+    n = len(code)
+    fail = set(c.failures.values())
+    edges, changes = [], []
+    for pc, (op, d, s, off, _, _) in enumerate(code):
+        dst = n
+        if op in BRANCH:
+            if off not in fail:
+                if off not in c.labels:
+                    return None
+                dst = c.labels[off]
+        elif op & 7 == 5 and op not in (0x85, 0x95):
+            return None
+        edges.append(dst)
+        changes.append(effects(op, d, s, off))
+    # The normal and error epilogues set r0 and then exit. They do
+    # not read a caller-local value. Bound compile time on deep loops.
+    live = [0] * (n + 1)
+    for _ in range(32):
+        stable = True
+        for i in reversed(range(n)):
+            op = code[i][0]
+            out = live[edges[i]]
+            if op not in (5, 0x95):
+                out |= live[i + 1]
+            uses, defs = changes[i]
+            mask = (out & ~defs) | uses
+            if live[i] != mask:
+                live[i] = mask
+                stable = False
+        if stable:
+            return live
+    return None
+
+
+def protected(c):
+    blocked = set()
+    for lo, hi in c.write_sections:
+        blocked.update(range(c.sections[lo][1], c.sections[hi][1]))
+    return blocked
+
+
+def allocate(c):
+    """Keep private values in the reload register where its interval is free."""
+    if c.ratios or getattr(c, "leaves", None) or c.verify_all:
+        return
+    live = liveness(c)
+    if live is None:
+        return
+    code = c.insns
+    joins = set(c.labels.values())
+    barriers = protected(c)
+    failures = set(c.failures.values())
+    skip = set()
+    # Disjoint intervals let us validate each rewrite against the original
+    # liveness map. Do not change the order of evaluation or any guard.
+    start = 0
+    for pc, (op, d, s, off, _, _) in enumerate(code):
+        if pc in joins:
+            start = pc
+        if pc in barriers:
+            start = pc + 1
+            continue
+        if op == STORE[8] and d == FP and word(off) and not live[pc + 1] & word(off):
+            skip.add(pc)
+            start = pc + 1
+            continue
+        if op == LOAD[8] and s == FP and word(off) and not live[pc + 1] & word(off):
+            # Walk back to the unique reaching store. The only side exits
+            # allowed here are terminal error labels, which return a literal.
+            for j in range(pc - 1, max(start - 1, pc - 17), -1):
+                inner, a, b, delta, k, _ = code[j]
+                if inner == STORE[8] and a == FP and delta == off:
+                    if b == d:
+                        skip.update((j, pc))
+                    else:
+                        code[j] = (0xbf, d, b, 0, 0, f"mov r{d}, r{b}")
+                        skip.add(pc)
+                        if j > start:
+                            prev, target, src, disp, imm, text = code[j - 1]
+                            if (target == b and not live[j + 1] & (1 << b)
+                                    and prev in (READ | {0xb7, 0xbf})):
+                                listing = text.replace(f" r{b},", f" r{d},", 1)
+                                code[j - 1] = (prev, d, src, disp, imm, listing)
+                                skip.add(j)
+                    start = pc + 1
+                    break
+                if inner == 0x95 or (inner in BRANCH and delta not in failures):
+                    break
+                uses, defs = effects(inner, a, b, delta)
+                if (uses | defs) & ((1 << d) | word(off)) or inner in WRITE:
+                    break
+    if skip:
+        compact(c, skip)
