@@ -10,8 +10,11 @@ def prepare(program, typed, count):
 
     check(typed and typed.analysis.entry and not typed.analysis.fallback, "header guards require a checked entry")
     roles = list(program.accounts.values())
+    token_create = any(s.op == "create_pda" and len(s.value.node.args) == 6
+                       for s in typed.analysis.entry.statements)
     check(roles and "owned" in roles[0].flags and roles[0].size is not None
-          and not program.remaining and all(not (a.target or a.alias or a.interface or a.pinned)
+          and not program.remaining and all((token_create or a.target is None)
+          and not (a.alias or a.interface or a.pinned)
           and a.flags <= {"owned", "mut", "signer"} for a in roles), "expected ordinary header roles")
     first = roles[0]
     statements = typed.analysis.entry.statements
@@ -69,6 +72,10 @@ def emit(c, account):
     c.mov(4, 3)
     c.alu("+", 4, 5, reg=True)
     c.compare_keys((1, 40), (4, 8), c.error(c.abi_errors.get("owner."+account.name, 9)))
+    emit_fields(c, 1)
+
+
+def emit_fields(c, base):
     for offset, width, op, value, error in c.header_rules:
-        c.load(2, 1, offset, width)
+        c.load(2, base, offset, width)
         c.check(op, 2, value, c.abi_errors.get("custom."+error, int(error)))

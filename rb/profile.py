@@ -3,7 +3,7 @@ from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET, LOG64
 
 SYSCALLS = {SHA256: "sha256", CURVE_POINT: "curve_validate", FIND_PDA: "find_pda",
             INVOKE: "invoke_signed", MEMSET: "memset", LOG64: "log_64",
-            0xd56b5fe9: "get_clock_sysvar"}
+            0xd56b5fe9: "get_clock_sysvar", 0xbf7188f6: "get_rent_sysvar"}
 
 
 def analyze(compiler):

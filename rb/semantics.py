@@ -136,7 +136,7 @@ class Analyzer:
             return self.infer(n.operand)
         if isinstance(n, ast.Call):
             name = ast.unparse(n.func)
-            if name in ("key_at", "key_matches", "owned_by_key"):
+            if name in ("key_at", "key_matches", "owned_by_key", "wire8", "wire64", "wire_len", "key_word"):
                 return "u64"
             if name == "bump_of":
                 return "u8"
@@ -182,7 +182,18 @@ class Analyzer:
         elif isinstance(n, ast.Call):
             name = ast.unparse(n.func)
             check(not n.keywords, "expected positional arguments")
-            if name in ("key_at", "key_matches", "owned_by_key"):
+            if name in ("wire_len", "wire8", "wire64"):
+                check(self.key is None and t == "u64" and len(n.args) == int(name != "wire_len"),
+                      "invalid instruction read")
+                children = tuple(self.expr(arg, "u64") for arg in n.args)
+            elif name == "key_word":
+                check(self.key is None and t == "u64" and len(n.args) == 2
+                      and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[0]
+                      and self.env.get(n.args[0].id) == "@" + n.args[0].id
+                      and self.lookup(n.args[0].id + ".key") == "pubkey"
+                      and isinstance(n.args[1], ast.Constant) and type(n.args[1].value) is int
+                      and 0 <= n.args[1].value < 4, "expected account and literal key word 0..3")
+            elif name in ("key_at", "key_matches", "owned_by_key"):
                 check(self.key is None and t == "u64" and len(n.args) == (2 if name == "owned_by_key" else 3)
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[0]
                       and self.env.get(n.args[0].id) == "@" + n.args[0].id, "invalid account read")
@@ -464,13 +475,18 @@ class Analyzer:
                           and not call.keywords, "expected account effect")
                     action = call.func.id
                     bound_close = action == "close" and len(call.args) == 3
-                    check((bound_close or len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action])
+                    token_create = action == "create_pda" and len(call.args) == 6
+                    check((bound_close or token_create or len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action])
                           and all(isinstance(a, ast.Name) for a in call.args[:2]), "invalid account effect")
                     src, dst = [a.id for a in call.args[:2]]
                     check(src in roles and dst in roles and src != dst and roles[src].writable
                           and roles[dst].writable, "expected distinct writable accounts")
                     children = ()
-                    if action == "create_pda":
+                    if token_create:
+                        from .token_pda import check_source
+                        check(not scopes and not self.uncreated, "token creation requires entry scope")
+                        check_source(call, roles, self.callees, pdas, rows, line)
+                    elif action == "create_pda":
                         check(not scopes and roles[src].signer and dst in self.uncreated and dst in pdas
                               and not pdas[dst].external, "expected fresh local PDA and signer payer")
                         check(all(isinstance(a, ast.Name) for a in call.args[2:]), "expected System and Rent")

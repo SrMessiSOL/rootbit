@@ -454,7 +454,10 @@ class Lower:
                     if self.group and base == self.group[0]:
                         return Value("u64", self.bind("group_count()"))
                     return Value("u64", self.view(base).length)
-                if name == "owned_by_key":
+                if name in ("wire8", "wire64"):
+                    offset = value(expr.children[0], args).lo
+                    return Value(kind, self.bind(f"{name}({offset})"))
+                if name in ("owned_by_key", "key_word", "wire_len"):
                     return Value(kind, self.bind(ast.unparse(node).replace("'", '"')))
                 if name in ("key_at", "key_matches"):
                     offset = value(expr.children[0], args).lo
@@ -602,7 +605,9 @@ class Lower:
             # Snapshot immutable words before the source layout disappears.
             closing = (pos and self.out[pos-1].startswith("close(")
                        and len(ast.parse(self.out[pos-1], mode="eval").body.args) == 3)
-            if closing:
+            creating = (pos and self.out[pos-1].startswith("create_pda(")
+                        and len(ast.parse(self.out[pos-1], mode="eval").body.args) == 6)
+            if closing or creating:
                 pos -= 1
             calls = self.out[pos:]
             if calls:
@@ -633,8 +638,9 @@ class Lower:
             from .effects import render_invocation
             tree=copy.deepcopy(expr.node)
             for arg in tree.args[2].elts:
-                k=ast.unparse(arg.args[0])
-                if k in self.locals:arg.args[0]=ast.Name(self.locals[k].lo,ast.Load())
+                for i, word in enumerate(arg.args):
+                    k=ast.unparse(word)
+                    if k in self.locals:arg.args[i]=ast.Name(self.locals[k].lo,ast.Load())
             self.out.append(render_invocation(tree))
         elif expr and expr.kind=="keytest":
             if op=="if":enter(op)

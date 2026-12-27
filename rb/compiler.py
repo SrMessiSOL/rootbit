@@ -50,6 +50,8 @@ class Compiler(Assembler):
         self.outlining = False
         self.slot_reuse = {}
         self.ordered_pdas = set()
+        self.token_creation = None
+        self.runtime_cpi_writes = frozenset()
         self.created=set()
         self.derived=set()
         self.ratios = set()
@@ -265,7 +267,7 @@ class Compiler(Assembler):
                 continue
             if a.pinned:
                 check(self.typed_integers,"pinned keys require checked integers")
-                self.key_constant(1,8,a.pinned,5)
+                self.key_constant(1,8,a.pinned,self.abi_errors.get("target." + a.name, 5))
             if self.typed_integers and a.target is not None:
                 if a.target in executables:
                     index,first=executables[a.target]
@@ -309,10 +311,21 @@ class Compiler(Assembler):
                 self.mov(a.reg, 1)
             else:
                 self.store(FP, a.slot, 1)
+            if self.token_creation:
+                # Resolve the canonical address before permission checks.
+                # Advance by the actual ABI length until layouts are checked.
+                self.load(2, 1, 80)
+                self.alu("+", 2, 10336 + 7)
+                self.alu("&", 2, -8)
+                self.alu("+", 1, 2, reg=True)
+                continue
             permissions = (("signer", 1), ("mut", 2))
             for flag, offset in (reversed(permissions) if self.header_rules else permissions):
                 # With runtime_data, Solana checks the final data delta at return.
                 if flag == "mut" and "runtime_data" in a.flags:
+                    continue
+                if flag == "mut" and a.name in self.runtime_cpi_writes:
+                    # An unconditional CPI requests write access on every success path.
                     continue
                 if flag in a.flags:
                     self.load(2, 1, offset, 1)
@@ -422,6 +435,10 @@ class Compiler(Assembler):
         elif self.p.input_size:
             self.alu("+", 1, self.p.input_size)
         self.store(FP, self.pid, 1)
+        if self.token_creation:
+            from .token_pda import validate
+            validate(self, self.token_creation)
+            return
         for i, a in enumerate(self.p.accounts.values()):
             if "owned" in a.flags and not (i == 0 and self.header_rules):
                 self.compare_keys((self.base(a), 40), (1, 0), self.error(self.abi_errors.get("owner."+a.name,9)))
@@ -740,6 +757,31 @@ class Compiler(Assembler):
             self.load(2, *self.relative_base(a,off), SIZES[kind])
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = node.func.id
+            if self.typed_integers and name == "key_word":
+                check(not node.keywords and len(node.args) == 2 and isinstance(node.args[0], ast.Name)
+                      and isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is int
+                      and 0 <= node.args[1].value < 4, "invalid key word")
+                role = self.account(node.args[0].id)
+                self.load(2, *self.relative_base(role, 8 + 8 * node.args[1].value))
+                return
+            if self.typed_integers and name in ("wire_len", "wire8", "wire64"):
+                check(not self.fixed and not node.keywords and len(node.args) == int(name != "wire_len"),
+                      "invalid instruction read")
+                if node.args:
+                    self.value(node.args[0], env, depth+1)
+                self.load(4, FP, self.in_data)
+                if name == "wire_len":
+                    self.load(2, 4, -8)
+                    return
+                width = 1 if name == "wire8" else 8
+                bad = self.abi_errors.get("instruction", 8)
+                self.load(3, 4, -8)
+                self.check("<", 3, width, bad)
+                self.alu("-", 3, width)
+                self.check(">", 2, 3, bad, reg=True)
+                self.alu("+", 4, 2, reg=True)
+                self.load(2, 4, 0, width)
+                return
             if self.typed_integers and name=="key_matches":
                 check(len(node.args)==3 and not node.keywords and isinstance(node.args[0],ast.Name) and isinstance(node.args[2],ast.Name),"invalid data key comparison")
                 self.value(node.args[1],env,depth+1)
@@ -1022,10 +1064,14 @@ class Compiler(Assembler):
               and node.func.id == "invoke" and len(node.args) == 3 and not node.keywords,
               "expected invoke(target, [permissions], [data])")
         target, args, data = node.args
-        check(isinstance(target, ast.Name) and isinstance(args, ast.List)
-              and isinstance(data, ast.List), "expected a named target and two lists")
-        callee = self.account(target.id)
-        check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
+        from . import owner_call
+        bound = owner_call.binding(target, args)
+        check(isinstance(args, ast.List) and isinstance(data, ast.List), "expected a target and two lists")
+        if bound:
+            callee, writer = owner_call.prepare(self, bound)
+        else:
+            callee = self.account(target.id)
+            check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
         saved = self.frame
         metas, used, signers = [], {}, []
         limit=0
@@ -1063,7 +1109,13 @@ class Compiler(Assembler):
         check_signers(used, limit)
         check(len(signers) <= 16, "too many PDA signers")
         payload = []
+        prefix = None
         for arg in data.elts:
+            prefix = owner_call.prefix_words(arg)
+            if prefix:
+                check(bound and arg is data.elts[-1], "expected trailing prefix_words on owner invocation")
+                payload.extend((8, word) for word in prefix[1:])
+                continue
             check(isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name)
                   and arg.func.id in SIZES and arg.func.id != "u32" and len(arg.args) == 1 and not arg.keywords,
                   "encode data with u8, u64 or pubkey")
@@ -1175,9 +1227,17 @@ class Compiler(Assembler):
                 self.store(FP,ix+24,2)
             else:
                 self.frame_ptr(ix+24, FP, raw)
-            self.frame_const(ix+32, size)
+            if prefix:
+                capacity = len(prefix) - 1
+                self.value(prefix[0])
+                self.check(">", 2, capacity, 3 << 32)
+                self.alu("*", 2, 8)
+                self.alu("+", 2, size - capacity*8)
+                self.store(FP, ix+32, 2)
+            else:
+                self.frame_const(ix+32, size)
         self.pointer(1, FP, ix)
-        if self.optimize and not reuse:
+        if self.optimize and not reuse and not prefix:
             self.alu("+",2,infos-raw)
         elif self.late and reuse and signers:
             # Last seed descriptor address remains live in r2.
@@ -1193,7 +1253,10 @@ class Compiler(Assembler):
         self.const(5, len(signers))
         self.syscall(INVOKE)
         self.check("!=", 0, 0, 12)
+        if bound:
+            owner_call.resume(self, callee, writer, infos)
         self.frame = saved
+        return bool(bound)
 
     def indexed_span(self, node, write=False, *, key=False):
         # The IR must identify a contiguous typed span inside one declared
@@ -1722,7 +1785,10 @@ class Compiler(Assembler):
                 self.called = self.called or bool(then_called)
             self.mark(label)
         elif head=="create_pda":
-            from .fresh import create
+            if self.token_creation:
+                from .token_pda import create
+            else:
+                from .fresh import create
             check(len(words)==2,"expected create_pda")
             create(self,words[1])
         elif head == "__rbi_call":
@@ -1824,7 +1890,9 @@ class Compiler(Assembler):
             self.called=True
         elif head == "invoke":
             node=expression(words[1:] if len(words)==2 and isinstance(words[1],ast.expr) else words)
-            self.invoke(node)
+            if self.invoke(node):
+                check(not self.payment_pending, "owner invocation during token transfer")
+                return
             if self.typed_integers and (self.payment_pending or self.next_transfer):
                 check(self.fixed_token_call(node),"unsupported CPI sequence or nonterminal extension-capable transfer")
                 self.payment_pending=self.next_transfer
@@ -1902,7 +1970,10 @@ class Compiler(Assembler):
             and x.func.id in ("clock_slot", "clock_unix_timestamp")
             for _, row in self.p.body for t in row if isinstance(t, ast.expr) for x in ast.walk(t)
         )
-        if self.header_rules or self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
+        if any(row[0] == "create_pda" for _, row in self.p.body):
+            from .token_pda import prepare
+            self.token_creation = prepare(self)
+        if self.token_creation or self.header_rules or self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
         if needs_clock:
             self.clock=self.reserve(40)
             self.pointer(1,FP,self.clock)
@@ -1915,6 +1986,8 @@ class Compiler(Assembler):
             ordered = {i: "".join(row[1:]) for i, (_, row) in enumerate(self.p.body)
                        if row[0] == "validate_pda" and "=" not in row}
             self.ordered_pdas = set(ordered.values())
+            if self.token_creation:
+                self.ordered_pdas.add(self.token_creation[1].name)
             if ordered:
                 names = [name for _, name, _ in self.p.pdas]
                 check(self.typed_integers and not self.p.group and len(ordered) == len(self.ordered_pdas)
@@ -1951,8 +2024,8 @@ class Compiler(Assembler):
             self.slot_reuse = {}
             self.scan_skips = set()
             skipped = set()
-            # A checked owned group has no CPI and no mutable instruction
-            # data. Only immutable locals participate in word range facts.
+            # No CPI can mutate checked group members or instruction data.
+            # Only immutable locals participate in word range facts.
             local_ranges = (self.typed_ranges and self.optimize and self.typed_integers
                             and (not self.p.group or self.p.remaining[2] == "owned_group"))
             if (local_ranges

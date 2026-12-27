@@ -108,9 +108,13 @@ def invocation(node, line, roles, targets, pdas, lookup):
         isinstance(node, ast.Call) and len(node.args) == 3 and not node.keywords, "invalid invoke"
     )
     program, accounts, data = node.args
+    from .owner_call import binding, prefix_words, validate_source
+    bound = binding(program, accounts)
+    if bound:
+        validate_source(bound, roles, lookup)
     target = ast.unparse(program)
     check(
-        target in targets and isinstance(accounts, ast.List) and isinstance(data, ast.List),
+        (bound or target in targets) and isinstance(accounts, ast.List) and isinstance(data, ast.List),
         "invalid CPI target or arguments",
     )
     metas = []
@@ -119,7 +123,7 @@ def invocation(node, line, roles, targets, pdas, lookup):
     for item in accounts.elts:
         mode, name, seeds = cpi_role(item)
         check(
-            (name in roles or name in targets) and name != target,
+            (name in roles or name in targets) and name != (bound[0] if bound else target),
             "invalid CPI account or target",
         )
         if name in targets:
@@ -168,6 +172,12 @@ def invocation(node, line, roles, targets, pdas, lookup):
     check_signers(used, tail)
     payload = []
     for arg in data.elts:
+        words = prefix_words(arg)
+        if words:
+            check(bound and arg is data.elts[-1] and all(lookup(w.id) == "u64" for w in words),
+                  "expected a trailing prefix_words of u64 names on an owner invocation")
+            payload.append(("prefix_words", tuple(w.id for w in words)))
+            continue
         check(
             isinstance(arg, ast.Call) and len(arg.args) == 1 and not arg.keywords,
             "bad CPI argument",

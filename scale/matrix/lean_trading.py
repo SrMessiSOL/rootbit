@@ -124,7 +124,7 @@ def outcome(image, pid, payer, initial, tx, expected, failure):
     return meta.fee(), meta.compute_units_consumed()
 
 
-def boundary(args, image, reference):
+def boundary(args, image, reference, *, extended=False):
     from solders.instruction import AccountMeta, Instruction
     from solders.litesvm import LiteSVM
     from solders.pubkey import Pubkey
@@ -164,8 +164,8 @@ def boundary(args, image, reference):
                         large.append(row)
                     continue
                 expected = opening(state, (bid, ask), books, work, prior) if work <= 8 else None
-                root_error = int(prior) if n > 2 else None
                 lean_error = int(prior) if work > 8 else None
+                root_error = lean_error if extended else (int(prior) if n > 2 else None)
                 fee, cu = outcome(image, pid, payer, state, tx, expected, root_error)
                 other, lean_cu = outcome(reference, pid, payer, state, tx, expected, lean_error)
                 require(fee == other and min(cu, lean_cu) > 0, "fee or compute mismatch")

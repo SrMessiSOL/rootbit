@@ -37,9 +37,10 @@ def declare(p, name, tail):
 def parse(c):
     if c.p.remaining[2] == "owned_group":
         from .lookup import parse_tail
-        check(not c.p.pdas and not any(row[0] in ("invoke", "create_pda", "close_pda",
+        from .owner_call import group_safe
+        check(not c.p.pdas and all(group_safe(row) and row[0] not in ("create_pda", "close_pda",
               "move_lamports", "close", "__rbi_close_owned", "break") for _, row in c.p.body),
-              "owned groups require complete passes without CPI or lifecycle effects")
+              "owned groups require complete passes without CPI on members or lifecycle effects")
         parse_tail(c, c.p.remaining[1])
         member, = c.p.group.values()
         member.slot = c.reserve(8)

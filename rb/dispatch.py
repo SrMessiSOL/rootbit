@@ -26,7 +26,7 @@ def _error_map(errors, decode_first):
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
                       "InvalidInstructionData", "NotEnoughAccountKeys",
                       "MissingRequiredSignature", "AccountAlreadyInitialized", "ArithmeticOverflow",
-                      "AccountNotRentExempt")
+                      "AccountNotRentExempt", "InvalidSeeds")
             or (type(value) is int and 0 <= value < 2**31),
             "expected custom error number",
         )
@@ -40,6 +40,7 @@ def _error_map(errors, decode_first):
             errors[key] = 10 << 32
         elif value == "MissingRequiredSignature":errors[key]=8<<32
         elif value == "AccountAlreadyInitialized":errors[key]=9<<32
+        elif value == "InvalidSeeds":errors[key]=14<<32
         elif value == "ArithmeticOverflow":errors[key]=24<<32
         elif value == "AccountNotRentExempt":errors[key]=16<<32
         elif value == "InvalidInstructionData":errors[key]=3<<32
@@ -101,7 +102,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
-           wide_ratio=False, tail_zero=False, _trace=None, _layout=None):
+           wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
+           _trace=None, _layout=None):
+    check(type(group_fallback) is bool, "expected explicit group fallback policy")
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -203,6 +206,12 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
+    check(runtime_cpi_writes is None or type(runtime_cpi_writes) is dict,
+          "expected per-handler CPI write policy")
+    runtime_cpi_writes = dict(runtime_cpi_writes or {})
+    check(not runtime_cpi_writes or (decode_first and not allow_extra_accounts
+          and runtime_cpi_writes.keys() <= sources.keys()),
+          "CPI write policy requires known decode-first handlers")
     check(header_guards.keys() <= sources.keys() and header_guards.keys().isdisjoint(trailing_inputs)
           and all(len(v) == 1 or header_guards.keys().isdisjoint(v) for v in groups.values()),
           "header guards require a unique exact route")
@@ -225,6 +234,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if unused_targets:
             seen_targets = set()
             for role in p.accounts.values():
+                if role.pinned:
+                    unused_targets.discard("target." + role.name)
                 if role.target is not None and role.target not in seen_targets:
                     unused_targets.discard("target." + role.name)
                     seen_targets.add(role.target)
@@ -234,13 +245,18 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         )
         if p.remaining and p.remaining[2] in ("lookup", "owned_group"):
             check(decode_first and not allow_extra_accounts and not choices
-                  and all(len(v) == 1 for v in groups.values() if source in v),
+                  and all(len(v) == 1 or (group_fallback and source in trailing_inputs
+                                           and p.remaining[2] == "owned_group")
+                          for v in groups.values() if source in v),
                   "lookup requires unambiguous decode_first dispatch")
             lookup_caps[source] = p.remaining[1]
         if decode_first:
             check(not p.remaining or source in lookup_caps, "decode_first requires fixed declared accounts")
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
+        if source in runtime_cpi_writes:
+            from .cpi_writes import validate
+            compiler.runtime_cpi_writes = validate(p, typed, runtime_cpi_writes[source])
         compiler.dispatch_tail = allow_extra_accounts
         compiler.owner_before_size = owner_before_size
         if source in header_guards:
@@ -270,6 +286,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 check(role and not role.alias and flag in role.flags
                       and not (flag == "mut" and "runtime_data" in role.flags),
                       "unknown or unchecked handler permission")
+                check(flag != "mut" or name not in compiler.runtime_cpi_writes,
+                      "conflicting handler permission and CPI write policy")
         compiler.abi_errors = {**errors, **overrides}
         local_pairs = {k for k in overrides if k.startswith("alias.")}
         if alias_pairs or local_pairs:
@@ -418,19 +436,31 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 # All alternatives opt into suffixes. Only the exact account
                 # count can identify the minimum size. Never retry a shorter
                 # prefix after a decode failure.
-                check(len({arity[s] for s in variants}) == len(variants),
+                bounded = [s for s in variants if s in lookup_caps]
+                fixed = [s for s in variants if s not in lookup_caps]
+                check(len({arity[s] for s in fixed}) == len(fixed) and len(bounded) <= 1,
                       "ambiguous selector and arity")
+                if bounded:
+                    tail, = bounded
+                    low = arity[tail]
+                    check(sorted(arity[s] for s in fixed) == list(range(low, low+len(fixed)))
+                          and len(fixed) <= lookup_caps[tail], "ambiguous group fallback")
                 skip = a.label()
                 a.branch("!=", 4, tag, skip)
                 if not keep_width:
                     a.load(5, 3)
-                for s in sorted(variants, key=arity.get):
+                for s in sorted(fixed, key=arity.get):
                     following = a.label()
                     a.branch("!=", 2, arity[s], following)
                     a.branch("<", 5, widths[s], "bad")
                     a.jump(labels[s])
                     a.mark(following)
-                if split_arity:
+                if bounded:
+                    a.branch("<", 2, low, "arity")
+                    a.branch(">", 2, low + lookup_caps[tail], "excess" if split_arity else "arity")
+                    a.branch("<", 5, widths[tail], "bad")
+                    a.jump(labels[tail])
+                elif split_arity:
                     a.branch(">", 2, max(arity[s] for s in variants), "excess")
                 a.jump("arity")
                 a.mark(skip)

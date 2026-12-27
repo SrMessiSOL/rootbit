@@ -106,7 +106,13 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
         direct = (account.minimum and isinstance(offset, ast.Constant)
                   and type(offset.value) is int and 0 <= offset.value <= account.minimum - width
                   and offset.value + 88 <= 32767)
-        scoped = member or base.id in compiler.lookup_accounts
+        # A second guarded read of the same prefix can retain r5 even for
+        # fixed roles beyond r6-r9. Require the same dominating reload and
+        # single-entry path as for group members. No syscall may intervene.
+        repeat = (account.reg is None and account.slot is not None and account.minimum
+                  and not direct and bool(result) and result[-1]["account"] == base.id
+                  and result[-1]["kind"] == "guarded" and idx not in compiler.record_accesses)
+        scoped = member or base.id in compiler.lookup_accounts or repeat
         span = (1 if direct else 7) + int(account.reg is None and not scoped)
         record = compiler.record_accesses.get(idx)
         reuse = compiler.record_reuse.get(idx)
