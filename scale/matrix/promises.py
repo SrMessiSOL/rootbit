@@ -86,7 +86,10 @@ def attach(rows, directory, certify):
         require(keyword == "source" and source.suffix == ".root", "invalid promise source")
         name = source.relative_to(ROOT).as_posix()
         row = index.get(name)
-        image, proof = certify(path)
+        try:
+            image, proof = certify(path)
+        except ValueError as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
         declaration = file_info(path, path.relative_to(ROOT).as_posix())
         digest = sha256(image).hexdigest()
         if row is None:

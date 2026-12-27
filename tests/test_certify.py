@@ -85,6 +85,30 @@ class Promises(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inconclusive"):
                 certify(self.path)
 
+    def test_subtraction_checks_every_bit_before_projecting_the_result(self):
+        import z3 as z
+        from rb.checks.promise_spec import expression
+        a, b, c = z.BitVecs("cap offset count", 64)
+        result, defined = expression("cap - (offset + count)", dict(cap=a, offset=b, count=c))
+        self.assertEqual(result.size(), 64)
+        cap, total = z.ZeroExt(1, a), z.ZeroExt(1, b) + z.ZeroExt(1, c)
+        solver = z.Solver()
+        solver.set(timeout=5000)
+        solver.add(defined != z.UGE(cap, total))
+        self.assertEqual(solver.check(), z.unsat)
+        # A full-width sum of 2**64 cannot be treated as zero.
+        solver.reset()
+        solver.add(defined, b == 2**64-1, c == 1)
+        self.assertEqual(solver.check(), z.unsat)
+        sample = {"cap": z.BitVecVal(8, 64), "offset": z.BitVecVal(3, 64),
+                  "count": z.BitVecVal(1, 64)}
+        amount, valid = expression("cap - (offset + count)", sample)
+        self.assertTrue(z.is_true(z.simplify(valid)))
+        self.assertEqual(z.simplify(amount).as_long(), 4)
+        for compact in (False, True):
+            _, proof = certify(DATA / "range_quote.promise", compact=compact)
+            self.assertEqual(proof["status"], "proved")
+
     def test_missing_privileges_are_not_assumed(self):
         from rb import ir
         from rb.checks.promises import PROFILE, establish
@@ -100,6 +124,25 @@ class Promises(unittest.TestCase):
         result = establish(declared, compile_program(changed, **PROFILE)[0], statements)
         self.assertEqual(result["claims"]["OnlyIf"], "refuted")
         self.assertFalse(result["counterexamples"]["OnlyIf"]["permissions"]["signer"])
+
+    def test_floor_zero_branch_is_exact_only_on_defined_division(self):
+        import z3 as z
+        from rb.checks.promise_vm import branch_condition, BRANCH
+        x, d, q, r = z.Ints("dividend divisor quotient remainder")
+        solver = z.Solver()
+        solver.set(timeout=5000)
+        solver.add(x >= 0, q >= 0, d > 0, r >= 0, r < d, x == q*d+r, (q == 0) != (x < d))
+        self.assertEqual(solver.check(), z.unsat)
+        # Cross-check every unsigned jump against bit-vector division.
+        a, b = z.BitVecs("a b", 8)
+        value = z.UDiv(a, b)
+        for op, compare in BRANCH.items():
+            for rhs in (z.BitVecVal(0, 8), z.BitVecVal(1, 8)):
+                solver = z.SolverFor("QF_BV")
+                solver.add(b != 0, branch_condition(op, value, rhs) != compare(value, rhs))
+                self.assertEqual(solver.check(), z.unsat)
+        _, proof = certify(DATA / "retry_log.promise")
+        self.assertEqual(proof["status"], "proved")
 
     def test_visits_and_traps(self):
         import z3 as z

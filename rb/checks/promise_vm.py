@@ -43,6 +43,19 @@ def scalar(x):
     return x
 
 
+def branch_condition(base, left, right):
+    # Division already restricts its path to nonzero divisors. A floor
+    # quotient is zero exactly when the dividend is below the divisor.
+    if (left.decl().kind() == z.Z3_OP_BUDIV and z.is_bv_value(right)
+            and right.as_long() == 0):
+        x, y = left.children()
+        if base in (JUMPS["=="], JUMPS["<="]):
+            return z.ULT(x, y)
+        if base in (JUMPS["!="], JUMPS[">"]):
+            return z.UGE(x, y)
+    return BRANCH[base](left, right)
+
+
 def execute(code, memory, fields):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
@@ -68,7 +81,7 @@ def execute(code, memory, fields):
                     pc += off
                     continue
                 right = scalar(regs[src]) if op & 8 else word(imm)
-                take = z.simplify(BRANCH[base](scalar(regs[dst]), right))
+                take = z.simplify(branch_condition(base, scalar(regs[dst]), right))
                 if z.is_true(take):
                     pc += off
                 elif not z.is_false(take):
@@ -111,6 +124,7 @@ def execute(code, memory, fields):
                 if base in (ALU["/"], ALU["%"]):
                     # Coverage must prove that no reachable execution traps.
                     guard = z.And(guard, other != 0)
-                regs[dst] = z.simplify(ARITH[base](scalar(regs[dst]), other))
+                result = ARITH[base](scalar(regs[dst]), other)
+                regs[dst] = result if base == ALU["/"] else z.simplify(result)
             else:
                 raise ValueError(f"unsupported instruction {op:#x}")

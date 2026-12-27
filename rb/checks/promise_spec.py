@@ -67,9 +67,12 @@ def expression(text, env):
             bits = a.size()+b.size() if mul else max(a.size(), b.size())+1
             a, b = widen(a, bits), widen(b, bits)
             return (a*b if mul else a+b), valid
+        left_bits = a.size()
         a, b = align(a, b)
         if isinstance(n.op, ast.Sub):
-            return a-b, z.And(valid, z.UGE(a, b))
+            # On the defined domain, 0 <= a-b <= a. Keep the complete
+            # comparison even when a wider sum appears on the right.
+            return z.Extract(left_bits-1, 0, a-b), z.And(valid, z.UGE(a, b))
         check(isinstance(n.op, (ast.FloorDiv, ast.Mod)), "use // or % for unsigned division")
         op = z.UDiv if isinstance(n.op, ast.FloorDiv) else z.URem
         return op(a, b), z.And(valid, b != 0)

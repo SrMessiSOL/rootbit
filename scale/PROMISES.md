@@ -112,6 +112,19 @@ allowing ties. Only the original satisfies the property. Calculating
 the threshold correctly, admitting every valid request and preserving
 the other fields remain separate obligations for this row.
 
+The first repeated `range_quote` run sometimes timed out comparing
+the high bit of a widened difference. For unsigned `a - b`, check
+`a >= b` at the full width of both operands. On that domain the
+difference is between zero and `a`, so its representation needs only
+the original width of `a`. In particular, a 65-bit sum on the right
+still participates in the guard before projecting the difference.
+The solver time limit and the contract remain unchanged.
+
+For a direct unsigned floor division compared with zero, preserve
+the nonzero divisor guard. On that path `x // d == 0` is equivalent
+to `x < d`. This simplification affects only the solver. A reachable
+division by zero still fails the exit coverage check.
+
 ## Review boundaries
 
 The verifier binds the independent field offsets and permissions to
