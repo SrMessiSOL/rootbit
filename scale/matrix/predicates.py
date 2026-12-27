@@ -1,5 +1,6 @@
 """Compare compact_predicates off and on for the 49 local single-account workloads."""
 import argparse
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -10,6 +11,9 @@ from scale.matrix.run import ROOT, digest, inputs, measure_pair, require, summar
 
 OPTIONS = dict(compact_math=True, register_alloc=True, typed_ranges=True)
 IDS = range(1, 50)
+FLAGS = ("compact_predicates", "signed_word", "reuse_literals")
+PROFILES = {"+".join(enabled) or "control": {key: key in enabled for key in FLAGS}
+            for n in range(len(FLAGS) + 1) for enabled in combinations(FLAGS, n)}
 
 
 def measure(program):
@@ -20,6 +24,38 @@ def measure(program):
     images = [compile_program(blob, **OPTIONS)[0] for blob in blobs]
     return measure_pair(program, source, images, dict(base_ir_sha256=digest(blobs[0]),
                                                       test_ir_sha256=digest(blobs[1])))
+
+
+def measure_profiles(program):
+    """Reuse receipts only for byte-identical ELFs in this one fixture."""
+    require(__debug__, "enable assertions for signed account checks")
+    source = (ROOT / program.path).read_bytes()
+    blobs, images, pairs, results = {}, {}, {}, {}
+    for name, flags in PROFILES.items():
+        lowering = flags["compact_predicates"], flags["signed_word"]
+        if lowering not in blobs:
+            blobs[lowering] = ir.encode_typed(source.decode("utf8"), compact_predicates=lowering[0],
+                                              signed_word=lowering[1])[0]
+        blob = blobs[lowering]
+        key = blob, flags["reuse_literals"]
+        if key not in images:
+            images[key] = compile_program(blob, reuse_literals=key[1], **OPTIONS)[0]
+        image = images[key]
+        if name == "control":
+            base, base_ir = image, digest(blob)
+            continue
+        if image not in pairs:
+            pairs[image] = measure_pair(program, source, [base, image], {})
+        pair = pairs[image]
+        if "control" not in results:
+            # The first comparison already ran the unmodified control.
+            results["control"] = pairs[base] = dict(
+                pair, test_bytes=pair["base_bytes"], test_sha256=pair["base_sha256"],
+                test_profile=pair["base_profile"],
+                cases=[dict(c, test_cu=c["base_cu"]) for c in pair["cases"]],
+                verification=dict(base_ir_sha256=base_ir, test_ir_sha256=base_ir))
+        results[name] = dict(pair, verification=dict(base_ir_sha256=base_ir, test_ir_sha256=digest(blob)))
+    return results
 
 
 def totals(rows):
@@ -63,11 +99,15 @@ def markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def save(out, rows):
+def check_inventory(rows):
     require([r["number"] for r in rows] == list(IDS)
             and len({r["path"] for r in rows}) == len(IDS)
             and len({r["source_sha256"] for r in rows}) == len(IDS),
             "need all 49 distinct local workloads in order")
+
+
+def save(out, rows):
+    check_inventory(rows)
     rows = [summarize(r) for r in rows]
     cohorts = {f"{lo}-{hi}": totals(rows[lo-1:hi]) for lo, hi in ((1, 20), (21, 40), (41, 49))}
     total = totals(rows)
@@ -81,8 +121,44 @@ def save(out, rows):
                          'See predicates.json for individual comparisons.')
 
 
+def save_profiles(out, samples):
+    profiles = {}
+    lines = ["### Scalar profiles on 49 single-account programs", "",
+             "All builds enable typed ranges, compact math and register allocation. Each row compares "
+             "against the same control. Reuse applies only to identical images within one workload. "
+             "Both compact predicates alone and the full combination must avoid size and CU "
+             "regressions. See scalars.json for per-case costs.", "",
+             "| Enabled options | ELF bytes | Smaller | Larger | Success CU | Rejection CU | "
+             "Faster | Slower successes | Slower rejections | Worst CU increase |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for name, flags in PROFILES.items():
+        rows = [summarize(sample[name]) for sample in samples]
+        check_inventory(rows)
+        identity = [(r["fixture"], r["base_sha256"], [c["base_cu"] for c in r["cases"]]) for r in rows]
+        if name == "control":
+            control = identity
+        require(identity == control, f"changed control or fixture for {name}")
+        t = totals(rows)
+        profiles[name] = dict(flags=flags, totals=t, rows=rows)
+        lines.append(f'| {name} | {t["test_bytes"]} | {t["smaller"]} | {t["larger"]} | '
+                     f'{t["test_ok"]} | {t["test_fail"]} | {t["faster_ok"] + t["faster_fail"]} | '
+                     f'{t["slower_ok"]} | {t["slower_fail"]} | {t["max_increase"]} |')
+    out.mkdir(exist_ok=True, parents=True)
+    data = dict(options=OPTIONS, profiles=profiles)
+    (out / "scalars.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
+    (out / "scalars.md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    save(out, profiles["compact_predicates"]["rows"])
+    combined = profiles["+".join(FLAGS)]["totals"]
+    if combined["larger"] or combined["slower"]:
+        raise SystemExit("Combined scalar regression. See scalars.json for individual comparisons.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--profiles", action="store_true", help="also compare all eight scalar profiles")
     args = parser.parse_args()
-    save(args.out, [measure(p) for p in inputs(set(IDS))])
+    if args.profiles:
+        save_profiles(args.out, [measure_profiles(p) for p in inputs(set(IDS))])
+    else:
+        save(args.out, [measure(p) for p in inputs(set(IDS))])

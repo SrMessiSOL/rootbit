@@ -1926,7 +1926,8 @@ class Compiler(Assembler):
         return elf(code), assembly
 
 
-def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
+def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
+                    typed_ranges=False, reuse_literals=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -1934,5 +1935,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     compiler.register_alloc = register_alloc
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     compiler.typed_ranges = typed_ranges
+    check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
+          "literal reuse requires registers and typed ranges")
+    compiler.reuse_literals = reuse_literals
     return compiler.build()
 

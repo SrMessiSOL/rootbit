@@ -40,15 +40,17 @@ account. They exercise 278 signed cases per profile. The fiftieth row is
 the frozen V16 economic replay. A green matrix does not establish that
 50 protocols were fully implemented.
 
-The workflow adds five reports alongside the historical profiles.
+The workflow adds the following reports alongside the historical profiles.
 These reports have their own denominators and content hashes.
 
 | Report | What it tests | What remains open |
 | --- | --- | --- |
 | `predicates.md` | Isolates existing compact predicate lowering on the 49 local single-account programs with ranges, register allocation and compact math held fixed | Bundles, signed scalar representation changes and cross-program effects |
+| `scalars.md` | Measures all eight [scalar configurations](../SCALAR_PROFILES.md) on the same 49 fixtures, with per-case costs in JSON | Linked multi-account programs and CPI |
+| `v16-scalars.md` | Compares the three options together against the same range-enabled V16 build and checks the linked write inventory | Other function combinations, missing instructions, previously documented Rust differences |
 | `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
 | `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
-| `lean-scan.md` | Control and compact scan on the pinned port. Check the linked image, identical handler bytes, per-history CU and the same known gaps | No CU ranking for the three unsupported trades. No additional selectors |
+| `lean-scan.md` | Control and compact scan on the pinned port. Check identical handler bytes for scan alone. Independently link the combined scalar build and check its memory inventory, per-history CU and known gaps | No CU ranking for the three unsupported trades. No additional selectors |
 | `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
 
 The Lean check runs the pinned port's original test suite using the
@@ -90,15 +92,25 @@ locally without a wallet or RPC.
 python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
 git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
-python -B -m scale.matrix.run --port ../port --out ../report
-python -B -m scale.matrix.predicates --out ../report
+python -B -m scale.matrix.run --port ../port --out ../report --scalar-profiles
+python -B -m scale.matrix.predicates --profiles --out ../report
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../lean
 git -C ../lean checkout --detach 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
 python -B -m scale.matrix.lean --port ../lean --out ../report
-python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report
+python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report --scalars
 python -B -m scale.matrix.packed --out ../report
 python -B -m scale.matrix.token_transfer --out ../report
 ~~~
+
+### Which staking program is measured?
+
+Row 30 measures an epoch calculation. The matrix peer job separately
+rebuilds a Rust pilot and checks the 32-position program in
+[collections](../collections/replay.py). The two six-route experiments
+need external local fixtures. The CI tests their accounting model and
+error rules without access to these fixtures. It does not run their full
+VM histories. See [the reproduction instructions](../SCALAR_PROFILES.md).
+None of these reports raises the 50-workload denominator.
 
 Use `--only 1-20,38,47` to diagnose a subset. A partial report labels
 its actual denominator. `--previous ../prior/snapshot.json` compares

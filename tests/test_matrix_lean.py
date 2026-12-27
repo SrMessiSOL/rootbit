@@ -24,6 +24,33 @@ def transcript():
 
 
 class LeanScan(unittest.TestCase):
+    def test_scalar_inventory_counts_per_handler(self):
+        from scale.matrix.lean_scan import inventory
+        first = dict(selectors=[5], sites=[{}], scalar_reads=[], key_sites=None, lookups=[],
+                     group_passes=[], assignments=None)
+        second = dict(first, selectors=[6], sites=[])
+        expected = inventory(dict(handlers=[first, second]))
+        self.assertEqual(expected[0], ([5], 1, 0, None, 0, 0))
+        first["sites"], second["sites"] = second["sites"], first["sites"]
+        self.assertNotEqual(inventory(dict(handlers=[first, second])), expected)
+
+    def test_scalars_preserve_scan_savings_and_lean_control(self):
+        from scale.matrix.lean_scan import compare_scalars
+        observed = [(("label", "original"), {"gap": "absent"}, (120, 240))]
+        rows = [dict(label="label", after=114)]
+
+        def replay(name, images, *, gap):
+            self.assertEqual((name, gap), ("label", "absent"))
+            return images
+
+        compare_scalars(rows, observed, replay, (114, 240))
+        self.assertEqual(rows[0]["scalar_cu"], 114)
+        for costs in ((115, 240), (113, 241)):
+            with self.assertRaisesRegex(ValueError, "scalar cost"):
+                compare_scalars(rows, observed, replay, costs)
+        with self.assertRaises(ValueError):
+            compare_scalars(rows, [], replay, (114, 240))
+
     def test_arity_counts_until_failure(self):
         from types import SimpleNamespace
         from scale.matrix.lean_scan import full_records

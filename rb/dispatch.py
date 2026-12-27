@@ -97,7 +97,7 @@ def _counted(program, typed, policy):
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
-           compact_scan=False,
+           compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
@@ -108,6 +108,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "compact scan requires decode_first")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    check(type(compact_predicates) is bool, "expected explicit predicate policy")
+    check(type(signed_word) is bool, "expected explicit signed word policy")
+    check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
+          "literal reuse requires registers and typed ranges")
     check(type(nested) is bool and (not nested or outline and typed_ranges),
           "nested regions require outlining and typed ranges")
     check(type(record_bounds) is bool and (not record_bounds or typed_ranges),
@@ -177,13 +181,14 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
-        blob, typed = ir.encode_typed(source)
-        # Normalize comparisons only if the physical local count alone
-        # already requires slot reuse. Keep small handlers byte-stable.
-        if (outline and typed and typed.analysis.entry
+        blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
+                                      signed_word=signed_word)
+        # Preserve the automatic frame-pressure fallback independently
+        # of the signed representation requested by the caller.
+        if (not compact_predicates and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
-            blob, typed = ir.encode_typed(source, compact_predicates=True)
+            blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word)
         p = Program(blob)
         if unused_targets:
             seen_targets = set()
@@ -209,6 +214,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
+        compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds
         if source in counted_inputs:

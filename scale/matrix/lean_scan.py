@@ -2,7 +2,7 @@
 
 Run as a separate isolated process. Retain the original suite, image pins,
 strict errors, CPI and state checks. Observe inputs on the control run.
-Then run the same cases against one independently linked candidate and
+Then run the same cases against independently linked candidates and
 the original Lean ELF. Never write a port or substitute a reference hash.
 """
 
@@ -38,7 +38,21 @@ def full_records(calls, failure, create):
     return sum(len(set(call.keys)) for call in executed)
 
 
-def measure(port):
+def inventory(report):
+    fields = ("sites", "scalar_reads", "key_sites", "lookups", "group_passes")
+    return [(h["selectors"], *(None if h[key] is None else len(h[key]) for key in fields))
+            for h in report["handlers"]]
+
+
+def compare_scalars(rows, observed, replay, images):
+    for row, (args, kwargs, (_, lean_cu)) in zip(rows, observed, strict=True):
+        cost, repeated = replay(*args[:-1], images, **kwargs)
+        if repeated != lean_cu or cost > row["after"]:
+            raise ValueError((row["label"], "unexpected scalar cost", row["after"], cost, lean_cu, repeated))
+        row["scalar_cu"] = cost
+
+
+def measure(port, *, scalars=False):
     from scale.matrix import lean
 
     lean.check_port(port)
@@ -96,12 +110,22 @@ def measure(port):
     # The three unsupported trades have an independent state and error
     # oracle but no per-transaction CU return value. Keep them unscored.
     check.trade_limits(images, *limits.call_args.args[1:])
+    extra = {}
+    if scalars:
+        flags = dict(options, compact_predicates=True, signed_word=True, reuse_literals=True)
+        combined = check.bundle(routes, **flags)
+        verified = check.check_bundle(routes, combined, reads=True, **flags)
+        if inventory(report) != inventory(verified) or len(combined) >= len(candidate):
+            raise ValueError("unexpected scalar inventory or size")
+        compare_scalars(rows, observed, replay, [combined, reference])
+        check.trade_limits([combined, reference], *limits.call_args.args[1:])
+        extra.update(scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined))
     lean.check_port(port)
     revision = lean.git(lean.ROOT, "rev-parse", "HEAD") + ("+local" if lean.dirty(lean.ROOT) else "")
     return dict(revision=revision, port=lean.PORT, core=lean.CORE, reference=lean.LEAN_SHA,
                 base_sha256=lean.ROOTBIT_SHA, scan_sha256=report["elf_sha256"],
                 base_bytes=len(control), scan_bytes=len(candidate), cases=rows,
-                unsupported_trades_unscored=3)
+                unsupported_trades_unscored=3, **extra)
 
 
 def markdown(data):
@@ -116,6 +140,14 @@ def markdown(data):
         rows = [r for r in data["cases"] if r["group"] == group]
         lines.append(f'| {group} | {len(rows)} | {sum(r["before"] for r in rows)} | '
                      f'{sum(r["after"] for r in rows)} | {sum(r["before"] == r["after"] for r in rows)} |')
+    if "scalar_bytes" in data:
+        rows = data["cases"]
+        lines.extend(["", f'Adding the three scalar options yields {data["scalar_bytes"]} bytes. '
+                      f'Total CU across {len(rows)} scored histories goes from '
+                      f'{sum(r["after"] for r in rows)} with scan alone to '
+                      f'{sum(r["scalar_cu"] for r in rows)}. '
+                      f'{sum(r["scalar_cu"] < r["after"] for r in rows)} use fewer CU. '
+                      'The rest tie. Known differences are still required.'])
     return "\n".join(lines) + "\n"
 
 
@@ -126,10 +158,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scalars", action="store_true")
     args = parser.parse_args()
     if args.out.resolve().is_relative_to(args.port.resolve()):
         raise SystemExit("keep the output outside the pinned checkout")
-    data = measure(args.port.resolve())
+    data = measure(args.port.resolve(), scalars=args.scalars)
     args.out.mkdir(exist_ok=True, parents=True)
     (args.out / "lean-scan.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
     (args.out / "lean-scan.md").write_text(markdown(data), encoding="utf8")

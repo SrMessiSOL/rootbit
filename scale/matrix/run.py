@@ -134,6 +134,7 @@ def main():
     parser.add_argument("--only", default="1-50")
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--fail-on-slower", action="store_true")
+    parser.add_argument("--scalar-profiles", action="store_true")
     args = parser.parse_args()
     require(__debug__, "assertions required for the VM harness")
     ids = selected(args.only)
@@ -174,7 +175,8 @@ def main():
             dest = out / "percolator.json"
             dest.unlink(missing_ok=True)
             subprocess.run([sys.executable, "-B", "-m", "scale.matrix.percolator",
-                            "--port", str(args.port.resolve()), "--out", str(dest)],
+                            "--port", str(args.port.resolve()), "--out", str(dest),
+                            *(["--scalar-report", str(out)] if args.scalar_profiles else [])],
                            check=True, cwd=ROOT)
             record(json.loads(dest.read_text()))
         attempt(50, port)

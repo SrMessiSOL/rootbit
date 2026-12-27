@@ -280,6 +280,7 @@ def compact(c,skip):
     c.sections=[(k,positions[v]) for k,v in c.sections]
     c.repeat_bounds={positions[k]:v for k,v in c.repeat_bounds.items()}
     c.insns=new
+    return positions
 
 
 def dead_addresses(c):

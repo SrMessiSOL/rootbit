@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 
 def samples():
@@ -17,6 +18,61 @@ def samples():
 
 @unittest.skipUnless(find_spec("solders"), "matrix requires solders")
 class Predicates(unittest.TestCase):
+    def test_all_scalar_combinations_share_only_identical_program_images(self):
+        from scale.matrix import predicates
+        from scale.matrix.simple import programs
+        p = list(programs())[3]
+        with patch.object(predicates, "measure_pair", wraps=predicates.measure_pair) as paired:
+            rows = predicates.measure_profiles(p)
+            self.assertEqual(len(rows), 8)
+            distinct = {row["test_sha256"] for row in rows.values()}
+            self.assertEqual(paired.call_count, max(1, len(distinct) - 1))
+            self.assertLess(len(distinct), len(rows))
+            # The same source and ELF with a different oracle must execute again.
+            bad = replace(p.cases[0], after=b"bad outcome")
+            with self.assertRaisesRegex(ValueError, "wrong outcome"):
+                predicates.measure_profiles(replace(p, cases=(bad,)))
+        self.assertEqual(rows["compact_predicates"], predicates.measure(p))
+        self.assertEqual(rows["control"]["base_sha256"], rows["control"]["test_sha256"])
+        self.assertTrue(all(c["test_cu"] == c["base_cu"] for c in rows["control"]["cases"]))
+        self.assertEqual(len({tuple(flags.values()) for flags in predicates.PROFILES.values()}), 8)
+
+    def test_scalar_report_shows_regressions_and_keeps_predicate_gate(self):
+        from scale.matrix import predicates
+        from copy import deepcopy
+        rows = [{key: deepcopy(r) for key in predicates.PROFILES} for r in samples()]
+        for r in rows:
+            for variant in r.values():
+                variant["base_sha256"] = "a"*64
+        slow = rows[0]["signed_word"]
+        slow["test_bytes"] = 108
+        slow["cases"][1]["test_cu"] += 4
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            predicates.save_profiles(out, rows)
+            data = json.loads((out / "scalars.json").read_text(encoding="utf8"))
+            self.assertEqual(set(data["profiles"]), set(predicates.PROFILES))
+            self.assertEqual(data["profiles"]["signed_word"]["totals"]["larger"], 1)
+            self.assertEqual(data["profiles"]["signed_word"]["totals"]["slower_fail"], 1)
+            self.assertIn("signed_word", (out / "scalars.md").read_text(encoding="utf8"))
+            self.assertEqual(data["profiles"]["signed_word"]["rows"][0]["cases"][1]["test_cu"], 10)
+            self.assertTrue((out / "predicates.md").is_file())
+            combined = rows[0]["+".join(predicates.FLAGS)]
+            combined["test_bytes"] = 101
+            with self.assertRaisesRegex(SystemExit, "Combined"):
+                predicates.save_profiles(out, rows)
+            combined["test_bytes"] = 90
+            combined["cases"][1]["test_cu"] += 1
+            with self.assertRaisesRegex(SystemExit, "Combined"):
+                predicates.save_profiles(out, rows)
+            combined["cases"][1]["test_cu"] -= 1
+            rows[0]["compact_predicates"]["cases"][1]["test_cu"] += 5
+            with self.assertRaises(SystemExit):
+                predicates.save_profiles(out, rows)
+            rows[1]["reuse_literals"]["cases"][0]["base_cu"] += 1
+            with self.assertRaisesRegex(ValueError, "control"):
+                predicates.save_profiles(out, rows)
+
     def test_reference_is_the_range_enabled_matrix_build(self):
         from scale.matrix import predicates, run
         from scale.matrix.simple import programs

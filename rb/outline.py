@@ -338,6 +338,32 @@ def nest_suffixes(tail, candidates, sites, entries):
     return out
 
 
+def compact_callers(keys, compiled, bodies, sites):
+    """Freeze selection and all call boundaries before shortening callers."""
+    from .registers import reuse_literals
+    for key in keys:
+        c = compiled[key]
+        if (not getattr(c, "reuse_literals", False) or not c.register_alloc or not c.typed_ranges
+                or c.verify_all or c.fixed_store_checks):
+            continue
+        # The unrelocated instruction stream must still describe the whole
+        # handler. Native tails and unsupported control transfers stay out.
+        if c.encode_linked()[0] != bodies[key]:
+            continue
+        frozen = set()
+        for start, (end, *_) in sites[key].items():
+            frozen.update(range(max(0, start - 1), end + 1))
+        positions = reuse_literals(c, frozen=frozen)
+        if positions is None:
+            continue
+        remapped = {}
+        for start, (end, stub, pc, target) in sites[key].items():
+            check(positions[end] - positions[start] == end - start, "changed shared interval")
+            remapped[positions[start]] = positions[end], stub, pc, target
+        sites[key] = remapped
+        bodies[key] = c.encode_linked()[0]
+
+
 def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False,
                   entries=None, nested=False):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
@@ -443,12 +469,14 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
                     ends[key] = end
                 if len(group) >= 2:
                     emit(a, x, x + width, group)
-    if not tail:
-        return b""
     for key, items in sites.items():
         sites[key] = {start: site for start, site in items.items() if site[1] is not None}
+    if not tail:
+        compact_callers(keys, compiled, bodies, sites)
+        return b""
     if nested:
         tail = nest_suffixes(tail, suffixes, sites, entries)
+    compact_callers(keys, compiled, bodies, sites)
     total = sum(map(len, bodies.values())) // 8
     for items in sites.values():
         total -= sum(end - start - len(stub)//8 for start, (end, stub, _, _) in items.items())

@@ -303,6 +303,54 @@ def reuse_predicates(c):
         compact(c, skip)
 
 
+def reuse_literals(c, *, frozen=()):
+    """Track exact immediate encodings along a single fallthrough path.
+
+    A duplicate in the same destination needs no instruction. For a
+    two-slot LDDW in another register, one move suffices. Never edit
+    either half when the continuation is protected or a possible entry.
+    """
+    code = c.insns
+    entries = set(c.labels.values())
+    barriers = protected(c)
+    barriers.update(frozen)
+    known, skip = {}, set()
+    pc = 0
+    while pc < len(code):
+        at = pc
+        op, dst, src, off, imm, _ = code[at]
+        pc += 1
+        if at in entries:
+            known.clear()
+        if at in barriers:
+            known.clear()
+            continue
+        if op in (0xb7, 0x18) and dst != FP and not src and not off:
+            high = None
+            if op == 0x18:
+                if (pc >= len(code) or code[pc][:4] != (0, 0, 0, 0)
+                        or pc in entries or pc in barriers):
+                    known.clear()
+                    continue
+                high = code[pc][4]
+                pc += 1
+            literal = op, imm, high
+            if known.get(dst) == literal:
+                skip.update(range(at, pc))
+            elif high is not None:
+                source = next((r for r, value in known.items() if value == literal), None)
+                if source is not None:
+                    code[at] = (0xbf, dst, source, 0, 0, f"mov r{dst}, r{source}")
+                    skip.add(at + 1)
+            known[dst] = literal
+        elif op in READ or op in ARITH or op == 0xbf:
+            known.pop(dst, None)
+        elif op == 5 or (op not in BRANCH and op not in WRITE):
+            known.clear()
+    if skip:
+        return compact(c, skip)
+
+
 def scalar_run(c, live, joins, pc, hi):
     """Bound a single-definition lifetime ending before its next entry."""
     mask = 1 << c.insns[pc][1]
@@ -481,6 +529,10 @@ def allocate(c):
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
         reuse_predicates(c)
+        # Changing literal placement before outlining can move calls
+        # onto short paths even when this pass only deletes instructions.
+        if getattr(c, "reuse_literals", False) and not getattr(c, "outlining", False):
+            reuse_literals(c)
         # Local spill deletion can change the selected shared regions and
         # move calls onto short paths. Preserve the input to that selection.
         if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):
