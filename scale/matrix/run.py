@@ -94,6 +94,13 @@ def summarize(row, previous=None):
     return row
 
 
+def check_previous(rows):
+    """Guard comparable public cases even when the range-off control is slower."""
+    slower = sum(r.get("prior_slower", 0) for r in rows)
+    if slower:
+        raise SystemExit(f"{slower} calls exceeded the previous CU cost. See prior_regressions in matrix.json.")
+
+
 def selected(spec):
     selected_ids = set()
     for part in spec.split(","):
@@ -122,6 +129,7 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "report")
     parser.add_argument("--only", default="1-50")
     parser.add_argument("--previous", type=Path)
+    parser.add_argument("--fail-on-slower", action="store_true")
     args = parser.parse_args()
     require(__debug__, "assertions required for the VM harness")
     ids = selected(args.only)
@@ -178,6 +186,8 @@ def main():
           "slower calls", sum(r["prior_slower"] for r in comparable))
     if errors:
         raise SystemExit("Matrix incomplete. Read summary.md and the job log.")
+    if args.fail_on_slower:
+        check_previous(rows)
 
 
 if __name__ == "__main__":

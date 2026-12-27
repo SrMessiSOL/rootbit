@@ -10,6 +10,12 @@ The [arithmetic replay](EQUIVALENCE.md) is a separate comparison of
 compares archived per-case CU for the other implementations. The workflow
 publishes `equivalence.json` and `equivalence.md` with the matrix.
 
+Pull requests fail after publishing the comparison data locally if a
+matched public case consumes more CU than its previous candidate.
+Only identical fixtures with archived per-case costs participate.
+New or changed inputs and unavailable snapshots remain unscored.
+The workflow uploads the report on failure for diagnosis.
+
 The matrix contains exactly 50 distinct Rootbit workloads ordered by a
 rough increase in source and state complexity. This order is a sampling
 choice. It does not imply monotonic size or CU. Adapters are local

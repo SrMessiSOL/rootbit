@@ -268,6 +268,16 @@ def repeated(info, keys, sites, width):
             yield members
 
 
+def within_call_budget(width, stub, saves):
+    """Estimate extra slots executed on a successful call.
+
+    The stub skips one error exit. The callee stores the union of live
+    outputs and finishes with two return instructions. Require at most
+    one extra instruction per four original slots on the full path.
+    """
+    return 4 * (len(stub) // 8 + 1 + len(saves)) <= width
+
+
 def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
     if len(compiled) < 2 and not repeats:
@@ -296,6 +306,13 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
         calls = [(k, shift, *call(compiled[k], bias, saves, mask))
                  for (k, shift, bias), mask in zip(group, masks)]
         if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
+            return
+        if any(getattr(compiled[k], "typed_ranges", False)
+               and not within_call_budget(y - x, stub, saves) for k, _, stub, _ in calls):
+            # Retain this region inline. Reserve the interval for the rest
+            # of selection so a smaller overlapping call cannot replace it.
+            for k, shift, _, _ in calls:
+                sites[k][x+shift] = y+shift, None, None, None
             return
         for k, shift, stub, pc in calls:
             sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
@@ -351,6 +368,8 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
                     emit(a, x, x + width, group)
     if not tail:
         return b""
+    for key, items in sites.items():
+        sites[key] = {start: site for start, site in items.items() if site[1] is not None}
     total = sum(map(len, bodies.values())) // 8
     for items in sites.values():
         total -= sum(end - start - len(stub)//8 for start, (end, stub, _, _) in items.items())

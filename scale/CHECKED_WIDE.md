@@ -69,6 +69,18 @@ from native sites. An initial filter broke the 3.4 calibration and was
 replaced with a native-only exclusion. Tests also exercise shared
 handler relocation, partial patterns and invalid identifiers.
 
+The first full dispatch replay then exposed 219 increased public CU
+counts, up to 39 CU, despite a smaller binary and lower total CU. One
+unchanged handler gained a new 48-slot shared region. Its stub and
+shared return added 13 instructions on a successful path. The size-only
+decision had missed that cost. With typed ranges enabled, cap estimated
+extra work at one slot per four original slots, including the shared
+stores and return. Keep an over-budget region inline and reserve its
+interval so overlapping candidates cannot replace it later. This
+heuristic measures straight-line overhead. It cannot predict path
+frequency, branches or loop counts. Pull requests therefore also check
+every matched public case against the previous snapshot.
+
 The fixed [financial workload](matrix/EQUIVALENCE.md) ran the same
 checked source with typed ranges enabled before and after this change.
 The control is PR #84, commit `422bfcd`.

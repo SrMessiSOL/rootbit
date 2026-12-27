@@ -382,6 +382,32 @@ def calibration(kind):
 
 
 class RepeatedRegions(unittest.TestCase):
+    def test_account_for_return_and_saved_registers_before_sharing(self):
+        from rb.outline import within_call_budget
+        self.assertTrue(within_call_budget(48, bytes(10*8), {2: -8}))
+        self.assertFalse(within_call_budget(48, bytes(11*8), {2: -8}))
+
+        def body(width, registers, enabled):
+            c = Assembler()
+            c.typed_ranges = enabled
+            c.sections = [("first", 0), ("second", width)]
+            for _ in range(2):
+                for i in range(width):
+                    c.alu("+", 2 + i % registers, i + 1)
+            raw = c.link()[0]
+            code = {0: raw}
+            tail = share_regions({0: c}, code, repeats=True)
+            if not tail:
+                self.assertEqual(code[0], raw)
+            else:
+                self.assertLess(len(code[0]) + len(tail), len(raw))
+            return bool(tail)
+
+        self.assertTrue(body(48, 6, False))
+        self.assertFalse(body(48, 6, True))
+        self.assertTrue(body(48, 1, True))
+        self.assertTrue(body(192, 6, True))
+
     def test_similar_bodies_beyond_neighbor_search(self):
         with self.assertRaisesRegex(ValueError, "requires outlining"):
             bundle(ROUTES, match_by_content=True)

@@ -47,6 +47,16 @@ class Matrix(unittest.TestCase):
         self.assertEqual(hidden["prior_regressions"], [{"label": "2", "delta": 1}])
         self.assertNotIn("prior_slower", summarize(changed, prev))
 
+    def test_guard_previous_cases_independent_of_aggregate_improvement(self):
+        from scale.matrix.run import check_previous, summarize
+        prev = dict(summarize(sample()), costs=[4, 4, 4])
+        check_previous([summarize(sample(99, (1, 4, 4)), prev), summarize(sample())])
+        for costs in ((1, 5, 1), (1, 1, 5)):
+            r = summarize(sample(90, costs), prev)
+            self.assertEqual(r["decision"], "improved")
+            with self.assertRaisesRegex(SystemExit, "previous CU"):
+                check_previous([r])
+
     def test_order_and_oracles(self):
         from scale.matrix.run import inputs, selected
         suite = list(inputs(selected("1-50")))
