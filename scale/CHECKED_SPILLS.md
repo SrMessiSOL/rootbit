@@ -95,3 +95,16 @@ Against archived Rust, 100,562 cases cost fewer CU, 400 tied and 39,038
 cost more. The checked build still trails the dedicated Crust backend on
 all 140,000 cases. See the peer job for freshly compiled controls. These
 inputs exercise arithmetic and exclude account provisioning and CPIs.
+
+## Decision at the sharing boundary
+
+Before combining local spill removal with outlining, require that sharing
+still saves space and that no measured execution path becomes slower.
+The first combined run increased the frozen multi-handler ELF by 4,880
+bytes and made 27 paths more expensive by up to 34 CU even though
+aggregate CU fell. A shorter sequence can change the match boundaries
+and which paths acquire a call. A local proof of deadness cannot predict
+that cost. Keep the existing allocation when the caller explicitly asks
+for outlining. Standalone entries and bundles compiled without outlining
+may still use the new pass. Revisit this restriction once the linker can
+price both choices across complete handlers.

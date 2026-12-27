@@ -43,6 +43,7 @@ class Compiler(Assembler):
         self.unused_alias_pairs = None
         self.allow_trailing_input = False
         self.dispatch_tail = False
+        self.outlining = False
         self.slot_reuse = {}
         self.ordered_pdas = set()
         self.created=set()

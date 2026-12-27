@@ -356,5 +356,7 @@ def allocate(c):
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
         reuse_predicates(c)
-        if getattr(c, "typed_integers", False):
+        # Local spill deletion can change the selected shared regions and
+        # move calls onto short paths. Preserve the input to that selection.
+        if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):
             retire_private(c)

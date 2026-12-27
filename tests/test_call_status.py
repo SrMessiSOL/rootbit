@@ -1,9 +1,12 @@
 """A branch is useful only when its alternate successor can be reached."""
 import unittest
+from unittest.mock import patch
 from struct import pack
 
 from rb import ir
 from rb.compiler import compile_program
+from rb.dispatch import bundle
+from rb.registers import retire_private
 from rb.outline import share_regions
 from rb.sbpf import Assembler, elf
 from test_outline import LiteSVM, calls, run
@@ -42,6 +45,15 @@ for i in 0..n limit 1
 done
 accept
 """
+
+
+class PassBoundary(unittest.TestCase):
+    def test_spill_removal_does_not_change_outlining_inputs(self):
+        routes = [(1, LIMIT), (2, LIMIT.replace("reading + i", "reading + 2 * i"))]
+        for outline in (False, True):
+            with patch("rb.registers.retire_private", wraps=retire_private) as retire:
+                bundle(routes, typed_ranges=True, register_alloc=True, outline=outline)
+                self.assertEqual(retire.call_count, 0 if outline else 2)
 
 
 @unittest.skipIf(LiteSVM is None, "requires solders")

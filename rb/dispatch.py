@@ -188,6 +188,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
+        compiler.outlining = outline
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
