@@ -8,7 +8,9 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 * Optional [word proofs](scale/WORD_PROOFS.md) reuse a checked upper word inside unsigned products. The matrix isolates this policy on all 50 workloads. [BurnChecked](scale/matrix/BURN.md) adds a separate three-account comparison against SPL.
 
-* [Workload 50](scale/matrix/README.md) measures the partial Percolator Lean Core port. The repeatable replay excludes 39 known differences from the CU comparison. A separate [owner-first](scale/ACCOUNT_PRECEDENCE.md) build matches 22 more errors at extra cost. [Selector 19](scale/matrix/LEAN_CLOSE.md) remains a standalone experiment. Frozen Rust V16 contributes neither costs nor coverage to the 50. The compiler defaults and pinned application sources are unchanged.
+* [Workload 50](scale/matrix/README.md) measures the partial Percolator Lean Core port. The repeatable replay excludes 39 known differences from the CU comparison. A separate [owner-first](scale/ACCOUNT_PRECEDENCE.md) build matches 22 more errors at extra cost. An additional linked image exercises [selector 19](scale/matrix/LEAN_CLOSE.md) with [header guards](scale/HEADER_GUARDS.md) and a [local proof of the closing writes](scale/CLOSE_EFFECTS.md). Frozen Rust V16 contributes neither costs nor coverage to the 50. The compiler defaults and pinned application sources are unchanged.
+
+* [Native return ranges](scale/NATIVE_WORDS.md) specialize checked division inside loops. A [governance lifecycle](scale/matrix/GOVERNANCE.md) tests whole-record preservation through voting, finalization and rollback.
 
 * [Independent scalar profiles](scale/SCALAR_PROFILES.md) separate direct comparisons, checked signed words and literal reuse. Shared procedures are selected before compacting their callers. The matrix tests the three options on local fixtures and Lean Core. Separate experiments cover two six-route staking layouts and the frozen V16 control. The release defaults stay unchanged.
 

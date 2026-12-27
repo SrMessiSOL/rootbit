@@ -1,4 +1,4 @@
-"""Isolated fixed-record retirement against the pinned Lean Core ELF.
+"""Isolated and linked fixed-record retirement against the pinned Lean Core ELF.
 
 Every transaction also has a model expectation. Known first-error differences
 are required explicitly. No partial run counts toward the matrix or the port.
@@ -32,10 +32,10 @@ OPTIONS = dict(
     record_bounds=True, compact_scan=True, compact_predicates=True,
     errors={
         "instruction": "InvalidInstructionData", "accounts": "NotEnoughAccountKeys",
-        "extra_accounts": "InvalidArgument", "alias": 1,
+        "extra_accounts": "InvalidArgument", "alias.beneficiary.portfolio": 1,
         "mut.portfolio": "InvalidAccountData", "owner.portfolio": "IllegalOwner",
-        "size.portfolio": "InvalidAccountData", "mut.owner": "InvalidAccountData",
-        "signer.owner": "MissingRequiredSignature", "custom.31": "AccountNotRentExempt",
+        "size.portfolio": "InvalidAccountData", "mut.beneficiary": "InvalidAccountData",
+        "signer.beneficiary": "MissingRequiredSignature", "custom.31": "AccountNotRentExempt",
         "custom.34": "ArithmeticOverflow",
     },
 )
@@ -107,16 +107,28 @@ def require(value, description):
         raise ValueError(description)
 
 
-def build():
-    routes = [(19, SOURCE.read_text(encoding="utf-8"))]
-    image = bundle(routes, **OPTIONS)
-    report = check_bundle(routes, image, reads=True, **OPTIONS)
-    read, = report["handlers"][0]["scalar_reads"]
+def build(routes=(), options=None, *, ordered=True):
+    source = SOURCE.read_text(encoding="utf-8")
+    require(all(tag != 19 for tag, _ in routes), "close is already integrated")
+    combined = [*routes, (19, source)]
+    flags = dict(OPTIONS if options is None else options)
+    errors = flags["errors"]
+    require(all(errors.get(k, v) == v for k, v in OPTIONS["errors"].items()), "incompatible close ABI")
+    flags["errors"] = {**errors, **OPTIONS["errors"]}
+    if ordered:
+        flags["header_guards"] = {source: 2}
+    image = bundle(combined, **flags)
+    report = check_bundle(combined, image, reads=True, **flags)
+    handler, = (h for h in report["handlers"] if h["selectors"] == [19])
+    proof = handler["fixed_close"]
+    require(proof["authority_offset"] == 128 and proof["zero_range"] == [40, 992]
+            and proof["credit_range"] == [72, 80], "unexpected retirement frame")
+    read, = handler["scalar_reads"]
     require(read["account"] == "portfolio" and read["width"] == 1
             and all(read["induction"][k] == v for k, v in
                     dict(count=8, offset=136, stride=96, extent=904).items()),
             "expected one linked eight-record active-byte read")
-    return image
+    return image, report
 
 
 def instruction_error(index, error):
@@ -131,7 +143,7 @@ def replace_funds(account, funds):
     return Account(funds, account.data, account.owner, account.executable, account.rent_epoch)
 
 
-def execute(image, case, *, rootbit):
+def execute(image, case, *, baseline_order=False):
     # Deterministic local-only signers and transactions in independent banks.
     payer, owner = (Keypair.from_seed(bytes([i]) * 32) for i in (1, 2))
     dst = owner.pubkey()
@@ -173,7 +185,7 @@ def execute(image, case, *, rootbit):
     failed = isinstance(result, FailedTransactionMetadata)
     meta = result.meta() if failed else result
     error = result.err() if failed else None
-    expected = case.rootbit_error if rootbit and case.rootbit_error else case.error
+    expected = case.rootbit_error if baseline_order and case.rootbit_error else case.error
     require(error == instruction_error(case.index, expected), f"{case.name}, got {error}, expected {expected}")
     # Only a committed close can transfer the entire record balance. A system
     # refill in the same transaction must revive an empty system-owned record.
@@ -195,46 +207,61 @@ def execute(image, case, *, rootbit):
     return (bytes(tx), before, state, meta.fee(), meta.return_data(), logs), meta.compute_units_consumed()
 
 
-def measure(port):
-    lean.check_port(port)
-    reference = (port / "lean_core" / "fixtures" / "core-54c7ebe.elf").read_bytes()
+def histories(image, reference, *, ordered=True):
     require(sha256(reference).hexdigest() == lean.LEAN_SHA, "unexpected Lean Core image")
-    image = build()
     rows = []
     for case in cases():
-        control, lean_cu = execute(reference, case, rootbit=False)
-        actual, rootbit_cu = execute(image, case, rootbit=True)
+        control, lean_cu = execute(reference, case)
+        actual, rootbit_cu = execute(image, case, baseline_order=not ordered)
         require(control == actual and min(lean_cu, rootbit_cu) > 0, case.name)
         signed, before, state, fee, _, logs = actual
         rows.append(dict(
             case=case.name, index=case.index if case.error is not None else None,
-            lean_error=case.error, rootbit_error=case.rootbit_error or case.error,
+            lean_error=case.error, rootbit_error=case.error if ordered else case.rootbit_error or case.error,
             lean_cu=lean_cu, rootbit_cu=rootbit_cu, fee=fee, logs=logs,
             tx_sha256=sha256(signed).hexdigest(),
             before=[sha256(bytes(a)).hexdigest() if a else None for a in before],
             after=[sha256(bytes(a)).hexdigest() if a else None for a in state],
         ))
+    require(len(rows) == 45 and len({r["case"] for r in rows}) == 45
+            and sum(r["lean_error"] is None for r in rows) == 6, "incomplete close suite")
+    return rows
+
+
+def measure(port):
+    lean.check_port(port)
+    reference = (port / "lean_core" / "fixtures" / "core-54c7ebe.elf").read_bytes()
+    prior, _ = build(ordered=False)
+    image, report = build()
+    baseline = histories(prior, reference, ordered=False)
+    rows = histories(image, reference)
+    for a, b in zip(baseline, rows, strict=True):
+        require(all(a[k] == b[k] for k in a if k not in ("rootbit_error", "rootbit_cu")),
+                "different close fixtures or effects")
     lean.check_port(port)
     return dict(core=lean.CORE, port=lean.PORT, lean_sha256=lean.LEAN_SHA,
+                effect=report["handlers"][0]["fixed_close"], prior_bytes=len(prior), baseline=baseline,
                 rootbit_sha256=sha256(image).hexdigest(), rootbit_bytes=len(image), rows=rows)
 
 
 def summary(report):
     rows = report["rows"]
-    gaps = [row for row in rows if row["lean_error"] != row["rootbit_error"]]
+    gaps = [row for row in report["baseline"] if row["lean_error"] != row["rootbit_error"]]
     commits = sum(row["lean_error"] is None for row in rows)
-    rollbacks = len(rows) - len(gaps) - commits
-    require((commits, rollbacks, len(gaps)) == (6, 35, 4)
+    rollbacks = len(rows) - commits
+    require((commits, rollbacks, len(gaps)) == (6, 39, 4)
+            and all(r["lean_error"] == r["rootbit_error"] for r in rows)
             and len(set(row["case"] for row in rows)) == len(rows), "incomplete close suite")
     close = next(row for row in rows if row["case"] == "close")
     lines = [
         "### Lean Core 19 · isolated signed close",
         "",
-        f"{commits} matching commits, {rollbacks} matching rollbacks and {len(gaps)} first-error differences.",
+        f"{commits} matching commits and {rollbacks} matching rollbacks including first errors.",
         f"Direct close used {close['rootbit_cu']} Rootbit CU and {close['lean_cu']} Lean CU.",
-        f"The isolated Rootbit image is {report['rootbit_bytes']} bytes. Matrix coverage is unchanged.",
+        f"The isolated Rootbit image goes from {report['prior_bytes']} to {report['rootbit_bytes']} bytes.",
+        "The linked checker proves the local close effect under the documented ABI and syscall assumptions.",
         "",
-        "| Known difference | Rootbit error | Lean error |",
+        "| Combined fault | Default order | Ordered and Lean |",
         "|---|---|---|",
     ]
     for row in gaps:

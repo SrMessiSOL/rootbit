@@ -35,7 +35,7 @@ Overflow rejects before transfer. Success clears the data, balance, length
 and owner. At 256 bytes or more the new form uses a bounded memset instead
 of emitting at least 32 individual stores.
 
-## Reproduce the separate selector 19 experiment
+## Reproduce the selector 19 experiment
 
 Use a clean `SrMessiSOL/percolator-rootbit` checkout at
 `16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c` with the pinned Core ELF for
@@ -44,7 +44,9 @@ with the repository's LiteSVM and Z3 dependencies.
 
 ```sh
 python -B -m unittest discover -s tests -p test_lean_close.py
+python -B -m unittest discover -s tests -p test_fixed_close_effects.py
 python -B -m scale.matrix.lean_close --port ../lean --out ../report
+python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report --scalars
 ```
 
 `lean-close.json` records image and transaction hashes, initial and final
@@ -65,18 +67,24 @@ agreed on state and differed on the first error.
 | Wrong owner and trailing byte | InvalidInstructionData | IllegalOwner |
 | Invalid magic and trailing byte | InvalidInstructionData | Custom(100) |
 
-The single-selector image was 2248 bytes. A direct successful close used
-538 Rootbit CU and 471 Lean CU. The full Lean image has a different scope.
-The linked image checker validates the active-byte read for eight records
-at offset 136 with stride 96. Fixed closure stores and the selection of the
-authority field have no independent machine-level proof here. Unsupported
-verification requests fail. The rental tests separately exercise signature
-and key changes, both clearing paths, spilled pointers, re-funding, overflow
-and rollback at calibrated compute limits. Cross-program equivalence at
-compute exhaustion remains open.
+The original single-selector image was 2,248 bytes and used 538 CU on
+direct close. The new source relies on the dispatcher's selector check.
+With the same new source, owner-first validation and global error mappings,
+the control occupies 2,208 bytes. Enabling [header guards](../HEADER_GUARDS.md)
+reduces this to 1,872 bytes and resolves all four error differences.
+Direct close uses 494 CU against 471 in Lean. The full Lean program has
+a different scope. Both programs match on six successes and 39 rejections.
 
-This isolated route adds no selector or program to the pinned matrix.
+The [linked proof](../CLOSE_EFFECTS.md) checks the four key comparisons
+from offset 128, credit at bytes [72,80) and clearing bytes [40,992).
+Read validation covers eight active-byte reads at offset 136 with stride
+96. The rental tests also exercise key changes, both clearing paths,
+spilled pointers, re-funding, overflow and rollback at calibrated compute
+limits. Cross-program equivalence at compute exhaustion remains open.
+
+The combined candidate adds the route alongside the existing pinned
+handlers. The report replays all original histories and the 45 close
+cases against that same image. The original 50-program matrix remains
+comparable across runs. No source in the pinned checkout is changed.
 Core 26 allows a permissionless refund to a stored destination. The signer
-requirement deliberately excludes that case. Priority work is to express
-validation order generally and demonstrate the closure's complete write
-set before considering integration.
+requirement deliberately excludes that case.

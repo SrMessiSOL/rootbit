@@ -83,9 +83,16 @@ Lean. With a one-unit shortfall it falls from 5,829 to 4,581 against
 An extra [ownership order](../ACCOUNT_PRECEDENCE.md) build requires
 both programs to return the same first error on the 22 absent records.
 It matches 852 of 869 histories. It retains 14 CPI differences and the
-three unsupported trades. The option adds 2,448 bytes and 1,302 CU
+three unsupported trades. The option adds 1,904 bytes and 200 CU
 across the 866 measured histories, including different errors. The
 main matrix still uses the original ABI policy for comparability.
+
+The extra-compute report groups signed matches by submitted instructions
+and outcome. At this revision 101 cases cost more than Lean, totaling
+19,352 CU of excess. Transactions with several instructions account for
+4,764 of those CU. Do not assign their total cost to an individual handler.
+Single-instruction histories for selectors 13 and 17 account for 8,118 CU.
+The full JSON contains the higher-cost samples and worst label per group.
 
 The workflow adds the following reports alongside the historical profiles.
 These reports have their own denominators and content hashes.
@@ -98,7 +105,8 @@ These reports have their own denominators and content hashes.
 | `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
 | `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
 | `lean-scan.md` | Row 50 with fixed test wallets, scan, scalar, word and alternate ownership policies against Lean | No CU ranking for the 39 control differences. No additional selectors |
-| `lean-close.md` | [Standalone signer-bound close](LEAN_CLOSE.md), selector 19 against Lean, with refunding and late rollback | Four first-error differences. Outside the integrated selector count |
+| `lean-close.md` | [Signer-bound close](LEAN_CLOSE.md), selector 19, isolated error-order control and 45 comparisons against Lean | See `lean-scan.md` for the extra linked image. Both stay outside the pinned count |
+| `governance.md` | [Governance model](GOVERNANCE.md) with separate proposals, signed ballots and finalization | Local rules and write frames. No SPL Governance equivalence claim |
 | `token-burn.md` | [Classic BurnChecked](BURN.md) with balance, supply, delegation and transaction rollback | Selected classic SPL cases only. No new matrix row |
 | `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
 

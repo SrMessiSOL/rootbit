@@ -228,14 +228,15 @@ def measure(port, *, scalars=False):
             raise ValueError((name, "unexpected cost", before, after, records, lean_cu, repeated))
         rows.append(dict(label=name, group=kwargs.get("gap") or ("commit" if failure is None else "rollback"),
                          failure=failure, tags=[call.data[0] if call.data else None for call in calls],
-                         full_records=records, before=before, after=after, lean_cu=lean_cu, **fixture))
+                         system_create=create, full_records=records, before=before, after=after,
+                         lean_cu=lean_cu, **fixture))
     bind_groups(rows, control_report)
     # The three unsupported trades have an independent state and error
     # oracle but no per-transaction CU return value. Keep them unscored.
     check.trade_limits(images, *limits.call_args.args[1:])
     extra = {}
     if scalars:
-        from scale.matrix import lean_positions
+        from scale.matrix import lean_excess, lean_positions
         scalar = dict(options, compact_predicates=True, signed_word=True, reuse_literals=True)
         prior = check.bundle(routes, **scalar)
         baseline = check.check_bundle(routes, prior, reads=True, **scalar)
@@ -255,6 +256,7 @@ def measure(port, *, scalars=False):
                      scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined),
                      scalar_profile=profile(combined), strict_comparison=strict_comparison(rows))
         extra["workloads"] = workload_costs(rows)
+        extra["excess_by_history"] = lean_excess.breakdown(rows)
         extra["withdrawals"] = lean_positions.measure(observed, replay, control, prior, combined, reference)
         priority = dict(flags, owner_before_size=True)
         alternate = check.bundle(routes, **priority)
@@ -265,6 +267,20 @@ def measure(port, *, scalars=False):
         extra["ownership"] = dict(compare_ownership(rows, observed, replay, images),
                                   size=len(alternate), sha256=audit["elf_sha256"])
         check.trade_limits(images, *limits.call_args.args[1:])
+        # Link the additional route without changing the frozen fixture or its ranking.
+        from scale.matrix import lean_close
+        extended, linked = lean_close.build(routes, priority)
+        original = [h for h in linked["handlers"] if h["selectors"] != [19]]
+        if inventory(dict(handlers=original)) != inventory(audit):
+            raise ValueError("different memory inventory after linking close")
+        extended_rows = [r.copy() for r in rows]
+        compare_ownership(extended_rows, observed, replay, [extended, reference])
+        check.trade_limits([extended, reference], *limits.call_args.args[1:])
+        added = lean_close.histories(extended, reference)
+        extra["with_close"] = dict(sha256=linked["elf_sha256"], size=len(extended),
+                                  effect=next(h["fixed_close"] for h in linked["handlers"]
+                                              if h["selectors"] == [19]),
+                                  cases=added, original_cu=[r["owner_cu"] for r in extended_rows])
     lean.check_port(port)
     revision = lean.git(lean.ROOT, "rev-parse", "HEAD") + ("+local" if lean.dirty(lean.ROOT) else "")
     return dict(revision=revision, port=lean.PORT, core=lean.CORE, reference=lean.LEAN_SHA,
@@ -325,6 +341,18 @@ def markdown(data):
                       f'{alt["higher"]} histories cost more. Aggregate change across all '
                       f'{len(rows)} measured histories including different errors is {alt["delta"]:+d} CU.',
                       f'SHA-256 {alt["sha256"]}'])
+    if "with_close" in data:
+        ext = data["with_close"]
+        costs = [a-r["owner_cu"] for a, r in zip(ext["original_cu"], rows, strict=True)]
+        direct, = [r for r in ext["cases"] if r["case"] == "close"]
+        lines.extend(["", "### Additional linked candidate with selector 19", "",
+                      f'{ext["size"]} bytes. All original histories retain the owner-first outcomes. '
+                      f'{sum(x > 0 for x in costs)} calls cost more due to the extra route. '
+                      f'Total CU change on those 866 inputs is {sum(costs):+d}.',
+                      f'The same image matches all {len(ext["cases"])} close cases. Direct close '
+                      f'costs {direct["rootbit_cu"]} vs {direct["lean_cu"]} CU. '
+                      'These cases stay outside the pinned workload.',
+                      f'SHA-256 {ext["sha256"]}'])
     if "workloads" in data:
         lines.extend(["", "### Which operations still cost more?", "",
                       "Each group includes matching successes and rejections. Excess sums only "
@@ -334,6 +362,9 @@ def markdown(data):
         for row in data["workloads"]:
             lines.append(("| {workload} | {cases} | {rootbit_cu} | {lean_cu} | "
                           "{higher} | {excess} | {worst} |").format(**row))
+    if "excess_by_history" in data:
+        from scale.matrix import lean_excess
+        lines.extend(["", *lean_excess.markdown(data["excess_by_history"])])
     if "withdrawals" in data:
         from scale.matrix import lean_positions
         lines.extend(["", *lean_positions.markdown(data["withdrawals"])])

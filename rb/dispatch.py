@@ -100,7 +100,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
-           _trace=None, _layout=None):
+           header_guards=None, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -128,6 +128,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
     check(type(owner_before_size) is bool and (not owner_before_size or decode_first),
           "owner_before_size requires decode_first")
+    check(header_guards is None or isinstance(header_guards, dict), "expected header guard map")
+    header_guards = dict(header_guards or {})
+    check(not header_guards or (owner_before_size and compact_predicates and not allow_extra_accounts
+          and not wire_variants and not allow_trailing_input), "header guards require exact owner-first dispatch")
     check(type(wire_variants) is bool and
           (not wire_variants or (decode_first and not allow_trailing_input)),
           "wire variants require decode_first with exact input sizes")
@@ -179,6 +183,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
+    check(header_guards.keys() <= sources.keys() and header_guards.keys().isdisjoint(trailing_inputs)
+          and all(len(v) == 1 or header_guards.keys().isdisjoint(v) for v in groups.values()),
+          "header guards require a unique exact route")
     check(local_errors.keys() <= sources.keys(), "unknown handler error source")
     check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
     check(trailing_inputs <= sources.keys(), "unknown trailing input source")
@@ -216,6 +223,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
         compiler.owner_before_size = owner_before_size
+        if source in header_guards:
+            from .header_guards import prepare
+            compiler.header_rules, compiler.header_rows = prepare(p, typed, header_guards[source])
         compiler.outlining = outline
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
@@ -332,6 +342,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     # Decode-first forbids mask choices. At this point the scan is done
     # and r5 is free until the selected handler takes control. All width
     # tests use the exact length already checked for empty input.
+    # At each decode-first handler entry r3 is the length address and
+    # r5 is its value. The owner-before-size failure path uses both.
+    # If keep_width is false, selector matches below reload r5 from r3.
     keep_width = decode_first and typed_ranges
     width_reg = 5 if keep_width else 4
     a.load(width_reg, 3)
@@ -401,7 +414,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 select_accounts(layouts_by_size[width])
                 a.mark(following)
             extensible = allow_trailing_input or variants[0] in trailing_inputs
-            a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
+            if variants[0] not in header_guards:
+                a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
             select_accounts(layouts_by_size[sizes[-1]])
             a.mark(skip)
         elif any((tag,s) in choices for s in variants):

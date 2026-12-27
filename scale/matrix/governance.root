@@ -1,0 +1,27 @@
+program cast_ballot
+checked integers
+input tag:u8 revision:u64 choice:u8
+account proposal mut owned version:u64 end_slot:u64 power:u64 yes:u64 deny:u64 threshold:u8 status:u8 required:u64 padding:opaque14
+account ballot mut owned target:pubkey voter:pubkey weight:u64 cast:u8 padding:opaque7
+account actor signer
+require revision == proposal.version else 6410
+require proposal.status == 0 else 6411
+let slot:u64 = clock_slot()
+require slot <= proposal.end_slot else 6415
+require ballot.target == proposal.key else 6416
+require ballot.voter == actor.key else 6417
+require ballot.cast == 0 else 6418
+require choice >= 1 else 6419
+require choice <= 2 else 6419
+require ballot.weight > 0 else 6420
+require proposal.yes <= proposal.power else 6414
+require proposal.deny <= proposal.power - proposal.yes else 6414
+require ballot.weight <= proposal.power - proposal.yes - proposal.deny else 6414
+if choice == 1
+    proposal.yes = proposal.yes + ballot.weight
+else
+    proposal.deny = proposal.deny + ballot.weight
+end
+ballot.cast = choice
+proposal.version = proposal.version + 1
+accept

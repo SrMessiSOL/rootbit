@@ -29,23 +29,45 @@ runtime privilege escalation and an application rejection of a missing
 writable permission are distinct outcomes. Do not request invalid CPI
 permissions to make the error codes match.
 
+## Reusing decoder evidence
+
+For `account sensor owned reading:u64` the success path should pay no
+extra instructions for the conflict policy as long as the dispatcher
+still supplies the real wire boundary. A short foreign record must
+produce the owner error, a short local record the size error, and a
+longer prefix must retain every byte after the declared minimum.
+Run the same checks on both exact and trailing inputs. Preserve the
+original stack save if any conflict path needs the address after a
+register change or a call. Keep the save required by extra-account
+dispatch regardless of the failure paths.
+
 ## Implementation and evidence
 
 The loader supplies the aligned records and the program ID after the
 instruction bytes. Under `decode_first` the dispatcher follows the actual
 record lengths and duplicate markers before selecting the handler. On
-entry, r3 points at the instruction length. The handler saves that address
-in the existing input slot before a key comparison can reuse r3. On a fixed
-size mismatch, r1 still points at the full record header. The failure path
-reads the program ID at the saved address plus eight plus the actual
-instruction length, compares the four owner words and exits with one of
-the two mapped statuses. It never proceeds to a field read, write or CPI.
+entry, r3 points at the instruction length and r5 contains that length.
+The dispatcher either retains r5 or reloads it on a matched selector.
+On a size mismatch r1 points at the full record header. The failure path
+reads the program ID at r3 + r5 + 8, compares the four owner words and
+exits with one of the two mapped statuses. It never proceeds to a
+field read, write or CPI.
+
+Inspect the emitted handler prefix up to each shared failure path. Every
+path must preserve both registers. Only known register moves, arithmetic
+and loads with other destinations, branches and memory stores qualify.
+An unknown effect, call or definition of either register selects the
+saved pointer and a fresh length load. Fold eight into the four load
+offsets in both cases. Even earlier failure blocks count conservatively.
+Remove the entry spill only if every conflict group can read the live
+arguments and extra-account dispatch does not need the pointer. Keep
+normal owner validation and all error order checks intact.
 
 The first attempt saved r3 before the explicit lookup count checks. The
 linked verifier correctly rejected the changed count prefix. Moving the
 save past the prefix is safe because those five instructions only write
 r2 and its separate count slot. The verifier stays unchanged. Tests alter the
-count limit and the saved register in separate ELF copies. Direct opcode
+count limit and the PID address register in separate ELF copies. Direct opcode
 inspection rejects the first copy and exact link replay rejects the second.
 The verifier checks scalar read bounds and bounded lookup walks. It does
 not independently prove the loader contract or owner error precedence.
@@ -78,21 +100,26 @@ Each cell gives default and opt-in values in that order.
 
 | Declared accounts | ELF bytes | Successful CU | Rejected CU |
 | ---: | ---: | ---: | ---: |
-| 3 | 1,304 / 1,448 | 132 / 133 | 63 / 71 |
-| 8 | 2,056 / 2,200 | 276 / 277 | 113 / 121 |
-| 32 | 5,704 / 5,848 | 972 / 973 | 353 / 361 |
+| 3 | 1,304 / 1,416 | 132 / 132 | 63 / 67 |
+| 8 | 2,056 / 2,168 | 276 / 276 | 113 / 117 |
+| 32 | 5,704 / 5,816 | 972 / 972 | 353 / 357 |
 
 The front end accepts 32 declared accounts and rejects the 33rd.
 Each additional account still costs scan and validation work.
 Roles with the same pair of status
 codes share a single failure path within a handler. In this fixture
-the policy adds 144 bytes and one CU on success at all three widths.
-A correctly owned short sensor at width three costs 63 / 81 CU because
+the policy adds 112 bytes and zero CU on success at all three widths.
+Against the previous opt-in build (`fbe46c88`) this saves 32 bytes,
+one CU per success and four CU on an absent sensor.
+A correctly owned short sensor at width three costs 63 / 77 CU because
 all four owner words must be compared. Distinct mappings can add more
 paths. Identical size and owner statuses emit no extra code.
 
 The separate tail build accepts extra accounts and trailing bytes,
 enables compact scanning, long dispatch, register allocation and typed
-ranges, and already saves r3. It grows from 1,264 to 1,400 bytes with
-137 CU on both successful runs. These are local compiler and LiteSVM
+ranges, and already saves r3. It grows from 1,264 to 1,376 bytes with
+137 CU on both successful runs. The reward fixture checks a static
+callee before the sensor and needs the fallback. It grows from 2,120
+to 2,256 bytes and from 1,343 to 1,344 CU on success.
+These are local compiler and LiteSVM
 measurements. Other ABIs and deployment costs require separate tests.

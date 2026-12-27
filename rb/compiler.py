@@ -45,6 +45,8 @@ class Compiler(Assembler):
         self.allow_trailing_input = False
         self.dispatch_tail = False
         self.owner_before_size = False
+        self.header_rules = ()
+        self.header_rows = ()
         self.outlining = False
         self.slot_reuse = {}
         self.ordered_pdas = set()
@@ -179,30 +181,51 @@ class Compiler(Assembler):
                 result[name] = (failure, names[-1])
         return result
 
+    def wire_live(self):
+        """Prove both decode-first arguments survive the emitted entry prefix."""
+        from .registers import ARITH, BRANCH, READ, WRITE
+        # Check every instruction on every path, even unrelated error
+        # exits. Calls, unknown effects and any definition kill the fact.
+        for op, dst, *_ in self.insns:
+            if op in BRANCH or op in WRITE:
+                continue
+            if dst in (3, 5) or not (op in ARITH or op in READ or op in (0xbf, 0xb7)):
+                return False
+        return True
+
     def check_size(self, a, conflicts):
+        """Return whether this path needs the saved length address."""
         size = self.abi_errors.get("size." + a.name, 6)
         bad, good, limit = ("!=", "==", a.size) if a.size is not None else ("<", ">=", a.minimum)
         if a.name not in conflicts:
             self.check(bad, 2, limit, size)
-            return
+            return False
         fail, last = conflicts[a.name]
         if a.name != last:
             self.branch(bad, 2, limit, fail)
-            return
+            return False
         valid = self.label()
         self.branch(good, 2, limit, valid)
         self.mark(fail)
         # Only full account headers reach this path. r1 is the failing
         # cursor. Locate the PID from the dispatcher's real input boundary,
         # never from the invalid record's declared size. All paths exit.
-        self.load(4, FP, self.in_data)
-        self.load(3, 4)
-        self.alu("+", 4, 8)
-        self.alu("+", 4, 3, reg=True)
+        live = self.wire_live()
+        if live:
+            # r3 points to the length. r5 holds the actual byte count,
+            # including any trailing bytes. r3 is scratch in compare_keys.
+            self.alu("+", 5, 3, reg=True)
+            base = 5
+        else:
+            self.load(4, FP, self.in_data)
+            self.load(3, 4)
+            self.alu("+", 4, 3, reg=True)
+            base = 4
         owner = self.abi_errors.get("owner." + a.name, 9)
-        self.compare_keys((1, 40), (4, 0), self.error(owner))
+        self.compare_keys((1, 40), (base, 8), self.error(owner))
         self.jump(self.error(size))
         self.mark(valid)
+        return not live
 
     def parse_input(self):
         self.load(2, 1)
@@ -216,9 +239,11 @@ class Compiler(Assembler):
             self.check("<", 2, len(self.p.accounts), self.abi_errors.get("accounts", 1))
         elif self.p.remaining:interfaces.count(self,len(self.p.accounts),self.p.remaining[1])
         else:self.check("!=", 2, len(self.p.accounts), 1)
+        saved, needed = None, False
         if conflicts and not self.dispatch_tail:
             # The verified account count prefix only touches r2. Save r3
             # after it, before key comparisons can reuse the register.
+            saved = len(self.insns)
             self.store(FP, self.in_data, 3)
         self.alu("+", 1, 8)
         executables={}
@@ -277,7 +302,8 @@ class Compiler(Assembler):
                 self.mov(a.reg, 1)
             else:
                 self.store(FP, a.slot, 1)
-            for flag, offset in (("signer", 1), ("mut", 2)):
+            permissions = (("signer", 1), ("mut", 2))
+            for flag, offset in (reversed(permissions) if self.header_rules else permissions):
                 # With runtime_data, Solana checks the final data delta at return.
                 if flag == "mut" and "runtime_data" in a.flags:
                     continue
@@ -307,7 +333,10 @@ class Compiler(Assembler):
                 self.key_constant(1,40,bytes(32),9)
                 self.alu("+",1,10336)
             elif a.size is not None:
-                self.check_size(a, conflicts)
+                needed |= self.check_size(a, conflicts)
+                if self.header_rules and i == 0:
+                    from .header_guards import emit
+                    emit(self, a)
                 if "rentvar" in a.flags:
                     # Only the unit exemption multiplier is modeled.
                     self.load(2,1,96)
@@ -320,7 +349,7 @@ class Compiler(Assembler):
                 self.alu("+", 1, 10336 + ((a.size + 7) & ~7))
             else:
                 if a.minimum and "grow" not in a.flags:
-                    self.check_size(a, conflicts)
+                    needed |= self.check_size(a, conflicts)
                 if a.interface:interfaces.parse_asset(self,a)
                 if "mint2022" in a.flags:
                     self.check("<",2,82,7)
@@ -355,6 +384,8 @@ class Compiler(Assembler):
             if skip is not None:
                 self.mark(skip)
                 self.cached_key=None
+        if saved is not None and not needed:
+            schedule.compact(self, {saved})
         if self.p.group:groups.parse(self)
         elif self.p.remaining and self.p.remaining[2] == "lookup":
             from .lookup import parse_tail
@@ -384,8 +415,8 @@ class Compiler(Assembler):
         elif self.p.input_size:
             self.alu("+", 1, self.p.input_size)
         self.store(FP, self.pid, 1)
-        for a in self.p.accounts.values():
-            if "owned" in a.flags:
+        for i, a in enumerate(self.p.accounts.values()):
+            if "owned" in a.flags and not (i == 0 and self.header_rules):
                 self.compare_keys((self.base(a), 40), (1, 0), self.error(self.abi_errors.get("owner."+a.name,9)))
 
         # Parse all ABI pointers at their original lengths before resizing.
@@ -1838,7 +1869,7 @@ class Compiler(Assembler):
             and x.func.id in ("clock_slot", "clock_unix_timestamp")
             for _, row in self.p.body for t in row if isinstance(t, ast.expr) for x in ast.walk(t)
         )
-        if self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
+        if self.header_rules or self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
         if needs_clock:
             self.clock=self.reserve(40)
             self.pointer(1,FP,self.clock)
@@ -1912,7 +1943,7 @@ class Compiler(Assembler):
                 facts = Facts(self.p)
                 self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
-                if idx in skipped or idx in self.scan_skips:
+                if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
                 if idx in erased:
                     self.p.declare(words[1])

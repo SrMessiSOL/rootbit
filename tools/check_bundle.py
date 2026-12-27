@@ -2,6 +2,7 @@
 
 from bisect import bisect_right
 from hashlib import sha256
+import re
 from rb.dispatch import bundle
 from tools.check_keys import inspect_keys
 from tools.check_lookup import inspect_lookups
@@ -129,6 +130,14 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
                         "scalar read outside lookup binding")
         arrays = inspect_numeric(compiler, code, incoming, shared=shared, **placement) if numeric else None
         check_close_binding(source, compiler.p, sites)
+        close = None
+        entry = typed.analysis.entry if typed else None
+        if ((entry and any(s.op == "close" and len(s.value.node.args) == 3 for s in entry.statements))
+                or any(r[0] == "close" and len(r[1].args) == 3 for _, r in compiler.p.body)
+                or re.search(r"(?m)^\s*close\s*\([^#\n]*,[^#\n]*,", source)):
+            from tools.check_fixed_close import inspect_close
+            require(entry, "missing typed closing entry")
+            close = inspect_close(source, typed, compiler, code, incoming, **placement)
         assignments = None
         if records:
             from tools.check_records import assignments as declared, inspect_records
@@ -142,14 +151,17 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,
-                             lookups=lookups, group_passes=passes, numeric_sites=arrays, assignments=assignments))
+                             lookups=lookups, group_passes=passes, numeric_sites=arrays, assignments=assignments,
+                             fixed_close=close))
     has_keys = any(h["key_sites"] for h in handlers)
     has_writes = any(h["sites"] for h in handlers)
     has_reads = any(h["scalar_reads"] for h in handlers)
     has_arrays = any(h["numeric_sites"] for h in handlers)
     has_lookups = any(h["lookups"] for h in handlers)
     has_groups = any(h["group_passes"] for h in handlers)
-    require(has_keys or has_writes or has_reads or has_arrays or has_lookups or has_groups, "no dynamic sites in bundle")
+    has_close = any(h["fixed_close"] for h in handlers)
+    require(has_keys or has_writes or has_reads or has_arrays or has_lookups or has_groups or has_close,
+            "no dynamic sites in bundle")
     flow = check_flow(trace, code, incoming)
     uses = {}
     for h in handlers:
@@ -163,6 +175,7 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
     require(rebuilt == image, "image differs from link recipe")
     scope = "linked " + " and ".join(name for name, present in (
         ("dynamic write frames", has_writes), ("fixed key bounds", has_keys),
+        ("fixed close effects", has_close),
         ("bounded account lookup", has_lookups),
         ("ordered owned groups", has_groups),
         ("scalar read bounds", has_reads), ("numeric array bounds and bases", has_arrays)) if present)

@@ -3,9 +3,12 @@
 from importlib.util import find_spec
 from struct import pack
 import unittest
+from unittest.mock import patch
 
+from rb.compiler import Compiler
 from rb.dispatch import bundle
 from tools.check_bundle import check_bundle
+from tools.check_writes import decode
 
 try:
     from solders.account import Account
@@ -51,6 +54,12 @@ STRICT = dict(decode_first=True, errors=ERRORS)
 TAIL = dict(STRICT, compact_scan=True, long_dispatch=True, allow_extra_accounts=True,
             allow_trailing_input=True, typed_ranges=True, register_alloc=True)
 WIRE = pack("<BQ", 3, 0)
+CERTS = SOURCE.replace("reading:u64", "reading:u64 station:pubkey").replace(
+    "let sample", """account certificates remaining lookup 8
+lookup certificate = certificates[sensor.station] size 8 else 64
+    require load64(certificate, 0) == 1 else 65
+endlookup
+let sample""")
 
 
 def expanded(extra, enabled):
@@ -76,21 +85,18 @@ class Policy(unittest.TestCase):
         for options in (STRICT, TAIL):
             image = bundle(routes, **options, owner_before_size=True)
             check_bundle(routes, image, reads=True, **options, owner_before_size=True)
-        source = SOURCE.replace("reading:u64", "reading:u64 station:pubkey").replace(
-            "let sample", """account certificates remaining lookup 8
-lookup certificate = certificates[sensor.station] size 8 else 64
-    require load64(certificate, 0) == 1 else 65
-endlookup
-let sample""")
-        routes = [(3, source)]
+        routes = [(3, CERTS)]
         options = dict(STRICT, owner_before_size=True, typed_ranges=True, register_alloc=True)
         image = bundle(routes, **options)
         handler, = check_bundle(routes, image, reads=True, **options)["handlers"]
         self.assertEqual(handler["lookups"][0]["capacity"], 8)
-        # The arity limit is still inspected directly. The r3 spill falls
+        # The arity limit is still inspected directly. PID address formation falls
         # outside this proof and must match the original link recipe.
+        code = decode(image)[handler["start"]:][:handler["size"]]
+        address = code.index((0x0f, 5, 3, 0, 0))
+        self.assertNotIn((0x7b, 10, 3, -8, 0), code[:address])
         for offset, mask, message in ((2*8+4, 1, "unexpected instruction"),
-                                      (5*8+1, 16, "image differs from link recipe")):
+                                      (address*8+1, 16, "image differs from link recipe")):
             changed = bytearray(image)
             changed[120 + handler["start"]*8 + offset] ^= mask
             with self.assertRaisesRegex(ValueError, message):
@@ -213,10 +219,44 @@ class OnChainPrecedence(unittest.TestCase):
         self.submit(image, 0, tail=True, meter_size=None)
         self.submit(image, 78, tail=True, meter_size=17)
 
+    def test_wire_length_survives_exact_extensible_and_long_dispatch(self):
+        # A correctly owned short record distinguishes the real PID from
+        # the bytes at a fixed offset into an extended instruction.
+        for keep_width in (False, True):
+            for long_dispatch in (False, True):
+                options = dict(STRICT, typed_ranges=keep_width, register_alloc=True,
+                               long_dispatch=long_dispatch, allow_trailing_input=True,
+                               owner_before_size=True)
+                image = bundle([(3, SOURCE)], **options)
+                with patch.object(Compiler, "wire_live", return_value=False):
+                    fallback = bundle([(3, SOURCE)], **options)
+                self.assertLess(len(image), len(fallback))
+                for suffix in (b"", b"x", bytes(range(97))):
+                    for status, size in ((None, 8), (SIZE, 7), (OWNER, None)):
+                        args = dict(data=WIRE + suffix, sensor_size=size)
+                        self.assertLess(self.submit(image, status, **args),
+                                        self.submit(fallback, status, **args))
+
+    def test_lookup_layout_and_multiple_error_paths(self):
+        certs = bundle([(3, CERTS)], **STRICT, owner_before_size=True)
+        self.submit(certs, OWNER, sensor_size=None)
+        self.submit(certs, SIZE, sensor_size=39)
+        self.submit(certs, 64, sensor_size=40)
+        # One cold path can reuse the inputs. The second encounters the
+        # first block's register definitions and must retain the save.
+        options = dict(STRICT, errors={**ERRORS, "owner.meter": 84})
+        image = bundle([(3, SOURCE)], **options, owner_before_size=True)
+        self.submit(image, OWNER, sensor_size=None)
+        self.submit(image, 84, meter_size=None)
+        self.submit(image, SIZE, meter_size=9)
+
     def test_static_callee_and_cpi_permissions(self):
         # The callee check overwrites r3 before the invalid sensor is reached.
         for enabled in (False, True):
             image = bundle([(3, REWARD)], **STRICT, owner_before_size=enabled)
+            if enabled:
+                with patch.object(Compiler, "wire_live", return_value=False):
+                    self.assertEqual(image, bundle([(3, REWARD)], **STRICT, owner_before_size=True))
             self.submit(image, None, reward=True)
             self.submit(image, 4, reward=False)
             self.submit(image, 4, reward=False, sensor_size=None)
@@ -230,6 +270,6 @@ class OnChainPrecedence(unittest.TestCase):
             reject = (self.submit(new, OWNER, extra=extra, sensor_size=None)
                       - self.submit(old, SIZE, extra=extra, sensor_size=None))
             costs.append((len(new)-len(old), success, reject))
-        self.assertEqual(len(set(costs)), 1)
+        self.assertEqual(costs, [(112, 0, 4)] * 3)
         with self.assertRaisesRegex(ValueError, "at most 32 accounts"):
             expanded(30, True)

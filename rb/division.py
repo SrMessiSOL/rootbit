@@ -108,7 +108,7 @@ def compact(c, node, env, depth):
 
 def direct(c, node, env, depth):
     """A checked top-level binding has no live scratch registers."""
-    if (env or depth or not c.typed_integers or c.intervals is None or c.compact_math
+    if (env or depth or not c.typed_integers or c.intervals is None
             or c.fixed or c.pinned or c.native_env is not None or not hasattr(c, "body_index")):
         return False
     row = c.p.body[c.body_index][1]
@@ -163,7 +163,7 @@ def word_digits(c, mode, small, done, *, nonzero=False):
     c.jump(done)
     c.mark(wide)
     # R < D. Each next digit is floor((R*B+v) / D), B=2^32.
-    # With a small constant divisor both digits take the scalar path.
+    # With a proven small divisor both digits take the scalar path.
     repeat, normalize, exact, next_digit = [c.label() for _ in range(4)]
     if not small:
         c.const(1, 2)
@@ -244,15 +244,20 @@ def emit(c, node, env, depth):
     fp = 10
     frame = c.frame
     saved = {}
-    simple = direct(c, node, env, depth)
+    word_divisor = (not env and c.intervals is not None
+                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
+    # Facts.bind records a native result only after the call succeeds.
+    # An upper bound alone permits two digits, never removal of a zero
+    # check. Preserve the compact policy for all other dynamic divisors.
+    d = node.args[2]
+    limits = opt.bounds(d, c.intervals.ranges) if word_divisor and c.word_proofs else None
+    bounded = isinstance(d, ast.Name) and limits is not None and limits[1] <= 1 << 32
+    simple = (not c.compact_math or bounded) and direct(c, node, env, depth)
     if simple:
         from .paired_ratios import reuse
         if reuse(c, node):
             return
-    word_divisor = (not env and c.intervals is not None
-                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
-    small = (simple and word_divisor and isinstance(node.args[2], ast.Constant)
-             and node.args[2].value <= 1 << 32)
+    small = simple and word_divisor and (bounded or isinstance(d, ast.Constant) and d.value <= 1 << 32)
     # At a top-level checked binding r0 is the input pointer and r1-r5
     # are scratch. Keep the generic save set in nested expressions.
     upper = 1 if simple else 6
@@ -268,7 +273,7 @@ def emit(c, node, env, depth):
         if word_divisor:
             done = c.label()
             word_digits(c, node.func.id, small, done,
-                        nonzero=c.word_proofs and small and node.args[2].value > 0)
+                        nonzero=small and limits is not None and limits[0] > 0)
             c.mark(done)
             for reg, slot in saved.items():
                 c.load(reg, fp, slot)
