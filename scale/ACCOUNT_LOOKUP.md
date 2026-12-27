@@ -98,3 +98,17 @@ control, 2,440 bytes and 2,692 CU with typed ranges and register allocation.
 Each of the ten cases used fewer units in that profile. The offline
 checks added zero instructions. The CI matrix publishes the receipts
 and both site inventories in `workshop.json`.
+
+## Budget after a late match
+
+The local instruction bound must include every prior missed record even
+when a successful search exits before the back edge on its last pass.
+Two searches of a 12-record list, both matching the final key, consumed
+731 CU without syscalls. The old profiler reported an upper bound of 543.
+Charge retries on entry to the loop, where they cover every exit. Retain
+the inner retry cost on each repeated outer pass. A conservative upper
+bound is acceptable. The correction must leave the image unchanged.
+The corrected bound is 774. Signed regressions also cover capacities
+1, 4, 8 and 16 with the same two-pass shape. The client interface
+currently describes fixed accounts only. Supply trailing accounts in
+transaction order when building an instruction.

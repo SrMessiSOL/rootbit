@@ -228,3 +228,21 @@ class SignedLookup(unittest.TestCase):
             with self.subTest(offset=offset, error=error):
                 self.execute(self.image, old, pack("<BQ", 5, offset), tail, records,
                              old if error else new, error)
+
+    def test_late_success_in_nested_budget(self):
+        from rb.profile import analyze, enforce_budget
+
+        keys = bytes(self.a)*2
+        old, new = pack("<Q", 0)+keys, pack("<Q", 2)+keys
+        records = {self.a: (bytes(32)+pack("<Q", 1), self.program)}
+        for capacity in (1, 4, 8, 12, 16):
+            with self.subTest(capacity=capacity):
+                compiler = Compiler(Program(ir.encode(CERTS.replace("248", str(capacity)))))
+                image, _ = compiler.build()
+                report = analyze(compiler)
+                self.assertFalse(any(s["syscalls"] for s in report["sections"]))
+                units = self.execute(image, old, pack("<BQ", 5, 8),
+                                     self.noise[:capacity-1]+[self.a], records, new)
+                self.assertGreaterEqual(report["max_instructions"], units)
+                with self.assertRaisesRegex(ValueError, "exceeds budget"):
+                    enforce_budget(compiler, units-1)

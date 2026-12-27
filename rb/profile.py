@@ -10,6 +10,12 @@ def analyze(compiler):
     if "scaled" in compiler.labels:
         lo,hi=compiler.labels["scaled"],compiler.labels["power"]
         order=list(reversed(range(lo,hi)))+[i for i in order if not lo<=i<hi]
+    # A last iteration can succeed or fail before reaching its back edge.
+    # Budget earlier full iterations at the header shared by all exits.
+    headers = {}
+    for end in compiler.repeat_bounds:
+        headers.setdefault(compiler.labels[insns[end][3]], []).append(end)
+
     def retry_cost(end):
         # Reverse CFG traversal encounters an outer latch before its
         # children. Compute inner retry costs on demand, not in visit order.
@@ -40,8 +46,8 @@ def analyze(compiler):
         if op==0x85 and insns[pc][2]==1:
             lower[pc]+=lower[pc+1+imm]
             upper[pc]+=upper[pc+1+imm]
-        if pc in compiler.repeat_bounds:
-            upper[pc] += retry_cost(pc)
+        for end in headers.get(pc, ()):
+            upper[pc] += retry_cost(end)
     sections = []
     ends = [pc for _,pc in compiler.sections[1:]] + [len(insns)]
     for (name, start), end in zip(compiler.sections, ends):
