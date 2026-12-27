@@ -18,6 +18,29 @@ def samples():
 
 @unittest.skipUnless(find_spec("solders"), "matrix requires solders")
 class Predicates(unittest.TestCase):
+    def test_private_spills_compare_to_the_full_scalar_control(self):
+        from scale.matrix import predicates
+        from scale.matrix.simple import programs
+        p = list(programs())[7]
+        control = predicates.measure_profiles(p)["+".join(predicates.FLAGS)]
+        pair = predicates.measure_spills(p)
+        self.assertEqual(pair["base_sha256"], control["test_sha256"])
+        self.assertEqual(pair["verification"]["base_ir_sha256"], pair["verification"]["test_ir_sha256"])
+        self.assertEqual([(c["tx_sha256"], c["base_cu"]) for c in pair["cases"]],
+                         [(c["tx_sha256"], c["test_cu"]) for c in control["cases"]])
+        self.assertLess(pair["test_bytes"], pair["base_bytes"])
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            rows = samples()
+            rows[0]["cases"][1]["test_cu"] += 1
+            with self.assertRaisesRegex(SystemExit, "private-spills.json"):
+                predicates.save(out, rows, spills=True)
+            report = json.loads((out / "private-spills.json").read_text(encoding="utf8"))
+            self.assertEqual(report["private_spills"], [False, True])
+            self.assertEqual(report["totals"]["slower_fail"], 1)
+            self.assertIn("`private_spills`", (out / "private-spills.md").read_text(encoding="utf8"))
+            self.assertFalse((out / "predicates.json").exists())
+
     def test_all_scalar_combinations_share_only_identical_program_images(self):
         from scale.matrix import predicates
         from scale.matrix.simple import programs

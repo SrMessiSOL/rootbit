@@ -26,6 +26,20 @@ def measure(program):
                                                       test_ir_sha256=digest(blobs[1])))
 
 
+SPILL_CONTROL = dict(OPTIONS, compact_predicates=True, signed_word=True, reuse_literals=True)
+
+
+def measure_spills(program):
+    """Hold the full scalar lowering and IR fixed. Change only frame allocation."""
+    require(__debug__, "enable assertions for signed account checks")
+    source = (ROOT / program.path).read_bytes()
+    blob = ir.encode_typed(source.decode("utf8"), compact_predicates=True, signed_word=True)[0]
+    images = [compile_program(blob, reuse_literals=True, private_spills=enabled, **OPTIONS)[0]
+              for enabled in (False, True)]
+    return measure_pair(program, source, images, dict(base_ir_sha256=digest(blob),
+                                                      test_ir_sha256=digest(blob)))
+
+
 def measure_profiles(program):
     """Reuse receipts only for byte-identical ELFs in this one fixture."""
     require(__debug__, "enable assertions for signed account checks")
@@ -75,9 +89,13 @@ def totals(rows):
 
 def markdown(report):
     total = report["totals"]
-    lines = ["### Compact predicates on local single-account workloads", "",
-             "Each pair changes only `compact_predicates` from off to on with typed ranges, "
-             "compact arithmetic and register allocation enabled. The totals count each signed "
+    spills = "private_spills" in report
+    name = "Private spills" if spills else "Compact predicates"
+    flag = "private_spills" if spills else "compact_predicates"
+    options = ", ".join(f"`{k}`" for k in report["options"])
+    lines = [f"### {name} on local single-account workloads", "",
+             f"Each pair changes only `{flag}` from off to on with {options} enabled. "
+             "The totals count each signed "
              "case once per profile. This experiment excludes linked programs and Percolator.", "",
              f'{total["smaller"]} smaller images and {total["larger"]} larger images. '
              f'{total["faster_ok"]} successes and {total["faster_fail"]} rejections cost fewer CU. '
@@ -106,19 +124,20 @@ def check_inventory(rows):
             "need all 49 distinct local workloads in order")
 
 
-def save(out, rows):
+def save(out, rows, *, spills=False):
     check_inventory(rows)
     rows = [summarize(r) for r in rows]
     cohorts = {f"{lo}-{hi}": totals(rows[lo-1:hi]) for lo, hi in ((1, 20), (21, 40), (41, 49))}
     total = totals(rows)
-    report = dict(options=OPTIONS, compact_predicates=[False, True], totals=total,
-                  cohorts=cohorts, rows=rows)
+    stem = "private-spills" if spills else "predicates"
+    report = dict(options=SPILL_CONTROL if spills else OPTIONS, totals=total, cohorts=cohorts, rows=rows)
+    report["private_spills" if spills else "compact_predicates"] = [False, True]
     out.mkdir(exist_ok=True, parents=True)
-    (out / "predicates.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
-    (out / "predicates.md").write_text(markdown(report), encoding="utf8")
+    (out / f"{stem}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
+    (out / f"{stem}.md").write_text(markdown(report), encoding="utf8")
     if total["larger"] or total["slower"]:
         raise SystemExit(f'{total["larger"]} larger images and {total["slower"]} slower cases. '
-                         'See predicates.json for individual comparisons.')
+                         f'See {stem}.json for individual comparisons.')
 
 
 def save_profiles(out, samples):
@@ -160,5 +179,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.profiles:
         save_profiles(args.out, [measure_profiles(p) for p in inputs(set(IDS))])
+        save(args.out, [measure_spills(p) for p in inputs(set(IDS))], spills=True)
     else:
         save(args.out, [measure(p) for p in inputs(set(IDS))])
