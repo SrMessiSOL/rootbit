@@ -4,6 +4,12 @@ Which improvements hold across workloads as complexity increases? A small
 program should keep its existing strengths. Adding a new protocol must
 never require its name, constants or ABI in the optimizer.
 
+The [arithmetic replay](EQUIVALENCE.md) is a separate comparison of
+14 operations on matched success inputs. Each push regenerates the full
+140,000 rows, checks the input digest, replays the Rootbit profiles and
+compares archived per-case CU for the other implementations. The workflow
+publishes `equivalence.json` and `equivalence.md` with the matrix.
+
 The matrix contains exactly 50 distinct Rootbit workloads ordered by a
 rough increase in source and state complexity. This order is a sampling
 choice. It does not imply monotonic size or CU. Adapters are local

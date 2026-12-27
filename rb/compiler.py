@@ -61,6 +61,7 @@ class Compiler(Assembler):
         self.compact_math = False
         self.register_alloc = False
         self.typed_ranges = False
+        self.native_facts = self.native_env = None
         self.intervals = None
         self.counted_input = None
         self.fused=False
@@ -731,6 +732,8 @@ class Compiler(Assembler):
             self.value(node.left, env, depth+1)
             compact = self.compact_math and self.typed_integers
             proved = self.intervals is not None and not env and self.intervals.safe(node)
+            if env and self.native_env is not None and env is self.native_env[0]:
+                proved = self.native_facts.infer(node, self.native_env[1]).total
             if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
                 return
             # Keep the left operand's evaluation and all of its checked failures.
@@ -1375,7 +1378,7 @@ class Compiler(Assembler):
                 code = int(words[-1])
                 words = words[:-2]
             test=expression(words[1:])
-            if self.intervals is None or not opt.prove(test, self.intervals.ranges):
+            if self.intervals is None or not self.intervals.proves(self.p.body, self.body_index, test):
                 self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
             if self.intervals is not None:
                 self.intervals.learn(self.p.body, self.body_index, test)
@@ -1597,6 +1600,7 @@ class Compiler(Assembler):
             if self.typed_ranges and self.optimize and self.typed_integers and not self.p.group:
                 from .typed_ranges import Facts
                 facts = Facts(self.p)
+                self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
@@ -1620,7 +1624,10 @@ class Compiler(Assembler):
                 self.statement(words)
                 if facts is not None:
                     if words[0] == "if":
-                        facts.enter(expression(words[1:]))
+                        from .typed_ranges import comparison, ordered_guard
+                        test = expression(words[1:])
+                        guard = ordered_guard(self.p.body, idx, test) if comparison(test) else None
+                        facts.enter(guard if guard is not None else test)
                     elif words[0] in ("for", "while"):
                         facts.enter()
                     elif words[0] == "else":

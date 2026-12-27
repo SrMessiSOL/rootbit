@@ -88,6 +88,51 @@ def protected(c):
     return blocked
 
 
+def reuse_words(c):
+    """A direct spill or reload makes one register equal to one frame word.
+
+    Keep at most one fact per register. Unlike single-use promotion, a
+    redundant reload can disappear even when a later reader needs the spill.
+    """
+    known, skip = {}, set()
+    joins = set(c.labels.values())
+    barriers = protected(c)
+    failures = set(c.failures.values())
+    for pc, (op, d, s, off, _, _) in enumerate(c.insns):
+        if pc in joins:
+            known.clear()
+        if pc in barriers:
+            known.clear()
+            continue
+        if op == LOAD[8] and s == FP and d != FP and word(off):
+            if known.get(d) == off:
+                skip.add(pc)
+            known[d] = off
+        elif op == STORE[8] and d == FP and word(off):
+            # A different aligned word cannot overlap this store.
+            known = {r: slot for r, slot in known.items() if slot != off}
+            known[s] = off
+        else:
+            uses, defs = effects(op, d, s, off)
+            if (op in WRITE or uses == ALL or defs & (1 << FP) or op == 0x95
+                    or (op in BRANCH and off not in failures)):
+                known.clear()
+            elif defs & (1 << d):
+                known.pop(d, None)
+    if not skip:
+        return
+    compact(c, skip)
+    # Only fresh liveness can justify deleting a newly unobserved store.
+    live = liveness(c)
+    if live is not None:
+        barriers = protected(c)
+        dead = {pc for pc, (op, d, _, off, _, _) in enumerate(c.insns)
+                if op == STORE[8] and d == FP and pc not in barriers
+                and word(off) and not live[pc + 1] & word(off)}
+        if dead:
+            compact(c, dead)
+
+
 def allocate(c):
     """Keep private values in the reload register where its interval is free."""
     if c.ratios or getattr(c, "leaves", None) or c.verify_all:
@@ -140,3 +185,5 @@ def allocate(c):
                     break
     if skip:
         compact(c, skip)
+    if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
+        reuse_words(c)

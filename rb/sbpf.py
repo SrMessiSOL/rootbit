@@ -98,7 +98,7 @@ class Assembler:
             from .ratio import append
             self.sections.append(('shared wide arithmetic',len(self.insns)))
             append(self)
-        if getattr(self,'leaves',None):
+        if hasattr(self, 'leaves'):
             from .leaf import append
             append(self)
         return self.encode_linked()

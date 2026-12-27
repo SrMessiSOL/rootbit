@@ -1,8 +1,8 @@
 """Path-local facts for the checked word IR. No facts about mutable storage."""
 import ast
 from . import opt
+from .native_facts import NativeFacts, WORD, hull
 
-WORD = (0, opt.MAX)
 COMPARE = {ast.Lt: lambda a, b: a < b, ast.LtE: lambda a, b: a <= b,
            ast.Gt: lambda a, b: a > b, ast.GtE: lambda a, b: a >= b,
            ast.Eq: lambda a, b: a == b, ast.NotEq: lambda a, b: a != b}
@@ -88,23 +88,57 @@ class Facts:
         self.ranges = {name: (0, 255) if kind == "u8" else WORD
                        for name, (_, kind) in program.inputs.items() if kind in ("u8", "u64")}
         self.values = {}
-        self.leaves = {name for name in getattr(program, "functions", {})
-                       if name.startswith("__rbi_leaf_")}
+        self.native = NativeFacts(program)
         self.scopes = []
 
     def enter(self, test=None):
-        self.scopes.append((self.ranges.copy(), self.values.copy(), test))
+        self.scopes.append((self.ranges.copy(), self.values.copy(), test, None))
         if test is not None:
             self.refine(test)
 
     def otherwise(self):
-        facts, values, test = self.scopes[-1]
+        facts, values, test, _ = self.scopes[-1]
+        self.scopes[-1] = facts, values, test, self.ranges
         self.ranges, self.values = facts.copy(), values.copy()
         if comparison(test):
             self.refine(ast.Compare(test.left, [INVERSE[type(test.ops[0])]()], test.comparators))
 
     def leave(self):
-        self.ranges, self.values, _ = self.scopes.pop()
+        other = self.ranges
+        self.ranges, self.values, test, first = self.scopes.pop()
+        if test is None or first is None:
+            return
+        # Only incoming immutable identifiers are in scope after a join.
+        # Merge numeric facts by union and order edges by intersection.
+        for name in tuple(self.ranges):
+            if not isinstance(name, str):
+                continue
+            self.ranges[name] = hull(first[name], other[name])
+            for right in first.get(("below", name), ()):
+                edge = "ge", name, right
+                if right in self.ranges and edge in other and edge not in self.ranges:
+                    self.add_edge(name, right)
+
+    def add_edge(self, left, right):
+        edge = "ge", left, right
+        if edge not in self.ranges:
+            self.ranges[edge] = True
+            key = "below", left
+            self.ranges[key] = self.ranges.get(key, ()) + (right,)
+
+    def proves(self, body, i, test):
+        if not comparison(test):
+            return False
+        # The order flag may have other uses, so keep its materialization.
+        lowered = ordered_guard(body, i, test)
+        target = lowered if lowered is not None else test
+        if opt.prove(target, self.ranges):
+            return True
+        left, right = target.left, target.comparators[0]
+        op = type(target.ops[0])
+        if op is ast.LtE:
+            left, right = right, left
+        return op in (ast.GtE, ast.LtE) and self.safe(ast.BinOp(left, ast.Sub(), right))
 
     def refine(self, test):
         if not comparison(test):
@@ -117,12 +151,7 @@ class Facts:
             if bounds is not None:
                 self.ranges[left.id] = intersect(self.ranges[left.id], rel, bounds)
                 if isinstance(right, ast.Name) and rel in (ast.Gt, ast.GtE, ast.Eq):
-                    edge = "ge", left.id, right.id
-                    if edge not in self.ranges:
-                        self.ranges[edge] = True
-                        key = "below", left.id
-                        # Stable order and immutable edges across branch snapshots.
-                        self.ranges[key] = self.ranges.get(key, ()) + (right.id,)
+                    self.add_edge(left.id, right.id)
 
     def safe(self, node):
         if opt.bounds(node, self.ranges) is not None:
@@ -181,7 +210,11 @@ class Facts:
                     self.refine_pair(*pair)
 
     def bind(self, name, expr):
-        self.ranges[name] = opt.bounds(expr, self.ranges) or WORD
+        if (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
+                and expr.func.id in self.native.functions):
+            self.ranges[name] = self.native.infer(expr, self.ranges).interval
+        else:
+            self.ranges[name] = opt.bounds(expr, self.ranges) or WORD
 
     def pure_key(self, expr):
         # Only a dominating successful let can populate this cache. Native
@@ -190,7 +223,7 @@ class Facts:
         if isinstance(expr, ast.BinOp) and opt.bounds(expr, self.ranges) is not None:
             return ast.dump(expr)
         if (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
-                and expr.func.id in self.leaves and not expr.keywords
+                and expr.func.id in self.native.functions and not expr.keywords
                 and all(opt.bounds(arg, self.ranges) is not None for arg in expr.args)):
             return ast.dump(expr)
         return None

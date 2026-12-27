@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Native call ranges](scale/NATIVE_FACTS.md) and branch joins carry proofs between checked scalar expressions. Small total functions can be inlined, while shared bodies keep the bounds required by all callers. Private spill reuse requires register allocation and typed ranges together.
+
 * [Typed ranges](scale/TYPED_RANGES.md) can reuse facts about immutable values in checked programs. The [program matrix](scale/matrix/README.md) measures both profiles across 50 workloads and distinguishes live controls from historical comparisons.
 
 * [Register lifetimes](scale/REGISTER_LIFETIMES.md) can remove dead frame stores and keep short-lived checked values in registers. Outlined calls preserve live results for each caller. An ELF profiler measures physical slots by region.

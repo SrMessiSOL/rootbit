@@ -12,6 +12,10 @@ def bounds(node,facts):
     if not isinstance(node,ast.BinOp):return None
     a,b=bounds(node.left,facts),bounds(node.right,facts)
     if not a or not b:return None
+    return binary_bounds(node,a,b,facts)
+
+def binary_bounds(node,a,b,facts):
+    """Bounds if the operation itself is total for the two operand ranges."""
     lo,hi=a
     x,y=b
     if isinstance(node.op,ast.Add):lo,hi=lo+x,hi+y
