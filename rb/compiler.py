@@ -69,6 +69,8 @@ class Compiler(Assembler):
         self.compact_wide=False
         self.compact_math = False
         self.register_alloc = False
+        self.private_spills = False
+        self.input_loads = {}
         self.typed_ranges = False
         self.word_proofs = False
         self.prefix_loops = False
@@ -132,6 +134,15 @@ class Compiler(Assembler):
 
     def load(self,dst,base,off=0,size=8):
         super().load(dst,base,off+(self.record_bias if base==1 else 0),size)
+
+    def load_input(self, dst, base, off, size=8):
+        """Account or instruction bytes in the loader buffer, never a frame read."""
+        self.load(dst, base, off, size)
+        if self.private_spills:
+            # Retain the object itself. Scheduling may delete, move or replace
+            # instructions. A replacement must not inherit a stale PC or id.
+            insn = self.insns[-1]
+            self.input_loads[id(insn)] = insn
 
     def store(self,base,off,src,size=8):
         super().store(base,off+(self.record_bias if base==1 else 0),src,size)
@@ -750,11 +761,11 @@ class Compiler(Assembler):
                 check(kind != "pubkey", "expected integer, got pubkey")
                 if not self.reg_input:
                     self.load(5, FP, self.in_data)
-                self.load(2, 1 if self.fixed else (0 if self.reg_input else 5), off+(self.fixed or 0), SIZES[kind])
+                self.load_input(2, 1 if self.fixed else (0 if self.reg_input else 5), off+(self.fixed or 0), SIZES[kind])
         elif isinstance(node, ast.Attribute):
             a, off, kind = self.field(node)
             check(kind != "pubkey", "expected integer, got pubkey")
-            self.load(2, *self.relative_base(a,off), SIZES[kind])
+            self.load_input(2, *self.relative_base(a,off), SIZES[kind])
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = node.func.id
             if self.typed_integers and name == "key_word":
@@ -762,7 +773,7 @@ class Compiler(Assembler):
                       and isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is int
                       and 0 <= node.args[1].value < 4, "invalid key word")
                 role = self.account(node.args[0].id)
-                self.load(2, *self.relative_base(role, 8 + 8 * node.args[1].value))
+                self.load_input(2, *self.relative_base(role, 8 + 8 * node.args[1].value))
                 return
             if self.typed_integers and name in ("wire_len", "wire8", "wire64"):
                 check(not self.fixed and not node.keywords and len(node.args) == int(name != "wire_len"),
@@ -771,16 +782,16 @@ class Compiler(Assembler):
                     self.value(node.args[0], env, depth+1)
                 self.load(4, FP, self.in_data)
                 if name == "wire_len":
-                    self.load(2, 4, -8)
+                    self.load_input(2, 4, -8)
                     return
                 width = 1 if name == "wire8" else 8
                 bad = self.abi_errors.get("instruction", 8)
-                self.load(3, 4, -8)
+                self.load_input(3, 4, -8)
                 self.check("<", 3, width, bad)
                 self.alu("-", 3, width)
                 self.check(">", 2, 3, bad, reg=True)
                 self.alu("+", 4, 2, reg=True)
-                self.load(2, 4, 0, width)
+                self.load_input(2, 4, 0, width)
                 return
             if self.typed_integers and name=="key_matches":
                 check(len(node.args)==3 and not node.keywords and isinstance(node.args[0],ast.Name) and isinstance(node.args[2],ast.Name),"invalid data key comparison")
@@ -830,7 +841,7 @@ class Compiler(Assembler):
                 return
             if self.typed_integers and name=="data_len":
                 check(not node.keywords and len(node.args)==1 and isinstance(node.args[0],ast.Name),"expected data_len(account)")
-                self.load(2,self.base(self.account(node.args[0].id)),80)
+                self.load_input(2,self.base(self.account(node.args[0].id)),80)
                 return
             if self.typed_integers and name in {"load8","load16","load32","load64","key_at","owned_by_key"}:
                 check(not node.keywords and len(node.args)==(3 if name=="key_at" else 2) and isinstance(node.args[0],ast.Name),"invalid account read")
@@ -852,11 +863,11 @@ class Compiler(Assembler):
                 if (size <= 8 and a.minimum and isinstance(index, ast.Constant)
                         and type(index.value) is int and 0 <= index.value <= a.minimum - size
                         and index.value + 88 <= 32767):
-                    self.load(2, self.base(a), index.value + 88, size)
+                    self.load_input(2, self.base(a), index.value + 88, size)
                     return
                 self.value(node.args[1],env,depth+1)
                 self.mov(4,self.base(a))
-                self.load(3,4,80)
+                self.load_input(3,4,80)
                 self.check("<",3,size,13)
                 self.alu("-",3,size)
                 self.check(">",2,3,13,reg=True)
@@ -865,7 +876,7 @@ class Compiler(Assembler):
                     check(isinstance(node.args[2],ast.Name),"expected account")
                     self.compare_keys((4,88),(self.base(self.account(node.args[2].id)),8),self.error(4<<32))
                     self.const(2,1)
-                else:self.load(2,4,88,size)
+                else:self.load_input(2,4,88,size)
                 return
             if self.typed_integers and name=="group_count":
                 check(self.p.group and not node.args and not node.keywords,"expected grouped accounts")
@@ -2185,12 +2196,15 @@ class Compiler(Assembler):
 
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
-                    packed_loads=False, wide_ratio=False, tail_zero=False):
+                    packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
     compiler.compact_math = compact_math
     compiler.register_alloc = register_alloc
+    check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges),
+          "private spills require registers and typed ranges")
+    compiler.private_spills = private_spills
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     compiler.typed_ranges = typed_ranges
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),

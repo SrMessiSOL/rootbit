@@ -68,14 +68,14 @@ def declared(program):
         yield i, calls[0]
 
 
-def retained_base(code, incoming, start, use, slot):
+def retained_base(code, incoming, start, use, slot, *, reg=5):
     """Find a dominating reload of the same frame word on a single entry path."""
     from .check_writes import BRANCHES
 
     for pc in range(use-1, max(start-1, use-129), -1):
         require(not incoming.get(pc+1), "alternate entry after pointer reload")
         op, dst, src, off, imm = code[pc]
-        if (op, dst, src, off, imm) == (0x79, 5, 10, slot, 0):
+        if (op, dst, src, off, imm) == (0x79, reg, 10, slot, 0):
             return pc
         if op in BRANCHES and op != 0x05:
             continue
@@ -83,7 +83,7 @@ def retained_base(code, incoming, start, use, slot):
             width = {0x7b: 8, 0x73: 1, 0x6b: 2, 0x63: 4}[op]
             require(off+width <= slot or off >= slot+8, "overwritten pointer slot")
             continue
-        require(dst != 5 and (op in LOAD.values() or op & 7 in (4, 7)),
+        require(dst != reg and (op in LOAD.values() or op & 7 in (4, 7)),
                 "unproved scalar account base")
     raise ValueError("missing pointer reload")
 

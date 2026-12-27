@@ -152,7 +152,7 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
         direct = None
         if direct_fields and close is None:
             from .check_fields import inspect_fields
-            direct = inspect_fields(source, typed, compiler, code, incoming, sites, **placement)
+            direct = inspect_fields(source, typed, compiler, code, incoming, sites, passes=passes, **placement)
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,

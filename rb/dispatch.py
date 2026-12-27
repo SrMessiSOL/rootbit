@@ -103,7 +103,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
-           _trace=None, _layout=None):
+           private_spills=False, _trace=None, _layout=None):
+    check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges and not outline),
+          "private spills require registers and typed ranges without outlining")
     check(type(group_fallback) is bool, "expected explicit group fallback policy")
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
@@ -265,6 +267,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.outlining = outline
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
+        compiler.private_spills = private_spills
         compiler.typed_ranges = typed_ranges
         compiler.word_proofs = word_proofs
         compiler.prefix_loops = prefix_loops

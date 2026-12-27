@@ -187,9 +187,18 @@ def short_operand(c, start, live, outside):
     return True
 
 
+def external_reads(c):
+    """Keep emitter facts only for intact instruction objects."""
+    outside = input_reads(c)
+    if getattr(c, "private_spills", False):
+        outside.update(pc for pc, insn in enumerate(c.insns)
+                       if c.input_loads.get(id(insn)) is insn)
+    return outside
+
+
 def retire_private(c):
     """Shorten independent arithmetic and discard unobserved full spills."""
-    outside = input_reads(c)
+    outside = external_reads(c)
     # The bound and data origin of an affine record load are checked
     # separately. A relocated record read cannot observe a private spill.
     if getattr(c, "record_accesses", None):
@@ -397,9 +406,15 @@ def read_groups(c, lo, hi, live, joins, entries, outside):
         op, d, s, off, _, _ = c.insns[pc]
         if pc in joins:
             sources = {k: g for k, g in sources.items() if g[0][0] < entries.get(pc, -1)}
+            if getattr(c, "private_spills", False):
+                sources = {k: g for k, g in sources.items() if k[1] != FP}
         if op in WRITE:
-            # Only a proven input load is independent of a frame store.
-            sources = {k: g for k, g in sources.items() if d == FP and g[0][0] in outside}
+            # Two distinct aligned words in this frame are disjoint. An
+            # unknown address can still change any previously loaded word.
+            aligned = getattr(c, "private_spills", False) and op == STORE[8] and word(off)
+            sources = {k: g for k, g in sources.items() if d == FP and
+                       (g[0][0] in outside or (aligned and k[:2] == (LOAD[8], FP)
+                                                and word(k[2]) and k[2] != off))}
         if effects(op, d, s, off)[1] & (1 << d):
             sources = {k: g for k, g in sources.items() if k[1] != d}
         if op not in READ or d == s:
@@ -408,6 +423,12 @@ def read_groups(c, lo, hi, live, joins, entries, outside):
         if run is None:
             continue
         end, updated = run
+        if s == FP and getattr(c, "private_spills", False):
+            # Keep address reloads in their original locations. Linked
+            # memory proofs consume the base register at the use site.
+            if any((k in READ and b == d) or (k in WRITE and a == d) or (k == 0xbf and b == d)
+                   for k, a, b, *_ in c.insns[pc + 1:end + 1]):
+                continue
         key = (op, s, off)
         if key not in sources:
             sources[key] = []
@@ -430,7 +451,7 @@ def retain_reads(c):
     live = liveness(c)
     if live is None:
         return
-    outside = input_reads(c)
+    outside = external_reads(c)
     barriers = protected(c)
     joins = set(c.labels.values())
     code, skip = c.insns, set()

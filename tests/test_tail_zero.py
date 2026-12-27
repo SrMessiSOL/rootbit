@@ -106,9 +106,20 @@ class TailPolicy(unittest.TestCase):
         for src in (LEDGER, BUFFER):
             routes = [(1, src)]
             image = bundle(routes, **options)
-            with self.assertRaisesRegex(ValueError, "unclaimed linked store"):
-                check_bundle(routes, image, reads=True, records=True, fixed_regions=True,
-                             direct_fields=True, **options)
+            checks = dict(reads=True, records=True, fixed_regions=True, direct_fields=True)
+            handler, = check_bundle(routes, image, **checks, **options)["handlers"]
+            site, = handler["sites"]
+            self.assertEqual(site["span"], 96 if src == LEDGER else 8000)
+            self.assertEqual(handler["assignments"], [])
+            self.assertEqual([d["field"] for d in handler["direct_fields"]],
+                             [] if src == LEDGER else ["revision"])
+            for direct in handler["direct_fields"]:
+                self.assertTrue(set(direct["pcs"]).isdisjoint(site["stores"]))
+            changed = bytearray(image)
+            changed[120+site["stores"][0]*8+4] ^= 1
+            with self.assertRaises(ValueError) as error:
+                check_bundle(routes, bytes(changed), **checks, **options)
+            self.assertNotIn("image differs", str(error.exception))
 
 
 @unittest.skipIf(LiteSVM is None, "solders required")
