@@ -8,6 +8,7 @@ from tools.check_bundle import check_bundle
 
 
 CAPACITIES = (2, 4, 8, 16, 32, 64)
+LARGE_CAPACITIES = (2042, 2043, 2048, 4096)
 COUNTS = (1, 4, 8)
 OPTIONS = dict(decode_first=True, typed_ranges=True, register_alloc=True)
 
@@ -164,4 +165,4 @@ if __name__ == "__main__":
     if report:
         summary(json.loads(report.read_text(encoding="utf-8")))
     else:
-        print(json.dumps(measure(), indent=2))
+        print(json.dumps(measure(CAPACITIES + LARGE_CAPACITIES), indent=2))

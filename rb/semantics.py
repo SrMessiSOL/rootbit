@@ -4,7 +4,8 @@ import ast
 import re
 from dataclasses import dataclass
 from .language import (
-    ACCOUNT_FLAGS, PLAIN_DATA_FLAGS, address, check, check_runtime_data, ident, runtime_data_modifier,
+    ACCOUNT_FLAGS, MAX_ACCOUNT_DATA, PLAIN_DATA_FLAGS, address, check, check_runtime_data, ident,
+    runtime_data_modifier,
 )
 from .typed_calls import Signature
 from .effects import AccountRole, derive, invocation
@@ -1008,7 +1009,7 @@ def analyze(source, strict=True):
             for name, kind in declared:
                 check(name not in fields, "duplicate field")
                 if re.fullmatch(r"opaque[1-9][0-9]*", kind):
-                    check(acc and int(kind[6:]) <= 32767, "invalid opaque region")
+                    check(acc and int(kind[6:]) <= MAX_ACCOUNT_DATA, "invalid opaque region")
                 fields[name] = kind
                 if (
                     kind != "pubkey"

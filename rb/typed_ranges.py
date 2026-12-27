@@ -272,7 +272,14 @@ class Facts:
                 and expr.func.id in self.native.functions):
             self.ranges[name] = self.native.infer(expr, self.ranges).interval
         else:
-            self.ranges[name] = opt.bounds(expr, self.ranges) or WORD
+            bound = opt.bounds(expr, self.ranges)
+            # A checked unsigned subtraction that has already succeeded
+            # cannot exceed its minuend. Retain the original underflow check.
+            if bound is None and isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Sub):
+                upper = opt.bounds(expr.left, self.ranges)
+                if upper:
+                    bound = (0, upper[1])
+            self.ranges[name] = bound or WORD
 
     def pure_key(self, expr):
         # Only a dominating successful let can populate this cache. Native

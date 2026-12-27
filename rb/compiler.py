@@ -50,6 +50,7 @@ class Compiler(Assembler):
         self.created=set()
         self.derived=set()
         self.ratios = set()
+        self.scaled_sites = {}
         self.compact_errors = False
         self.short_power = optimize
         self.fast_returns = optimize
@@ -1290,6 +1291,9 @@ class Compiler(Assembler):
                 and isinstance(amount,ast.Call) and isinstance(amount.func,ast.Name) and amount.func.id=="u64")
 
     def begin_loop(self, words):
+        if self.typed_ranges and self.compact_math and self.optimize and self.typed_integers:
+            from .scaled_products import sites
+            self.scaled_sites.update(sites(self))
         dynamic=len(words)==9
         check(len(words) in (7,9) and words[2:6] == ["in","0",".","."] and
               isinstance(words[-1], str) and words[-1].isascii() and words[-1].isdigit(),

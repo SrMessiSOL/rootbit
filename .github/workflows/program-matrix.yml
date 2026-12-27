@@ -57,6 +57,11 @@ jobs:
         run: |
           python -B -m scale.collections.selection > ../report/selection.json
           python -B -m scale.collections.selection --summary ../report/selection.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Vary record counts, accounts, arithmetic and instruction selectors
+        working-directory: rootbit
+        run: |
+          python -B -m scale.collections.powers > ../report/powers.json
+          python -B -m scale.collections.powers ../report/powers.json >> "$GITHUB_STEP_SUMMARY"
       - name: Recheck quotient reuse and relocated shared loads
         working-directory: rootbit
         run: |

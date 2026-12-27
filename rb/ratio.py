@@ -27,6 +27,10 @@ def invoke(c, node, env, depth):
             c.value(expr, env, depth+1)
             return
         direct = (checked_words(c) and depth == 0 and scalar_arguments(c, node))
+        if direct and c.body_index in c.scaled_sites:
+            from .scaled_products import emit
+            emit(c, node, c.scaled_sites[c.body_index])
+            return
         if direct and split_ratio(c, node):
             return
     from .scale40 import constant_ratio

@@ -8,6 +8,7 @@ observable calls and returned values must still agree for every case.
 
 Rootbit already knows how to share functions and repeated regions. Use that
 same linker with three fixed policies and keep all unrelated choices fixed.
+The optional [nested policy](NESTED_CALLS.md) adds a fourth candidate.
 Evaluate each distinct binary through a caller-supplied checker and replay.
 Require identical ordered case identifiers and equal receipts. Abort on
 invalid samples, an unverified baseline, a replay error or a disagreement.

@@ -93,7 +93,7 @@ def selections(p, skipped, original):
             if "prefix" in acc.flags and base in lengths and lengths[base][0] > extent:
                 extent, gate = lengths[base]
             end = offset+(count-1)*stride+widths[expr.func.id]
-            if stride > 0 and end <= min(extent, 32767-88):
+            if stride > 0 and end <= extent:
                 uses[pos] = Access(begin, name, count, stride, offset, gate, witness)
     return uses
 
@@ -163,7 +163,11 @@ def read(c, access, account, width):
     """Retain the base in r4 across private copies of the preceding result."""
     from .record_bounds import emit
 
-    key = (account.name, access.origin, access.loop, access.name, access.stride, access.guard)
+    # Move only whole displacement windows into the register. Adjacent
+    # members can share the pointer exactly when they use the same window.
+    window = 32768 - 88
+    bias = access.offset // window * window
+    key = (account.name, access.origin, access.loop, access.name, access.stride, access.guard, bias)
     last = c.last_record
     if (last and key == last[0] and not c.outlining and not c.slot_reuse
             and not any(last[1] <= j <= len(c.insns) for j in c.labels.values())
@@ -173,6 +177,8 @@ def read(c, access, account, width):
         disp = 88 + access.offset
     else:
         disp = emit(c, access, account)
+        if bias:
+            c.alu("+", 4, bias)
     c.sections.append(("record field", len(c.insns)))
-    c.load(2, 4, disp, width)
+    c.load(2, 4, disp-bias, width)
     c.last_record = key, len(c.insns), c.body_index, c.locals[access.name][0]

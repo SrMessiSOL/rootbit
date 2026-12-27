@@ -11,8 +11,9 @@ from tools.check_writes import TracedCompiler, check_close_binding, decode, entr
 
 
 class _Layout:
-    def __init__(self, reads=False):
+    def __init__(self, reads=False, fixed_regions=False):
         self.compiler_type = ReadCompiler if reads else TracedCompiler
+        self.fixed_regions = fixed_regions
         self.handlers = {}
         self.layout = {}
         self.outlined = []
@@ -21,9 +22,10 @@ class _Layout:
     def compiler(self, source, blob, typed, program):
         require(source not in self.handlers, "repeated dispatch compilation")
         compiler = self.compiler_type(program)
+        compiler.fixed_regions = self.fixed_regions
         compiler.ranges = []
         expected = [(i, site) for i, (_, words) in enumerate(program.body)
-                    if (site := target(words)) is not None]
+                    if (site := target(words, self.fixed_regions)) is not None]
         self.handlers[source] = (compiler, expected, blob, typed)
         return compiler
 
@@ -80,12 +82,12 @@ def check_flow(trace, code, incoming):
                 shared_entries=sorted(shared), calls=sorted(calls))
 
 
-def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **options):
+def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fixed_regions=False, **options):
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
     require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
-    trace = _Layout(reads)
+    trace = _Layout(reads, fixed_regions)
     rebuilt = bundle(routes, _trace=trace, **options)
     require(trace.handlers.keys() == trace.layout.keys() == {s for _, s in routes},
             "missing dispatch handler")
@@ -145,6 +147,8 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **
         for site in h["numeric_sites"] or ():
             if "callee" in site:
                 uses.setdefault((site["callee"], site["pc"]), set()).add(site["call_pc"])
+            if "nested_callee" in site:
+                uses.setdefault((site["nested_callee"], site["pc"]), set()).add(site["nested_call_pc"])
     for (entry, _), callers in uses.items():
         require(callers == set(incoming.get(entry, ())), "unverified shared numeric caller")
     require(rebuilt == image, "image differs from link recipe")

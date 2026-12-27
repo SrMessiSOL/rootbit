@@ -112,6 +112,10 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
         reuse = compiler.record_reuse.get(idx)
         if record:
             span = 1 if reuse is not None else 3 + int(record.stride != 1) + int(account.reg is None)
+            block, local = divmod(record.offset, 32680)
+            shift = block*32680
+            if reuse is None and shift:
+                span += 1
         name, stop = compiler.sections[section]
         require(name == "scalar read end", "missing read boundary")
         lo, end = relocate_site([stop-span, stop], start, retained, previous, limit,
@@ -121,11 +125,15 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
             if reuse is None:
                 pc, proof = check_address(compiler, code, incoming, idx, lo, account, offset.id,
                                           width, start, limit, retained)
+                if shift:
+                    instruction(code, pc, 0x07, 4, imm=shift)
+                    pc += 1
             else:
                 from tools.check_induction import prove_record, source_formula
                 prev = result[-1]
                 prior = compiler.record_accesses[reuse]
                 require(reuse == reads[len(result)-1][0] and prev["account"] == base.id
+                        and prior.offset // 32680 == block
                         and prior._replace(offset=record.offset) == record, "different record base")
                 source_formula(compiler, record, idx, offset.id)
                 proof = dict(prev.get("induction") or prev["selection"], offset=record.offset)
@@ -136,7 +144,7 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
                         "invalid retained record base")
                 pc = lo
             require(pc == end-1, "invalid record read length")
-            instruction(code, pc, LOAD[width], 2, 4, 88+record.offset)
+            instruction(code, pc, LOAD[width], 2, 4, 88+local)
             site = dict(account=base.id, width=width, ir_line=program.body[idx][0], pc=pc, start=lo)
             if reuse is not None:
                 site["base_from"] = prev["pc"]

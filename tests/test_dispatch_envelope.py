@@ -259,6 +259,24 @@ accept
         self.check_call(code, pack("<BB", 12, 8) + b"x", "S", "InvalidInstructionData")
         self.check_call(code, JOB + b"extra", "TS", "IncorrectProgramId", flags="foreign")
 
+    def test_arity_selects_a_minimum_width(self):
+        rules = dict(ERR, extra_accounts="InvalidArgument")
+        for ranges in (False, True):
+            code = bundle([(11, FINISH), (11, SET)], decode_first=True, errors=rules,
+                          typed_ranges=ranges, trailing_inputs={FINISH, SET})
+            self.check_call(code, JOB, "S", expected=(3, 2))
+            self.check_call(code, JOB + b"more", "TS")
+            self.check_call(code, JOB[:2], "TS", "InvalidInstructionData", flags="foreign")
+            self.check_call(code, JOB[:1], "TSX", "InvalidArgument")
+            self.check_call(code, JOB[:1], "", "NotEnoughAccountKeys")
+            self.check_call(code, b"", "", "InvalidInstructionData")
+        other = SET.replace("change", "change2")
+        with self.assertRaisesRegex(ValueError, "ambiguous selector and arity"):
+            bundle([(11, SET), (11, other)], decode_first=True, trailing_inputs={SET, other})
+        with self.assertRaisesRegex(ValueError, "ambiguous trailing"):
+            bundle([(11, SET), (11, FINISH)], decode_first=True, allow_extra_accounts=True,
+                   trailing_inputs={SET, FINISH})
+
     def test_separate_excess_and_standard_statuses(self):
         rules = dict(ERR, extra_accounts="InvalidArgument")
         rules.update({"signer.tech": "MissingRequiredSignature",

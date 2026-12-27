@@ -42,10 +42,17 @@ def prove_frame(kind, header, threshold, subtract, displacement):
     end = base + 88 + length
     domain = z.And(base >= 0, length >= header, end < limit,
                    offset >= 0, offset < limit)
-    if kind == "word":
+    if kind in ("word", "region"):
         # The second comparison runs only after the first guard passed.
-        takes_first = length >= threshold
-        writes = z.And(takes_first, offset <= length - subtract)
+        if kind == "region":
+            # The prologue establishes the fixed extent. Restrict the
+            # theorem to the declared field, excluding any later fields.
+            domain = z.And(domain, length == header + subtract)
+            takes_first = z.BoolVal(True)
+            writes = offset <= threshold
+        else:
+            takes_first = length >= threshold
+            writes = z.And(takes_first, offset <= length - subtract)
         within = offset + 8 <= length - header
         start = base + offset + displacement
         stop = start + 8
@@ -85,7 +92,7 @@ def prove_frame(kind, header, threshold, subtract, displacement):
         raise ValueError(f"unproved {kind} frame for header {header} ({why})")
 
 
-def target(words):
+def target(words, fixed_regions=False):
     if words[0] == "__rbi_zero_tail":
         return "clear", words[1]
     if words[0] == "__rbi_close_owned":
@@ -93,6 +100,11 @@ def target(words):
     if ir.is_tail_store(words):
         lhs = expression(words[:words.index("=")])
         return "word", lhs.args[0].args[0].id
+    if fixed_regions and words[0] == "__rbi_store64":
+        field = expression(words[:words.index("=")]).args[0]
+        require(isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name),
+                "invalid fixed region")
+        return "region", field.value.id
     return None
 
 
@@ -100,17 +112,18 @@ class TracedCompiler(Compiler):
     """Use existing section remapping to retain PCs across load forwarding."""
 
     recording = False
+    fixed_regions = False
 
     def boundary(self):
         self.sections.append(("frame boundary", len(self.insns)))
 
     def statement(self, words):
-        site = target(words)
+        site = target(words, self.fixed_regions)
         if site is None:
             return super().statement(words)
         self.ranges.append((self.body_index, site, len(self.sections)))
         self.boundary()
-        self.recording = site[0] == "word"
+        self.recording = site[0] in ("word", "region")
         super().statement(words)
         self.recording = False
         self.boundary()
@@ -378,27 +391,56 @@ def word_site(code, account, pcs, protected):
         j = i+4
     instruction(code, j, 0xbf, 4, reg)
     instruction(code, j+1, 0x0f, 4, 2)
-    saved = instruction(code, j+2, 0x7b, 10, 4, off=None)[3]
+    displacement = finish_store(code, j+2, rhs, reload_pc, end, protected)
+    prove_frame("word", account.minimum, threshold, subtract, displacement)
+    return end-1
+
+
+def finish_store(code, save, rhs, reload_pc, end, protected):
+    if save == rhs:
+        require(reload_pc == end-1 and scalar(code, rhs, reload_pc, protected),
+                "lost live checked pointer")
+        return instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
+    saved = instruction(code, save, 0x7b, 10, 4, off=None)[3]
     require(-4096 <= saved <= -8 and saved % 8 == 0 and saved not in protected
-            and j+3 == rhs, "invalid pointer spill")
+            and save+1 == rhs, "invalid pointer spill")
     preserved = scalar(code, rhs, reload_pc, protected | {saved})
     if reload_pc == end-2:
         instruction(code, reload_pc, 0x79, 4, 10, saved)
     else:
         require(reload_pc == end-1 and preserved, "lost checked pointer")
-    displacement = instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
-    prove_frame("word", account.minimum, threshold, subtract, displacement)
-    return end-1
+    return instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
 
 
-def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
+def region_site(code, account, pcs, protected, row):
+    start, arg, guard, rhs, reload_pc, end = pcs
+    field = expression(row[:row.index("=")]).args[0].attr
+    off, kind = account.fields[field]
+    require(kind.startswith("opaque") and account.size is not None, "expected fixed data")
+    width = int(kind[6:])
+    require(start == arg and 8 <= width and 88 <= off <= off + width <= 88 + account.size,
+            "invalid region span")
+    scalar(code, arg, guard, protected)
+    threshold = instruction(code, guard, 0x25, 2, off=None, imm=None)[4]
+    bounds_exit(code, guard)
+    reg, i = account_base(code, guard+1, account)
+    instruction(code, i, 0xbf, 4, reg)
+    instruction(code, i+1, 0x0f, 4, 2)
+    displacement = finish_store(code, i+2, rhs, reload_pc, end, protected)
+    prove_frame("region", off-88, threshold, width, displacement)
+    return dict(pc=end-1, guard=guard, field=field, width=width, header=off-88)
+
+
+def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False,
+                 fixed_regions=False):
     require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
     expected = [(idx, site) for idx, (_, row) in enumerate(program.body)
-                if (site := target(row)) is not None]
+                if (site := target(row, fixed_regions)) is not None]
     require(expected, "no dynamic writes")
     compiler = TracedCompiler(program, optimize)
+    compiler.fixed_regions = fixed_regions
     compiler.compact_math = compact_math
     require(type(register_alloc) is bool, "expected explicit register policy")
     compiler.register_alloc = register_alloc
@@ -462,10 +504,13 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
     previous = start
     for index, (kind, name), marker in compiler.ranges:
         account = program.accounts[name]
-        require({"owned", "mut"} <= account.flags and not account.alias and
-                account.flags.intersection({"prefix", "grow"}) and
-                0 < account.minimum <= 32767-88, "unsupported account layout")
-        count = 6 if kind == "word" else 2
+        require({"owned", "mut"} <= account.flags and not account.alias, "unsupported account layout")
+        if kind == "region":
+            require(account.flags <= {"owned", "mut", "signer"}, "unsupported fixed layout")
+        else:
+            require(account.flags.intersection({"prefix", "grow"}) and
+                    0 < account.minimum <= 32767-88, "unsupported account layout")
+        count = 6 if kind in ("word", "region") else 2
         section = compiler.sections[marker:marker+count]
         pcs = [pc for label, pc in section if label == "frame boundary"]
         require(len(pcs) == count and pcs == sorted(pcs) and 0 <= pcs[0] < pcs[-1],
@@ -477,11 +522,13 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
             result = close_site(code, compiler, row, pcs, limit)
         elif kind == "word":
             result = dict(pc=word_site(code, account, pcs, protected))
+        elif kind == "region":
+            result = region_site(code, account, pcs, protected, row)
         else:
             require(kind == "clear", "unknown dynamic effect")
             result = dict(pc=clear_site(code, account, pcs, compiler))
-        sites.append(dict(kind=kind, account=name, header=account.minimum,
-                          ir_line=line, **result))
+        result.setdefault("header", account.minimum)
+        sites.append(dict(kind=kind, account=name, ir_line=line, **result))
     return sites
 
 

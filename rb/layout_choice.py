@@ -27,19 +27,25 @@ def _profile(rows):
     return ids, receipts, units
 
 
-def choose_layout(routes, evaluate, *, max_extra_cu=0, **options):
+def choose_layout(routes, evaluate, *, max_extra_cu=0, consider_nested=False, **options):
     """Return exact bytes and JSON-ready evidence. evaluate(image, **link_options)
     verifies the image and yields ordered (case_id, receipt, CU) triples.
     """
     check(type(max_extra_cu) is int and max_extra_cu >= 0, "invalid CU allowance")
-    check(not options.keys() & {"outline", "repeats", "match_by_content", "_trace", "_layout"}
+    check(type(consider_nested) is bool and (not consider_nested or options.get("typed_ranges")),
+          "nested choice requires typed ranges")
+    check(not options.keys() & {"outline", "repeats", "nested", "match_by_content", "_trace", "_layout"}
           and options.get("share", True) is True, "conflicting layout policy")
     routes = list(routes)
     cache, candidates = {}, []
     best, selected = None, None
-    for name, outline, repeats in (("inline", False, False), ("shared", True, False),
-                                   ("repeated", True, True)):
+    policies = [("inline", False, False), ("shared", True, False), ("repeated", True, True)]
+    if consider_nested:
+        policies.append(("nested", True, False))
+    for name, outline, repeats in policies:
         policy = dict(options, outline=outline, repeats=repeats)
+        if name == "nested":
+            policy["nested"] = True
         image = bundle(routes, **policy)
         if image not in cache:
             try:

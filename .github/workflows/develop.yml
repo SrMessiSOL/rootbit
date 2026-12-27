@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices]
+    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers]
   pull_request:
     branches: [develop]
   workflow_dispatch:
@@ -110,7 +110,7 @@ jobs:
           git show "$HEAD_SHA:tests/test_dispatch_envelope.py" > "$RUNNER_TEMP/checks/test_dispatch_envelope.py"
           git show "$HEAD_SHA:tests/test_outline.py" > "$RUNNER_TEMP/checks/test_outline.py"
           git show "$HEAD_SHA:tests/test_dynamic_close.py" > "$RUNNER_TEMP/checks/test_dynamic_close.py"
-          git archive "$HEAD_SHA" scale/matrix/simple.py scale/matrix/model.py scale/collections/linked.py scale/collections/workshop.py scale/collections/shipment.py scale/collections/selection.py \
+          git archive "$HEAD_SHA" scale/matrix/simple.py scale/matrix/model.py scale/collections/linked.py scale/collections/workshop.py scale/collections/shipment.py scale/collections/selection.py scale/collections/powers.py \
             scale/matrix/simple/palette.root scale/matrix/simple/code_entry.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:scale/swap.root" > "$RUNNER_TEMP/head/scale/swap.root"
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
@@ -118,7 +118,7 @@ jobs:
           git show "$HEAD_SHA:scale/treasury.root" > "$RUNNER_TEMP/head/scale/treasury.root"
           for suite in register_vm registers scalar_comparisons scalar_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
                        proven_division wide_intervals range_order native_boundaries native_facts register_reuse \
-                       checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key; do
+                       checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key large_records nested_calls fixed_powers; do
             git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
           done
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \

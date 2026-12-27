@@ -1,6 +1,7 @@
 """Local immutable expressions of the form constant + stride * loop_index."""
 import ast
 from typing import NamedTuple
+from .language import MAX_ACCOUNT_DATA
 
 
 class Access(NamedTuple):
@@ -27,7 +28,8 @@ def exact_length(body, i):
             and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
             and isinstance(test.left, ast.Name) and test.left.id == prev[1]
             and isinstance(test.comparators[0], ast.Constant)
-            and type(test.comparators[0].value) is int and 0 < test.comparators[0].value <= 32767):
+            and type(test.comparators[0].value) is int
+            and 0 < test.comparators[0].value <= MAX_ACCOUNT_DATA):
         return expr.args[0].id, test.comparators[0].value
 
 
@@ -100,7 +102,10 @@ def plan(program):
             gate = None
             if "prefix" in account.flags and base in lengths and lengths[base][0] > extent:
                 extent, gate = lengths[base]
-            if 0 < stride and offset + (loop[2]-1)*stride + width <= min(extent, 32767-88):
+            # The index product is in a register. A key comparison still
+            # emits four immediate word displacements from the same base.
+            if (0 < stride and offset + (loop[2]-1)*stride + width <= extent
+                    and (width != 32 or 88 + offset + 24 <= 32767)):
                 uses[pos] = Access(*loop, stride, offset, gate)
     return uses
 

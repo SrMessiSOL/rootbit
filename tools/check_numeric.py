@@ -275,12 +275,12 @@ def inspect_numeric(compiler, code, incoming, *, start, size, retained, shared=N
         if moved:
             from tools.check_shared import region
             require(not write, "unsupported shared numeric address")
-            call, entry, stop, lo, end, resume, bias = region(
+            link, entry, stop, lo, end, resume = region(
                 compiler, code, incoming, start, limit, retained, shared, slots, origin, following, live)
+            call, bias = link["call_pc"], link["frame_bias"]
             relocate_site([lo, end], 0, None, entry, stop, incoming, "shared numeric selection")
             require(call >= previous or sites and sites[-1].get("call_pc") == call
                     and sites[-1]["end"] <= lo, "unordered shared numeric access")
-            link = dict(call_pc=call, callee=entry, frame_bias=bias)
         else:
             lo, end = relocate_site(bounds[line], start, retained, previous, limit,
                                     incoming, "numeric selection")

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import re
 
 from .codec import MAX_SOURCE
-from .language import check, ident
+from .language import MAX_ACCOUNT_DATA, check, ident
 
 # Private typed expressions. These disappear before physical IR encoding.
 READ_I128 = "__rbi_view_read_i128"
@@ -34,23 +34,24 @@ class Layout:
 def _width(kind):
     if kind == "pubkey":
         return 32
-    m = re.fullmatch(r"opaque([1-9][0-9]{0,4})", kind)
+    m = re.fullmatch(r"opaque([1-9][0-9]{0,7})", kind)
     if m:
         return int(m[1])
     check(re.fullmatch(r"[ui](8|16|32|64|128|256)", kind), "expected packed account layout")
     return int(kind[1:]) // 8
 
 
-def _layout(fields):
+def _layout(fields, *, fixed_data=False):
     members = {}
     pos = 0
-    for word in fields:
+    for i, word in enumerate(fields):
         key, sep, kind = word.partition(":")
         check(sep and ident(key) not in members, "duplicate or invalid packed member")
         width = _width(kind)
         members[key] = Member(pos, width, kind)
         pos += width
-        check(pos <= 32767 - 88, "packed account too large")
+        large = fixed_data and i+1 == len(fields) and kind.startswith("opaque")
+        check(pos <= (MAX_ACCOUNT_DATA if large else 32767 - 88), "packed account too large")
     return Layout(members, pos)
 
 
@@ -280,7 +281,8 @@ def expand(source):
                     ),
                     "expected named packed account fields",
                 )
-                header = _layout([w for w in parts if ":" in w])
+                header = _layout([w for w in parts if ":" in w],
+                                 fixed_data=not {"prefix", "grow"}.intersection(parts))
                 if suffix:
                     check(header.width and set(parts).intersection({"prefix", "grow"}),
                           "tail requires a prefix or grow account")

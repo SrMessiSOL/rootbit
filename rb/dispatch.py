@@ -98,13 +98,15 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           _trace=None, _layout=None):
+           nested=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    check(type(nested) is bool and (not nested or outline and typed_ranges),
+          "nested regions require outlining and typed ranges")
     check(type(record_bounds) is bool and (not record_bounds or typed_ranges),
           "record bounds require typed ranges")
     check(type(match_by_content) is bool and (not match_by_content or outline),
@@ -167,6 +169,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
     check(trailing_inputs <= sources.keys(), "unknown trailing input source")
     check(all(len(variants) == 1 or trailing_inputs.isdisjoint(variants)
+              or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         blob, typed = ir.encode_typed(source)
@@ -327,6 +330,27 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
 
     for tag, variants in sorted(groups.items()):
         if decode_first:
+            if len(variants) > 1 and variants[0] in trailing_inputs:
+                # All alternatives opt into suffixes. Only the exact account
+                # count can identify the minimum size. Never retry a shorter
+                # prefix after a decode failure.
+                check(len({arity[s] for s in variants}) == len(variants),
+                      "ambiguous selector and arity")
+                skip = a.label()
+                a.branch("!=", 4, tag, skip)
+                if not keep_width:
+                    a.load(5, 3)
+                for s in sorted(variants, key=arity.get):
+                    following = a.label()
+                    a.branch("!=", 2, arity[s], following)
+                    a.branch("<", 5, widths[s], "bad")
+                    a.jump(labels[s])
+                    a.mark(following)
+                if split_arity:
+                    a.branch(">", 2, max(arity[s] for s in variants), "excess")
+                a.jump("arity")
+                a.mark(skip)
+                continue
             layouts_by_size = {}
             for s in variants:
                 for size in (widths[s] if s in counted_inputs else (widths[s],)):
@@ -393,7 +417,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.finish(errors.get("alias", 2))
     from .outline import share_regions
     retained = {} if _trace is not None else None
-    shared = share_regions(checked, bodies, retained=retained, repeats=repeats,
+    shared = share_regions(checked, bodies, retained=retained, repeats=repeats, nested=nested,
                            match_by_content=match_by_content,
                            entries=None if _trace is None else _trace.outlined)
     pc = len(a.insns)

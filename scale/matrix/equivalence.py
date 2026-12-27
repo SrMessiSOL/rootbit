@@ -253,6 +253,17 @@ def equivalent(vectors=None, artifacts=None):
         if key in ("control", "current"):
             live[key]["rejections"] = rejections(image)
     current = costs["current"]
+    # Keep the denominator observable. The pinned fee schedule reaches
+    # scaled_power only in mode 2 with a nonzero interval, even for k=0.
+    power_cases = []
+    for i, row in enumerate(BytesIO(payload)):
+        _, op, mode, _, _, interval, *_ = map(int, row.split(b","))
+        if op == 8 and mode == 2 and interval:
+            power_cases.append(i)
+    if vectors is not None and len(power_cases) != 3259:
+        raise ValueError("changed fixed precision corpus")
+    power = {k: metrics([current[i] for i in power_cases], [values[i] for i in power_cases])
+             for k, values in costs.items() if power_cases}
     for profiles, measurements in ((live, costs), (peers, historical)):
         for key, profile in profiles.items():
             values = measurements[key]
@@ -264,7 +275,7 @@ def equivalent(vectors=None, artifacts=None):
                 cases_per_operation=count, inputs_sha256=digest, archive_inputs_sha256=full_sha,
                 archive_cu_sha256=RAW_SHA, source_sha256=sha256(typed.encode()).hexdigest(),
                 legacy_source_sha256=sha256(source.encode()).hexdigest(),
-                live=live, historical=peers)
+                live=live, historical=peers, power_schedule=power)
 
 
 def markdown(report):
@@ -287,6 +298,16 @@ def markdown(report):
             a = p["aggregate"]
             lines.append(f"| {p['name']} | {p['size']} | {a['mean']:.3f} | {a['median']} | {a['p95']} | "
                          f"{a['maximum']} | {a['current_wins']} | {a['ties']} | {a['current_losses']} |")
+        lines.append("")
+    if report["power_schedule"]:
+        lines += ["## Fixed precision fee schedule", "",
+                  "Successful mode 2 cases with a positive interval. Includes zero periods. "
+                  "CU covers the entire instruction. These cases also appear in the aggregate.", "",
+                  "| Live build | Cases | Mean CU | p95 | Max |",
+                  "|---|---:|---:|---:|---:|"]
+        for key, row in report["power_schedule"].items():
+            lines.append(f"| {report['live'][key]['name']} | {row['cases']} | {row['mean']:.3f} | "
+                         f"{row['p95']} | {row['maximum']} |")
         lines.append("")
     lines += ["## Mean CU by operation", "",
               "| Operation | v4 off | v4 on | Rust archive | C archive | Crust archive |",

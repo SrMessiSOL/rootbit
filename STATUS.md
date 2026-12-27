@@ -1,10 +1,14 @@
 # Rootbit v4 development snapshot
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The eleven [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The twelve [working principles](AGENTS.md) apply to this branch.
 
 This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdbec46167ffed0070bd94c6560a10797a40. The local development label is 4.1.0-dev.0. It is not a release or a registry version. The released compiler is 4.0.0 in rootbit-tools. No change to a deployed program or stored account format is implied.
 
 ## What changed
+
+* [Fixed precision powers](scale/FIXED_POWERS.md) use inductive loop bounds for floor-rounded products. The signed grid varies catalog size, writable accounts, adjustments, selectors and exponent length. The paired finance report also tracks the power schedule on its own.
+* [Large fixed records](scale/LARGE_RECORDS.md) can end in an opaque region beyond a short displacement. Linked checks cover high offsets and optionally fixed word stores. [Dispatch](scale/DISPATCH_ENVELOPE.md) supports a minimum input size per exact arity.
+* [Nested sharing](scale/NESTED_CALLS.md) can extract one common suffix across helpers on request. The zero-increase CU policy leaves both measured examples inline.
 
 * [Selected indices](scale/SELECTED_INDICES.md) carry the bound from a validated slot or remainder to its linked field reads. Two independent scaling tests cover 2 to 64 records, one to eight writable jobs and rollback across instructions.
 * [Paired ratios](scale/PAIRED_RATIOS.md) reuse checked unsigned quotients. [Shared calls](scale/SHARED_CALLS.md) support shifted frames and indirect account bases. [Zero public keys](scale/ZERO_KEY.md) clear a fixed key field without borrowing a blank account.

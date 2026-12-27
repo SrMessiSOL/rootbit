@@ -21,5 +21,6 @@ The strict [layout policy](LAYOUT_CHOICE.md) keeps the 6,808-byte inline
 image. Sharing saves 176 bytes but increases aggregate compute from 7,260
 to 7,820 CU and makes 11 of 30 transactions slower. The extended
 [caller frame checks](SHARED_CALLS.md) handle constant displacements
-and indirect base reloads. Nested calls and accesses split across
-regions still require a different proof.
+and indirect base reloads. A [nested suffix](NESTED_CALLS.md) can
+preserve its parent frame. Accesses split across regions still require
+a different proof.

@@ -7,7 +7,7 @@ private spill slots. A failure returns the exact status and exits the handler.
 """
 from collections import defaultdict
 from dataclasses import dataclass
-from struct import pack
+from struct import pack, unpack_from
 from .sbpf import ALU, JUMPS, LOAD, STORE, FP, Assembler
 from .language import check
 
@@ -269,18 +269,77 @@ def repeated(info, keys, sites, width):
             yield members
 
 
-def within_call_budget(width, stub, saves):
+def within_call_budget(width, stub, saves, extra=0):
     """Estimate extra slots executed on a successful call.
 
     The stub skips one error exit. The callee stores the union of live
     outputs and finishes with two return instructions. Require at most
     one extra instruction per four original slots on the full path.
     """
-    return 4 * (len(stub) // 8 + 1 + len(saves)) <= width
+    return 4 * (len(stub) // 8 + 1 + len(saves) + extra) <= width
+
+
+def closed_suffix(fn):
+    """One candidate per complete procedure. No branches back into the prefix."""
+    size = len(fn) // 8
+    split = next((i for i in range(size) if fn[8*i] in BRANCH), size)
+    if not split or size-split < 48:
+        return None
+    # A numeric guard can start with an index reload. Keep them together.
+    if fn[(split-1)*8] == 0x79:
+        split -= 1
+    if not split:
+        return None
+    for pc in range(split, size):
+        if fn[8*pc] in BRANCH:
+            delta, = unpack_from("<h", fn, 8*pc+2)
+            if not split <= pc+1+delta < size:
+                return None
+    return fn[8*split:]
+
+
+def nest_suffixes(tail, candidates, sites, entries):
+    """Share byte-identical closed suffixes once, without a new spill area.
+
+    All source procedures are call-free. Their straight-line prefixes
+    preserve r1, the suffix writes live outputs through r1 and the caller
+    immediately returns the status in r0. No continuation needs r2..r9.
+    """
+    groups = defaultdict(list)
+    for offset, suffix in candidates.items():
+        if suffix is not None:
+            groups[suffix].append(offset)
+    children = {suffix: None for suffix, members in groups.items() if len(members) >= 2}
+    if not children:
+        return tail
+    offsets, calls, out = {}, [], bytearray()
+    ends = list(candidates)[1:] + [len(tail)//8]
+    for (pos, suffix), end in zip(candidates.items(), ends, strict=True):
+        offsets[pos] = len(out)//8
+        if suffix in children:
+            out.extend(tail[8*pos:8*end-len(suffix)])
+            calls.append((len(out)//8, suffix))
+            out.extend(pack("<BBhi", 0x85, 1 << 4, 0, 0))
+            out.extend(pack("<BBhi", 0x95, 0, 0, 0))
+        else:
+            out.extend(tail[8*pos:8*end])
+    for suffix in children:
+        children[suffix] = len(out)//8
+        out.extend(suffix)
+    for pc, suffix in calls:
+        distance = children[suffix]-pc-1
+        check(0 < distance < 1 << 31, "nested call out of range")
+        out[8*pc+4:8*pc+8] = pack("<i", distance)
+    for items in sites.values():
+        for start, (end, stub, index, target) in items.items():
+            items[start] = end, stub, index, offsets[target]
+    if entries is not None:
+        entries[:] = [*offsets.values(), *children.values()]
+    return out
 
 
 def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False,
-                  entries=None):
+                  entries=None, nested=False):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
     if len(compiled) < 2 and not repeats:
         return b""
@@ -290,6 +349,7 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
     live = {k: liveness(compiled[k]) for k in keys if getattr(compiled[k], "register_alloc", False)}
     sites = defaultdict(dict)
     tail = bytearray()
+    suffixes = {}
     def free(key, lo, hi):
         return all(hi <= start or lo >= end for start, (end, *_) in sites[key].items())
 
@@ -327,6 +387,12 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
             sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
         if entries is not None:
             entries.append(len(tail) // 8)
+        if nested:
+            # The child adds a call and return. A shortened parent stub
+            # has no error exit to subtract from the successful path.
+            affordable = all(within_call_budget(y-x, stub, saves, extra=2 + int(not can_reject))
+                             for _, _, stub, _ in calls)
+            suffixes[len(tail)//8] = closed_suffix(fn) if affordable else None
         tail.extend(fn)
 
     # Keep matching bounded on very large dispatch tables. For each anchor,
@@ -381,6 +447,8 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
         return b""
     for key, items in sites.items():
         sites[key] = {start: site for start, site in items.items() if site[1] is not None}
+    if nested:
+        tail = nest_suffixes(tail, suffixes, sites, entries)
     total = sum(map(len, bodies.values())) // 8
     for items in sites.values():
         total -= sum(end - start - len(stub)//8 for start, (end, stub, _, _) in items.items())

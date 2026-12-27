@@ -15,8 +15,8 @@ The outliner emits a pointer to the caller's frame in r1. Its optional
 constant displacement can differ across callers. The original linked
 numeric checker accepts only a zero displacement and a register-held
 account base. Existing native calls exclude an entry from outlining,
-and outlined regions contain no calls. Keep rejecting nested calls
-until a source of such calls and a proof of the complete chain exist.
+and the default outlined regions contain no calls. A separate opt-in
+[nested policy](NESTED_CALLS.md) checks both levels of a shared suffix.
 
 ## Linked checks
 
