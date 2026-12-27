@@ -44,6 +44,7 @@ class Compiler(Assembler):
         self.unused_alias_pairs = None
         self.allow_trailing_input = False
         self.dispatch_tail = False
+        self.owner_before_size = False
         self.outlining = False
         self.slot_reuse = {}
         self.ordered_pdas = set()
@@ -65,6 +66,7 @@ class Compiler(Assembler):
         self.compact_math = False
         self.register_alloc = False
         self.typed_ranges = False
+        self.word_proofs = False
         self.record_bounds = False
         self.store_bounds = False
         self.fixed_store_checks = []
@@ -159,17 +161,65 @@ class Compiler(Assembler):
             self.jump(fail)
             self.mark(done)
 
+    def size_conflicts(self):
+        """Share a failure path only across roles with identical error codes."""
+        conflicts = {}
+        if self.owner_before_size:
+            for a in self.p.accounts.values():
+                if ("owned" in a.flags and "grow" not in a.flags
+                        and (a.size is not None or a.minimum)):
+                    owner = self.abi_errors.get("owner." + a.name, 9)
+                    size = self.abi_errors.get("size." + a.name, 6)
+                    if owner != size:
+                        conflicts.setdefault((owner, size), []).append(a.name)
+        result = {}
+        for names in conflicts.values():
+            failure = self.label()
+            for name in names:
+                result[name] = (failure, names[-1])
+        return result
+
+    def check_size(self, a, conflicts):
+        size = self.abi_errors.get("size." + a.name, 6)
+        bad, good, limit = ("!=", "==", a.size) if a.size is not None else ("<", ">=", a.minimum)
+        if a.name not in conflicts:
+            self.check(bad, 2, limit, size)
+            return
+        fail, last = conflicts[a.name]
+        if a.name != last:
+            self.branch(bad, 2, limit, fail)
+            return
+        valid = self.label()
+        self.branch(good, 2, limit, valid)
+        self.mark(fail)
+        # Only full account headers reach this path. r1 is the failing
+        # cursor. Locate the PID from the dispatcher's real input boundary,
+        # never from the invalid record's declared size. All paths exit.
+        self.load(4, FP, self.in_data)
+        self.load(3, 4)
+        self.alu("+", 4, 8)
+        self.alu("+", 4, 3, reg=True)
+        owner = self.abi_errors.get("owner." + a.name, 9)
+        self.compare_keys((1, 40), (4, 0), self.error(owner))
+        self.jump(self.error(size))
+        self.mark(valid)
+
     def parse_input(self):
         self.load(2, 1)
         self.tail_used=False
         if self.p.remaining or any(a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()):
             check(self.typed_integers,"interfaces require checked integers")
+        conflicts = self.size_conflicts()
         if self.dispatch_tail:
             # The validated dispatcher passed the data length address in r3.
             self.store(FP, self.in_data, 3)
             self.check("<", 2, len(self.p.accounts), self.abi_errors.get("accounts", 1))
         elif self.p.remaining:interfaces.count(self,len(self.p.accounts),self.p.remaining[1])
         else:self.check("!=", 2, len(self.p.accounts), 1)
+        if conflicts and not self.dispatch_tail:
+            # The verified account count prefix only touches r2. Save r3
+            # after it, before key comparisons can reuse the register.
+            self.store(FP, self.in_data, 3)
         self.alu("+", 1, 8)
         executables={}
         dynamic=[]
@@ -257,7 +307,7 @@ class Compiler(Assembler):
                 self.key_constant(1,40,bytes(32),9)
                 self.alu("+",1,10336)
             elif a.size is not None:
-                self.check("!=", 2, a.size, self.abi_errors.get("size."+a.name,6))
+                self.check_size(a, conflicts)
                 if "rentvar" in a.flags:
                     # Only the unit exemption multiplier is modeled.
                     self.load(2,1,96)
@@ -269,7 +319,8 @@ class Compiler(Assembler):
                     self.token_state(a)
                 self.alu("+", 1, 10336 + ((a.size + 7) & ~7))
             else:
-                if a.minimum and "grow" not in a.flags:self.check("<",2,a.minimum,self.abi_errors.get("size."+a.name,6))
+                if a.minimum and "grow" not in a.flags:
+                    self.check_size(a, conflicts)
                 if a.interface:interfaces.parse_asset(self,a)
                 if "mint2022" in a.flags:
                     self.check("<",2,82,7)
@@ -1428,15 +1479,49 @@ class Compiler(Assembler):
         self.store(self.base(src, 4), 80, 2)
         self.called = True
 
+    @staticmethod
+    def stored_key_close(row):
+        return (len(row) == 2 and row[0] == "close" and isinstance(row[1], ast.Call)
+                and len(row[1].args) == 3)
+
+    def close_key_offset(self, call, src, dst):
+        """Recheck the authority and effect boundary after physical lowering."""
+        suffix = [row[0] for _, row in self.p.body[self.body_index+1:]]
+        check(self.typed_integers and not self.blocks and not self.loops and not self.p.group
+              and suffix in (["accept"], ["__rbi_log64", "accept"])
+              and isinstance(call.func, ast.Name) and call.func.id == "close",
+              "stored-key close must be terminal at checked entry")
+        check(not any("grow" in role.flags for role in self.p.accounts.values()),
+              "effect before stored-key close")
+        check(src.flags <= {"owned", "mut", "signer"} and "signer" in dst.flags
+              and dst.flags <= {"owned", "mut", "signer"},
+              "stored-key close requires fixed source and signed recipient")
+        key = call.args[2]
+        check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
+              and key.value.id == src.name and key.attr not in ("owner", "key")
+              and key.attr in src.fields and src.fields[key.attr][1] == "pubkey",
+              "close requires a stored source pubkey field")
+        offset = src.fields[key.attr][0]
+        check(88 <= offset <= 88 + src.size - 32, "incomplete close authority")
+        # Permit compiler temporaries and read-only scans. In particular, no
+        # preceding mutation can choose the refund key during this entry.
+        for _, row in self.p.body[:self.body_index]:
+            check(row[0] in ("", "let", "var", "require", "if", "else", "end", "for", "while", "done", "break")
+                  or (len(row) == 3 and row[1] == "=" and isinstance(row[0], str) and row[0].isidentifier()),
+                  "effect before stored-key close")
+        return offset
+
     def statement(self, words):
         head = words[0]
         if self.selection:
             from .lookup import check_scope
             check_scope(self, head)
         # Never rely on a field layout or owner after a CPI can change them.
-        after_invoke = (head == "__rbi_log64" and self.body_index > 0
-                        and self.p.body[self.body_index-1][1][0] == "invoke")
-        if head not in ("else", "end") and not after_invoke:
+        terminal_log = False
+        if head == "__rbi_log64" and self.body_index > 0:
+            previous = self.p.body[self.body_index-1][1]
+            terminal_log = previous[0] == "invoke" or self.stored_key_close(previous)
+        if head not in ("else", "end") and not terminal_log:
             check(not self.called, "invoke must be the final operation on a path")
         if self.loops:
             if head=="invoke" and getattr(self,"in_group",False):
@@ -1639,22 +1724,38 @@ class Compiler(Assembler):
         elif head in ("close","close_pda"):
             check(len(words)==2 and isinstance(words[1],ast.Call),"expected close(state, recipient)")
             call=words[1]
-            check(not call.keywords and len(call.args)==2 and all(isinstance(x,ast.Name) for x in call.args),"expected two accounts")
-            src,dst=(self.account(n.id) for n in call.args)
+            bound = self.stored_key_close(words)
+            check(not call.keywords and (bound or len(call.args)==2)
+                  and all(isinstance(x,ast.Name) for x in call.args[:2]),"expected two accounts")
+            src,dst=(self.account(n.id) for n in call.args[:2])
             check(src!=dst and {"owned","mut"}<=src.flags and "mut" in dst.flags,"close requires distinct writable accounts and owned source")
             if head=="close_pda":
                 check(self.typed_integers and src.name in self.signed,"close_pda requires a local PDA")
-            else:check("signer" in src.flags,"close requires the state signature")
+            elif not bound:check("signer" in src.flags,"close requires the state signature")
             check(src.size is not None and src.size<=4096,"close requires fixed layout up to 4096 bytes")
+            if bound:
+                offset = self.close_key_offset(call, src, dst)
             x,y=self.base(src,4),self.base(dst,5)
+            if bound:
+                self.compare_keys((x, offset), (y, 8), self.error(9))
             self.load(2,x,72)
             self.load(3,y,72)
             self.alu("+",2,3,reg=True)
             self.check("<",2,3,11,reg=True)
             self.store(y,72,2)
             self.const(2,0)
-            for off in range(0,src.size//8*8,8):self.store(x,88+off,2)
-            for off in range(src.size//8*8,src.size):self.store(x,88+off,2,1)
+            if bound and src.size >= 256:
+                # For at least 32 word stores, pay one bounded memset and
+                # reload the source base before clearing its header.
+                from .sbpf import MEMSET
+                self.pointer(1, x, 88)
+                self.const(3, src.size)
+                self.syscall(MEMSET)
+                self.const(2, 0)
+                x = self.base(src, 4)
+            else:
+                for off in range(0,src.size//8*8,8):self.store(x,88+off,2)
+                for off in range(src.size//8*8,src.size):self.store(x,88+off,2,1)
             for off in (72,80,40,48,56,64):self.store(x,off,2)
             self.called=True
         elif head == "invoke":
@@ -1711,7 +1812,8 @@ class Compiler(Assembler):
         if writes:
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "tail store verification is not supported")
-        closures = {line for line, row in self.p.body if row[0] == "__rbi_close_owned"}
+        closures = {line for line, row in self.p.body
+                    if row[0] == "__rbi_close_owned" or self.stored_key_close(row)}
         if closures:
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "close_owned verification is not supported")
@@ -1791,7 +1893,7 @@ class Compiler(Assembler):
                             and (not self.p.group or self.p.remaining[2] == "owned_group"))
             if (local_ranges
                     and self.abi_errors.get("custom.11", 11) == 11):
-                self.p.body, skipped = specialize(self.p, writes)
+                self.p.body, skipped = specialize(self.p, writes, word_proofs=self.word_proofs)
             if self.typed_integers and not self.modern:
                 declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
                 if self.frame + 8 * declared > 4096:
@@ -1927,7 +2029,7 @@ class Compiler(Assembler):
 
 
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
-                    typed_ranges=False, reuse_literals=False):
+                    typed_ranges=False, reuse_literals=False, word_proofs=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -1935,6 +2037,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     compiler.register_alloc = register_alloc
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     compiler.typed_ranges = typed_ranges
+    check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
+          "word proofs require typed ranges")
+    compiler.word_proofs = word_proofs
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
           "literal reuse requires registers and typed ranges")
     compiler.reuse_literals = reuse_literals

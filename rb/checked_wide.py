@@ -89,7 +89,12 @@ def pattern(mode):
     return rows
 
 
-def matches(expected, actual, env):
+def matches(expected, actual, env, zeros=()):
+    # Only the product template opts in. Its two literal zeroes are
+    # the high limbs in X * 0 and Y * 0, never the base or a divisor.
+    if (zeros and isinstance(expected, ast.Constant) and expected.value == 0
+            and isinstance(actual, ast.Name) and actual.id in zeros):
+        return True
     if isinstance(expected, ast.Name):
         key = expected.id
         if key in ("X", "Y", "D"):
@@ -106,10 +111,10 @@ def matches(expected, actual, env):
     if type(expected) is not type(actual):
         return False
     if isinstance(expected, ast.AST):
-        return all(matches(getattr(expected, k), getattr(actual, k), env)
+        return all(matches(getattr(expected, k), getattr(actual, k), env, zeros)
                    for k in expected._fields)
     if isinstance(expected, list):
-        return len(expected) == len(actual) and all(matches(x, y, env) for x, y in zip(expected, actual))
+        return len(expected) == len(actual) and all(matches(x, y, env, zeros) for x, y in zip(expected, actual))
     return expected == actual
 
 
@@ -180,7 +185,7 @@ def emit_product(c, node):
     c.frame = frame
 
 
-def match(program, start, mode, uses):
+def match(program, start, mode, uses, zeros=()):
     rows = pattern(mode)
     stop = start + len(rows)
     target = "muldiv" if mode == "named_ratio" else mode
@@ -203,7 +208,7 @@ def match(program, start, mode, uses):
             if isinstance(x, str):
                 if env.get(x, x) != y:
                     return None
-            elif not matches(x, y, env):
+            elif not matches(x, y, env, zeros if mode == "product" else ()):
                 return None
     result = env["lo" if mode in ("multiply", "product") else "q"]
     kept = {result, env["hi"]} if mode == "product" else {result}
@@ -227,14 +232,24 @@ def match(program, start, mode, uses):
     return stop, [["let", result, "=", expr]]
 
 
-def specialize(program, protected):
+def specialize(program, protected, *, word_proofs=False):
     """Keep every original index for write tracing and source diagnostics."""
-    from .typed_ranges import direct_guard
+    from .typed_ranges import direct_guard, narrow_guard
     body = program.body
     uses = None
     skip = set()
+    zeros, scopes = frozenset(), []
     for i, (line, row) in enumerate(program.body):
-        if i in skip or line in protected:
+        if i in skip:
+            continue
+        if word_proofs:
+            if row[0] in ("if", "for", "while", "__rbi_lookup"):
+                scopes.append(zeros)
+            elif row[0] == "else":
+                zeros = scopes[-1] if scopes else frozenset()
+            elif row[0] in ("end", "done", "__rbi_endlookup"):
+                zeros = scopes.pop() if scopes else frozenset()
+        if line in protected:
             continue
         if (row[0] == "let" and isinstance(row[-1], ast.BinOp) and isinstance(row[-1].op, ast.Mult)
                 and isinstance(row[-1].left, ast.BinOp) and isinstance(row[-1].left.op, ast.Mod)):
@@ -245,22 +260,26 @@ def specialize(program, protected):
         elif row[0] == "var" and i + 8 < len(body):
             if uses is None:
                 uses = extents(body)
-            direct = direct_guard(program, i + 8, uses)
-            if direct is None or any(n in protected for n, _ in body[i:i + 9]):
+            wide = narrow_guard(program, i + 15, uses) if word_proofs and i + 15 < len(body) else None
+            end = i + (15 if wide else 8)
+            direct = wide or direct_guard(program, end, uses)
+            if direct is None or any(n in protected for n, _ in body[i:end+1]):
                 continue
+            if wide:
+                zeros = zeros | {wide[1].left.id}
             if body is program.body:
                 body = list(body)
-            for j in range(i, i + 8):
+            for j in range(i, end):
                 body[j] = (body[j][0], [""])
                 skip.add(j)
-            body[i + 8] = (body[i + 8][0], direct)
+            body[end] = (body[end][0], direct)
             continue
         else:
             continue
         if uses is None:
             uses = extents(body)
         for mode in modes:
-            found = match(program, i, mode, uses)
+            found = match(program, i, mode, uses, zeros)
             if found is None:
                 continue
             stop, replacement = found

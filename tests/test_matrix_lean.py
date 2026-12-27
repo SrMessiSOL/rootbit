@@ -42,6 +42,24 @@ class LeanScan(unittest.TestCase):
         first["sites"], second["sites"] = second["sites"], first["sites"]
         self.assertNotEqual(inventory(dict(handlers=[first, second])), expected)
 
+    def test_owner_variant_demands_exact_status_on_absent_records_only(self):
+        from scale.matrix.lean_scan import compare_ownership
+        groups = ("absent", "readonly", "commit", "rollback")
+        rows = [dict(label=g, group=g, scalar_cu=10) for g in groups]
+        history = [((g, None), dict(gap=g) if g in groups[:2] else {}, (10, 12), g) for g in groups]
+        seen = []
+
+        def replay(label, images, **kwargs):
+            seen.append(kwargs)
+            return (11, 12), label
+
+        self.assertEqual(compare_ownership(rows, history, replay, []),
+                         dict(exact=3, readonly=1, higher=4, delta=4))
+        self.assertEqual(seen, [{}, {"gap": "readonly"}, {}, {}])
+        for observed in (((11, 13), "absent"), ((11, 12), "other")):
+            with self.assertRaisesRegex(ValueError, "owner-order"):
+                compare_ownership(rows, history, lambda *a, **k: observed, [])
+
     def test_scalars_preserve_scan_savings_and_lean_control(self):
         from scale.matrix.lean_scan import compare_scalars
         fixture = dict(tx_sha256="signed", initial_sha256="accounts")

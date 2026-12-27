@@ -148,11 +148,12 @@ def shift(c, reg, bits):
            text=f"r{reg} {'<<' if bits > 0 else '>>'}= {abs(bits)}")
 
 
-def word_digits(c, mode, small, done):
+def word_digits(c, mode, small, done, *, nonzero=False):
     """Divide r3:r2 by r5. Only the low quotient or remainder is requested."""
     quotient = mode == "__rb17quot"
     wide = c.label()
-    c.check("==", 5, 0, 13)
+    if not nonzero:
+        c.check("==", 5, 0, 13)
     if mode == "__rb17remhi":
         c.const(2, 0)
         return
@@ -266,7 +267,8 @@ def emit(c, node, env, depth):
             stage(c, arg, reg)
         if word_divisor:
             done = c.label()
-            word_digits(c, node.func.id, small, done)
+            word_digits(c, node.func.id, small, done,
+                        nonzero=c.word_proofs and small and node.args[2].value > 0)
             c.mark(done)
             for reg, slot in saved.items():
                 c.load(reg, fp, slot)

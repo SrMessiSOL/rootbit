@@ -28,9 +28,22 @@ def require(ok, reason):
 def measure(program):
     source = (ROOT / program.path).read_bytes()
     blob = ir.encode(source.decode("utf8"))
-    images = [compile_program(blob, compact_math=True, register_alloc=True,
-                              typed_ranges=policy)[0] for policy in (False, True)]
-    return measure_pair(program, source, images, dict(ir_sha256=digest(blob)))
+    control, ranges, candidate = [
+        compile_program(blob, compact_math=True, register_alloc=True,
+                        typed_ranges=typed, word_proofs=proofs)[0]
+        for typed, proofs in ((False, False), (True, False), (True, True))]
+    record = dict(ir_sha256=digest(blob), ranges_only_sha256=digest(ranges),
+                  ranges_only_bytes=len(ranges))
+    result = measure_pair(program, source, (control, candidate), record)
+    # An identical image on identical inputs needs no second VM invocation.
+    prior = result if ranges == candidate else measure_pair(program, source, (candidate, ranges), {})
+    reductions = []
+    for row, old in zip(result["cases"], prior["cases"], strict=True):
+        require(row["tx_sha256"] == old["tx_sha256"], "different signed range control")
+        reductions.append(old["test_cu"] - row["test_cu"])
+    require(len(candidate) <= len(ranges) and min(reductions) >= 0, "word proof regression")
+    record["word_cu_saved"] = reductions
+    return result
 
 
 def measure_pair(program, source, images, verification):

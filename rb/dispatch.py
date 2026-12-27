@@ -99,7 +99,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
            compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           nested=False, store_bounds=False, _trace=None, _layout=None):
+           nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
+           _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -108,6 +109,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "compact scan requires decode_first")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
+          "word proofs require typed ranges")
     check(type(compact_predicates) is bool, "expected explicit predicate policy")
     check(type(signed_word) is bool, "expected explicit signed word policy")
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
@@ -123,6 +126,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
     check(type(decode_first) is bool and type(allow_extra_accounts) is bool
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
+    check(type(owner_before_size) is bool and (not owner_before_size or decode_first),
+          "owner_before_size requires decode_first")
     check(type(wire_variants) is bool and
           (not wire_variants or (decode_first and not allow_trailing_input)),
           "wire variants require decode_first with exact input sizes")
@@ -210,10 +215,12 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
+        compiler.owner_before_size = owner_before_size
         compiler.outlining = outline
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
+        compiler.word_proofs = word_proofs
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds

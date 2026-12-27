@@ -67,6 +67,16 @@ jobs:
         run: |
           python -B -m scale.matrix.token_transfer --out ../report
           cat ../report/token-transfer.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare BurnChecked histories and late rollbacks with classic SPL
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.token_burn --out ../report
+          cat ../report/token-burn.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare standalone signer-bound close against the same Lean Core
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean_close --port ../lean --out ../report
+          cat ../report/lean-close.md >> "$GITHUB_STEP_SUMMARY"
       - name: Verify linked key operations and replay signed first-error and rollback cases
         working-directory: rootbit
         run: python -B -m scale.collections.linked > ../report/linked-keys.json

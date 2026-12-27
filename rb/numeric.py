@@ -599,9 +599,15 @@ class Lower:
             pos = len(self.out)
             while pos and self.out[pos-1].startswith("invoke("):
                 pos -= 1
+            # Snapshot immutable words before the source layout disappears.
+            closing = (pos and self.out[pos-1].startswith("close(")
+                       and len(ast.parse(self.out[pos-1], mode="eval").body.args) == 3)
+            if closing:
+                pos -= 1
             calls = self.out[pos:]
             if calls:
                 check(all(isinstance(x.node, (ast.Name, ast.Constant)) for x in expr.children),
+                      "log64 after close needs scalar names or literals" if closing else
                       "log64 after invoke needs scalar names or literals")
                 del self.out[pos:]
             words = []

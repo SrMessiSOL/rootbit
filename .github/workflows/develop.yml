@@ -116,13 +116,13 @@ jobs:
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
           git show "$HEAD_SHA:tests/test_rc_arithmetic.py" > "$RUNNER_TEMP/checks/test_rc_arithmetic.py"
           git archive "$HEAD_SHA" rootbit.py tests/test_checked_cli.py tests/test_opaque_client.py \
-            tests/test_client_accounts.py scale/matrix/equivalence.py \
+            tests/test_client_accounts.py scale/matrix/equivalence.py scale/matrix/frames.py \
             scale/matrix/comparison.py compare/full.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
           git show "$HEAD_SHA:scale/treasury.root" > "$RUNNER_TEMP/head/scale/treasury.root"
           for suite in fixed_record_vm fixed_wide_vm fixed_record_frames proven_store_vm store_batch store_fallback store_proof consecutive_stores \
                        register_vm registers scalar_comparisons scalar_reuse signed_word literal_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
-                       proven_division wide_intervals range_order native_boundaries native_facts register_reuse \
+                       proven_division wide_intervals range_order native_boundaries native_facts register_reuse word_proofs account_precedence lean_close \
                        checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key large_records nested_calls fixed_powers; do
             git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
           done

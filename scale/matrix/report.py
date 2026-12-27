@@ -151,12 +151,18 @@ def intro(data):
         yield ("Protocol models test selected rules in a local account layout. "
                "Source links identify those rules. The upstream programs are not replayed here.")
     if any(r["number"] < 50 for r in rows):
-        yield "Rows 1–49 compare Rootbit with typed ranges off and on."
+        yield "Rows 1–49 compare Rootbit with typed ranges and word proofs off and on."
+        measured = [r for r in rows if "word_cu_saved" in r["verification"]]
+        if measured:
+            yield (f'With ranges already on, word proofs change the ELF for '
+                   f'{sum(r["verification"]["ranges_only_sha256"] != r["test_sha256"] for r in measured)} '
+                   f'of {len(measured)} local workloads and save '
+                   f'{sum(sum(r["verification"]["word_cu_saved"]) for r in measured)} sampled CU.')
     if rows and rows[-1]["number"] == 50:
         port = rows[-1]
         selectors = port["selectors"]
         yield ("Row 50 uses the pinned Rootbit build as its control. The candidate adds compact scan and "
-               "the three scalar options. The separate Lean comparison ranks only matching histories. "
+               "the three scalar options plus word proofs. The separate Lean comparison ranks only matching histories. "
                "The full ELF sizes reflect different functionality. Rust V16 is a separate historical control.")
         yield (f'Percolator Lean Core · {len(selectors["tested"])}/{selectors["total"]} selectors tested, '
                f'{coverage(port)["limits"]}. {port["strict_matches"]}/{port["histories"]} strict matches. '

@@ -77,14 +77,30 @@ def signed_replay(check, replay, *args, **kwargs):
     return costs, dict(initial_sha256=start, tx_sha256=digest)
 
 
-def compare_scalars(rows, observed, replay, images):
+def compare_scalars(rows, observed, replay, images, *, field="scalar_cu", prior="after"):
     for row, (args, kwargs, (_, lean_cu), fixture) in zip(rows, observed, strict=True):
         (cost, repeated), actual = replay(*args[:-1], images, **kwargs)
         if actual != fixture:
             raise ValueError((row["label"], "changed scalar fixture"))
-        if repeated != lean_cu or cost > row["after"]:
-            raise ValueError((row["label"], "unexpected scalar cost", row["after"], cost, lean_cu, repeated))
-        row["scalar_cu"] = cost
+        if repeated != lean_cu or cost > row[prior]:
+            raise ValueError((row["label"], "unexpected scalar cost", row[prior], cost, lean_cu, repeated))
+        row[field] = cost
+
+
+def compare_ownership(rows, observed, replay, images):
+    """Demand exact agreement on absent accounts and keep the 14 CPI differences visible."""
+    for row, (args, kwargs, (_, lean_cu), fixture) in zip(rows, observed, strict=True):
+        # The control already checked the exact Lean status for this transaction.
+        # Without gap the pinned checker requires the same error AND post-state.
+        options = {} if kwargs.get("gap") == "absent" else kwargs
+        (cost, repeated), actual = replay(*args[:-1], images, **options)
+        if actual != fixture or repeated != lean_cu:
+            raise ValueError((row["label"], "changed owner-order fixture or reference"))
+        row["owner_cu"] = cost
+    matched = [row for row in rows if row["group"] != "readonly"]
+    return dict(exact=len(matched), readonly=len(rows)-len(matched),
+                higher=sum(r["owner_cu"] > r["scalar_cu"] for r in rows),
+                delta=sum(r["owner_cu"] - r["scalar_cu"] for r in rows))
 
 
 def bind_groups(rows, control):
@@ -220,18 +236,35 @@ def measure(port, *, scalars=False):
     extra = {}
     if scalars:
         from scale.matrix import lean_positions
-        flags = dict(options, compact_predicates=True, signed_word=True, reuse_literals=True)
+        scalar = dict(options, compact_predicates=True, signed_word=True, reuse_literals=True)
+        prior = check.bundle(routes, **scalar)
+        baseline = check.check_bundle(routes, prior, reads=True, **scalar)
+        if inventory(report) != inventory(baseline) or sha256(prior).hexdigest() != baseline["elf_sha256"]:
+            raise ValueError("unexpected scalar control")
+        compare_scalars(rows, observed, replay, [prior, reference], field="prior_cu")
+        check.trade_limits([prior, reference], *limits.call_args.args[1:])
+        flags = dict(scalar, word_proofs=True)
         combined = check.bundle(routes, **flags)
         verified = check.check_bundle(routes, combined, reads=True, **flags)
-        if (inventory(report) != inventory(verified) or len(combined) >= len(candidate)
+        if (inventory(report) != inventory(verified) or len(combined) > len(prior) or len(prior) >= len(candidate)
                 or sha256(combined).hexdigest() != verified["elf_sha256"]):
             raise ValueError("unexpected scalar inventory or size")
-        compare_scalars(rows, observed, replay, [combined, reference])
+        compare_scalars(rows, observed, replay, [combined, reference], prior="prior_cu")
         check.trade_limits([combined, reference], *limits.call_args.args[1:])
-        extra.update(scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined),
+        extra.update(prior_sha256=baseline["elf_sha256"], prior_bytes=len(prior),
+                     scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined),
                      scalar_profile=profile(combined), strict_comparison=strict_comparison(rows))
         extra["workloads"] = workload_costs(rows)
-        extra["withdrawals"] = lean_positions.measure(observed, replay, control, combined, reference)
+        extra["withdrawals"] = lean_positions.measure(observed, replay, control, prior, combined, reference)
+        priority = dict(flags, owner_before_size=True)
+        alternate = check.bundle(routes, **priority)
+        audit = check.check_bundle(routes, alternate, reads=True, **priority)
+        if inventory(audit) != inventory(verified) or sha256(alternate).hexdigest() != audit["elf_sha256"]:
+            raise ValueError("unexpected owner-order verification")
+        images = [alternate, reference]
+        extra["ownership"] = dict(compare_ownership(rows, observed, replay, images),
+                                  size=len(alternate), sha256=audit["elf_sha256"])
+        check.trade_limits(images, *limits.call_args.args[1:])
     lean.check_port(port)
     revision = lean.git(lean.ROOT, "rev-parse", "HEAD") + ("+local" if lean.dirty(lean.ROOT) else "")
     return dict(revision=revision, port=lean.PORT, core=lean.CORE, reference=lean.LEAN_SHA,
@@ -255,7 +288,7 @@ def markdown(data):
                      f'{sum(r["after"] for r in rows)} | {sum(r["before"] == r["after"] for r in rows)} |')
     if "scalar_bytes" in data:
         rows = data["cases"]
-        lines.extend(["", f'Adding the three scalar options yields {data["scalar_bytes"]} bytes. '
+        lines.extend(["", f'Adding scalar options and word proofs yields {data["scalar_bytes"]} bytes. '
                       f'Total Rootbit CU across {len(rows)} measured histories goes from '
                       f'{sum(r["after"] for r in rows)} with scan alone to '
                       f'{sum(r["scalar_cu"] for r in rows)}. '
@@ -274,6 +307,24 @@ def markdown(data):
         lines.extend(["", "These ELFs provide different functionality. Only the tested subset is comparable.",
                       f'- Optimized Rootbit, {data["scalar_bytes"]} bytes, SHA-256 {data["scalar_sha256"]}',
                       f'- Lean Core, {data["reference_bytes"]} bytes, SHA-256 {data["reference"]}'])
+    if "prior_bytes" in data:
+        gains = [r["prior_cu"] - r["scalar_cu"] for r in rows if r["strict"]]
+        lines.extend(["", "### Isolated word proofs", "",
+                      f'Changing only word_proofs reduces the image from {data["prior_bytes"]} '
+                      f'to {data["scalar_bytes"]} bytes and saves {sum(gains)} CU across '
+                      f'{len(gains)} matched cases. {sum(g > 0 for g in gains)} improve. '
+                      'The rest tie. Every measured case is checked against both Rootbit profiles.'])
+    if "ownership" in data:
+        alt = data["ownership"]
+        lines.extend(["", "### Separate owner-first diagnostic", "",
+                      f'{alt["exact"]} exact matches including the 22 absent records. '
+                      f'{alt["readonly"]} read-only CPI differences remain. '
+                      'Three unsupported trades are separate. The scored profile is unchanged.',
+                      f'With owner_before_size the ELF is {alt["size"]} bytes '
+                      f'({alt["size"] - data["scalar_bytes"]:+d}). '
+                      f'{alt["higher"]} histories cost more. Aggregate change across all '
+                      f'{len(rows)} measured histories including different errors is {alt["delta"]:+d} CU.',
+                      f'SHA-256 {alt["sha256"]}'])
     if "workloads" in data:
         lines.extend(["", "### Which operations still cost more?", "",
                       "Each group includes matching successes and rejections. Excess sums only "

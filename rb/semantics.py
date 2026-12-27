@@ -463,7 +463,8 @@ class Analyzer:
                     check(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
                           and not call.keywords, "expected account effect")
                     action = call.func.id
-                    check(len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action]
+                    bound_close = action == "close" and len(call.args) == 3
+                    check((bound_close or len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action])
                           and all(isinstance(a, ast.Name) for a in call.args[:2]), "invalid account effect")
                     src, dst = [a.id for a in call.args[:2]]
                     check(src in roles and dst in roles and src != dst and roles[src].writable
@@ -485,6 +486,22 @@ class Analyzer:
                                   or (isinstance(amount, ast.Attribute) and isinstance(amount.value, ast.Name)
                                       and amount.value.id in roles), "expected u64 input or account field")
                             children = (self.expr(amount, "u64"),)
+                        elif bound_close:
+                            key = call.args[2]
+                            check(not scopes and rows[-1][1] == "accept" and
+                                  (line == rows[-2][0] or (len(rows) >= 3 and line == rows[-3][0]
+                                                           and re.match(r"log64\s*\(", rows[-2][1]))),
+                                  "stored-key close must be terminal at entry")
+                            check(not roles[src].layout and not roles[src].runtime_data
+                                  and roles[dst].signer and not roles[dst].layout,
+                                  "stored-key close requires fixed source and signed recipient")
+                            check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
+                                  and key.value.id == src and key.attr not in ("key", "owner")
+                                  and self.lookup(ast.unparse(key)) == "pubkey",
+                                  "close requires a stored source pubkey field")
+                            check(not writes and not any(t.op == "invoke" for t in statements)
+                                  and not any(role.layout == "grow" for role in roles.values()),
+                                  "effect before stored-key close")
                         else:
                             check(roles[src].signer if action == "close" else
                                   (src in pdas and not pdas[src].external), "missing close authority")
@@ -832,6 +849,7 @@ def analyze(source, strict=True):
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while", "lookup", "endlookup")
                            or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
+                           or re.match(r"close\s*\(\s*\w+\s*,\s*\w+\s*,", s)
                            or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")

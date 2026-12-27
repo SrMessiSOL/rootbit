@@ -48,7 +48,8 @@ protocols. Rust V16 runs as a frozen historical job in its own artifact.
   public deterministic test wallets in a separate process. Keep both the
   reference and the independent state model in each replay.
 * Compare the original Rootbit build with the build using compact scan,
-  compact predicates, signed word lowering and delayed literal reuse.
+  compact predicates, signed word lowering, delayed literal reuse and
+  [checked word proofs](../WORD_PROOFS.md).
   Verify the scan alone on the same histories. Rank each Rootbit build
   against Lean only when the state, status, first error, rollback, fees,
   return data, application logs and transfers all match. Count signed
@@ -71,14 +72,20 @@ protocols. Rust V16 runs as a frozen historical job in its own artifact.
   Require the same model, error, fees, transfer and rollback checks.
   These 32 observations never add cases to the main workload.
 
-The report shows each operation group's total costs and its sum of
-positive CU differences against Lean. Savings on unrelated paths cannot
-cancel those differences. At the pinned baseline, the eight-position
-withdrawal needs 7,158 CU against 6,215 at exact margin and 5,829 against
-4,764 when capital is short by one. Both market orders have the same
-cost at eight active positions. At one position with the match first,
-the exact-margin costs are 2,730 and 2,892. This isolates a scaling
-question. It does not identify which compiler instruction causes it.
+The report shows positive CU differences for each operation group.
+Replay the scalar control and then enable only word proofs. In the 32
+withdrawal probes each active position saves 156 CU. At eight positions
+the exact-margin cost falls from 7,158 to 5,910 CU against 6,215 for
+Lean. With a one-unit shortfall it falls from 5,829 to 4,581 against
+4,764. At one position with the match first, success costs 2,574 against
+2,892. The result only covers these inputs at the tested compute limit.
+
+An extra [ownership order](../ACCOUNT_PRECEDENCE.md) build requires
+both programs to return the same first error on the 22 absent records.
+It matches 852 of 869 histories. It retains 14 CPI differences and the
+three unsupported trades. The option adds 2,448 bytes and 1,302 CU
+across the 866 measured histories, including different errors. The
+main matrix still uses the original ABI policy for comparability.
 
 The workflow adds the following reports alongside the historical profiles.
 These reports have their own denominators and content hashes.
@@ -90,7 +97,9 @@ These reports have their own denominators and content hashes.
 | `v16-scalars.md` in the historical artifact | Frozen V16 at [2f77744](https://github.com/SrMessiSOL/percolator-rootbit/blob/2f77744dd54f8b11ef3b79c36e434d5adb8b5179/reports/ECONOMIC_CYCLE.md), 31 of 50 tags, archived Rust receipts and linked write inventory | Missing instructions and previously documented Rust differences |
 | `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
 | `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
-| `lean-scan.md` | Row 50 with fixed test wallets, the original control, scan alone with identical handler bytes and an independently linked scalar build against Lean | No CU ranking for any of the 39 differences. No additional selectors |
+| `lean-scan.md` | Row 50 with fixed test wallets, scan, scalar, word and alternate ownership policies against Lean | No CU ranking for the 39 control differences. No additional selectors |
+| `lean-close.md` | [Standalone signer-bound close](LEAN_CLOSE.md), selector 19 against Lean, with refunding and late rollback | Four first-error differences. Outside the integrated selector count |
+| `token-burn.md` | [Classic BurnChecked](BURN.md) with balance, supply, delegation and transaction rollback | Selected classic SPL cases only. No new matrix row |
 | `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
 
 The Lean check runs the pinned port's original test suite using the
@@ -170,7 +179,9 @@ the control together if a future compiler changes the default bytes.
 ## Interpretation
 
 1. For rows 1-49 compile the same inputs with compact arithmetic and
-   register allocation enabled. Change only `typed_ranges`. Row 50 uses
+   register allocation enabled. Compare the unmodified control, typed
+   ranges alone and typed ranges with word proofs. Retain the intermediate
+   hashes, sizes and per-case savings in `matrix.json`. Row 50 uses
    the profile comparison above. Full ELF sizes include different sets
    of handlers. Avoid inferring equal functionality or deployment cost.
 2. Require each signed transaction to have identical observables in both

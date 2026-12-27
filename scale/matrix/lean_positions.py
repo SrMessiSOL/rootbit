@@ -19,7 +19,7 @@ def balances(data, active, short):
     return bytes(out)
 
 
-def measure(observed, replay, control, candidate, reference):
+def measure(observed, replay, control, prior, candidate, reference):
     from solders.account import Account
     args, = (args for args, _, _, _ in observed if args[0] == "eight positions reversed")
     _, (withdraw,), failure, initial, pid, wallets, payer, pfl, _ = args
@@ -43,11 +43,12 @@ def measure(observed, replay, control, candidate, reference):
                 label = f"withdraw {active} {order} {'short' if short else 'exact'}"
                 inputs = (label, [call], 0 if short else None, state, pid, wallets, payer, pfl)
                 (base, lean), before = replay(*inputs, [control, reference])
+                (old, reference_cost), middle = replay(*inputs, [prior, reference])
                 (test, repeated), after = replay(*inputs, [candidate, reference])
-                if before != after or lean != repeated or test > base:
+                if not (before == middle == after and lean == reference_cost == repeated and test <= old <= base):
                     raise ValueError((label, "changed input or CU regression"))
                 rows.append(dict(active=active, order=order, success=not short,
-                                 base_cu=base, test_cu=test, lean_cu=lean, **before))
+                                 base_cu=base, prior_cu=old, test_cu=test, lean_cu=lean, **before))
     if len({(r["initial_sha256"], r["tx_sha256"]) for r in rows}) != 32:
         raise ValueError("expected 32 distinct withdrawal fixtures")
     return rows
@@ -65,4 +66,8 @@ def markdown(rows):
     for active in range(1, 9):
         cells = [f'{r["test_cu"]} / {r["lean_cu"]}' for r in rows if r["active"] == active]
         lines.append(f'| {active} | ' + " | ".join(cells) + " |")
+    savings = {divmod(r["prior_cu"] - r["test_cu"], r["active"]) for r in rows}
+    if len(savings) == 1 and next(iter(savings))[1] == 0:
+        lines.extend(["", f"Word proofs save {next(iter(savings))[0]} CU per active position "
+                      "in each measured configuration."])
     return lines
