@@ -431,6 +431,24 @@ def entrances(code):
     return incoming
 
 
+def relocate_site(pcs, start, retained, previous, limit, incoming, kind):
+    """Only contiguous machine words survive as a local proof after linking."""
+    lo, hi = pcs[0], pcs[-1]
+    require(0 <= lo < hi, f"empty {kind} interval")
+    shift = start
+    if retained is not None:
+        first = retained.get(lo)
+        require(first is not None and all(retained.get(i) == first + i - lo
+                for i in range(lo, hi)), f"{kind} split during outlining")
+        shift += first - lo
+    pcs = [pc + shift for pc in pcs]
+    require(previous <= pcs[0] < pcs[-1] <= limit, "site outside handler")
+    for dest in range(pcs[0]+1, pcs[-1]):
+        require(all(pcs[0] <= origin < pcs[-1] for origin in incoming.get(dest, ())),
+                f"external jump into {kind} at PC {dest}")
+    return pcs
+
+
 def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, retained=None):
     """Apply the same local obligations to standalone or relocated instructions."""
     require([(i, site) for i, site, _ in compiler.ranges] == expected,
@@ -452,18 +470,8 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
         pcs = [pc for label, pc in section if label == "frame boundary"]
         require(len(pcs) == count and pcs == sorted(pcs) and 0 <= pcs[0] < pcs[-1],
                 "unexpected statement boundaries")
-        shift = start
-        if retained is not None:
-            first = retained.get(pcs[0])
-            require(first is not None and all(retained.get(i) == first + i - pcs[0]
-                    for i in range(pcs[0], pcs[-1])), "write split during outlining")
-            shift += first - pcs[0]
-        pcs = [pc + shift for pc in pcs]
-        require(previous <= pcs[0] < pcs[-1] <= limit, "site outside handler")
+        pcs = relocate_site(pcs, start, retained, previous, limit, incoming, "write")
         previous = pcs[-1]
-        for dest in range(pcs[0]+1, pcs[-1]):
-            require(all(pcs[0] <= origin < pcs[-1] for origin in incoming.get(dest, ())),
-                    f"external jump into write at PC {dest}")
         line, row = program.body[index]
         if kind == "close":
             result = close_site(code, compiler, row, pcs, limit)

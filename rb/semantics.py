@@ -792,6 +792,7 @@ def analyze(source, strict=True):
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while")
+                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
                            or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
@@ -1025,6 +1026,19 @@ def analyze(source, strict=True):
         ), "runtime_data requires plain checked accounts")
         check(not any(re.search(r"\b(?:invoke|log64|push|truncate|create_pda|close|close_pda|close_owned|move_lamports)\s*\(", s) for _, s in entry),
               "runtime_data permits data-only effects")
+    for d in pdas.values():
+        if d.seeds[-1].startswith("explicit_bump("):
+            bump = ast.parse(d.seeds[-1], mode="eval").body
+            check(len(bump.args) == 1 and not bump.keywords, "expected explicit_bump(u8)")
+            value = bump.args[0]
+            if isinstance(value, ast.Attribute):
+                role = roles.get(ast.unparse(value.value))
+                check(role and role.owned and records["@" + role.name].get(value.attr) == "u8",
+                      "expected owned u8 bump field")
+            else:
+                # At declaration time env contains only inputs and account roots.
+                check(isinstance(value, ast.Name) and env.get(value.id) == "u8",
+                      "expected explicit_bump(input_u8)")
     if not fallback:
         for root, role in roles.items():
             fields = records["@" + root]

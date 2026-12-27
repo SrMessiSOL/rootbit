@@ -153,6 +153,19 @@ class Collections:
         return out + [line]
 
 
+def key_intervals(rows):
+    """Protect complete key statements and the surrounding single-test loop."""
+    lines = set()
+    for i, (line, row) in enumerate(rows):
+        if KEY_AT in row or any(isinstance(n, ast.Name) and n.id == KEY_AT
+                                for t in row if isinstance(t, ast.expr) for n in ast.walk(t)):
+            lines.add(line)
+            if (i and i + 1 < len(rows) and rows[i-1][1][0] == "for"
+                    and rows[i+1][1] == ["done"]):
+                lines.update((rows[i-1][0], rows[i+1][0]))
+    return lines
+
+
 def emit_key_scan(c, name, limit, end):
     """A read-only prefix exclusion, with r2 holding the checked nonzero length."""
     tail = c.p.body[c.body_index+1:c.body_index+3]

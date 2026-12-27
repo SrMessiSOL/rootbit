@@ -3,6 +3,7 @@ import ast
 from .checked_wide import ProductWord, emit_product, product_value, specialize
 from . import groups, interfaces, opt, schedule, tlv, terminal
 from .collections import AT as INDEXED_ACCESS, KEY_AT
+from .effects import check_signers, cpi_role, register_role
 from .language import Program, SPL, SPL22, SIZES, address, check, expression
 from .sbpf import Assembler, FP, FIND_PDA, INVOKE, elf, SHA256, CURVE_POINT
 
@@ -391,13 +392,14 @@ class Compiler(Assembler):
         self.pointer(2, base, delta)
         self.store(FP, offset, 2)
 
-    def derive(self, name, seeds):
+    def derive(self, name, seeds, *, signing_only=False):
         root,_,member=name.partition(".")
         a = self.account(root)
         if member:
             check(self.typed_integers and a.lookup(member)[1]=="pubkey","PDA field must be pubkey")
         check(name not in self.derived and "token_interface" not in a.flags and not a.target, "duplicate PDA or executable target")
-        self.derived.add(name)
+        if not signing_only:
+            self.derived.add(name)
         other=None
         if seeds and isinstance(seeds[0],ast.Call) and isinstance(seeds[0].func,ast.Name) and seeds[0].func.id=='program_id':
             arg=seeds[0]
@@ -409,8 +411,16 @@ class Compiler(Assembler):
         explicit=None
         if seeds and isinstance(seeds[-1],ast.Call) and ast.unparse(seeds[-1].func)=="explicit_bump":
             args=seeds[-1].args
-            check(self.typed_integers and not seeds[-1].keywords and len(args)==1 and isinstance(args[0],ast.Name) and args[0].id in self.p.inputs and self.p.inputs[args[0].id][1]=="u8","expected explicit_bump(input_u8)")
+            check(self.typed_integers and not seeds[-1].keywords and len(args)==1,
+                  "expected explicit_bump(u8)")
             explicit=args[0]
+            if isinstance(explicit, ast.Attribute):
+                account, _, kind = self.field(explicit)
+                check("owned" in account.flags and explicit.attr in account.fields and kind == "u8",
+                      "expected owned u8 bump field")
+            else:
+                check(isinstance(explicit, ast.Name) and explicit.id in self.p.inputs
+                      and self.p.inputs[explicit.id][1] == "u8", "expected explicit_bump(input_u8)")
             seeds=seeds[:-1]
         # The canonical bump search runs before statement loops and depends
         # only on the prologue. Keep loop bodies on the stack-based path.
@@ -418,7 +428,8 @@ class Compiler(Assembler):
                 and self.frame < 3000)
         descriptors = self.reserve(16 * (len(seeds) + (3 if fast else 1)))
         bump = self.reserve(8)
-        if other is None and not member:self.signed[name] = (descriptors, len(seeds) + 1, bump)
+        if other is None and not member and not signing_only:
+            self.signed[name] = (descriptors, len(seeds) + 1, bump)
         for i, seed in enumerate(seeds):
             desc = descriptors + i * 16
             if isinstance(seed, ast.Constant) and isinstance(seed.value, str):
@@ -480,6 +491,15 @@ class Compiler(Assembler):
                 self.frame_ptr(desc, *ref)
                 size = 32
             self.frame_const(desc + 8, size)
+        if signing_only:
+            # The fixed call has a single signer. Require the runtime to
+            # supply its privilege through this exact seed list.
+            check(explicit and other is None and not member, "expected local signing seeds")
+            self.load(2, self.base(a), 1, 1)
+            self.check("!=", 2, 0, 10)
+            self.value(explicit)
+            self.store(FP, bump, 2, 1)
+            return descriptors, len(seeds) + 1, bump
         temp = self.frame
         found = self.reserve(32)
         if fast:
@@ -902,15 +922,12 @@ class Compiler(Assembler):
               and isinstance(data, ast.List), "expected a named target and two lists")
         callee = self.account(target.id)
         check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
-        metas, used, signers = [], set(), []
+        saved = self.frame
+        metas, used, signers = [], {}, []
         limit=0
         authority=None
         for entry in args.elts:
-            check(isinstance(entry, ast.Call) and isinstance(entry.func, ast.Name)
-                  and entry.func.id in {"read", "write", "sign", "write_sign","authority","signers","read_all","write_all"}
-                  and not entry.keywords and len(entry.args) == 1
-                  and isinstance(entry.args[0], ast.Name), "invalid CPI account permission")
-            mode = entry.func.id
+            mode, name, local_seeds = cpi_role(entry)
             if mode in {"signers","read_all","write_all"}:
                 check(self.p.remaining and self.p.remaining[2]=={"signers":"signers","read_all":"readonly","write_all":"writable"}[mode],"tail permission mismatch")
                 check(self.p.remaining and entry is args.elts[-1] and entry.args[0].id==self.p.remaining[0],"expected final declared signer list")
@@ -920,19 +937,26 @@ class Compiler(Assembler):
             if mode=="authority":
                 check(self.p.remaining and self.p.remaining[2]=="signers" and authority is None,"expected single conditional authority")
                 authority=len(metas)
-            a = self.account(entry.args[0].id)
+            a = self.account(name)
             check("fresh" not in a.flags or a.name in self.created or a.size is None,"create PDA before passing to CPI")
-            check(a.name not in used and a != callee, "duplicate CPI account or target")
-            used.add(a.name)
+            check(a != callee, "duplicate CPI account or target")
+            register_role(used, a.name, mode, self.typed_integers and
+                          (a.name in self.signed or local_seeds is not None))
             writable = mode in ("write", "write_sign")
-            signer = mode in ("sign", "write_sign")
+            signer = mode in ("sign", "write_sign", "sign_again", "sign_with")
             check(not writable or "mut" in a.flags, f"cannot forward {a.name} as writable")
-            if signer and a.name in self.signed:
+            if local_seeds:
+                check(not a.alias and a.name not in self.p.group and not a.flags & {"signer", "fresh"}
+                      and all(key != a.name for _, key, _ in self.p.pdas),
+                      "sign_with requires a plain non-signer account")
+                signers.append(self.derive(a.name, local_seeds, signing_only=True))
+            elif signer and a.name in self.signed:
                 signers.append(self.signed[a.name])
             elif signer:
                 check("signer" in a.flags, f"{a.name} has no signer privilege or PDA")
             metas.append((a, writable, signer))
         check(authority is None or limit,"authority requires signer list")
+        check_signers(used, limit)
         check(len(signers) <= 16, "too many PDA signers")
         payload = []
         for arg in data.elts:
@@ -941,21 +965,26 @@ class Compiler(Assembler):
                   "encode data with u8, u64 or pubkey")
             payload.append((SIZES[arg.func.id], arg.args[0]))
 
-        saved = self.frame
         ix = self.reserve(40)
         meta = self.reserve(max(1, len(metas)+limit) * 16)
-        infos = self.reserve(max(1, len(metas)+limit) * 56)
+        infos = self.reserve(max(1, len(used)+limit) * 56)
         size = sum(width for width, _ in payload)
         raw = self.reserve(max(1, size))
         seeds = self.reserve(max(1, len(signers)) * 16)
         # Adjacent classic transfers share the immutable instruction header,
         # metadata flags and fixed token lengths. Rebuild all account pointers.
         reuse = self.modern and not self.typed_integers and self.payment_pending and self.classic_payment(node)
+        emitted = set()
         for i, (a, writable, signer) in enumerate(metas):
             base,delta = self.relative_base(a,0)
-            m, info = meta + 16*i, infos + 56*i
+            m, info = meta + 16*i, infos + 56*len(emitted)
             self.pointer(2, base, delta+8)
             self.store(FP, m, 2)
+            # Preserve every ordered meta, with one account info per outer account.
+            if a.name in emitted:
+                self.frame_const(m+8, int(writable) + (int(signer) << 8))
+                continue
+            emitted.add(a.name)
             self.store(FP, info, 2)
             if not reuse:self.frame_const(m+8, int(writable) + (int(signer) << 8))
             if self.optimize:
@@ -1052,7 +1081,7 @@ class Compiler(Assembler):
         else:
             self.pointer(2, FP, infos)
         if limit:self.load(3,FP,ix+16)
-        else:self.const(3, len(metas))
+        else:self.const(3, len(used))
         if self.modern and self.late and not signers:
             self.mov(4,2)  # aligned, valid stack address for an empty slice
         else:
@@ -1269,7 +1298,8 @@ class Compiler(Assembler):
             self.load(3,FP,bound)
             self.check("!=",2,3,1,reg=True)
         name = self.p.declare(words[1])
-        if (dynamic and self.optimize and not self.typed_integers and not self.p.group
+        if (dynamic and self.optimize and not self.p.group
+                and (not self.typed_integers or (self.typed_ranges and count > 1))
                 and self.indexed and self.p.binary_ir):
             from .collections import emit_key_scan
             if emit_key_scan(self, name, count, end):
@@ -1610,6 +1640,10 @@ class Compiler(Assembler):
         # Retain pairs of section indices, not raw PCs. Load forwarding
         # relocates sections, and tracing may add markers within a statement.
         self.write_sections = []
+        # Keep linked key guards and their actual accesses in one location.
+        # A prefix scan includes the count snapshot reload and loop latch.
+        from .collections import key_intervals
+        key_lines = key_intervals(self.p.body) if self.indexed and self.typed_integers else set()
         writes = {line for line, row in self.p.body if is_tail_store(row)}
         if writes:
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
@@ -1729,13 +1763,14 @@ class Compiler(Assembler):
                         test = expression(words[1:])
                         guard = ordered_guard(self.p.body, idx, test) if comparison(test) else None
                         facts.enter(guard if guard is not None else test)
-                    elif words[0] in ("for", "while"):
+                    elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
                         facts.enter()
                     elif words[0] == "else":
                         facts.otherwise()
                     elif words[0] in ("end", "done"):
                         facts.leave()
-                if line in writes or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned")):
+                if (line in writes or (line in key_lines and self.sections[section][1] < len(self.insns))
+                        or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned"))):
                     self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
             check(not self.loops, "missing done")

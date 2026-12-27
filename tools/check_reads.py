@@ -1,0 +1,111 @@
+"""Optional linked verification of checked load8/16/32/64 in the entry body."""
+import ast
+from functools import lru_cache
+
+from tools.check_writes import (TracedCompiler, account_base, instruction,
+                                relocate_site, require)
+
+
+WIDTHS = {"load8": 1, "load16": 2, "load32": 4, "load64": 8}
+LOAD = {1: 0x71, 2: 0x69, 4: 0x61, 8: 0x79}
+
+
+def scalar(node):
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id in WIDTHS)
+
+
+class ReadCompiler(TracedCompiler):
+    """Markers move with register allocation and do not change emitted code."""
+
+    def __init__(self, program):
+        super().__init__(program)
+        self.reads = []
+
+    def value(self, node, *args, **kwargs):
+        result = super().value(node, *args, **kwargs)
+        if scalar(node):
+            self.reads.append((self.body_index, ast.dump(node), len(self.sections)))
+            self.sections.append(("scalar read end", len(self.insns)))
+        return result
+
+
+@lru_cache(maxsize=4)
+def prove_read(width):
+    import z3 as z
+
+    base, length, offset = z.Ints("read_base read_length read_offset")
+    top = 1 << 64
+    end = base + 88 + length
+    domain = z.And(base >= 0, length >= 0, end < top, offset >= 0, offset < top)
+    enough = length >= width
+    valid = z.And(enough, offset <= length - width)
+    ptr = base + offset
+    claims = z.And(
+        z.Implies(enough, z.And(0 <= length-width, length-width < top)),
+        valid == (offset + width <= length),
+        z.Implies(valid, z.And(base <= ptr, ptr < top, base+88 <= ptr+88,
+                                ptr+88+width <= end)))
+    solver = z.Solver()
+    solver.set(timeout=5000)
+    solver.add(domain)
+    for witness in (z.Not(enough), z.And(valid, offset+width == length),
+                    z.And(enough, offset+width == length+1)):
+        require(solver.check(witness) == z.sat, "missing scalar boundary")
+    require(solver.check(z.Not(claims)) == z.unsat, "unproved scalar bounds")
+
+
+def declared(program):
+    for i, (_, row) in enumerate(program.body):
+        calls = [n for word in row if isinstance(word, ast.AST)
+                 for n in ast.walk(word) if scalar(n)]
+        require(not any(isinstance(w, str) and w in WIDTHS for w in row),
+                "unsupported raw load")
+        if not calls:
+            continue
+        require(len(calls) == 1 and row[0] == "let" and row[-1] is calls[0],
+                "expected a single checked scalar read")
+        yield i, calls[0]
+
+
+def inspect_reads(compiler, code, incoming, *, start, size, retained):
+    program = compiler.p
+    reads = list(declared(program))
+    require([(idx, ast.dump(node)) for idx, node in reads]
+            == [(idx, node) for idx, node, _ in compiler.reads], "missing or reordered read")
+    result = []
+    previous, limit = start, start + size
+    for (idx, node), (_, _, section) in zip(reads, compiler.reads):
+        base, offset = node.args
+        account = program.accounts[base.id]
+        require(not account.alias, "unsupported scalar alias")
+        width = WIDTHS[node.func.id]
+        direct = (account.minimum and isinstance(offset, ast.Constant)
+                  and type(offset.value) is int and 0 <= offset.value <= account.minimum - width
+                  and offset.value + 88 <= 32767)
+        span = (1 if direct else 7) + int(account.reg is None)
+        name, stop = compiler.sections[section]
+        require(name == "scalar read end", "missing read boundary")
+        lo, end = relocate_site([stop-span, stop], start, retained, previous, limit,
+                                incoming, "scalar read")
+        reg, pc = account_base(code, lo, account)
+        if direct:
+            instruction(code, pc, LOAD[width], 2, reg, 88+offset.value)
+        else:
+            instruction(code, pc, 0xbf, 4, reg)
+            instruction(code, pc+1, 0x79, 3, 4, 80)
+            instruction(code, pc+2, 0xa5, 3, off=None, imm=width)
+            instruction(code, pc+3, 0x17, 3, imm=width)
+            instruction(code, pc+4, 0x2d, 2, 3, off=None)
+            for guard in (pc+2, pc+4):
+                fail = guard + 1 + code[guard][3]
+                require(end <= fail and fail+1 < limit, "invalid read rejection")
+                instruction(code, fail, 0xb7, imm=13)
+                instruction(code, fail+1, 0x95)
+            instruction(code, pc+5, 0x0f, 4, 2)
+            instruction(code, pc+6, LOAD[width], 2, 4, 88)
+            prove_read(width)
+        result.append(dict(account=base.id, width=width, ir_line=program.body[idx][0],
+                           pc=end-1, start=lo, kind="prefix" if direct else "guarded"))
+        previous = end
+    return result

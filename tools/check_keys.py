@@ -1,4 +1,4 @@
-"""Check local memory bounds and termination of fixed key operations in a standalone ELF."""
+"""Check local memory bounds and termination of standalone and linked key operations."""
 
 import argparse
 import ast
@@ -16,7 +16,7 @@ from rb.collections import KEY_AT
 from rb.compiler import Compiler
 from rb.language import Program, expression
 from rb.project import source
-from tools.check_writes import decode, entrances, instruction, require
+from tools.check_writes import decode, entrances, instruction, relocate_site, require
 
 
 @lru_cache(maxsize=256)
@@ -73,7 +73,10 @@ def prove(offset, capacity, limit, write):
     solver.add(domain)
     for case in witnesses:
         require(solver.check(case) == z.sat, "missing bounds witness")
-    require(solver.check(z.Not(z.And(*claims))) == z.unsat, "unproved key bounds")
+    # Separate counterexample queries keep the four independent array
+    # updates out of each other's search. Unknown still fails closed.
+    for i, claim in enumerate(claims):
+        require(solver.check(z.Not(claim)) == z.unsat, f"unproved key bounds claim {i}")
 
 
 def uses_key(row):
@@ -119,12 +122,14 @@ def operands(row, program):
     capacity = length.value
     offset, kind = table.lookup(field.attr)
     prefix = field.attr[:-1]
-    require(kind == "pubkey" and 88 <= offset and offset + 32*capacity <= 88 + table.size
+    size = table.size if table.size is not None else table.minimum
+    require(kind == "pubkey" and 88 <= offset and offset + 32*capacity <= 88 + size
             and all(table.fields.get(prefix + str(i)) == (offset + 32*i, "pubkey")
                     for i in range(capacity))
             and prefix + str(capacity) not in table.fields, "noncontiguous key array")
     off, typ = other.lookup(peer.attr)
-    require(typ == "pubkey" and (off == 8 or 88 <= off <= 88 + other.size - 32),
+    size = other.size if other.size is not None else other.minimum
+    require(typ == "pubkey" and (off == 8 or 88 <= off <= 88 + size - 32),
             "unsupported comparison key")
     return table, offset, capacity, index.id, other.reg, off, left, write, equal, error
 
@@ -132,11 +137,12 @@ def operands(row, program):
 class Window:
     """Consume one contiguous range of actual machine words, with explicit exits."""
 
-    def __init__(self, code, start, stop, compact):
+    def __init__(self, code, start, stop, compact, handler_end):
         self.code = code
         self.start = self.pc = start
         self.stop = stop
         self.compact = compact
+        self.handler_end = handler_end
         self.loads = []
         self.stores = []
 
@@ -151,8 +157,16 @@ class Window:
     def reject(self, op, dst, src, status, imm=0):
         delta = self.take(op, dst, src, None, imm)[3]
         target = self.pc + delta
-        require(target >= self.stop, "unexpected failure edge")
-        instruction(self.code, target, 0xb7, imm=1 if self.compact and status == 13 else status)
+        wide = status >= 1 << 31
+        require(self.stop <= target and target + 1 + wide < self.handler_end,
+                "unexpected failure edge")
+        if wide:
+            require(status % (1 << 32) == 0, "unsupported mapped status")
+            instruction(self.code, target, 0x18)
+            target += 1
+            instruction(self.code, target, 0, imm=status >> 32)
+        else:
+            instruction(self.code, target, 0xb7, imm=1 if self.compact and status == 13 else status)
         instruction(self.code, target+1, 0x95)
 
     def direct(self, reg, offset, capacity, peer, off, left, write, equal, error, end):
@@ -177,11 +191,14 @@ class Window:
         if not write and not equal:
             self.reject(0x05, 0, 0, error)
 
-    def scan(self, limit, reg, offset, capacity, peer, off, left, error, protected, optimize):
+    def scan(self, limit, reg, offset, capacity, peer, off, left, error, protected, optimize,
+             *, require_snapshot):
         bound = None
         if self.code[self.pc][0] == 0x79:
             bound = self.take(0x79, 2, 10, None)[3]
-            require(-4096 <= bound <= -8 and bound % 8 == 0, "invalid length slot")
+            require(-4096 <= bound <= -8 and bound % 8 == 0 and bound not in protected,
+                    "invalid length slot")
+        require(bound is not None or not require_snapshot, "missing linked count snapshot")
         self.reject(0x25, 2, 0, 13, limit)
         self.branch(0x15, 2, 0, self.stop)
         if self.code[self.pc][0] == 0xbf:
@@ -219,28 +236,31 @@ class Window:
         return "counter"
 
 
-def check_keys(text, optimize=True, *, compact_errors=False):
-    blob = ir.encode(text, native_loops=True)
-    program = Program(blob)
+def inspect_keys(compiler, code, incoming, *, start=0, size=None, retained=None):
+    """Use original sections for loop budgets and final ELF PCs for all machine checks."""
+    program = compiler.p
     rows = list(program.body)
-    compiler = Compiler(program, optimize)
-    compiler.compact_errors = compact_errors
-    image, _ = compiler.build()
-    code = decode(image)
-    incoming = entrances(code)
+    require(not any(uses_key(seeds) for _, _, seeds in program.pdas),
+            "unsupported key selection in PDA")
+    if not any(uses_key(row) for _, row in rows):
+        return []
+    optimize = compiler.optimize
+    end = len(code) if size is None else start + size
+    require(0 <= start < end <= len(code), "invalid key handler")
     bounds = {}
-    for (name, pc), (_, end) in zip(compiler.sections, compiler.sections[1:]):
+    for (name, pc), (_, following) in zip(compiler.sections, compiler.sections[1:]):
         if name.startswith("line "):
             line = int(name.split()[1])
             require(line not in bounds, "ambiguous IR section")
-            bounds[line] = pc, end
+            bounds[line] = pc, following
     protected = {a.slot for a in program.accounts.values()} | {compiler.in_data, compiler.pid}
     sites = []
-    previous = 0
+    previous = start
     for j, (line, row) in enumerate(rows):
         if not uses_key(row):
             continue
         table, offset, cap, index, peer, off, left, write, equal, error = operands(row, program)
+        error = compiler.abi_errors.get(f"custom.{error}", error)
         loop_row = rows[j-1][1] if j else []
         loop = loop_row[:1] == ["for"]
         limit = 0
@@ -259,16 +279,15 @@ def check_keys(text, optimize=True, *, compact_errors=False):
         else:
             first = last = line
         require(first in bounds and last in bounds, "unmapped key site")
-        start, stop = bounds[first][0], bounds[last][1]
-        require(previous <= start < stop <= len(code), "overlapping or empty key site")
-        for pc in range(start+1, stop):
-            require(all(start <= origin < stop for origin in incoming.get(pc, ())),
-                    f"external jump into key operation at PC {pc}")
-        window = Window(code, start, stop, compact_errors)
+        local_stop = bounds[last][1]
+        pc, stop = relocate_site([bounds[first][0], local_stop], start, retained,
+                                 previous, end, incoming, "key operation")
+        window = Window(code, pc, stop, compiler.compact_errors, end)
         if loop:
-            kind = window.scan(limit, table.reg, offset, cap, peer, off, left, error, protected, optimize)
+            kind = window.scan(limit, table.reg, offset, cap, peer, off, left, error, protected,
+                               optimize, require_snapshot=size is not None)
             expected = None if kind == "single" else limit - 1
-            require(compiler.repeat_bounds.get(stop-1) == expected, "incorrect back edge budget")
+            require(compiler.repeat_bounds.get(local_stop-1) == expected, "incorrect back edge budget")
         else:
             require(index in program.inputs, "expected direct input index")
             pos, typ = program.inputs[index]
@@ -283,9 +302,19 @@ def check_keys(text, optimize=True, *, compact_errors=False):
         require(window.pc == stop, "unexpected trailing instructions")
         prove(offset, cap, limit, write)
         sites.append(dict(kind=kind, account=table.name, offset=offset-88,
-                          capacity=cap, limit=limit, ir_line=line, pc=start, end=stop,
+                          capacity=cap, limit=limit, ir_line=line, pc=pc, end=stop,
                           loads=window.loads, stores=window.stores))
         previous = stop
+    return sites
+
+
+def check_keys(text, optimize=True, *, compact_errors=False):
+    blob = ir.encode(text, native_loops=True)
+    compiler = Compiler(Program(blob), optimize)
+    compiler.compact_errors = compact_errors
+    image, _ = compiler.build()
+    code = decode(image)
+    sites = inspect_keys(compiler, code, entrances(code))
     require(sites, "no runtime key selections")
     return dict(scope="standalone local fixed key bounds", optimized=optimize,
                 compact_errors=compact_errors, ir_sha256=sha256(blob).hexdigest(),

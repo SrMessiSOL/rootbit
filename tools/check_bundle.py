@@ -1,18 +1,24 @@
 """Check dynamic write frames in an exact, linked sBPF image."""
 
+from bisect import bisect_right
 from hashlib import sha256
 from rb.dispatch import bundle
+from tools.check_keys import inspect_keys
+from tools.check_reads import ReadCompiler, inspect_reads
 from tools.check_writes import TracedCompiler, check_close_binding, decode, entrances, inspect_sites, require, target
 
 
 class _Layout:
-    def __init__(self):
+    def __init__(self, reads=False):
+        self.compiler_type = ReadCompiler if reads else TracedCompiler
         self.handlers = {}
         self.layout = {}
+        self.outlined = []
+        self.native = {}
 
     def compiler(self, source, blob, typed, program):
         require(source not in self.handlers, "repeated dispatch compilation")
-        compiler = TracedCompiler(program)
+        compiler = self.compiler_type(program)
         compiler.ranges = []
         expected = [(i, site) for i, (_, words) in enumerate(program.body)
                     if (site := target(words)) is not None]
@@ -24,11 +30,59 @@ class _Layout:
         self.layout[source] = dict(start=start, size=size, retained=retained)
 
 
-def check_bundle(routes, image, *, records=False, **options):
+def check_flow(trace, code, incoming):
+    """Separate dispatch, each handler, outlined functions and native frames.
+
+    Use procedure boundaries recorded before encoding any call displacement.
+    Wide arithmetic shares internal error blocks, so its local jumps stay
+    inside one region but only declared entries may be called.
+    """
+    handlers = set()
+    functions = set()
+    boundaries = {0}
+    last = 0
+    for source, placement in trace.layout.items():
+        start = placement["start"]
+        last = start + placement["size"]
+        handlers.add(start)
+        compiler = trace.handlers[source][0]
+        sections = [pc for name, pc in compiler.sections
+                    if name.startswith("native ") or name == "shared wide arithmetic"]
+        if sections:
+            first = min(sections)
+            delta = trace.native.get(source, start + first) - first
+            boundaries.update(pc + delta for pc in sections)
+            functions.update(pc + delta for pc in sections)
+            functions.update(compiler.labels[name] + delta for name in ("power", "ratio", "scaled")
+                             if name in compiler.labels)
+    shared = {last + pc for pc in trace.outlined}
+    functions.update(shared)
+    regions = sorted(boundaries | handlers | shared)
+    for stop in regions[1:] + [len(code)]:
+        require(0 < stop <= len(code) and code[stop-1][0] in (0x05, 0x95),
+                f"fallthrough across linked boundary at PC {stop}")
+    calls = []
+    for dest, origins in incoming.items():
+        target_region = bisect_right(regions, dest)
+        for origin in origins:
+            source_region = bisect_right(regions, origin)
+            if code[origin][0] == 0x85:
+                require((source_region == 1 and dest in handlers)
+                        or (source_region != 1 and dest in functions and dest > origin),
+                        f"call outside linked entry at PC {origin} to {dest}")
+                calls.append((origin, dest))
+            else:
+                require(source_region == target_region or source_region == 1 and dest in handlers,
+                        f"jump across linked boundary at PC {origin}")
+    return dict(handler_entries=sorted(handlers), function_entries=sorted(functions),
+                shared_entries=sorted(shared), calls=sorted(calls))
+
+
+def check_bundle(routes, image, *, records=False, reads=False, **options):
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
-    trace = _Layout()
+    trace = _Layout(reads)
     rebuilt = bundle(routes, _trace=trace, **options)
     require(trace.handlers.keys() == trace.layout.keys() == {s for _, s in routes},
             "missing dispatch handler")
@@ -44,6 +98,8 @@ def check_bundle(routes, image, *, records=False, **options):
         require(start >= last and 0 < size <= len(code)-start, "overlapping handler")
         last = start + size
         sites = inspect_sites(compiler, expected, code, incoming, **placement)
+        keys = inspect_keys(compiler, code, incoming, **placement)
+        loads = inspect_reads(compiler, code, incoming, **placement) if reads else None
         check_close_binding(source, compiler.p, sites)
         assignments = None
         if records:
@@ -55,8 +111,16 @@ def check_bundle(routes, image, *, records=False, **options):
                 assignments = inspect_records(source, blob, typed, frames)["assignments"]
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
-                             ir_sha256=digest, sites=sites, assignments=assignments))
-    require(any(h["sites"] for h in handlers), "no dynamic writes in bundle")
+                             ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,
+                             assignments=assignments))
+    has_keys = any(h["key_sites"] for h in handlers)
+    has_writes = any(h["sites"] for h in handlers)
+    has_reads = any(h["scalar_reads"] for h in handlers)
+    require(has_keys or has_writes or has_reads, "no dynamic sites in bundle")
+    flow = check_flow(trace, code, incoming)
     require(rebuilt == image, "image differs from link recipe")
-    return dict(scope="linked dynamic write frames", elf_sha256=elf_digest,
-                handlers=handlers)
+    scope = "linked " + " and ".join(name for name, present in (
+        ("dynamic write frames", has_writes), ("fixed key bounds", has_keys),
+        ("scalar read bounds", has_reads)) if present)
+    return dict(scope=scope, elf_sha256=elf_digest,
+                handlers=handlers, flow=flow)

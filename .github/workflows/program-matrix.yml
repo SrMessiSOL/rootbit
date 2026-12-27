@@ -40,6 +40,9 @@ jobs:
           if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
           if test -f ../previous.json; then args+=(--previous ../previous.json); fi
           python -B -m scale.matrix.run --port ../port --out ../report "${args[@]}"
+      - name: Verify linked key operations and replay signed first-error and rollback cases
+        working-directory: rootbit
+        run: python -B -m scale.collections.linked > ../report/linked-keys.json
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

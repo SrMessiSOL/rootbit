@@ -1,4 +1,6 @@
 """Conservative allocation of private scalar spills in checked handlers."""
+import re
+
 from .sbpf import ALU, FP, JUMPS, LOAD, STORE
 from .schedule import compact
 
@@ -297,6 +299,125 @@ def reuse_predicates(c):
         compact(c, skip)
 
 
+def scalar_run(c, live, joins, pc, hi):
+    """Bound a single-definition lifetime ending before its next entry."""
+    mask = 1 << c.insns[pc][1]
+    end, updated = pc, False
+    while live[end + 1] & mask:
+        end += 1
+        if end >= hi or end in joins or end - pc > 64:
+            return None
+        op, d, s, off, _, _ = c.insns[end]
+        if op in BRANCH and off in c.labels and live[c.labels[off]] & mask:
+            return None
+        if effects(op, d, s, off)[1] & mask:
+            if op not in ARITH:
+                return None
+            updated = True
+    return end, updated
+
+
+def rename_run(code, first, last, reg):
+    old = code[first][1]
+    token = re.compile(rf"\br{old}\b")
+    for pc in range(first, last + 1):
+        op, d, s, off, imm, text = code[pc]
+        if d == old and (op in READ or op in ARITH or op in WRITE or op in BRANCH):
+            d = reg
+        if s == old and (op in READ or op in WRITE or op == 0xbf
+                         or op & 8 and (op in ARITH or op in BRANCH)):
+            s = reg
+        code[pc] = (op, d, s, off, imm, token.sub(f"r{reg}", text))
+
+
+def read_groups(c, lo, hi, live, joins, entries, outside):
+    """Group equal loads under one dominating read. A later entry must
+    retain the first read on every incoming path, including nested skips.
+    """
+    sources, groups = {}, []
+    for pc in range(lo, hi):
+        op, d, s, off, _, _ = c.insns[pc]
+        if pc in joins:
+            sources = {k: g for k, g in sources.items() if g[0][0] < entries.get(pc, -1)}
+        if op in WRITE:
+            # Only a proven input load is independent of a frame store.
+            sources = {k: g for k, g in sources.items() if d == FP and g[0][0] in outside}
+        if effects(op, d, s, off)[1] & (1 << d):
+            sources = {k: g for k, g in sources.items() if k[1] != d}
+        if op not in READ or d == s:
+            continue
+        run = scalar_run(c, live, joins, pc, hi)
+        if run is None:
+            continue
+        end, updated = run
+        key = (op, s, off)
+        if key not in sources:
+            sources[key] = []
+            groups.append(sources[key])
+        group = sources[key]
+        if group and group[-1][1] >= pc:
+            continue
+        group.append((pc, end))
+        if updated:
+            sources.pop(key)
+    return groups
+
+
+def retain_reads(c):
+    """Use a spare register for disjoint runs of a repeated read.
+
+    Every run dies before its next entry. Only the last may update the
+    retained value. No additional operation executes on any path.
+    """
+    live = liveness(c)
+    if live is None:
+        return
+    outside = input_reads(c)
+    barriers = protected(c)
+    joins = set(c.labels.values())
+    code, skip = c.insns, set()
+    entries = {}
+    for pc, (op, _, _, target, _, _) in enumerate(code):
+        if op in BRANCH and target in c.labels:
+            dst = c.labels[target]
+            entries[dst] = min(entries.get(dst, pc), pc if dst > pc else -1)
+    lo = 0
+    while lo < len(code):
+        hi = lo
+        while hi < min(len(code), lo + 128) and hi not in barriers:
+            if hi > lo and hi in joins and entries.get(hi, -1) < lo:
+                break
+            op, d, s, off, _, _ = code[hi]
+            uses, defs = effects(op, d, s, off)
+            if (uses == ALL or op in (5, 0x95) or defs & (1 << FP)
+                    or op in BRANCH and off in c.labels and c.labels[off] <= hi):
+                break
+            hi += 1
+        groups = read_groups(c, lo, hi, live, joins, entries, outside)
+        reserved = [0] * (hi - lo)
+        for group in sorted(groups, key=len, reverse=True):
+            if len(group) < 2:
+                break
+            start, end = group[0][0], group[-1][1]
+            busy = live[start] | (1 << FP)
+            for pc in range(start, end + 1):
+                uses, defs = effects(*code[pc][:4])
+                busy |= uses | defs | reserved[pc - lo]
+            free = REGS & ~busy
+            if not free:
+                continue
+            reg = free.bit_length() - 1
+            for pc in range(start, end + 1):
+                reserved[pc - lo] |= 1 << reg
+            for first, last in group:
+                if first != start:
+                    skip.add(first)
+                rename_run(code, first, last, reg)
+        lo = max(hi, lo + 1)
+    if skip:
+        compact(c, skip)
+
+
 def allocate(c):
     """Keep private values in the reload register where its interval is free."""
     # Checked ratio calls are still symbolic here. They observe all registers
@@ -360,3 +481,4 @@ def allocate(c):
         # move calls onto short paths. Preserve the input to that selection.
         if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):
             retire_private(c)
+            retain_reads(c)

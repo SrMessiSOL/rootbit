@@ -545,11 +545,12 @@ class Lower:
             self.out.append(ast.unparse(expr.node))
         elif op=="invoke":
             import copy
+            from .effects import render_invocation
             tree=copy.deepcopy(expr.node)
             for arg in tree.args[2].elts:
                 k=ast.unparse(arg.args[0])
                 if k in self.locals:arg.args[0]=ast.Name(self.locals[k].lo,ast.Load())
-            self.out.append(ast.unparse(tree))
+            self.out.append(render_invocation(tree))
         elif expr and expr.kind=="keytest":
             if op=="if":enter(op)
             suffix=" else "+stmt.error if stmt.error else ""

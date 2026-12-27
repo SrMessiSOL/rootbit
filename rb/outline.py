@@ -279,7 +279,8 @@ def within_call_budget(width, stub, saves):
     return 4 * (len(stub) // 8 + 1 + len(saves)) <= width
 
 
-def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False):
+def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False,
+                  entries=None):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
     if len(compiled) < 2 and not repeats:
         return b""
@@ -324,6 +325,8 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
                      for (k, shift, bias), mask in zip(group, masks)]
         for k, shift, stub, pc in calls:
             sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
+        if entries is not None:
+            entries.append(len(tail) // 8)
         tail.extend(fn)
 
     # Keep matching bounded on very large dispatch tables. For each anchor,

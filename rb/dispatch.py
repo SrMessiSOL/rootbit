@@ -378,7 +378,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     from .outline import share_regions
     retained = {} if _trace is not None else None
     shared = share_regions(checked, bodies, retained=retained, repeats=repeats,
-                           match_by_content=match_by_content)
+                           match_by_content=match_by_content,
+                           entries=None if _trace is None else _trace.outlined)
     pc = len(a.insns)
     if long_dispatch:
         pc += 2 * len(bodies)
@@ -401,6 +402,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     for tail in dict.fromkeys(tails.values()):
         offsets[tail] = pc
         pc += len(tail) // 8
+    if _trace is not None:
+        for s, tail in tails.items():
+            _trace.native[s] = offsets[tail]
     for s, tail in tails.items():
         code = bytearray(bodies[s])
         delta = offsets[tail] - starts_by_source[s] - len(code) // 8

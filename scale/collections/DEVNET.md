@@ -33,3 +33,13 @@ upgradeable. Historical evidence does not establish their current bytes.
 The [offline tests](README.md) separately fill all 32 positions, check
 rollback and compare rejection codes. Extensions, public custody, mint
 selection and recovery of unused rewards remain outside this pilot.
+
+## Linked memory regression
+
+The [second set of receipts](linked-devnet.json) covers four new pools,
+28 finalized transactions and 20 rejected simulations. Both deployed
+programs matched the local ELFs byte for byte before and after the run
+(slots 537557383 and 537557935). All CU results above repeated exactly.
+The deployment signature refers to the original deployment. Only the pool
+transactions are new. This program uses the standalone key scan. The
+[checked dispatch experiment](../LINKED_KEYS.md) runs separately in LiteSVM.
