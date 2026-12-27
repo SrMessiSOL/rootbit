@@ -83,6 +83,11 @@ jobs:
           python -B rootbit.py effects scale/effects/example.json -o "$RUNNER_TEMP/effects.so" > ../report/effects.json
           python -B rootbit.py effects scale/effects/example.json --against "$RUNNER_TEMP/effects.so" > "$RUNNER_TEMP/checked.json"
           cmp ../report/effects.json "$RUNNER_TEMP/checked.json"
+      - name: Check the InitDex acceptance oracle on the pinned Lean image
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean_init --port ../lean --out ../report
+          cat ../report/lean-init.md >> "$GITHUB_STEP_SUMMARY"
       - name: Check public market refunds against Lean Core
         working-directory: rootbit
         run: python -B -m scale.matrix.lean_market --port ../lean > ../report/lean-market.json
@@ -96,6 +101,12 @@ jobs:
         run: |
           python -B -m scale.matrix.lending --out ../report
           cat ../report/lending.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare the CLI contract to a signed five-route lifecycle
+        working-directory: rootbit
+        run: |
+          python -B rootbit.py effects scale/matrix/composed.json > ../report/composed-effects.json
+          python -B -m scale.matrix.composed --out ../report
+          cat ../report/composed.md >> "$GITHUB_STEP_SUMMARY"
       - name: Check governance histories with nonzero untouched state
         working-directory: rootbit
         run: |

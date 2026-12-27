@@ -144,6 +144,41 @@ def product_value(c, node):
     return node
 
 
+def high_product(c):
+    """For r3=x, r2=y, compute the high word with one saved register."""
+    frame = c.frame
+    slot = c.reserve(8)
+    full, exact, done = c.label(), c.label(), c.label()
+    c.const(5, 1 << 32)
+    c.mov(1, 2)
+    c.mov(4, 3)
+    c.alu("/", 2, 5, reg=True)
+    c.alu("/", 3, 5, reg=True)
+    c.branch("!=", 2, 0, full)
+    c.branch("==", 3, 0, done)  # Both upper halves zero, r2 already zero.
+    c.mark(full)
+    c.alu("%", 1, 5, reg=True)
+    c.alu("%", 4, 5, reg=True)
+    # x=aB+b, y=cB+d. Now r1=d, r2=c, r3=a and r4=b.
+    c.store(10, slot, 6)
+    c.mov(6, 1)
+    c.alu("*", 6, 4, reg=True)
+    c.alu("/", 6, 5, reg=True)
+    c.alu("*", 1, 3, reg=True)
+    c.alu("+", 1, 6, reg=True)  # u = ad + floor(bd/B)
+    c.alu("*", 4, 2, reg=True)  # v = bc
+    c.alu("*", 2, 3, reg=True)
+    c.alu("+", 4, 1, reg=True)
+    c.branch(">=", 4, 1, exact, reg=True)
+    c.alu("+", 2, 5, reg=True)  # carry B**2 divided by B
+    c.mark(exact)
+    c.alu("/", 4, 5, reg=True)
+    c.alu("+", 2, 4, reg=True)
+    c.load(6, 10, slot)
+    c.mark(done)
+    c.frame = frame
+
+
 def emit_product(c, node):
     # Only literal, local, input or account words can occur here. No
     # assignment or other effects separate the two limb projections.
@@ -152,6 +187,13 @@ def emit_product(c, node):
     c.value(node.right)
     if not node.high:
         c.alu("*", 2, 3, reg=True)
+        return
+    # Only the top-level checked binding has r1 available. A residue
+    # calculation may call emit_product with live intermediate values.
+    if (c.wide_ratio and c.intervals is not None and not c.fixed and not c.pinned
+            and not c.p.group and c.native_env is None and not c.free
+            and c.p.body[c.body_index][1][0] == "let" and c.p.body[c.body_index][1][-1] is node):
+        high_product(c)
         return
     # With B=2**32, x = a*B+b, y = c*B+d.
     # u = a*d + floor(b*d/B), v = b*c + (u % B).

@@ -1,0 +1,34 @@
+{
+  "options": {
+    "compact_math": true,
+    "register_alloc": true,
+    "compact_scan": true,
+    "compact_predicates": true,
+    "signed_word": true,
+    "reuse_literals": true,
+    "word_proofs": true,
+    "prefix_loops": true,
+    "packed_loads": true,
+    "wide_ratio": true
+  },
+  "routes": [
+    {"tag": 0, "file": "lending.root", "fields": [
+      "tail(book)[].cash", "tail(book)[].shares", "pool.available", "pool.supply",
+      "pool.available", "pool.supply", "pool.version"
+    ]},
+    {"tag": 1, "file": "composed.root", "fields": [
+      "tail(book)[].cash", "desk.x", "desk.y", "desk.backing", "desk.supply",
+      "desk.manager", "ballot.weight", "proposal.power", "proposal.version"
+    ]},
+    {"tag": 2, "file": "composed.root", "fields": [
+      "tail(book)[].cash", "desk.x", "desk.y", "desk.backing", "desk.supply",
+      "desk.manager", "ballot.weight", "proposal.power", "proposal.version"
+    ]},
+    {"tag": 3, "file": "governance.root", "fields": [
+      "proposal.yes", "proposal.deny", "ballot.cast", "proposal.version"
+    ]},
+    {"tag": 4, "file": "governance_finalize.root", "fields": [
+      "proposal.required", "proposal.status", "proposal.status", "proposal.version"
+    ]}
+  ]
+}

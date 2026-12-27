@@ -1,0 +1,7 @@
+{
+  "routes": [
+    {"tag": 1, "file": "ledger.root", "fields": [
+      "ledger.revision", "ledger.items[].count", "ledger.total", "ledger.last"
+    ]}
+  ]
+}

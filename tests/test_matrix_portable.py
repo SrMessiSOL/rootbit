@@ -45,7 +45,8 @@ class Portable(unittest.TestCase):
                                compact_math=True, typed_ranges=True, register_alloc=True,
                                word_proofs=True)[0]
         self.assertEqual(row["base_sha256"], run.digest(base))
-        self.assertEqual(set(row["profiles"]), {"prefix_loops", "packed_loads", "combined"})
+        self.assertEqual(set(row["profiles"]), {"prefix_loops", "packed_loads", "combined",
+                                                "wide_ratio", "tail_zero", "all_options"})
         for p in row["profiles"].values():
             self.assertEqual(p["sha256"], row["base_sha256"])
             self.assertEqual(p["status"], "identical")
@@ -64,8 +65,14 @@ class Portable(unittest.TestCase):
             program = Program(1, "Meter", str(path), "test", cases)
             row = portable.measure_one(program)
             self.assertEqual(row["base_sha256"], run.measure(program)["test_sha256"])
-            for p in row["profiles"].values():
-                self.assertEqual(p["status"], "replayed")
+            for policy, p in row["profiles"].items():
+                if policy in ("wide_ratio", "tail_zero"):
+                    self.assertEqual(p["status"], "identical")
+                    self.assertEqual(p["sha256"], row["base_sha256"])
+                    continue
+                self.assertEqual(p["status"], "reused" if policy == "all_options" else "replayed")
+                if policy == "all_options":
+                    self.assertEqual(p["reused_from"], "combined")
                 self.assertEqual([r["custom"] for r in p["cases"]], [None, 420])
                 self.assertEqual(p["slower"], 0)
             bad = replace(cases[1], error=421)

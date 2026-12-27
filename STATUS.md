@@ -6,6 +6,10 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
+* The candidate wheel, zipapp and source command check the same [declared effects](scale/EFFECTS_CLI.md), including mixed fixed fields and record views. The [five-selector ledger](scale/matrix/COMPOSED.md) checks the exact ELF used in signed transactions. These local checks do not prove general CPI behavior.
+
+* Optional [wide arithmetic](scale/WIDE_RATIO.md) and [bounded clears](scale/TAIL_ZERO.md) are measured separately across the [linked profiles](scale/matrix/LINKED_PROFILES.md) and 49 local programs. Extra [trading histories](scale/matrix/LEAN_TRADING.md) document the third-market limit. [InitDex](scale/matrix/LEAN_INIT.md) is a reference-only acceptance suite. The pinned score and supported selectors stay unchanged.
+
 * The [effects command](scale/EFFECTS_CLI.md) checks an explicit contract for each linked selector. Fixed retirement distinguishes [public refunds](scale/PUBLIC_REFUND.md) from a required beneficiary signature. Review policy and stored refund keys before enabling public initiation.
 
 * [Loop exits](scale/PREFIX_LOOPS.md), [packed field loads](scale/PACKED_LOADS.md) and [selector order](scale/DISPATCH_ORDER.md) are opt-in. The [linked profiles](scale/matrix/LINKED_PROFILES.md) compare both closes in a single executable. The [lending companion](scale/matrix/LENDING.md) separates record capacity from transaction size.

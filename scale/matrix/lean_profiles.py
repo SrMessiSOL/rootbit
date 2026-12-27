@@ -18,6 +18,28 @@ def single(rows, costs, tag):
                 higher=sum(cu > r["lean_cu"] for r, cu in subset))
 
 
+def excess_by_path(rows, baseline, costs):
+    """Compare positive gaps on identical strict histories, never netting in savings."""
+    groups = {}
+    for row, before, after in zip(rows, baseline, costs, strict=True):
+        if not row["strict"]:
+            continue
+        old = max(0, before - row["lean_cu"])
+        new = max(0, after - row["lean_cu"])
+        if not (old or new):
+            continue
+        path = (tuple(row["tags"]), row["group"], row["system_create"])
+        g = groups.setdefault(path, dict(tags=row["tags"], group=row["group"],
+                                         system_create=row["system_create"], prior=0, remaining=0,
+                                         prior_excess=0, excess=0, worst=0))
+        g["prior"] += old > 0
+        g["remaining"] += new > 0
+        g["prior_excess"] += old
+        g["excess"] += new
+        g["worst"] = max(g["worst"], new)
+    return sorted(groups.values(), key=lambda g: (-g["excess"], -g["prior_excess"]))
+
+
 def comparison(rows, costs, order):
     """Keep the original strict denominator, even when an error now matches."""
     pairs = list(zip(rows, costs, strict=True))
@@ -45,7 +67,8 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
     previous = [r["owner_cu"] for r in rows]
     profiles = []
     for name, update in (("append", {}), ("prefix", dict(prefix_loops=True)),
-                         ("packed", dict(packed_loads=True))):
+                         ("packed", dict(packed_loads=True)), ("wide", dict(wide_ratio=True)),
+                         ("clear", dict(tail_zero=True))):
         opts.update(update)
         image = check.bundle(combined, **opts)
         linked = check.check_bundle(combined, image, reads=True, **opts)
@@ -79,6 +102,10 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
                              change=change, original_cu=costs, portfolios=portfolios, markets=markets,
                              single={str(t): single(rows, costs, t) for t in (11, 13, 17)}))
         previous = costs
+    from scale.matrix import lean_trading
+    packed, = [p["original_cu"] for p in profiles if p["name"] == "packed"]
+    profiles[-1]["gaps"] = excess_by_path(rows, packed, costs)
+    profiles[-1]["trading"] = lean_trading.measure(observed, replay, image, reference)
     return profiles
 
 
@@ -112,4 +139,15 @@ def markdown(profiles):
     for tag, s in last["single"].items():
         lines.append(f'| {tag} | {s["cases"]} | {s["commits"]} | {s["rootbit"]} | {s["lean"]} | '
                      f'{s["higher"]} | {s["excess"]} |')
+    if "gaps" in last:
+        lines.extend(["", "Positive CU differences against Lean by exact selector sequence on strict matches. "
+                      "Compare packed with the final policy. Count a multi-instruction transaction once.", "",
+                      "| Tags | Outcome | System create | Prior higher | Final higher | Prior excess | Final excess | Worst final |",
+                      "|---|---|---|---:|---:|---:|---:|---:|"])
+        for g in last["gaps"]:
+            lines.append(f'| {g["tags"]} | {g["group"]} | {g["system_create"]} | {g["prior"]} | '
+                         f'{g["remaining"]} | {g["prior_excess"]} | {g["excess"]} | {g["worst"]} |')
+    if "trading" in last:
+        from scale.matrix import lean_trading
+        lines.extend(["", *lean_trading.markdown(last["trading"])])
     return lines

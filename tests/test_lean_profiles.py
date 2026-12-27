@@ -1,9 +1,19 @@
 """Preserve the strict denominator when comparing extended selector sets."""
 import unittest
-from scale.matrix.lean_profiles import comparison, single
+from scale.matrix.lean_profiles import comparison, excess_by_path, single
 
 
 class CostCohorts(unittest.TestCase):
+    def test_positive_gap_counts_transactions_not_instructions(self):
+        base = dict(tags=[1, 2], strict=True, system_create=False, group="commit", lean_cu=80)
+        rows = [base, base, dict(base, strict=False), dict(base, group="rollback"),
+                dict(base, system_create=True)]
+        gaps = excess_by_path(rows, [91, 92, 100, 90, 84], [85, 65, 96, 89, 80])
+        self.assertEqual([(g["prior"], g["remaining"], g["prior_excess"], g["excess"], g["worst"])
+                          for g in gaps], [(1, 1, 10, 9, 9), (2, 1, 23, 5, 5), (1, 0, 4, 0, 0)])
+        with self.assertRaises(ValueError):
+            excess_by_path(rows, [], [])
+
     def test_partial_trade_and_error_cohorts(self):
         rows = [dict(label="fill", tags=[11], group="commit", strict=True, system_create=False,
                      owner_cu=72, lean_cu=64),

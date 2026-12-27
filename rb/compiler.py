@@ -71,6 +71,10 @@ class Compiler(Assembler):
         self.word_proofs = False
         self.prefix_loops = False
         self.packed_loads = False
+        self.wide_ratio = False
+        self.tail_zero = False
+        self.zero_windows = {}
+        self.expired_loop_slots = {}
         self.prefix_guards = {}
         self.record_bounds = False
         self.store_bounds = False
@@ -1581,7 +1585,10 @@ class Compiler(Assembler):
             check(head not in ("close","close_pda","move_lamports","invoke","prove","accept"), "unsupported native loop effect")
             if head in ("else","end"):
                 check(len(self.blocks) > self.loops[-1][-2], "branch crosses loop boundary")
-        if head == "__rbi_lookup":
+        if self.zero_windows and self.body_index in self.zero_windows:
+            from .tail_zero import emit
+            emit(self, *self.zero_windows[self.body_index])
+        elif head == "__rbi_lookup":
             from .lookup import begin
             begin(self, words)
         elif head == "__rbi_endlookup":
@@ -1974,6 +1981,15 @@ class Compiler(Assembler):
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
+                if self.tail_zero and local_ranges and self.native_loops and words[0] == "for":
+                    from .tail_zero import window
+                    clear = window(self, idx)
+                    if clear is not None:
+                        store, spec = clear
+                        self.zero_windows[store] = spec
+                        self.scan_skips.update(range(idx+1, store))
+                        self.scan_skips.add(store+1)
+                        continue
                 if idx in erased:
                     self.p.declare(words[1])
                     continue
@@ -1989,6 +2005,12 @@ class Compiler(Assembler):
                     self.facts={k:v for k,v in self.facts.items() if isinstance(k,tuple) or k.isidentifier()}
                 section = len(self.sections)
                 self.sections.append((f"line {line} {words[0]}", len(self.insns)))
+                if idx in self.zero_windows:
+                    # The private index, stride and optional offset let
+                    # would all be initialized before the first bounds
+                    # check. No outer local lives below this watermark.
+                    count = 3 if isinstance(self.zero_windows[idx][1], ast.Name) else 2
+                    self.expired_loop_slots[section] = tuple(-self.frame - 8*(i+1) for i in range(count))
                 if self.modern or self.slot_reuse:
                     words=[opt.Fold().visit(t) if isinstance(t,ast.expr) else t for t in words]
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
@@ -2090,7 +2112,7 @@ class Compiler(Assembler):
 
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
-                    packed_loads=False):
+                    packed_loads=False, wide_ratio=False, tail_zero=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2107,6 +2129,12 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
           "packed loads require typed ranges")
     compiler.packed_loads = packed_loads
+    check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
+          "wide ratio requires typed ranges")
+    compiler.wide_ratio = wide_ratio
+    check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
+          "tail zero requires typed ranges")
+    compiler.tail_zero = tail_zero
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
           "literal reuse requires registers and typed ranges")
     compiler.reuse_literals = reuse_literals

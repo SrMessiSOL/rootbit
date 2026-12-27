@@ -51,6 +51,11 @@ def liveness(c, outside_frame=()):
     code = c.insns
     n = len(code)
     fail = set(c.failures.values())
+    # A folded loop still ends its preceding scratch words' lifetimes.
+    # These private slots would be reinitialized by the index and lets.
+    # Use remapped sections, since each compaction can move the entry.
+    expired = {c.sections[section][1]: sum(word(slot) for slot in slots)
+               for section, slots in getattr(c, "expired_loop_slots", {}).items()}
     edges, changes = [], []
     for pc, (op, d, s, off, _, _) in enumerate(code):
         dst = n
@@ -63,6 +68,7 @@ def liveness(c, outside_frame=()):
             return None
         edges.append(dst)
         uses, defs = effects(op, d, s, off)
+        defs |= expired.get(pc, 0)
         if pc in outside_frame and op in READ and s != FP:
             uses &= ~STACK
         changes.append((uses, defs))

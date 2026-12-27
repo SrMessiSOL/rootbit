@@ -101,7 +101,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
-           _trace=None, _layout=None):
+           wide_ratio=False, tail_zero=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -116,6 +116,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "prefix loops require typed ranges")
     check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
           "packed loads require typed ranges")
+    check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
+          "wide ratio requires typed ranges")
+    check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
+          "tail zero requires typed ranges")
     check(type(compact_predicates) is bool, "expected explicit predicate policy")
     check(type(signed_word) is bool, "expected explicit signed word policy")
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
@@ -249,6 +253,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.word_proofs = word_proofs
         compiler.prefix_loops = prefix_loops
         compiler.packed_loads = packed_loads
+        compiler.wide_ratio = wide_ratio
+        compiler.tail_zero = tail_zero
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds

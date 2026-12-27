@@ -11,7 +11,9 @@ from scale.matrix.run import ROOT, digest, inputs, measure_pair, require, summar
 
 OPTIONS = dict(compact_math=True, register_alloc=True, typed_ranges=True, word_proofs=True)
 PROFILES = dict(prefix_loops=dict(prefix_loops=True), packed_loads=dict(packed_loads=True),
-                combined=dict(prefix_loops=True, packed_loads=True))
+                combined=dict(prefix_loops=True, packed_loads=True),
+                wide_ratio=dict(wide_ratio=True), tail_zero=dict(tail_zero=True),
+                all_options=dict(prefix_loops=True, packed_loads=True, wide_ratio=True, tail_zero=True))
 
 
 def measure_one(program):
@@ -69,7 +71,7 @@ def report(rows):
 
 
 def markdown(data):
-    lines = ["### Prefix loops and packed loads on 49 local programs", "",
+    lines = ["### Loop, field, arithmetic and zero-fill policies on 49 local programs", "",
              "Each control is the word-proof candidate from the main matrix. "
              "Identical means byte-for-byte ELF equality. Only distinct changed images need "
              "a new signed replay against the control and the state and error oracle. "
@@ -90,8 +92,8 @@ def markdown(data):
                      f'{ok["base_cu"]} to {ok["test_cu"]} | {bad["cases"]} | '
                      f'{bad["base_cu"]} to {bad["test_cu"]} |')
     lines += ["", "Each variant shows its status and ELF bytes. See portable.json for hashes and signed replays.",
-              "", "| Workload | Control bytes | Prefix loops | Packed loads | Combined |",
-              "| --- | ---: | --- | --- | --- |"]
+              "", "| Workload | Control bytes | " + " | ".join(PROFILES) + " |",
+              "| --- | ---: |" + " --- |" * len(PROFILES)]
     for row in data["rows"]:
         columns = [f'{row["number"]} {row["name"]}', str(row["base_bytes"])]
         columns += [f'{p["status"]} {p["bytes"]}' for p in row["profiles"].values()]

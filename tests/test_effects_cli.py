@@ -76,3 +76,18 @@ class EffectsCLI(unittest.TestCase):
         self.doc["routes"][1]["close"].update(public_refund=True, recipient_signer=False)
         self.recipe.write_text(json.dumps(self.doc))
         self.assertTrue(self.cli()["effects"][1]["close"]["public_refund"])
+
+    def test_direct_and_dynamic_order_is_part_of_the_contract(self):
+        self.recipe = self.work / "mixed.json"
+        original = json.loads(self.recipe.read_text())
+        fields = self.cli()["effects"][0]["assignments"]
+        self.assertEqual([f["field"] for f in fields], ["revision", "count", "total", "last"])
+        self.assertEqual((fields[1]["origin"], fields[1]["capacity"]), (2, 32))
+        self.assertEqual([len(f["pcs"]) for f in fields], [2, 1, 2, 4])
+        for options in ({"wide_ratio": 1}, {"early_cpi": True}, {"_trace": True}):
+            self.recipe.write_text(json.dumps(dict(original, options=options)))
+            self.cli(ok=False)
+        original["routes"][0]["fields"].reverse()
+        self.recipe.write_text(json.dumps(original))
+        self.cli("-o", self.output, ok=False)
+        self.assertFalse(self.output.exists())

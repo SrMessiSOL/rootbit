@@ -235,8 +235,10 @@ def ratio(c):
         op('+',0,6)
     # Adjust before division. (2^64-1)^2 + d-1 fits 128 bits.
     adjusted,up,dec=c.label(),c.label(),c.label()
-    c.branch('==',5,0,adjusted)
-    if checked or reuse and getattr(c,'dense',False):
+    floor_only = checked and c.wide_ratio and c.ratios == {"muldiv"}
+    if not floor_only:
+        c.branch('==',5,0,adjusted)
+    if not floor_only and (checked or reuse and getattr(c,'dense',False)):
         # ceil(P/d) = floor((P+d-1)/d). Add d with carry before
         # sharing strict's checked decrement. P+d fits two limbs.
         decrement=c.label()
@@ -250,7 +252,7 @@ def ratio(c):
         c.alu('-',2,1)
         c.mark(dec)
         c.alu('-',0,1)
-    else:
+    elif not floor_only:
         c.branch('==',5,1,up)
         c.branch('!=',0,0,dec)
         c.branch('==',2,0,'bad_ratio')

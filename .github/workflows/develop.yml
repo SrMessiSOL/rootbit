@@ -28,6 +28,11 @@ jobs:
           python3 -I -c 'from solders.litesvm import LiteSVM; LiteSVM()'
       - name: Run compiler, signed transaction and binary regressions
         run: bash tools/regressions.sh
+      - name: Install the wheel offline and compare source, zipapp and CLI effects
+        run: |
+          python3 -m pip download --no-deps --only-binary=:all: --require-hashes -r tools/security/distribution.lock -d "$RUNNER_TEMP/effects-wheels"
+          python3 -I -B tools/check_effects_package.py "$RUNNER_TEMP/effects-wheels"
+          node --check editor/extension.js
       - name: Check source analysis, independent assignments and distributions
         run: |
           python3 -I -B scale/check_analysis.py
@@ -126,6 +131,7 @@ jobs:
                        register_vm registers scalar_comparisons scalar_reuse signed_word literal_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
                        proven_division wide_intervals range_order native_boundaries native_facts register_reuse word_proofs account_precedence lean_close \
                        fixed_close_effects header_guards native_words dispatch_order prefix_loops packed_loads allocated_reads \
+                       wide_ratio tail_zero direct_fields \
                        checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key large_records nested_calls fixed_powers; do
             git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
           done

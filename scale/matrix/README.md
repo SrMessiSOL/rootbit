@@ -105,7 +105,10 @@ These reports have their own denominators and content hashes.
 | `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
 | `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
 | `lean-scan.md` | Row 50 with fixed test wallets, scan, scalar, word and alternate ownership policies against Lean. [Separate linked profiles](LINKED_PROFILES.md) add selectors 19 and 26 | No CU ranking for the 39 control differences. The additional cases stay separate |
-| `portable.md` | [Bounded loop exits](../PREFIX_LOOPS.md) and [packed loads](../PACKED_LOADS.md) measured independently and together across 49 local programs | Only changed binaries need a fresh VM replay |
+| `portable.md` | [Bounded loop exits](../PREFIX_LOOPS.md), [packed loads](../PACKED_LOADS.md), [wide arithmetic](../WIDE_RATIO.md) and [contiguous clears](../TAIL_ZERO.md) across 49 local programs | Only changed binaries need a fresh VM replay |
+| `composed.md` | [Lending, swaps, staking and governance](COMPOSED.md) in one image with five selectors, signed rollback and a declared write contract | Synthetic balances, no token custody |
+| `lean-init.md` | [InitDex](LEAN_INIT.md) acceptance scenarios including vault initialization and ordered CPI | Lean reference only, selector 0 remains open |
+| `lean-scan.md`, additional histories | [Trading](LEAN_TRADING.md) with position adjustments, late rejection and independent market counts | Two markets supported, broader cases unscored |
 | `effects.json` | [Source CLI](../EFFECTS_CLI.md) rebuild and exact-byte check for two independent handlers | Only the declared local effects |
 | `lean-market.json` | [Public market closure](LEAN_MARKET.md) with a fixed recipient and explicit state guards | Separate from the scored coverage |
 | `lending.md` | [Reserve and depositor histories](LENDING.md) including late rollback and a signed transaction size boundary | Synthetic ledger without token custody |
