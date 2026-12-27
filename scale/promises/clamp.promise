@@ -1,0 +1,6 @@
+source ../matrix/simple/clamp.root
+input value:u64
+account state signer mut owned low:u64 high:u64 sample:u64
+allow state.low <= state.high
+set state.sample = state.low if value < state.low else (state.high if value > state.high else value)
+keep state.low state.high

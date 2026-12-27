@@ -49,6 +49,8 @@ def check(wheels, work):
     execute(*install, wheel)
     inputs = work / "inputs"
     shutil.copytree(ROOT / "scale/effects", inputs)
+    for name in ("decision.promise", "decision.root"):
+        shutil.copyfile(ROOT / "scale/promises" / name, inputs / name)
     for name in ("composed.json", "composed.root", "lending.root", "governance.root", "governance_finalize.root"):
         shutil.copyfile(ROOT / "scale/matrix" / name, inputs / name)
     commands = [[sys.executable, "-B", ROOT / "rootbit.py"], [python, "-I", zipapp], [cli]]
@@ -60,11 +62,25 @@ def check(wheels, work):
     refused = json.loads(execute(cli, "effects", inputs / "example.json", "-o", "missing.so", succeeds=False))
     if refused["status"] != "inconclusive" or "z3" not in refused["reason"] or (work / "missing.so").exists():
         raise ValueError("missing solver result")
+    contract = inputs / "decision.promise"
+    refused = json.loads(execute(cli, "certify", contract, "-o", "missing.so", succeeds=False))
+    if refused["status"] != "inconclusive" or "z3" not in refused["reason"] or (work / "missing.so").exists():
+        raise ValueError("missing solver at certification")
     lock = (ROOT / "tools/security/distribution.lock").read_text(encoding="utf-8")
     solver, = [line for line in lock.splitlines() if line.startswith("z3-solver==")]
     solver_lock = work / "solver.lock"
     solver_lock.write_text(solver+"\n", encoding="utf-8")
     execute(*install, "--require-hashes", "-r", solver_lock)
+    proof = None
+    for i, cmd in enumerate(commands):
+        out = work / f"decision-{i}.so"
+        report = json.loads(execute(*cmd, "certify", contract, "-o", out))
+        if (report["status"] != "proved" or report["elf_sha256"] != sha256(out.read_bytes()).hexdigest()
+                or json.loads(execute(*cmd, "certify", contract, "--against", out)) != report
+                or (proof is not None and proof != report)):
+            raise ValueError("different decision proof")
+        proof = report
+    print(contract.name, proof["elf_sha256"], "source = zipapp = installed CLI")
     for recipe in sorted(inputs.glob("*.json")):
         results = []
         for i, cmd in enumerate(commands):

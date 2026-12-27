@@ -16,6 +16,7 @@ Read CONTRIBUTING.md, SECURITY.md and [the current status](STATUS.md) before beg
 10. Protect existing advantages with regression tests.
 11. If we have already proved mathematically that an operation is safe, why are we still paying to check it at runtime?
 12. If a program must process a thousand records, which costs necessarily grow with those records and which grow because of a compiler limitation?
+13. How little must a human read to understand what a program guarantees, under which assumptions and what remains unproved?
 
 For principle 11 identify the exact property, the assumptions and the
 point at which the proof holds. Keep the check whenever evidence is
@@ -25,6 +26,13 @@ Always preserve observable errors, their order and account effects.
 For principle 12 vary capacity independently of work performed. Compare
 code size, successful and rejecting execution costs, and the first limit
 reached. Report growth and regressions even when the average improves.
+
+For principle 13 write the user-visible promise independently of the
+implementation. Separate who may succeed (OnlyIf), when an allowed
+request must succeed (Works), and the exact resulting state (Effect).
+Review assumptions and missing history properties with the same care
+as the code. Count implementation and promises separately. Keep test
+observations, model proofs and statements about actual ELF bytes distinct.
 
 Carry these rules into follow-up prompts and implementation plans. Keep experiments
 off main. Record the decision, failed attempts, evidence and remaining scope.

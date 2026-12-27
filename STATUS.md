@@ -1,10 +1,12 @@
 # Rootbit 4.1 release candidate 1
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The twelve [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The thirteen [working principles](AGENTS.md) apply to this branch.
 
 The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed development tree onto the SSH-signed snapshot based on edb5bdbec46167ffed0070bd94c6560a10797a40. The published compiler is 4.0.0 in rootbit-tools. No deployment or account migration is implied.
 
 ## What changed
+
+* [Promise driven development](scale/PROMISES.md) separates admission, availability and effects. The experimental `certify` command checks full declarations or explicitly conditional effects against one fixed-account ELF. [Human review size and coverage](scale/matrix/PROMISES.md) distinguish measured programs from companions. [Trade promises](scale/matrix/LEAN_PROMISES.md) keep a mathematical balance model separate from the observed behavior of the pinned Core programs.
 
 * The candidate wheel, zipapp and source command check the same [declared effects](scale/EFFECTS_CLI.md), including mixed fixed fields and record views. The [five-selector ledger](scale/matrix/COMPOSED.md) checks the exact ELF used in signed transactions. These local checks do not prove general CPI behavior.
 

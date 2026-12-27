@@ -1,0 +1,8 @@
+source ../matrix/medium/transfer_checked.root
+input qty:u64 decimals:u8
+account state signer mut owned srcMint:u64 dstMint:u64 precision:u8 source:u64 destination:u64
+allow state.srcMint == state.dstMint and state.precision == decimals
+allow qty <= state.source and state.destination + qty <= 18446744073709551615
+set state.source = state.source - qty
+set state.destination = state.destination + qty
+keep state.srcMint state.dstMint state.precision

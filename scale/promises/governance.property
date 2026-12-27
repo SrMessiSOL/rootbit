@@ -1,0 +1,6 @@
+source ../matrix/advanced/governance.root
+input slot:u64 revision:u64
+account state signer mut owned version:u64 end_slot:u64 power:u64 yes:u64 deny:u64 threshold:u8 status:u8 required:u64
+when state.yes <= state.deny
+set state.status = 2
+example slot=51 revision=8 state.version=8 state.end_slot=50 state.power=100 state.yes=50 state.deny=50 state.threshold=40 state.status=0 state.required=0

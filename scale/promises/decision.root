@@ -1,0 +1,14 @@
+program decision
+checked integers
+input revision:u64
+account state signer mut owned version:u64 yes:u64 deny:u64 required:u64 status:u8
+require state.status == 0 else 7001
+require revision == state.version else 7002
+state.status = 2
+if state.yes >= state.required
+    if state.yes > state.deny
+        state.status = 1
+    end
+end
+state.version = revision + 1
+accept

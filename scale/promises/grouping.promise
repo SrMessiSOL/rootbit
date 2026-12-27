@@ -1,0 +1,6 @@
+source ../matrix/simple/grouping.root
+input people:u64 width:u64
+account state signer mut owned groups:u64 spare:u64
+allow width != 0
+set state.groups = people // width
+set state.spare = people % width

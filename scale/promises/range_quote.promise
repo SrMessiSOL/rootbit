@@ -1,0 +1,6 @@
+source ../matrix/simple/range_quote.root
+input start:u64 span:u64
+account state signer mut owned cap:u64 spare:u64
+allow start + span <= state.cap
+set state.spare = state.cap - (start + span)
+keep state.cap

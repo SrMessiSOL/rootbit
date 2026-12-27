@@ -1,0 +1,5 @@
+source ../matrix/simple/registration.root
+input identifier:u64
+account state signer mut owned identifier:u64
+allow state.identifier == 0 and identifier != 0
+set state.identifier = identifier

@@ -59,13 +59,14 @@ def comparison(rows, costs, order):
 
 
 def measure(check, routes, flags, audit, rows, observed, replay, reference, limits, inventory, compare):
-    from scale.matrix import lean_close, lean_market
+    from scale.matrix import lean_close, lean_market, lean_trading
 
     order = sorted({tag for tag, _ in routes})
     combined, opts = lean_close.extend(routes, dict(flags, dispatch_order=order))
     combined, opts = lean_market.extend(combined, opts)
     previous = [r["owner_cu"] for r in rows]
     profiles = []
+    paired_args, = (args for args, _, _, _ in observed if args[0] == "paired open")
     for name, update in (("append", {}), ("prefix", dict(prefix_loops=True)),
                          ("packed", dict(packed_loads=True)), ("wide", dict(wide_ratio=True)),
                          ("clear", dict(tail_zero=True))):
@@ -101,8 +102,9 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
                              comparison=comparison(rows, costs, opts["dispatch_order"]),
                              change=change, original_cu=costs, portfolios=portfolios, markets=markets,
                              single={str(t): single(rows, costs, t) for t in (11, 13, 17)}))
+        if name in ("packed", "wide"):
+            profiles[-1]["trade_lifecycle"] = lean_trading.paired(paired_args, replay, image, reference)
         previous = costs
-    from scale.matrix import lean_trading
     packed, = [p["original_cu"] for p in profiles if p["name"] == "packed"]
     profiles[-1]["gaps"] = excess_by_path(rows, packed, costs)
     profiles[-1]["trading"] = lean_trading.measure(observed, replay, image, reference)

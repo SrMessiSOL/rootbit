@@ -47,6 +47,13 @@ jobs:
           if test -f ../previous.json; then args+=(--previous ../previous.json); fi
           python -B -m scale.matrix.run --lean ../lean --out ../report "${args[@]}"
           cat ../report/lean-scan.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Match explicit promises to measured binaries and check the separate trading model
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.promises --out ../report --lean ../lean
+          python -B -m scale.matrix.promise_costs --out ../report
+          python -B -m scale.matrix.lean_promises --out ../report
+          cat ../report/promises.md ../report/promise-costs.md ../report/lean-promises.md >> "$GITHUB_STEP_SUMMARY"
       - name: Compare independent scalar passes across the 49 local programs
         working-directory: rootbit
         run: |

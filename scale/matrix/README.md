@@ -107,6 +107,9 @@ These reports have their own denominators and content hashes.
 | `lean-scan.md` | Row 50 with fixed test wallets, scan, scalar, word and alternate ownership policies against Lean. [Separate linked profiles](LINKED_PROFILES.md) add selectors 19 and 26 | No CU ranking for the 39 control differences. The additional cases stay separate |
 | `portable.md` | [Bounded loop exits](../PREFIX_LOOPS.md), [packed loads](../PACKED_LOADS.md), [wide arithmetic](../WIDE_RATIO.md) and [contiguous clears](../TAIL_ZERO.md) across 49 local programs | Only changed binaries need a fresh VM replay |
 | `composed.md` | [Lending, swaps, staking and governance](COMPOSED.md) in one image with five selectors, signed rollback and a declared write contract | Synthetic balances, no token custody |
+| `promises.md` | [Explicit obligations](PROMISES.md), source and ELF hashes, implementation and declaration sizes across all 50 rows | A conditional effect does not prove all three obligations |
+| `promise-costs.md` | Recheck the same obligations after compacting predicates and replay identical transactions | Only rows with declarations, outside the scored profiles |
+| `lean-promises.md` | [Trading promises](LEAN_PROMISES.md) and a fixed-price balance model | Sampled binary behavior and separate mathematical implication |
 | `lean-init.md` | [InitDex](LEAN_INIT.md) acceptance scenarios including vault initialization and ordered CPI | Lean reference only, selector 0 remains open |
 | `lean-scan.md`, additional histories | [Trading](LEAN_TRADING.md) with position adjustments, late rejection and independent market counts | Two markets supported, broader cases unscored |
 | `effects.json` | [Source CLI](../EFFECTS_CLI.md) rebuild and exact-byte check for two independent handlers | Only the declared local effects |
