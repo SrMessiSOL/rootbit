@@ -41,10 +41,11 @@ def sections(data):
         change = r.get("since")
         cols.extend([r["decision"], r["slower"],
                      " / ".join(f"{change[k]:+,}" for k in ("test_bytes", "test_ok", "test_fail"))
-                     if change else "—"])
+                     if change else "—", r.get("prior_slower", "—"), r.get("prior_max_increase", "—")])
         values.append(cols)
     yield "Control → typed ranges", ["ID", "Program", "OK / rejected", "ELF bytes", "Success CU",
-                                      "Rejection CU", "Decision", "Slower calls", "Prior Δ B / OK / reject"], values
+                                      "Rejection CU", "Decision", "Slower calls", "Prior Δ B / OK / reject",
+                                      "Slower vs prior", "Worst prior increase (CU)"], values
     if rows and "rust_archive" in rows[-1]:
         port = rows[-1]
         keys = ("bytes", "transactions", "rent", "fees", "debit")
@@ -91,6 +92,11 @@ def intro(data):
            f'{totals(rows, "success"):,} successes and {totals(rows, "rejected"):,} rejections per profile.')
     yield (f'Python {data["python"]} · solders {data["solders"]} · Prior report '
            + (data["previous"] or "unavailable") + ". A dash means unavailable or changed inputs.")
+    comparable = [r for r in rows if "prior_slower" in r]
+    if comparable:
+        yield (f'Compared with the previous candidate on {len(comparable)} matching programs. '
+               f'{totals(comparable, "prior_slower")} calls consumed more CU. '
+               'Inspect prior_regressions in matrix.json for the individual inputs.')
     yield ("Each row compares the same cases in two builds. A gain requires a smaller ELF or a faster call, "
            "with no larger ELF or slower sampled call. Decisions describe this sample only. "
            "The tables show raw measurements, including regressions. CU columns sum the included transactions.")
@@ -154,14 +160,17 @@ def save(out, data):
     def write(name, text):
         (out / name).write_text(text + "\n", encoding="utf8")
     write("matrix.json", json.dumps(data, indent=2))
-    snapshot = dict(revision=data["revision"], rows=[
-        {k: row[k] for k in ("number", "fixture", "test_bytes", "test_ok", "test_fail")}
-        for row in data["rows"]])
-    write("snapshot.json", json.dumps(snapshot, indent=2))
+    snapshot = dict(revision=data["revision"], rows=[])
+    for row in data["rows"]:
+        brief = {k: row[k] for k in ("number", "fixture", "test_bytes", "test_ok", "test_fail")}
+        brief["costs"] = [c["test_cu"] for c in row["cases"]]
+        snapshot["rows"].append(brief)
+    write("snapshot.json", json.dumps(snapshot, separators=(",", ":")))
     with (out / "matrix.csv").open("w", encoding="utf8", newline="") as handle:
         fields = ["number", "name", "scope", "path", "source", "success", "rejected",
                   "base_bytes", "test_bytes", "base_ok", "test_ok", "base_fail", "test_fail",
-                  "slower", "max_increase", "decision", "base_sha256", "test_sha256"]
+                  "slower", "max_increase", "decision", "prior_slower", "prior_max_increase",
+                  "base_sha256", "test_sha256"]
         writer = csv.DictWriter(handle, fields, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(data["rows"])

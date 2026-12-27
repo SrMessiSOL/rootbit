@@ -40,6 +40,12 @@ class Matrix(unittest.TestCase):
         changed = sample()
         changed["cases"][0]["tx_sha256"] = "altered"
         self.assertNotIn("since", summarize(changed, prev))
+        prev["costs"] = [4, 4, 4]
+        hidden = summarize(sample(90, (1, 2, 5)), prev)
+        self.assertEqual(hidden["decision"], "improved")
+        self.assertEqual((hidden["prior_slower"], hidden["prior_max_increase"]), (1, 1))
+        self.assertEqual(hidden["prior_regressions"], [{"label": "2", "delta": 1}])
+        self.assertNotIn("prior_slower", summarize(changed, prev))
 
     def test_order_and_oracles(self):
         from scale.matrix.run import inputs, selected
@@ -55,6 +61,24 @@ class Matrix(unittest.TestCase):
 
 
 class PriorEvidence(unittest.TestCase):
+    def test_previous_costs_are_bound_to_revision_and_inputs(self):
+        from scale.matrix.previous import check_costs, with_costs
+        row = dict(number=1, fixture="f"*64, test_ok=7, test_fail=2)
+        previous = dict(revision="a"*40, rows=[row])
+        def fixture(sha):
+            data = BytesIO()
+            detail = dict(row, cases=[dict(test_cu=x) for x in (7, 2)])
+            with ZipFile(data, "w") as z:
+                z.writestr("matrix.json", json.dumps(dict(revision=sha, rows=[detail], errors={})))
+            return data.getvalue()
+        with self.assertRaises(ValueError):
+            with_costs(previous, fixture("b"*40))
+        with_costs(previous, fixture("a"*40))
+        self.assertEqual(row["costs"], [7, 2])
+        for invalid in ([1, 1], [True, 8], [-1, 10], []):
+            with self.assertRaises(ValueError):
+                check_costs(row, invalid)
+
     def test_only_a_matching_complete_snapshot(self):
         def archive(count):
             payload = dict(revision="d"*40, rows=[dict(number=n+1, fixture="a"*64,

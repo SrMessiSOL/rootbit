@@ -113,6 +113,27 @@ class DispatchEnvelope(unittest.TestCase):
 
 @unittest.skipIf(LiteSVM is None, "solders required")
 class OnChainEnvelope(unittest.TestCase):
+    def test_immutable_width_survives_tags_and_variants(self):
+        from test_compact_families import execute
+        short = SET
+        wide = SET.replace("limit:u8", "limit:u64").replace("u64(limit)", "limit")
+        routes = [(1, short), (5, short), (5, wide), (9, wide)]
+        builds = [bundle(routes, decode_first=True, wire_variants=True, typed_ranges=t)
+                  for t in (False, True)]
+        self.assertLess(len(builds[1]), len(builds[0]))
+        initial = pack("<QQ", 19, 7)
+        for data, valid in ((b"", False), (bytes([10]), False), (bytes([1, 8]), True),
+                            (bytes([5, 8]), True), (bytes([5, 8, 0]), False),
+                            (pack("<BQ", 5, 8), True), (pack("<BQ", 9, 8), True),
+                            (bytes([9, 8]), False)):
+            (old, cu), (new, after) = [execute(image, data, initial) for image in builds]
+            self.assertEqual(old, new)
+            self.assertEqual(new[0] is None, valid)
+            self.assertEqual(new[1], pack("<QQ", 19, 8) if valid else initial)
+            self.assertLessEqual(after, cu)
+            if data and data[0] in (1, 5, 9):
+                self.assertLess(after, cu)
+
     def test_distant_reports(self):
         # Distinct departments use the same report layout, with their own
         # codes. Crossing 32K instructions forces a real long call.

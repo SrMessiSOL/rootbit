@@ -255,8 +255,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             if repeated:
                 a.mark(done)
     a.mark("data")
-    a.load(4, 3)
-    a.branch("==", 4, 0, "bad")
+    # Decode-first forbids mask choices. At this point the scan is done
+    # and r5 is free until the selected handler takes control. All width
+    # tests use the exact length already checked for empty input.
+    keep_width = decode_first and typed_ranges
+    width_reg = 5 if keep_width else 4
+    a.load(width_reg, 3)
+    a.branch("==", width_reg, 0, "bad")
     a.load(4, 3, 8, 1)
     labels = {s: a.label() for s in bodies}
 
@@ -282,7 +287,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             check(wire_variants or len(layouts_by_size) == 1, "ambiguous selector wire size")
             skip = a.label()
             a.branch("!=", 4, tag, skip)
-            a.load(5, 3)
+            if not keep_width:
+                a.load(5, 3)
             sizes = sorted(layouts_by_size)
             for width in sizes[:-1]:
                 following = a.label()

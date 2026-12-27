@@ -84,6 +84,13 @@ def summarize(row, previous=None):
     row["fixture"] = digest(json.dumps(identity, sort_keys=True).encode())
     if previous and previous["fixture"] == row["fixture"]:
         row["since"] = {k: row[k] - previous[k] for k in ("test_bytes", "test_ok", "test_fail")}
+        if "costs" in previous:
+            deltas = [c["test_cu"] - prior
+                      for c, prior in zip(cases, previous["costs"], strict=True)]
+            row["prior_slower"] = sum(d > 0 for d in deltas)
+            row["prior_max_increase"] = max(0, max(deltas))
+            row["prior_regressions"] = [{"label": c["label"], "delta": d}
+                                        for c, d in zip(cases, deltas) if d > 0]
     return row
 
 
@@ -143,6 +150,9 @@ def main():
         number = row["number"]
         rows.append(summarize(row, before.get(number)))
         print(number, row["name"], row["decision"], row["base_bytes"], row["test_bytes"], flush=True)
+        if row.get("prior_slower"):
+            print("Slower than previous push", number, row["prior_slower"],
+                  "worst increase", row["prior_max_increase"], "CU")
 
     for p in inputs(ids):
         if p.number in ids:
@@ -163,6 +173,9 @@ def main():
     report["catalog"] = attempt("archive", catalog)
     report["auxiliary"] = attempt("paired", paired)
     save(out, report)
+    comparable = [r for r in rows if "prior_slower" in r]
+    print("Matched previous programs", len(comparable),
+          "slower calls", sum(r["prior_slower"] for r in comparable))
     if errors:
         raise SystemExit("Matrix incomplete. Read summary.md and the job log.")
 

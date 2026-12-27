@@ -85,3 +85,10 @@ Use order transitively on a single path. If available >= reserved and
 reserved >= amount, available - amount is safe. Give up the proof if
 the traversal exceeds its fixed budget. Never reuse a path-local edge
 after the branch or carry one into the next loop iteration.
+
+In decode-first dispatch the message length is immutable throughout
+selection. Load it once before reading the tag, retain it across variant
+tests and keep the existing order of empty input, unknown tag, width and
+account errors. Other dispatch modes may need r5 for an alias mask.
+Compare individual transactions with the prior push as well as the
+unoptimized control. An aggregate saving can hide a slower rejection.

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from zipfile import ZipFile, BadZipFile
 
-LIMIT = 65536
+LIMIT = 131072
 
 
 def api(url):
@@ -28,6 +28,32 @@ def snapshot(archive, sha):
                 or any(type(row[k]) is not int or not 0 <= row[k] < 2**63
                        for k in ("test_bytes", "test_ok", "test_fail"))):
             raise ValueError("invalid previous run")
+        if "costs" in row:
+            check_costs(row, row["costs"])
+    return data
+
+
+def check_costs(row, costs):
+    if (not isinstance(costs, list) or not costs
+            or any(type(x) is not int or not 0 <= x < 2**63 for x in costs)
+            or sum(costs) != row["test_ok"] + row["test_fail"]):
+        raise ValueError("invalid previous case costs")
+
+
+def with_costs(data, archive):
+    """Read older reports without extracting files or executing previous code."""
+    with ZipFile(BytesIO(archive)) as z:
+        info = z.getinfo("matrix.json")
+        if info.file_size > 4 * 1024 * 1024:
+            raise ValueError("report too large")
+        full = json.loads(z.read(info))
+    if full["revision"] != data["revision"] or full["errors"]:
+        raise ValueError("wrong or incomplete report")
+    for row, detail in zip(data["rows"], full["rows"], strict=True):
+        if any(row[k] != detail[k] for k in ("number", "fixture", "test_ok", "test_fail")):
+            raise ValueError("incorrect case identity")
+        row["costs"] = [c["test_cu"] for c in detail["cases"]]
+        check_costs(row, row["costs"])
     return data
 
 
@@ -42,10 +68,20 @@ def previous(repo, sha):
         if run["head_sha"] != sha or run["event"] != "push":
             continue
         url = f"{base}/runs/{int(run['id'])}/artifacts"
-        for artifact in json.loads(api(url))["artifacts"]:
+        artifacts = json.loads(api(url))["artifacts"]
+        for artifact in artifacts:
             if (artifact["name"] == "matrix-snapshot-" + sha and not artifact["expired"]
                     and artifact["size_in_bytes"] <= LIMIT):
-                return snapshot(api(f"{base}/artifacts/{int(artifact['id'])}/zip"), sha)
+                data = snapshot(api(f"{base}/artifacts/{int(artifact['id'])}/zip"), sha)
+                if "costs" not in data["rows"][0]:
+                    for other in artifacts:
+                        if (other["name"] == "rootbit-50-" + sha and not other["expired"]
+                                and other["size_in_bytes"] <= 1024 * 1024):
+                            with_costs(data, api(f"{base}/artifacts/{int(other['id'])}/zip"))
+                            break
+                print("Previous revision", sha, "rows with costs",
+                      sum("costs" in row for row in data["rows"]))
+                return data
 
 
 if __name__ == "__main__":

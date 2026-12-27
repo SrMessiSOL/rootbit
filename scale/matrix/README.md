@@ -85,3 +85,10 @@ pre-push SHA, or with the base SHA for a PR. First runs, expired artifacts,
 missing permissions and changed fixtures display a dash. The fresh
 control-versus-candidate comparison is always independent of that lookup.
 Retention follows the repository settings. Reports never push commits.
+
+The two final columns compare each candidate transaction with its own
+previous CU measurement. A positive count calls for review even when
+the total fell. Inspect `prior_regressions` in matrix.json for the
+individual labels and increases. The decision column always uses the
+control compiled on the same revision. Older snapshots can recover
+case costs from their matching full report when it is still available.
