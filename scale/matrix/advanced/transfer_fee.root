@@ -1,0 +1,22 @@
+program transfer_fee
+checked integers
+input epoch:u64 amount:u64 expected:u64
+account state signer mut owned activation:u64 old_bps:u16 old_cap:u64 new_bps:u16 new_cap:u64 source:u64 destination:u64 withheld:u64
+var bps:u16 = state.old_bps
+var cap:u64 = state.old_cap
+if epoch >= state.activation
+    bps = state.new_bps
+    cap = state.new_cap
+end
+require bps <= 10000 else 6400
+let scaled:u128 = u128(amount) * u128(bps)
+var fee:u64 = u64((scaled + 9999) / 10000)
+if cap < fee
+    fee = cap
+end
+require expected == fee else 6401
+require amount <= state.source else 6402
+state.source = state.source - amount
+state.destination = state.destination + (amount - fee)
+state.withheld = state.withheld + fee
+accept

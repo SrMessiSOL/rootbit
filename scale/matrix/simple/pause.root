@@ -1,0 +1,7 @@
+program pause
+checked integers
+input value:u8
+account state signer mut owned paused:u8
+require value <= 1 else 6101
+state.paused = value
+accept

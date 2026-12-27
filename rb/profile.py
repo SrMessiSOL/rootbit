@@ -1,5 +1,9 @@
 """Static instruction counts and control-flow bounds for bounded Rootbit."""
-from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET
+from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET, LOG64
+
+SYSCALLS = {SHA256: "sha256", CURVE_POINT: "curve_validate", FIND_PDA: "find_pda",
+            INVOKE: "invoke_signed", MEMSET: "memset", LOG64: "log_64",
+            0xd56b5fe9: "get_clock_sysvar"}
 
 
 def analyze(compiler):
@@ -10,6 +14,12 @@ def analyze(compiler):
     if "scaled" in compiler.labels:
         lo,hi=compiler.labels["scaled"],compiler.labels["power"]
         order=list(reversed(range(lo,hi)))+[i for i in order if not lo<=i<hi]
+    # A last iteration can succeed or fail before reaching its back edge.
+    # Budget earlier full iterations at the header shared by all exits.
+    headers = {}
+    for end in compiler.repeat_bounds:
+        headers.setdefault(compiler.labels[insns[end][3]], []).append(end)
+
     def retry_cost(end):
         # Reverse CFG traversal encounters an outer latch before its
         # children. Compute inner retry costs on demand, not in visit order.
@@ -40,8 +50,8 @@ def analyze(compiler):
         if op==0x85 and insns[pc][2]==1:
             lower[pc]+=lower[pc+1+imm]
             upper[pc]+=upper[pc+1+imm]
-        if pc in compiler.repeat_bounds:
-            upper[pc] += retry_cost(pc)
+        for end in headers.get(pc, ()):
+            upper[pc] += retry_cost(end)
     sections = []
     ends = [pc for _,pc in compiler.sections[1:]] + [len(insns)]
     for (name, start), end in zip(compiler.sections, ends):
@@ -49,7 +59,7 @@ def analyze(compiler):
         if block:
             sections.append(dict(section=name, first_pc=start, slots=end-start,
                                  instructions=sum(op[0]!=0 for op in block),
-                                 syscalls=[{SHA256:"sha256",CURVE_POINT:"curve_validate",FIND_PDA:"find_pda",INVOKE:"invoke_signed",MEMSET:"memset"}[i[4]]
+                                 syscalls=[SYSCALLS[i[4]]
                                            for i in block if i[0]==0x85 and i[2]==0]))
     return dict(optimized=compiler.optimize, stack_bytes=compiler.peak,
                 elf_bytes=120 + 8*len(insns), min_instructions=lower[0],

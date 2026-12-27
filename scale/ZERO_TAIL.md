@@ -3,6 +3,8 @@
 ## C07/C08 behavior specified before implementation
 
 A checked program can declare a writable owned prefix of an existing account.
+A [growth layout](GROW_ZERO_TAIL.md) also supports this operation after
+entry has extended any short input to its declared minimum.
 A fresh variable-length object sometimes needs its unused trailing storage
 cleared, independently of the declared fields. Keep the default preserving
 every undeclared byte. Make clearing an explicit operation.
@@ -14,9 +16,9 @@ every undeclared byte. Make clearing an explicit operation.
 
 Clear exactly [declared prefix byte length, current data length). Leave
 the prefix, length, metadata, neighboring accounts and input untouched.
-No effect on equal lengths. Reject a short account at the existing entry
-check. Honor rollback, branch order and the terminal CPI restriction.
-Restrict to checked entry code on a writable owned prefix with no group
+No effect on equal lengths. Reject a short prefix account at the existing
+entry check. Honor rollback, branch order and the terminal CPI restriction.
+Restrict to checked entry code on writable owned prefix or grow layouts with no group
 loops or outstanding loans. Earlier readers must reject the capability.
 Reject unsupported proof paths and include the external call in profiling.
 
@@ -30,7 +32,7 @@ test a journal with revision and sequence fields and a sensor buffer.
 
 Typed analysis records one write on the account and a source position. It
 disallows this call from functions, loop bodies and record loans, before a
-later ordered PDA check and on fixed, growth or read-only layouts. Physical
+later ordered PDA check and on fixed or read-only layouts. Physical
 lowering emits one checked RB 7.0 record with bit 7 (128). The reader checks
 its arity and capability and requires the checked marker. The compiler also
 checks the physical account permissions, placement and operation ordering.

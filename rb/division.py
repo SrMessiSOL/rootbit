@@ -1,84 +1,369 @@
-"""Bounded unsigned 128-bit division, emitted directly into sBPF."""
+"""Bounded unsigned 128-bit division, emitted directly into sBPF.
+
+When a checked magnitude fits one word and its divisor is a proven
+positive word, quotient and remainder must agree with single-word
+division and the remainder's high limb is zero. A proven wider divisor
+gives quotient zero and leaves that magnitude unchanged. Retain the
+general path for unknown bounds or potentially failing operands. A known
+zero upper divisor limb alone may prune the full-divisor branches, with
+all operands still evaluated and the zero check still in place.
+Signed conversion, MIN / -1, zero checks and error order remain the
+responsibility of the surrounding checked lowering.
+"""
+import ast
+from . import opt
 from .language import check
+
+
+def single_word(c, node, env, depth):
+    """Specialize only materialized caller operands on this execution path."""
+    if env or c.intervals is None:
+        return False
+    # A skipped operand must be a valid literal or an immutable word,
+    # including the discarded low limb when returning a zero remainder high.
+    if not all(isinstance(arg, (ast.Name, ast.Constant)) for arg in node.args):
+        return False
+    limits = [opt.bounds(arg, c.intervals.ranges) for arg in node.args]
+    if None in limits or limits[1] != (0, 0):
+        return False
+    low, _, divisor, _ = node.args
+    mode = node.func.id
+    if limits[3][0] > 0:
+        if mode == "__rb17remlo":
+            c.value(low, env, depth + 1)
+        else:
+            c.const(2, 0)
+    elif limits[3] == (0, 0) and limits[2][0] > 0:
+        if mode == "__rb17remhi":
+            c.const(2, 0)
+        else:
+            operation = ast.Div() if mode == "__rb17quot" else ast.Mod()
+            c.value(ast.BinOp(low, operation, divisor), env, depth + 1)
+    else:
+        return False
+    return True
+
+
+def compact(c, node, env, depth):
+    """Specialize an unsigned magnitude only after both limbs are materialized."""
+    low, high, d, upper = node.args
+    if not all(isinstance(a, ast.Constant) and type(a.value) is int
+               and 0 <= a.value < 1 << 64 for a in (d, upper)):
+        return False
+    for a in (low, high):
+        if isinstance(a, ast.Constant) and type(a.value) is int and 0 <= a.value < 1 << 64:
+            continue
+        if not (isinstance(a, ast.Name) and (a.id in c.locals or a.id in (env or {}))):
+            return False  # a discarded operand might itself fail
+    mode = node.func.id
+    divisor = d.value + (upper.value << 64)
+    if divisor == 1 << 64:
+        if mode == "__rb17remhi":
+            c.const(2, 0)
+        else:
+            c.value(high if mode == "__rb17quot" else low, env, depth + 1)
+        return True
+    if not 1 <= divisor <= 1 << 48:
+        return False
+    if mode == "__rb17remhi":
+        c.const(2, 0)
+        return True
+
+    # Start from high % d. For a base B with d*B <= 2^64,
+    # r*B + digit <= d*B-1, so a single register holds each step.
+    # Consume the next high digit of r2 and append the new quotient
+    # digit in the vacated low bits. Only the low quotient is requested.
+    bits = 32 if divisor <= 1 << 32 else 16
+    frame = c.frame
+    saved = {}
+    for reg in (4, 5, 6, 7):
+        saved[reg] = c.reserve(8)
+        c.store(10, saved[reg], reg)
+    c.value(high, env, depth + 1)
+    c.const(6, divisor)
+    c.alu("%", 2, 6, reg=True)
+    c.mov(3, 2)
+    c.value(low, env, depth + 1)
+    c.const(4, 1 << bits)
+    if bits != 32:
+        c.const(7, 1 << (64 - bits))
+    for _ in range(64 // bits):
+        c.mov(5, 2)
+        c.alu("/", 5, 4 if bits == 32 else 7, reg=True)
+        c.alu("*", 2, 4, reg=True)
+        c.alu("*", 3, 4, reg=True)
+        c.alu("+", 3, 5, reg=True)
+        if mode == "__rb17quot":
+            c.mov(5, 3)
+            c.alu("/", 5, 6, reg=True)
+            c.alu("+", 2, 5, reg=True)
+        c.alu("%", 3, 6, reg=True)
+    if mode == "__rb17remlo":
+        c.mov(2, 3)
+    for reg, slot in saved.items():
+        c.load(reg, 10, slot)
+    c.frame = frame
+    return True
+
+
+def direct(c, node, env, depth):
+    """A checked top-level binding has no live scratch registers."""
+    if (env or depth or not c.typed_integers or c.intervals is None or c.compact_math
+            or c.fixed or c.pinned or c.native_env is not None or not hasattr(c, "body_index")):
+        return False
+    row = c.p.body[c.body_index][1]
+    if row[0] != "let" or row[-1] is not node:
+        return False
+    for i, arg in enumerate(node.args):
+        if isinstance(arg, ast.Constant) and type(arg.value) is int and 0 <= arg.value <= opt.MAX:
+            continue
+        if isinstance(arg, ast.Name):
+            if arg.id in c.locals or (c.reg_input and arg.id in c.p.inputs):
+                continue
+        if isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name):
+            # The final load cannot use r5 as scratch after loading D.low.
+            if i < 3 or c.account(arg.value.id).reg is not None:
+                continue
+        return False
+    return True
+
+
+def stage(c, arg, reg):
+    """Retain source validation and any account pointer reload."""
+    pc = len(c.insns)
+    c.value(arg, depth=1)
+    if reg == 2:
+        return
+    if c.insns[pc][:3] == (0x79, 5, 10):
+        pc += 1
+    op, dst, src, off, imm, text = c.insns[pc]
+    check(dst == 2 and ((op in (0x71, 0x69, 0x61, 0x79, 0xb7) and len(c.insns) == pc+1)
+                        or (op == 0x18 and len(c.insns) == pc+2 and c.insns[pc+1][0] == 0)),
+          "unexpected division argument load")
+    c.insns[pc] = op, reg, src, off, imm, text.replace(" r2,", f" r{reg},")
+
+
+def shift(c, reg, bits):
+    c.emit(0x67 if bits > 0 else 0x77, reg, imm=abs(bits),
+           text=f"r{reg} {'<<' if bits > 0 else '>>'}= {abs(bits)}")
+
+
+def word_digits(c, mode, small, done):
+    """Divide r3:r2 by r5. Only the low quotient or remainder is requested."""
+    quotient = mode == "__rb17quot"
+    wide = c.label()
+    c.check("==", 5, 0, 13)
+    if mode == "__rb17remhi":
+        c.const(2, 0)
+        return
+    c.alu("%", 3, 5, reg=True)
+    c.branch("!=", 3, 0, wide)
+    c.alu("/" if quotient else "%", 2, 5, reg=True)
+    c.jump(done)
+    c.mark(wide)
+    # R < D. Each next digit is floor((R*B+v) / D), B=2^32.
+    # With a small constant divisor both digits take the scalar path.
+    repeat, normalize, exact, next_digit = [c.label() for _ in range(4)]
+    if not small:
+        c.const(1, 2)
+        c.mark(repeat)
+    for i in range(2 if small else 1):
+        c.mov(4, 2)
+        shift(c, 4, -32)
+        if quotient or not i:
+            shift(c, 2, 32)
+        if not small:
+            c.mov(6, 3)
+            shift(c, 6, -32)
+            c.branch("!=", 6, 0, normalize)
+        shift(c, 3, 32)
+        c.alu("+", 3, 4, reg=True)
+        if quotient:
+            c.mov(4, 3)
+            c.alu("/", 4, 5, reg=True)
+            c.alu("+", 2, 4, reg=True)
+        if not quotient or not i:
+            c.alu("%", 3, 5, reg=True)
+    if not small:
+        c.jump(next_digit)
+        c.mark(normalize)
+        # R >= B implies D > B. A=floor(MAX/D) < B and A*D has its
+        # high bit set. Scale just this 96-bit partial dividend. Neither
+        # R*A + floor(v*A/B) nor v*A can overflow a word.
+        c.const(6, -1)
+        c.alu("/", 6, 5, reg=True)
+        c.mov(7, 5)
+        c.alu("*", 7, 6, reg=True)
+        c.alu("*", 3, 6, reg=True)
+        c.alu("*", 4, 6, reg=True)
+        c.mov(8, 4)
+        shift(c, 8, -32)
+        c.alu("+", 3, 8, reg=True)
+        shift(c, 4, 32)
+        shift(c, 4, -32)
+        # Let A*D = H*B+L. Estimate q from H and subtract q*L.
+        # The estimate is at most B+1 and needs at most two corrections.
+        c.mov(8, 7)
+        shift(c, 8, -32)
+        c.mov(9, 3)
+        c.alu("/", 9, 8, reg=True)
+        c.alu("%", 3, 8, reg=True)
+        shift(c, 3, 32)
+        c.alu("+", 3, 4, reg=True)
+        c.mov(4, 7)
+        shift(c, 4, 32)
+        shift(c, 4, -32)
+        c.alu("*", 4, 9, reg=True)
+        for i in range(2):
+            c.branch(">=", 3, 4, exact, reg=True)
+            if quotient:
+                c.alu("-", 9, 1)
+            c.alu("+", 3, 7, reg=True)
+            if not i:
+                c.branch("<", 3, 7, exact, reg=True)
+        c.mark(exact)
+        c.alu("-", 3, 4, reg=True)
+        c.alu("/", 3, 6, reg=True)
+        if quotient:
+            c.alu("+", 2, 9, reg=True)
+        c.mark(next_digit)
+        c.alu("-", 1, 1)
+        c.repeat_bounds[len(c.insns)] = 1
+        c.branch("!=", 1, 0, repeat)
+    if not quotient:
+        c.mov(2, 3)
 
 
 def emit(c, node, env, depth):
     check(len(node.args)==4 and not node.keywords, 'expected four limbs')
+    if single_word(c, node, env, depth):
+        return
+    if c.compact_math and c.typed_integers and compact(c, node, env, depth):
+        return
     fp = 10
     frame = c.frame
     saved = {}
-    for reg in range(4,10):
+    simple = direct(c, node, env, depth)
+    if simple:
+        from .paired_ratios import reuse
+        if reuse(c, node):
+            return
+    word_divisor = (not env and c.intervals is not None
+                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
+    small = (simple and word_divisor and isinstance(node.args[2], ast.Constant)
+             and node.args[2].value <= 1 << 32)
+    # At a top-level checked binding r0 is the input pointer and r1-r5
+    # are scratch. Keep the generic save set in nested expressions.
+    upper = 1 if simple else 6
+    registers = range(4, 10)
+    if simple:
+        registers = () if small else range(6 if word_divisor else 7, 10)
+    for reg in registers:
         saved[reg] = c.reserve(8)
         c.store(fp,saved[reg],reg)
-    slots=[]
-    for arg in node.args:
-        c.value(arg,env,depth+1)
-        slots.append(c.reserve(8))
-        c.store(fp,slots[-1],2)
-    for reg,slot in zip((2,3,5,6),slots):
-        c.load(reg,fp,slot)
+    if simple:
+        for arg, reg in zip(node.args, (2, 3, 5) if word_divisor else (2, 3, 5, upper)):
+            stage(c, arg, reg)
+        if word_divisor:
+            done = c.label()
+            word_digits(c, node.func.id, small, done)
+            c.mark(done)
+            for reg, slot in saved.items():
+                c.load(reg, fp, slot)
+            c.frame = frame
+            return
+    else:
+        slots=[]
+        for arg in node.args:
+            c.value(arg,env,depth+1)
+            slots.append(c.reserve(8))
+            c.store(fp,slots[-1],2)
+        for reg,slot in zip((2,3,5,6),slots):
+            c.load(reg,fp,slot)
     # r2 holds the remaining dividend bits, then the low quotient.
-    # r4:r3 holds the remainder and r6:r5 the divisor.
+    # r4:r3 holds the remainder and upper:r5 the divisor.
     high,loop,done = c.label(),c.label(),c.label()
     c.const(4,0)
     # Full-width divisor and a smaller dividend: quotient zero, remainder dividend.
-    narrow=c.label()
-    small=c.label()
-    c.branch('==',6,0,narrow)
-    c.branch('<',3,6,small,reg=True)
-    c.branch('>',3,6,high,reg=True)
-    c.branch('>=',2,5,high,reg=True)
-    c.mark(small)
-    if node.func.id=='__rb17quot':c.const(2,0)
-    elif node.func.id=='__rb17remhi':c.mov(2,3)
-    c.jump(done)
-    c.mark(narrow)
+    if not word_divisor:
+        narrow=c.label()
+        small=c.label()
+        c.branch('==',upper,0,narrow)
+        c.branch('<',3,upper,small,reg=True)
+        c.branch('>',3,upper,high,reg=True)
+        c.branch('>=',2,5,high,reg=True)
+        c.mark(small)
+        if node.func.id=='__rb17quot':c.const(2,0)
+        elif node.func.id=='__rb17remhi':c.mov(2,3)
+        c.jump(done)
+        c.mark(narrow)
     c.check('==',5,0,13)
-    if node.func.id=='__rb17remhi':
+    mode=node.func.id
+    if mode=="__rb17remhi":
         c.const(2,0)
         c.jump(done)
-    fast=c.label()
-    c.branch('==',3,0,fast)
-    c.alu('%',3,5,reg=True)
-    c.branch('!=',3,0,high)
-    c.mark(fast)
-    mode=node.func.id
-    if mode=='__rb17remhi':c.const(2,0)
-    else:c.alu('/' if mode=='__rb17quot' else '%',2,5,reg=True)
-    c.jump(done)
+    upper_only = simple and mode == "__rb17remhi"
+    if not upper_only:
+        fast=c.label()
+        if not simple:c.branch('==',3,0,fast)
+        c.alu('%',3,5,reg=True)
+        c.branch('!=',3,0,high)
+        c.mark(fast)
+        if mode=='__rb17remhi':c.const(2,0)
+        else:c.alu('/' if mode=='__rb17quot' else '%',2,5,reg=True)
+        c.jump(done)
     c.mark(high)
-    # For a single-word divisor, consume the upper 32 dividend bits
-    # together when the shifted remainder still fits in one register.
     slow=c.label()
     c.const(8,64)
-    c.branch('!=',6,0,slow)
-    c.const(7,1<<32)
-    c.branch('>=',3,7,slow,reg=True)
-    c.mov(9,2)
-    c.alu('/',9,7,reg=True)
-    c.alu('*',3,7,reg=True)
-    c.alu('+',3,9,reg=True)
-    c.alu('*',2,7,reg=True)
-    c.mov(9,3)
-    c.alu('/',9,5,reg=True)
-    c.alu('+',2,9,reg=True)
-    c.alu('%',3,5,reg=True)
-    c.const(8,32)
-    c.branch('>=',3,7,slow,reg=True)
-    # The remaining 32 bits now fit too. Pack the two quotient digits.
-    c.mov(9,2)
-    c.alu('/',9,7,reg=True)
-    c.alu('*',3,7,reg=True)
-    c.alu('+',3,9,reg=True)
-    if mode=='__rb17quot':
+    if simple:
+        # If (H >> 8) < D.high then (H:L >> 8) < D. The first 56
+        # quotient bits are zero. Start with that exact remainder.
+        ordinary = slow if upper_only else c.label()
+        c.mov(9, 3)
+        shift(c, 9, -8)
+        c.branch(">=", 9, upper, ordinary, reg=True)
+        c.mov(4, 9)
+        shift(c, 3, 56)
+        c.mov(9, 2)
+        shift(c, 9, -8)
+        c.alu("+", 3, 9, reg=True)
+        shift(c, 2, 56)
+        c.const(8, 8)
+        if not upper_only:
+            c.jump(slow)
+            c.mark(ordinary)
+    # A one-word divisor always yields a one-word remainder. Its upper
+    # result already returned zero above, so omit the scalar paths.
+    if not upper_only:
+        if not word_divisor:
+            c.branch('!=',upper,0,slow)
+        c.const(7,1<<32)
+        c.branch('>=',3,7,slow,reg=True)
+        c.mov(9,2)
+        c.alu('/',9,7,reg=True)
+        c.alu('*',3,7,reg=True)
+        c.alu('+',3,9,reg=True)
         c.alu('*',2,7,reg=True)
-        c.alu('/',3,5,reg=True)
-        c.alu('+',2,3,reg=True)
-    elif mode=='__rb17remlo':
-        c.mov(2,3)
-        c.alu('%',2,5,reg=True)
-    else:c.const(2,0)
-    c.jump(done)
+        c.mov(9,3)
+        c.alu('/',9,5,reg=True)
+        c.alu('+',2,9,reg=True)
+        c.alu('%',3,5,reg=True)
+        c.const(8,32)
+        c.branch('>=',3,7,slow,reg=True)
+        # The remaining 32 bits now fit too. Pack the two quotient digits.
+        c.mov(9,2)
+        c.alu('/',9,7,reg=True)
+        c.alu('*',3,7,reg=True)
+        c.alu('+',3,9,reg=True)
+        if mode=='__rb17quot':
+            c.alu('*',2,7,reg=True)
+            c.alu('/',3,5,reg=True)
+            c.alu('+',2,3,reg=True)
+        elif mode=='__rb17remlo':
+            c.mov(2,3)
+            c.alu('%',2,5,reg=True)
+        else:c.const(2,0)
+        c.jump(done)
     c.mark(slow)
     c.const(7,1<<63)
     c.mark(loop)
@@ -90,11 +375,11 @@ def emit(c, node, env, depth):
             c.alu('+',reg,1)
             c.mark(skip)
     take,skip,borrow=c.label(),c.label(),c.label()
-    c.branch('<',4,6,skip,reg=True)
-    c.branch('>',4,6,take,reg=True)
+    c.branch('<',4,upper,skip,reg=True)
+    c.branch('>',4,upper,take,reg=True)
     c.branch('<',3,5,skip,reg=True)
     c.mark(take)
-    c.alu('-',4,6,reg=True)
+    c.alu('-',4,upper,reg=True)
     c.branch('>=',3,5,borrow,reg=True)
     c.alu('-',4,1)
     c.mark(borrow)

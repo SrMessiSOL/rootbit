@@ -1,0 +1,14 @@
+program price_window
+checked integers
+input now:u64 published:u64 price:u64 width:u64
+account state signer mut owned maxAge:u32 limitBps:u16 observed:u64 price:u64
+require published <= now else 6220
+require published > state.observed else 6221
+require now - published <= u64(state.maxAge) else 6222
+require price > 0 else 6223
+let uncertainty:u128 = u128(width) * 10000
+let tolerance:u128 = u128(price) * u128(state.limitBps)
+require uncertainty <= tolerance else 6224
+state.observed = published
+state.price = price
+accept

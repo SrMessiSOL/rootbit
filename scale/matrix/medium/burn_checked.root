@@ -1,0 +1,11 @@
+program burn_checked
+checked integers
+input mint:u64 qty:u64 decimals:u8
+account state signer mut owned mintId:u64 precision:u8 held:u64 supply:u64
+require mint == state.mintId else 6204
+require decimals == state.precision else 6205
+require qty <= state.held else 6206
+state.held = state.held - qty
+require qty <= state.supply else 6207
+state.supply = state.supply - qty
+accept

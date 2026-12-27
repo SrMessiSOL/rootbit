@@ -369,5 +369,153 @@ class Outline(unittest.TestCase):
                             self.assertIsNone(actual[0])
 
 
+def calibration(kind):
+    # Compound a calibration factor five times, rounding toward zero at
+    # every step. No duplicate handler, explicit native function or loop.
+    rows = ["program calibrate", "checked integers", "input tag:u8 scale:u64",
+            f"account sensor mut owned value:{kind} factor:{kind}"]
+    prev = "sensor.value"
+    for i in range(5):
+        rows.append(f"let x{i}:{kind} = {prev} * sensor.factor / {kind}(scale)")
+        prev = f"x{i}"
+    return "\n".join([*rows, f"sensor.value = {prev}", "accept", ""])
+
+
+class RepeatedRegions(unittest.TestCase):
+    def test_account_for_return_and_saved_registers_before_sharing(self):
+        from rb.outline import within_call_budget
+        self.assertTrue(within_call_budget(48, bytes(10*8), {2: -8}))
+        self.assertFalse(within_call_budget(48, bytes(11*8), {2: -8}))
+
+        def body(width, registers, enabled):
+            c = Assembler()
+            c.typed_ranges = enabled
+            c.sections = [("first", 0), ("second", width)]
+            for _ in range(2):
+                for i in range(width):
+                    c.alu("+", 2 + i % registers, i + 1)
+            raw = c.link()[0]
+            code = {0: raw}
+            tail = share_regions({0: c}, code, repeats=True)
+            if not tail:
+                self.assertEqual(code[0], raw)
+            else:
+                self.assertLess(len(code[0]) + len(tail), len(raw))
+            return bool(tail)
+
+        self.assertTrue(body(48, 6, False))
+        self.assertFalse(body(48, 6, True))
+        self.assertTrue(body(48, 1, True))
+        self.assertTrue(body(192, 6, True))
+
+    def test_similar_bodies_beyond_neighbor_search(self):
+        with self.assertRaisesRegex(ValueError, "requires outlining"):
+            bundle(ROUTES, match_by_content=True)
+        for mismatch in (False, True):
+            compiled, original = {}, {}
+            for i in range(8):
+                c = Assembler()
+                c.const(3, -sum(range(75)) if i == 7 else 0)
+                for j in range(150):
+                    if j == 75:
+                        c.check("==", 3, 0, 24 + int(i == 7 and mismatch))
+                    c.alu("+", 3, j if i in (0, 7) else 1000*i + j)
+                original[i] = c.link()[0]
+                compiled[i] = c
+            self.assertFalse(share_regions(compiled, original.copy()))
+            linked = original.copy()
+            tail = share_regions(compiled, linked, match_by_content=True)
+            self.assertEqual(bool(tail), not mismatch)
+            if mismatch:
+                self.assertEqual(linked, original)
+            elif LiteSVM is not None:
+                image = b"".join(linked.values()) + tail
+                for caller in (0, 7):
+                    # A relative jump keeps the linked call displacements intact.
+                    skip = sum(len(linked[i]) for i in range(caller)) // 8
+                    entry = pack("<BBhi", 0x05, 0, skip, 0)
+                    expected = run(elf(original[caller]))[0]
+                    if caller == 7:
+                        self.assertIn("Custom(24)", expected[0])
+                    else:
+                        self.assertIsNone(expected[0])
+                    self.assertEqual(expected, run(elf(entry + image))[0])
+
+    def test_private_incompatible_windows(self):
+        # Only the two marked 48-slot windows are eligible. Both addresses
+        # must move by the same amount, even within the same handler.
+        for case in ("match", "different error", "stack shape", "incoming edge", "no spill"):
+            c = Assembler()
+            c.sections = []
+            c.reserve(4096 if case == "no spill" else 32)
+            c.const(3, 1)
+            if case == "incoming edge":
+                c.branch("==", 3, 0, "inside")
+            for copy in (0, 1):
+                c.sections.append(("calculation", len(c.insns)))
+                slot = -8 - copy * 16
+                c.store(FP, slot, 3)
+                c.load(3, FP, slot - (8 if copy and case == "stack shape" else 0))
+                for i in range(45):
+                    if copy and i == 20:
+                        c.mark("inside")
+                    c.alu("+", 3, i)
+                c.check("==", 3, 0, 24 + int(copy and case == "different error"))
+            raw = c.link()[0]
+            code = {0: raw}
+            tail = share_regions({0: c}, code, repeats=True)
+            with self.subTest(case=case):
+                self.assertEqual(bool(tail), case == "match")
+                if not tail:
+                    self.assertEqual(code[0], raw)
+                elif LiteSVM is not None:
+                    self.assertEqual(run(elf(raw))[0], run(elf(code[0] + tail))[0])
+
+    def test_explicit_policy(self):
+        routes = [(1, calibration("u128"))]
+        for options in (dict(repeats=True), dict(outline=True, repeats=1)):
+            with self.assertRaisesRegex(ValueError, "require outlining"):
+                bundle(routes, **options)
+        self.assertEqual(bundle(routes), bundle(routes, outline=True))
+        self.assertEqual(bundle(ROUTES, outline=True), bundle(ROUTES, outline=True, repeats=False))
+
+    @unittest.skipIf(LiteSVM is None, "solders required")
+    def test_compound_calibration(self):
+        for kind in ("i128", "u128"):
+            signed = kind == "i128"
+            low, high = (-(1 << 127), 1 << 127) if signed else (0, 1 << 128)
+            routes = [(1, calibration(kind))]
+            private = bundle(routes, outline=True)
+            shared = bundle(routes, outline=True, repeats=True)
+            self.assertLess(len(shared) * 100, len(private) * 80)
+            self.assertEqual(shared, bundle(routes, outline=True, repeats=True))
+            self.assertGreaterEqual(max(calls(shared).values()), 3)
+            cases = [(0, 0, 1), (5, 3, 0), (high - 1, 1, 1), (high - 1, 2, 1),
+                     (high // 16, 2, 1), (2**80 + 17, 47, 13), (97, 2**65 + 3, 2**63)]
+            if signed:
+                cases += [(low, 1, 1), (low, -1, 1), (-117, -5, 3), (-2**80, 7, 13)]
+            for initial, factor, scale in cases:
+                with self.subTest(kind=kind, initial=initial, factor=factor, scale=scale):
+                    expected = initial
+                    error = False
+                    for _ in range(5):
+                        product = expected * factor
+                        if not low <= product < high or not scale:
+                            error, expected = True, initial
+                            break
+                        expected = (abs(product) // scale) * (-1 if product < 0 else 1)
+
+                    def encoded(value):
+                        return value.to_bytes(16, "little", signed=signed)
+
+                    words = [n for value in (initial, factor) for n in (value % 2**64, value >> 64 & (2**64 - 1))]
+                    args = dict(tag=1, arg=scale, words=words)
+                    before, _ = run(private, **args)
+                    after, _ = run(shared, **args)
+                    self.assertEqual(before, after)
+                    self.assertEqual(after[0] is not None, error)
+                    self.assertEqual(after[1].data, encoded(expected) + encoded(factor))
+
+
 if __name__ == "__main__":
     unittest.main()

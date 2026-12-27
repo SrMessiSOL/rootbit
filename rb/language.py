@@ -7,6 +7,7 @@ from .codec import decode, TOKENS
 SPL22 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 SPL = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 SIZES = {"u32": 4, "u8": 1, "u64": 8, "pubkey": 32}
+MAX_ACCOUNT_DATA = 10 * 1024 * 1024
 META = {"key": (8, "pubkey"), "owner": (40, "pubkey"), "lamports": (72, "u64"),
         "size": (80, "u64"), "is_signer": (1, "u8"), "is_writable": (2, "u8")}
 TOKEN_FIELDS = {"mint": (88, "pubkey"), "authority": (120, "pubkey"),
@@ -47,7 +48,7 @@ def expression(words):
     return node
 
 
-def fields(tokens, base):
+def fields(tokens, base, *, fixed_data=False):
     result, pos = {}, base
     names=set()
     check(len(tokens) % 3 == 0, "expected fields such as amount:u64")
@@ -57,7 +58,15 @@ def fields(tokens, base):
         names.add(name)
         if kind.startswith("opaque") and kind[6:].isdecimal():
             width=int(kind[6:])
-            check(name.isidentifier() and not keyword.iskeyword(name) and name not in META and base==88 and sep==":" and 0<width<=32767,"invalid opaque region")
+            check(name.isidentifier() and not keyword.iskeyword(name) and name not in META
+                  and base == 88 and sep == ":" and 0 < width <= MAX_ACCOUNT_DATA,
+                  "invalid opaque region")
+            if fixed_data and i+3 == len(tokens):
+                # A checked byte offset lives in a register. Only the start
+                # of the last opaque field is a store displacement.
+                check(pos <= 32767 and pos-base+width <= MAX_ACCOUNT_DATA, "layout too large")
+                result[name] = (pos, kind)
+                return result, pos-base+width
             result[name]=(pos,kind)
             pos+=width
             continue
@@ -140,13 +149,18 @@ class Program:
                 and a.flags <= PLAIN_DATA_FLAGS
                 for a in self.accounts.values()
             ), "runtime_data requires plain checked accounts")
-            forbidden = {"invoke", "move_lamports", "close", "close_pda", "create_pda", "prove"}
+            forbidden = {"invoke", "__rbi_log64", "move_lamports", "close", "close_pda", "__rbi_close_owned", "create_pda", "prove"}
             check(not self.contracts and not any(row[0] in forbidden for _, row in self.body),
                   "runtime_data permits data-only effects without proofs")
         for a in self.accounts.values():
             if a.interface:
                 check(a.interface in self.accounts and "token_interface" in self.accounts[a.interface].flags,"expected token interface")
-        check(len(self.accounts) + (self.remaining[1] if self.remaining else 0) <= 32, "at most 32 accounts")
+        if self.remaining and self.remaining[2] in ("lookup", "owned_group"):
+            check(self.checked_integers and len(self.accounts) <= 32
+                  and len(self.accounts) + self.remaining[1] <= 255,
+                  "lookup requires at most 32 fixed and 255 total accounts")
+        else:
+            check(len(self.accounts) + (self.remaining[1] if self.remaining else 0) <= 32, "at most 32 accounts")
 
     def declare(self, word):
         check(ident(word) not in self.names, f"duplicate name '{word}'")
@@ -191,6 +205,10 @@ class Program:
                 declare(self,a.name,tail)
                 return
             if tail[:1]==["remaining"] and tail[1:2]!=[":"]:
+                if len(tail) == 3 and tail[1] == "lookup":
+                    check(tail[2].isdigit() and 1 <= int(tail[2]) <= 255, "invalid lookup capacity")
+                    self.remaining = (a.name, int(tail[2]), "lookup")
+                    return
                 check(len(tail)==3 and tail[1] in {"signers","readonly","writable"} and tail[2].isdigit() and 1<=int(tail[2])<=16,"expected signer limit 1..16")
                 self.remaining=(a.name,int(tail[2]),tail[1])
                 return
@@ -231,7 +249,8 @@ class Program:
                 check(not tail and "owned" not in a.flags, "token accounts have a fixed layout and owner")
                 a.fields, a.size = TOKEN_FIELDS, 165
             elif tail:
-                a.fields, a.size = fields(tail, 88)
+                a.fields, a.size = fields(tail, 88, fixed_data=self.checked_integers and
+                                          a.flags <= {"owned", "mut", "signer"})
                 if "prefix" in a.flags or "grow" in a.flags:
                     a.minimum,a.size=a.size,None
                 check(not (a.fields.keys() & META.keys()), "field shadows account metadata")

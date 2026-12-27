@@ -77,3 +77,15 @@ Validate each dispatcher target using the signed 16-bit branch displacement.
 Keep the existing handler-local limit. Outlined functions and shared native
 tails are reached by signed 32-bit relative calls and may be outside the
 short branch range. Reject an out-of-range short branch at link time.
+
+## Per-arity input prefixes
+
+When every alternative for a selector explicitly opts into `trailing_inputs`,
+require distinct exact account counts and `decode_first=True`. A nonempty
+message selects the tag and exact arity first. Reject a missing or excess
+account before testing that arity's minimum width. Empty input always fails
+decoding. A short prefix for a valid arity fails before permissions. A longer
+payload never changes which handler runs. Mixing exact and extensible
+alternatives, duplicate arities and variable account counts remains invalid
+for this policy. The repair shop shares a tag between its single-account
+quota change and two-account completion in the signed tests.

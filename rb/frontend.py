@@ -113,7 +113,7 @@ def lower(text,metadata=None,*,native_loops=False,typed_spans=False):
     source_ids=set(re.findall(r'\b[A-Za-z_]\w*\b',re.sub(r'"(?:[^"\\]|\\.)*"|#.*','',text)))
     guards=Guards()
     from .collections import Collections
-    collections=Collections(guards,typed_spans)
+    collections=Collections(guards,typed_spans,native_loops)
     if metadata is not None:
         metadata.clear()
         metadata['errors']={k:int(v) for k,v in re.findall(r'(?m)^\s*error\s+(\w+)\s*=\s*(\d+)',text)}
@@ -127,6 +127,9 @@ def lower(text,metadata=None,*,native_loops=False,typed_spans=False):
     lines=[re.sub(r'"(?:[^"\\]|\\.)*"|#.*',lambda m:'' if m[0].startswith('#') else m[0],s).strip() for s in text.splitlines()]
     structs,enums,fields,arrays,flags,callees={},{},{},{},{},{}
     output=[]
+    if native_loops and not typed_spans:
+        from .collections import compact_branches
+        lines = compact_branches(lines)
     for line in unroll(lines,native_loops):
         if not line:continue
         words=line.split()
@@ -200,11 +203,6 @@ def lower(text,metadata=None,*,native_loops=False,typed_spans=False):
             check(not re.match(r'\([^"=]*\)[^"=<>!]*=(?!=)',line),
                   'use a plain assignment target')
         guards.check_assignment(line,enums)
-        if collections.views or line.startswith(('for ','slice ')):
-            parts=collections.lower(line)
-            if parts!=[line]:
-                for part in parts:guards.expand(part,arrays,output)
-                continue
         def replace(m):
             if m[0].startswith('"'):return m[0]
             if m[1]:
@@ -214,7 +212,15 @@ def lower(text,metadata=None,*,native_loops=False,typed_spans=False):
                 check(m[4] in enums[m[3]],'unknown enum variant')
                 return str(enums[m[3]].index(m[4]))
             return m[0]
-        line=re.sub(r'"(?:[^"\\]|\\.)*"|\b(\w+(?:\.\w+)?)\[(\d+)\]|\b(\w+)\.(\w+)',replace,line)
+        def constants(row):
+            return re.sub(r'"(?:[^"\\]|\\.)*"|\b(\w+(?:\.\w+)?)\[(\d+)\]|\b(\w+)\.(\w+)',replace,row)
+        if collections.views or collections.keys or line.startswith(('for ','slice ')):
+            parts=collections.lower(line)
+            if parts!=[line]:
+                for part in parts:
+                    guards.expand(constants(part),arrays,output)
+                continue
+        line=constants(line)
         match=re.fullmatch(r'(create|init|transfer_checked|mint_to_checked|burn_checked|transfer_fee_checked)\((.*)\)',line)
         if not match:
             guards.expand(line,arrays,output)

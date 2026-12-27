@@ -1,0 +1,10 @@
+program rolling
+checked integers
+input sample:u16
+account state signer mut owned next:u8 sum:u32 readings:u16[4]
+let i:u64 = u64(state.next)
+require i < 4 else 6233
+state.sum = state.sum - u32(state.readings[i]) + u32(sample)
+state.readings[i] = sample
+state.next = u8((i + 1) % 4)
+accept

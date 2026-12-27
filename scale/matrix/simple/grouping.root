@@ -1,0 +1,8 @@
+program grouping
+checked integers
+input people:u64 width:u64
+account state signer mut owned groups:u64 spare:u64
+require width > 0 else 6113
+state.groups = people / width
+state.spare = people % width
+accept

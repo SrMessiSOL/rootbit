@@ -45,6 +45,64 @@ def derive(s, line):
     return Derivation(name.strip(), tuple(ast.unparse(x) for x in tree.elts), external, line)
 
 
+def cpi_role(item):
+    """Check the same restricted call syntax in source and decoded IR."""
+    check(isinstance(item, ast.Call) and isinstance(item.func, ast.Name)
+          and not item.keywords and item.args and isinstance(item.args[0], ast.Name),
+          "invalid CPI account permission")
+    mode, name = item.func.id, item.args[0].id
+    if mode != "sign_with":
+        check(len(item.args) == 1 and mode in {
+            "read", "write", "sign", "write_sign", "sign_again", "authority",
+            "signers", "read_all", "write_all"}, "invalid CPI account permission")
+        return mode, name, None
+    check(len(item.args) == 2 and isinstance(item.args[1], ast.List)
+          and 2 <= len(item.args[1].elts) <= 16, "expected fixed signer seeds and bump")
+    seeds = item.args[1].elts
+    for seed in seeds[:-1]:
+        check((isinstance(seed, ast.Constant) and isinstance(seed.value, str)
+               and 1 <= len(seed.value.encode()) <= 32)
+              or (isinstance(seed, ast.Attribute) and isinstance(seed.value, ast.Name)
+                  and seed.attr == "key"), "expected string or account key seed")
+    last = seeds[-1]
+    check(isinstance(last, ast.Call) and isinstance(last.func, ast.Name)
+          and last.func.id == "explicit_bump" and len(last.args) == 1 and not last.keywords
+          and isinstance(last.args[0], ast.Attribute) and isinstance(last.args[0].value, ast.Name),
+          "expected explicit bump field")
+    return mode, name, seeds
+
+
+def register_role(used, name, mode, local_pda):
+    """Track each fixed account once, retaining the last requested role."""
+    if mode in ("sign_again", "sign_with"):
+        check(local_pda and used.get(name) == "write",
+              f"{mode} requires an earlier write of a local PDA")
+    else:
+        check(name not in used, "duplicate CPI account or target")
+    used[name] = mode
+
+
+def render_invocation(node):
+    """Rootbit's token codec requires JSON quoting for signer seed literals."""
+    text = ast.unparse(node)
+    if "'" not in text and '"' not in text:
+        return text
+    import io
+    import json
+    import tokenize
+    tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+    return tokenize.untokenize(
+        token._replace(string=json.dumps(ast.literal_eval(token.string)))
+        if token.type == tokenize.STRING else token for token in tokens)
+
+
+def check_signers(used, tail):
+    if "sign_with" in used.values():
+        check(not tail and all(m in ("read", "write", "sign_with") for m in used.values())
+              and list(used.values()).count("sign_with") == 1, "sign_with requires one fixed signer")
+    check(not tail or "sign_again" not in used.values(), "sign_again requires fixed CPI roles")
+
+
 def invocation(node, line, roles, targets, pdas, lookup):
     check(
         isinstance(node, ast.Call) and len(node.args) == 3 and not node.keywords, "invalid invoke"
@@ -56,21 +114,17 @@ def invocation(node, line, roles, targets, pdas, lookup):
         "invalid CPI target or arguments",
     )
     metas = []
-    used = set()
+    used = {}
     authority = tail = False
     for item in accounts.elts:
+        mode, name, seeds = cpi_role(item)
         check(
-            isinstance(item, ast.Call) and len(item.args) == 1 and not item.keywords, "bad CPI role"
-        )
-        mode = ast.unparse(item.func)
-        name = ast.unparse(item.args[0])
-        check(
-            (name in roles or name in targets) and name not in used and name != target,
+            (name in roles or name in targets) and name != target,
             "invalid CPI account or target",
         )
         if name in targets:
             check(mode == "read", "callee can only be forwarded read-only")
-            used.add(name)
+            register_role(used, name, mode, False)
             metas.append((name, False, "none"))
             continue
         role = roles[name]
@@ -80,27 +134,38 @@ def invocation(node, line, roles, targets, pdas, lookup):
             tail = mode
             metas.append((name, mode == "write_all", mode))
             continue
-        check(
-            not role.remaining and mode in ("read", "write", "sign", "write_sign", "authority"),
-            "invalid CPI account",
-        )
-        used.add(name)
+        check(not role.remaining, "invalid CPI account")
+        local_pda = name in pdas and not pdas[name].external
+        if seeds:
+            check(name not in pdas and not role.signer and role.layout not in ("alias", "member", "fresh"),
+                  "sign_with requires a plain non-signer account")
+            for seed in seeds[:-1]:
+                if isinstance(seed, ast.Attribute):
+                    check(lookup(ast.unparse(seed)) == "pubkey", "expected account key seed")
+            field = seeds[-1].args[0]
+            owner = roles.get(field.value.id)
+            check(owner and owner.owned and field.attr not in ("is_signer", "is_writable")
+                  and lookup(ast.unparse(field)) == "u8", "expected owned u8 bump field")
+        register_role(used, name, mode, local_pda or bool(seeds))
         writes = mode in ("write", "write_sign")
-        signs = mode in ("sign", "write_sign")
+        signs = mode in ("sign", "write_sign", "sign_again")
         check(not writes or role.writable, "missing write privilege for " + name)
         origin = "none"
+        if seeds:
+            origin = "invoke_signed"
         if mode == "authority":
             check(not authority, "duplicate conditional authority")
             authority = True
             origin = "authority"
         if signs:
-            if name in pdas and not pdas[name].external:
+            if local_pda:
                 origin = "pda"
             else:
                 check(role.signer, "missing signer privilege for " + name)
                 origin = "transaction"
         metas.append((name, writes, origin))
     check(not authority or tail == "signers", "authority needs a final signer list")
+    check_signers(used, tail)
     payload = []
     for arg in data.elts:
         check(

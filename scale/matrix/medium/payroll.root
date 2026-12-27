@@ -1,0 +1,14 @@
+program payroll
+checked integers
+input start:u64 stop:u64 hours:u16[4]
+account state signer mut owned pool:u64 wage:u16 paid:u64[4]
+require start < stop else 6236
+slice work = hours[start..stop]
+slice receipts = state.paid[start..stop]
+for i in 0..len(work)
+    let due:u64 = u64(work[i]) * u64(state.wage)
+    require state.pool >= due else 6237
+    state.pool = state.pool - due
+    receipts[i] = receipts[i] + due
+done
+accept

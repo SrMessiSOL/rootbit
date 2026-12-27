@@ -1,0 +1,6 @@
+program thermometer
+checked integers
+input correction:i16
+account state signer mut owned temperature:i16
+state.temperature = state.temperature + correction
+accept

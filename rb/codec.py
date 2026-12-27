@@ -73,7 +73,9 @@ def decode(blob):
             value = take(take(1)[0]).decode()
             if code == NAME and (not value.isascii() or not value.isidentifier() or value in TOKENS):
                 raise ValueError("invalid identifier in binary")
-            row.append(value if code == NAME else json.dumps(value))
+            # The expression parser reads Python literals. It treats JSON
+            # surrogate pairs as two code points, so keep Unicode intact.
+            row.append(value if code == NAME else json.dumps(value, ensure_ascii=False))
         else:
             raise ValueError(f"unknown binary token {code}")
     if row:

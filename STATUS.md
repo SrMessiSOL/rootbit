@@ -1,10 +1,55 @@
 # Rootbit v4 development snapshot
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The ten [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The twelve [working principles](AGENTS.md) apply to this branch.
 
 This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdbec46167ffed0070bd94c6560a10797a40. The local development label is 4.1.0-dev.0. It is not a release or a registry version. The released compiler is 4.0.0 in rootbit-tools. No change to a deployed program or stored account format is implied.
 
 ## What changed
+
+* [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
+
+* [Fixed precision powers](scale/FIXED_POWERS.md) use inductive loop bounds for floor-rounded products. The signed grid varies catalog size, writable accounts, adjustments, selectors and exponent length. The paired finance report also tracks the power schedule on its own.
+* [Large fixed records](scale/LARGE_RECORDS.md) can end in an opaque region beyond a short displacement. Linked checks cover high offsets and optionally fixed word stores. [Dispatch](scale/DISPATCH_ENVELOPE.md) supports a minimum input size per exact arity.
+* [Nested sharing](scale/NESTED_CALLS.md) can extract one common suffix across helpers on request. The zero-increase CU policy leaves both measured examples inline.
+
+* [Selected indices](scale/SELECTED_INDICES.md) carry the bound from a validated slot or remainder to its linked field reads. Two independent scaling tests cover 2 to 64 records, one to eight writable jobs and rollback across instructions.
+* [Paired ratios](scale/PAIRED_RATIOS.md) reuse checked unsigned quotients. [Shared calls](scale/SHARED_CALLS.md) support shifted frames and indirect account bases. [Zero public keys](scale/ZERO_KEY.md) clear a fixed key field without borrowing a blank account.
+
+* [Record bounds](scale/RECORD_BOUNDS.md) remove repeated scalar checks inside fixed loops and reuse immutable account searches. [Ordered owned groups](scale/OWNED_GROUPS.md) validate a bounded list of records in traversal order and permit subsequent passes to reuse the metadata.
+* [Wide division](scale/LIMB_DIVISION.md) reduces code and compute for checked unsigned quotients and remainders. [Shared numeric reads](scale/SHARED_NUMERIC.md) extend the linked checker to callers of a restricted leaf helper.
+
+* [Account lookup](scale/ACCOUNT_LOOKUP.md) selects a scoped record by full key. The [numeric checker](scale/NUMERIC_BOUNDS.md) validates recognized u8 and u64 array operations in linked images. Each checker documents the boundary of its proof.
+* [Word ratios](scale/WORD_RATIOS.md) reduce checked wide arithmetic costs in the typed range profile. [Measured layout selection](scale/LAYOUT_CHOICE.md) compares inline and shared images with a per-case compute budget.
+
+* The [key bounds checker](scale/KEY_BOUNDS.md) checks recognized fixed key accesses and loops in standalone images. [Word logs](scale/WORD_LOGS.md) add a terminal effect for checked entries. [Devnet receipts](scale/collections/DEVNET.md) compare two fresh pools per implementation.
+* [Spill lifetimes](scale/CHECKED_SPILLS.md) and immutable carry facts reduce word traffic in checked arithmetic. [Shared regions](scale/CALL_STATUS.md) skip the return-status check only when the outlined region has no error edge. A one-trip native loop keeps its entry guards and drops the latch.
+
+* [Fixed public-key arrays](scale/KEY_ARRAYS.md) support bounded runtime selection and key copies. The [staking benchmark](scale/collections/README.md) compares the expanded and native programs with a separate Pinocchio build in signed Token-2022 tests.
+* [Scalar comparisons](scale/SCALAR_COMPARISONS.md) remove private order flags for direct word guards under typed ranges. The dispatcher supports a separate status for excess accounts when exact counts are required.
+
+* [Checked wide arithmetic](scale/CHECKED_WIDE.md) specializes products, quotients and narrowing conversions under typed ranges. [Native wide facts](scale/WIDE_NATIVE_FACTS.md) let proven nonnegative functions use a one-word body. The [independent build lane](scale/matrix/PEERS.md) checks five other implementations against the same financial corpus.
+
+* [Native call ranges](scale/NATIVE_FACTS.md) and branch joins carry proofs between checked scalar expressions. Small total functions can be inlined, while shared bodies keep the bounds required by all callers. Private spill reuse requires register allocation and typed ranges together.
+
+* [Typed ranges](scale/TYPED_RANGES.md) can reuse facts about immutable values in checked programs. The [program matrix](scale/matrix/README.md) measures both profiles across 50 workloads and distinguishes live controls from historical comparisons.
+
+* [Register lifetimes](scale/REGISTER_LIFETIMES.md) can remove dead frame stores and keep short-lived checked values in registers. Outlined calls preserve live results for each caller. An ELF profiler measures physical slots by region.
+
+* [Counted messages and compact arithmetic](scale/COMPACT_FAMILIES.md) let a checked body handle several exact wire lengths and reduce wide arithmetic with literal divisors. Optional content matching finds common regions across nonadjacent handlers.
+
+* [Repeated arithmetic](scale/REPEATED_REGIONS.md) can share checked code within a single handler on request, including signed and unsigned two-word calculations.
+* [Dynamic account closure](scale/DYNAMIC_CLOSE.md) ties a terminal clear and lamport transfer to a stored public key. Linked machine checks cover this operation. Whole-program proof mode rejects it.
+
+* [Verified outlining](scale/VERIFIED_OUTLINING.md) keeps dynamic stores and clears contiguous while sharing surrounding code. The linked verifier still rejects incomplete mappings.
+
+* [Long dispatch](scale/LONG_DISPATCH.md) links checked handlers beyond the reach of a single branch and allows separate local application error mappings.
+
+* [Exact instruction layouts](scale/WIRE_VARIANTS.md) can share a selector and account count when a link recipe opts into dispatch by message length.
+  Checked entry expressions can also read signed Unix seconds from the Solana Clock with `clock_unix_timestamp()`.
+
+* [Signed 128-bit record members](scale/SIGNED_RECORDS.md) use the same two's-complement representation as direct fields. Both fixed and runtime-sized regions support checked reads and writes. A sensor calibration program exercises signed endpoints, conversions, bounds and rollback.
+
+* [Runtime account regions](scale/DYNAMIC_TAIL.md) let one program index packed records after a declared header. The [word checker](scale/WRITE_FRAMES.md) checks suffix stores and clears. Experimental [record checks](scale/RECORD_FRAMES.md) cover narrow and wide field writes. [Linked checks](scale/LINKED_FRAMES.md) repeat the local obligations on the final bundle. Whole-program contracts still reject these effects.
 
 * [Checked integers](scale/INTEGERS.md), [collections](scale/COLLECTIONS.md), [records](scale/RECORD_VIEWS.md), [bounded loops](scale/WHILE.md), native calls and account data views extend v4. The [binary format](VERSIONING.md) distinguishes legacy encodings from new capability bits. The [source analysis](scale/P0.md) is still partial. A typed entry does not certify its emitted code. Some constructs retain legacy lowering.
 * Bundle dispatch uses the tag and account count for variants. Decode errors precede account errors. Check actual branch and call displacements at link time. Reject unreachable targets. The [dispatch tests](scale/DISPATCH_ENVELOPE.md) use an unrelated repair shop. [Outlining tests](scale/OUTLINE_TESTS.md) also cover a large synthetic program. Program names, account layout constants and benchmark hashes do not select optimizations.
@@ -28,6 +73,6 @@ Local Windows run before publication: 343 unit tests passed, 53 binary fixture h
 
 ## External test and next decision
 
-The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) tests nine selectors in one binary. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
+The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) keeps a frozen Rust V16 benchmark and a separate Lean Core port. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict V16 comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
 
 Before proposing integration, close or specify the divergent outcomes, check the behavior of the remaining mixed paths, independently review the source and reproduced executables, and meet the contribution and signing requirements. This branch carries no merge or deployment approval.

@@ -1,0 +1,7 @@
+program high_score
+checked integers
+input score:u32
+account state signer mut owned best:u32
+require score > state.best else 6102
+state.best = score
+accept

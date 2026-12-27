@@ -1,0 +1,8 @@
+program registration
+checked integers
+input identifier:u64
+account state signer mut owned identifier:u64
+require state.identifier == 0 else 6103
+require identifier > 0 else 6104
+state.identifier = identifier
+accept

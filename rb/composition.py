@@ -92,6 +92,9 @@ class Composed(Lower):
         if acc and words[2:4]==["remaining","group"]:
             check(len(words)>=7 and words[4].isdigit(),"invalid group")
             self.group=(words[1],int(words[4]))
+            if words[6] == "owned":
+                self.declare(" ".join(("account", words[5], "owned", *words[7:])))
+                line = " ".join((*words[:7], *self.out.pop().split()[3:]))
             self.out.append(line)
             return
         if acc:
@@ -146,6 +149,13 @@ class Composed(Lower):
                 parts.extend(k + ":" + kind for k, kind in fields)
                 return
             m = re.fullmatch(r"(\w+)\[(?:(\w+)<=)?(\d+)\]", t)
+            if m and m[1] == "pubkey":
+                check(not depth and not m[2] and 1 <= int(m[3]) <= 1024,
+                      "expected a fixed top-level pubkey array")
+                self.layouts[path] = dict(type="pubkey", capacity=int(m[3]),
+                                          base=prefix+physical, stride=32, length=None)
+                parts.append(f"{physical}:{t}")
+                return
             if m and m[1] in self.records and key.startswith("rbblock_"):
                 fields = self.records[m[1]]
                 cap = int(m[3])

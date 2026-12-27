@@ -1,0 +1,8 @@
+program clock
+checked integers
+input hour:u8 minute:u8
+account state signer mut owned elapsed:u16
+require hour < 24 else 6106
+require minute < 60 else 6107
+state.elapsed = u16(hour) * 60 + u16(minute)
+accept

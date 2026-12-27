@@ -10,10 +10,29 @@ def call(c, name):
     c.emit(0x85, src=1, text='local '+name)
 
 
+def checked_words(c):
+    return (getattr(c, "typed_ranges", False) and c.typed_integers
+            and c.optimize and not c.outlining)
+
+
 def invoke(c, node, env, depth):
     name=node.func.id
     power=name=='pow_scaled'
     check(not node.keywords and len(node.args)==(2 if power else 3),'wrong ratio argument count')
+    direct = False
+    if not env and c.typed_ranges and not power:
+        from .checked_wide import inline_ratio, scalar_arguments, split_ratio
+        expr = inline_ratio(c, node)
+        if expr is not None:
+            c.value(expr, env, depth+1)
+            return
+        direct = (checked_words(c) and depth == 0 and scalar_arguments(c, node))
+        if direct and c.body_index in c.scaled_sites:
+            from .scaled_products import emit
+            emit(c, node, c.scaled_sites[c.body_index])
+            return
+        if direct and split_ratio(c, node):
+            return
     from .scale40 import constant_ratio
     if getattr(c,"ratio40",False) and constant_ratio(c,node,env,depth):return
     if c.fixed and c.specialize and not env and name=="muldiv_strict" and getattr(c,"bounded_ratios",False):
@@ -40,20 +59,32 @@ def invoke(c, node, env, depth):
             return
     c.ratios.add(name)
     frame=c.frame
-    # r6-r9 are preserved by sBPF internal calls. Protect loader and pinned
-    # registers before staging arguments in the caller's frame.
-    saved={}
-    for reg in (0,1,4,5):
-        saved[reg]=c.reserve(8)
-        c.store(10,saved[reg],reg)
-    args=[]
-    for arg in node.args:
-        c.value(arg,env,depth+1)
-        slot=c.reserve(8)
-        c.store(10,slot,2)
-        args.append(slot)
-    for i,slot in enumerate(args,2):
-        c.load(i,10,slot)
+    # At a direct checked let, the native word ABI has no live scratch
+    # registers. Account pointers are on the frame or in saved r6-r9,
+    # locals on the frame, and r0 carries the instruction data pointer.
+    # In this profile the prologue already saved that pointer in a
+    # dedicated slot before any local was allocated.
+    saved = {}
+    if direct:
+        if c.reg_input:
+            saved[0] = c.in_data
+    else:
+        for reg in (0,1,4,5):
+            saved[reg]=c.reserve(8)
+            c.store(10,saved[reg],reg)
+    if direct:
+        from .checked_wide import stage_word
+        for i, arg in enumerate(node.args, 2):
+            stage_word(c, arg, i)
+    else:
+        args=[]
+        for arg in node.args:
+            c.value(arg,env,depth+1)
+            slot=c.reserve(8)
+            c.store(10,slot,2)
+            args.append(slot)
+        for i,slot in enumerate(args,2):
+            c.load(i,10,slot)
     if not power:c.const(5,MODES[name])
     call(c,'power' if power else 'ratio')
     c.check('!=',5,0,11)
@@ -151,17 +182,21 @@ def ratio(c):
     def op(symbol,dst,src):c.alu(symbol,dst,src,reg=True)
     # The unsigned high >= denominator check rejects zero before the
     # first variable division, even when rounding wrapped the low limb.
-    reuse = getattr(c,'fused',False) and getattr(c,'range_opt',False)
-    if not reuse:c.branch('==',4,0,'bad_ratio')
+    checked = checked_words(c)
+    fused = checked or getattr(c,'fused',False)
+    reuse = checked or fused and getattr(c,'range_opt',False)
+    # Preserve the short zero exit on checked calls. Deferring rejection
+    # until the high-word test would charge for the entire product.
+    if checked or not reuse:c.branch('==',4,0,'bad_ratio')
     c.const(9,B)
-    if getattr(c,'fused',False):
+    if fused:
         c.mov(0,2)
         op('*',0,3)
     for low,high in ((6,2),(7,3)):
         c.mov(low,high)
         op('%',low,9)
         op('/',high,9)
-    if getattr(c,'fused',False):
+    if fused:
         # The low word already wrapped correctly. Accumulate the two
         # cross products with one explicit carry into the upper limb.
         c.mov(8,6)
@@ -201,7 +236,7 @@ def ratio(c):
     # Adjust before division. (2^64-1)^2 + d-1 fits 128 bits.
     adjusted,up,dec=c.label(),c.label(),c.label()
     c.branch('==',5,0,adjusted)
-    if reuse and getattr(c,'dense',False):
+    if checked or reuse and getattr(c,'dense',False):
         # ceil(P/d) = floor((P+d-1)/d). Add d with carry before
         # sharing strict's checked decrement. P+d fits two limbs.
         decrement=c.label()
@@ -256,7 +291,7 @@ def ratio(c):
     # Normalize d into [2^63,2^64). Since high<d, shifting the numerator
     # by the same amount cannot overflow 128 bits.
     ready=c.label()
-    if getattr(c,'fused',False):
+    if fused:
         # d >= B. q=floor(MAX/d) fits one limb and q*d has bit 63 set.
         # Scale both numerator limbs, carrying the high half of low*q.
         c.const(6,-1)
@@ -303,7 +338,6 @@ def ratio(c):
     c.mov(3,4)
     op('/',3,9)
     op('%',4,9)
-    fused=getattr(c,'fused',False)
     step=9 if fused else 1
     if not fused:
         if getattr(c,'compact_wide',False):c.store(10,-8,1)
@@ -365,5 +399,6 @@ def append(c):
     c.const(5,1)
     c.emit(0x95,text='exit')
     for i,(op,d,s,off,imm,text) in enumerate(c.insns):
-        if op==0x85 and s==1:
+        # Native leaf and wide call offsets are resolved later by leaf.append.
+        if op==0x85 and s==1 and not text.startswith("local __rbi_"):
             c.insns[i]=(op,d,s,off,c.labels[text.split()[1]]-i-1,text)

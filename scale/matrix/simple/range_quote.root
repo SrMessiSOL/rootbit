@@ -1,0 +1,9 @@
+program range_quote
+checked integers
+input start:u64 span:u64
+account state signer mut owned cap:u64 spare:u64
+let stop:u64 = start + span
+require stop <= state.cap else 6116
+let consumed:u64 = start + span
+state.spare = state.cap - consumed
+accept

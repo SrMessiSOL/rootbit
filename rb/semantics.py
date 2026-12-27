@@ -4,10 +4,12 @@ import ast
 import re
 from dataclasses import dataclass
 from .language import (
-    ACCOUNT_FLAGS, PLAIN_DATA_FLAGS, address, check, check_runtime_data, ident, runtime_data_modifier,
+    ACCOUNT_FLAGS, MAX_ACCOUNT_DATA, PLAIN_DATA_FLAGS, address, check, check_runtime_data, ident,
+    runtime_data_modifier,
 )
 from .typed_calls import Signature
 from .effects import AccountRole, derive, invocation
+from .record_views import READ_I128, WRITE_I128
 
 INTS = {s + str(w) for s in "iu" for w in (8, 16, 32, 64, 128, 256)}
 OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod)
@@ -36,6 +38,12 @@ class Body:
     signature: Signature | None
     statements: tuple
     writes: tuple
+
+
+def zero_key_literal(node):
+    """Recognize the checked literal only in a fixed public key assignment."""
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "zero_key" and not node.args and not node.keywords)
 
 
 class Analyzer:
@@ -71,6 +79,31 @@ class Analyzer:
         check(m and m[1] in INTS and 0 < int(m[3]) <= 1024, "expected scalar array or slice")
         return m[1], int(m[3])
 
+    def key_span(self, path):
+        m = re.fullmatch(r"pubkey\[(\d+)\]", self.lookup(path))
+        if m:
+            check(1 <= int(m[1]) <= 1024, "invalid key array capacity")
+            return int(m[1])
+        return None
+
+    def key_operand(self, node):
+        if isinstance(node, ast.Subscript):
+            cap = self.key_span(ast.unparse(node.value))
+            check(cap, "expected a fixed pubkey array")
+            return Expr("pubkey", node, (self.key_index(node.slice, cap),))
+        check(isinstance(node, (ast.Name, ast.Attribute))
+              and self.lookup(ast.unparse(node)) == "pubkey", "expected key equality or copy")
+        return Expr("pubkey", node)
+
+    def key_index(self, node, cap):
+        check(isinstance(node, (ast.Name, ast.Constant, ast.Attribute)),
+              "use a scalar for a pubkey index")
+        idx = self.index(node)
+        check(idx.kind in ("u8", "u64"), "expected u8 or u64 key index")
+        if isinstance(node, ast.Constant):
+            check(node.value < cap, "array index out of bounds")
+        return idx
+
     def index(self, n):
         v = self.expr(n)
         check(
@@ -90,6 +123,8 @@ class Analyzer:
 
     def infer(self, n):
         if isinstance(n, ast.Subscript):
+            if self.key_span(ast.unparse(n.value)):
+                return "pubkey"
             return self.array(ast.unparse(n.value))[0]
         if isinstance(n, ast.Call) and ast.unparse(n.func) == "len":
             return "u64"
@@ -105,12 +140,16 @@ class Analyzer:
                 return "u64"
             if name == "bump_of":
                 return "u8"
+            if name == "clock_unix_timestamp":
+                return "i64"
             if name in INTS or name in self.records:
                 return name
             if name in ("load8", "load16", "load32", "load64", "is_zero", "clock_slot", "data_len"):
                 return "u64"
             if name in ("load128", "mul_div_floor"):
                 return "u128"
+            if name in (READ_I128, WRITE_I128):
+                return "i128" if name == READ_I128 else "u128"
             return self.callee(n).result
         return None
 
@@ -161,6 +200,9 @@ class Analyzer:
                       and not self.context[2][n.args[0].id].external, "expected local PDA")
             elif name == "clock_slot":
                 check(t == "u64" and not n.args and self.key is None, "expected entry clock_slot()")
+            elif name == "clock_unix_timestamp":
+                check(t == "i64" and not n.args and self.key is None,
+                      "expected entry clock_unix_timestamp()")
             elif name in ("load8", "load16", "load32", "load64", "load128", "is_zero", "data_len"):
                 check(
                     t == ("u128" if name == "load128" else "u64")
@@ -180,6 +222,11 @@ class Analyzer:
                     )
                 if name in ("load8", "load16", "load32", "load64", "load128", "is_zero"):
                     children = (self.expr(n.args[1], "u64"),)
+            elif name in (READ_I128, WRITE_I128):
+                source, result = ("u128", "i128") if name == READ_I128 else ("i128", "u128")
+                check(self.key is None and len(n.args) == 1 and t == result,
+                      "invalid signed record access")
+                children = (self.expr(n.args[0], source),)
             elif name == "len":
                 check(t == "u64" and len(n.args) == 1, "expected len(view)")
                 path = ast.unparse(n.args[0])
@@ -221,6 +268,8 @@ class Analyzer:
             mutable.add("self")
         scopes = []
         group_used = False
+        selected = None
+        lookup_names = set()
         loan_target = {}
         self.loan_account = None
         bounds = []
@@ -257,7 +306,30 @@ class Analyzer:
                 view = re.fullmatch(r"slice (\w+) = ([\w.]+)\[(.+?)\.\.(.+)\]", s)
                 store = re.fullmatch(r"([\w.]+)\[(.+?)\]\s*=\s*(.+)", s)
                 change = re.fullmatch(r"(push|truncate)\(([\w.]+),\s*(.+)\)", s)
-                if op == "with":
+                if selected:
+                    check(not re.search(r"\b(?:invoke|create_pda|move_lamports|close|close_pda|close_owned)\s*\(", s),
+                          "effect during account lookup")
+                if op == "lookup":
+                    from .lookup import analyze_lookup
+                    check(not signature and not selected and not self.loan_account,
+                          "lookup requires an independent entry scope")
+                    stmt, schema = analyze_lookup(self, line, s, parse)
+                    selected = stmt.target
+                    check(selected not in lookup_names, "use a fresh lookup name")
+                    lookup_names.add(selected)
+                    scopes.append((op, self.env.copy(), mutable.copy()))
+                    roles[selected] = AccountRole(selected, False, False, True, False, layout="lookup")
+                    self.records["@" + selected] = schema
+                    self.env[selected] = "@" + selected
+                    statements.append(stmt)
+                elif op == "endlookup":
+                    check(s == op and selected and scopes and scopes[-1][0] == "lookup",
+                          "unexpected endlookup")
+                    _, self.env, mutable = scopes.pop()
+                    del roles[selected], self.records["@" + selected]
+                    selected = None
+                    statements.append(Statement(line, op))
+                elif op == "with":
                     loan = re.fullmatch(r"with mut (\w+\.\w+)\[(.+)\] as (\w+)", s)
                     check(not signature and loan and ident(loan[3]) not in self.env and loan[3] not in self.group,
                           "expected fresh borrow alias")
@@ -306,6 +378,18 @@ class Analyzer:
                     )
                     statements.append(Statement(line, action, base, arg))
                     writes.append(base)
+                elif re.match(r"log64\s*\(", s):
+                    node = parse(s)
+                    check(not signature and not scopes and not bounds and len(rows) >= 2
+                          and line == rows[-2][0] and rows[-1][1] == "accept",
+                          "log64 must immediately precede accept at entry")
+                    check(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                          and node.func.id == "log64" and not node.keywords and len(node.args) == 5,
+                          "expected log64 with five unsigned words")
+                    args = tuple(self.expr(arg) for arg in node.args)
+                    check(all(arg.kind in ("u8", "u16", "u32", "u64") for arg in args),
+                          "log64 requires unsigned words through u64")
+                    statements.append(Statement(line, "log64", value=Expr("effect", node, args)))
                 elif re.match(r"zero_tail\s*\(", s):
                     node = parse(s)
                     check(not signature and not bounds and isinstance(node, ast.Call)
@@ -314,8 +398,8 @@ class Analyzer:
                           and isinstance(node.args[0], ast.Name), "expected zero_tail(account) at entry")
                     name = node.args[0].id
                     role = roles.get(name)
-                    check(role and role.owned and role.writable and role.layout == "prefix"
-                          and name in mutable, "zero_tail requires a writable owned prefix")
+                    check(role and role.owned and role.writable and role.layout in ("prefix", "grow")
+                          and name in mutable, "zero_tail requires a writable owned prefix or grow layout")
                     statements.append(Statement(line, "zero_tail", name))
                     writes.append(name)
                 elif s.startswith("store64("):
@@ -328,20 +412,51 @@ class Analyzer:
                         and len(node.args) == 3,
                         "expected store64(region, offset, value)",
                     )
-                    path = ast.unparse(node.args[0])
-                    root = path.split(".")[0]
+                    destination = node.args[0]
+                    path = ast.unparse(destination)
+                    suffix = isinstance(destination, ast.Call)
+                    if suffix:
+                        check(isinstance(destination.func, ast.Name) and destination.func.id == "tail"
+                              and not destination.keywords and len(destination.args) == 1
+                              and isinstance(destination.args[0], ast.Name), "expected tail(account)")
+                        root = destination.args[0].id
+                    else:
+                        root = path.split(".")[0]
                     role = self.context[0].get(root)
-                    check(
-                        role
-                        and role.owned
-                        and role.writable
-                        and root in mutable
-                        and re.fullmatch("opaque[0-9]+", self.lookup(path)),
-                        "expected writable owned opaque region",
-                    )
+                    check(role and role.owned and role.writable and root in mutable,
+                          "expected writable owned region")
+                    if suffix:
+                        check(role.layout in ("prefix", "grow"), "tail requires a prefix or grow account")
+                    else:
+                        check(re.fullmatch("opaque[0-9]+", self.lookup(path)),
+                              "expected writable owned opaque region")
                     args = tuple(self.expr(a, "u64") for a in node.args[1:])
                     statements.append(Statement(line, "store64", path, Expr("region", node, args)))
-                    writes.append(path)
+                    writes.append(root if suffix else path)
+                elif re.match(r"close_owned\s*\(", s):
+                    call = parse(s)
+                    check(not signature and not scopes and not bounds and len(rows) >= 2
+                          and line == rows[-2][0] and rows[-1][1] == "accept",
+                          "close_owned must immediately precede accept at entry")
+                    check(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                          and call.func.id == "close_owned" and not call.keywords
+                          and len(call.args) == 4 and all(isinstance(a, ast.Name) for a in call.args[:3]),
+                          "expected close_owned(source, recipient, signer, source.authority)")
+                    src, dst, signer = (a.id for a in call.args[:3])
+                    key = call.args[3]
+                    check(len({src, dst, signer}) == 3 and {src, dst, signer} <= roles.keys()
+                          and roles[signer].signer and roles[src].layout == "prefix"
+                          and all(roles[k].owned and roles[k].writable for k in (src, dst)),
+                          "close_owned needs a writable owned prefix, writable owned recipient and distinct signer")
+                    check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
+                          and key.value.id == src and key.attr not in ("key", "owner")
+                          and self.lookup(ast.unparse(key)) == "pubkey",
+                          "close_owned requires a stored source pubkey field")
+                    check(not any(w.partition(".")[0] == src for w in writes)
+                          and not any(t.op in ("create_pda", "move_lamports", "close", "close_pda", "invoke")
+                                      for t in statements), "effect before close_owned")
+                    writes.extend((src, dst))
+                    statements.append(Statement(line, "close_owned", src, Expr("effect", call)))
                 elif s.startswith(("create_pda(", "close_pda(", "close(", "move_lamports(")):
                     check(not signature and not bounds, "account effect in function or loop")
                     call = parse(s)
@@ -396,6 +511,15 @@ class Analyzer:
                 elif store:
                     base, index, rhs = store.groups()
                     check(base.split(".")[0] in mutable, "immutable array")
+                    cap = self.key_span(base)
+                    if cap:
+                        role = roles.get(base.split(".")[0])
+                        check(not signature and role and (role.owned or role.layout == "fresh"),
+                              "expected writable owned pubkey array")
+                        idx = self.key_index(parse(index), cap)
+                        statements.append(Statement(line, "indexed", base, self.key_operand(parse(rhs)), index=idx))
+                        writes.append(base)
+                        continue
                     kind, _ = self.array(base)
                     statements.append(
                         Statement(
@@ -455,13 +579,12 @@ class Analyzer:
                         check(t in INTS and t not in ("u256", "i256"), "while expects integer comparison up to 128 bits")
                     if t == "pubkey":
                         check(
-                            isinstance(n.ops[0], (ast.Eq, ast.NotEq))
-                            and self.lookup(ast.unparse(right)) == t
-                            and self.lookup(ast.unparse(n.left)) == t,
+                            isinstance(n.ops[0], (ast.Eq, ast.NotEq)),
                             "expected key equality",
                         )
                         statements.append(
-                            Statement(line, op, value=Expr("keytest", n), error=error)
+                            Statement(line, op, value=Expr("keytest", n, (
+                                self.key_operand(n.left), self.key_operand(right))), error=error)
                         )
                         if op == "if":
                             scopes.append(("if", self.env.copy(), mutable.copy()))
@@ -477,7 +600,9 @@ class Analyzer:
                     length = re.fullmatch(r"for (\w+) in 0\.\.len\(([\w.]+)\)", s)
                     if length and length[2] in roles and roles[length[2]].remaining == "group":
                         name, base = length.groups()
-                        check(not signature and not scopes and not group_used, "expected one top-level group loop")
+                        repeatable = all(roles[k].owned for k in self.group)
+                        check(not signature and not scopes and (not group_used or repeatable),
+                              "expected one top-level group loop")
                         check(ident(name) not in self.env and name not in self.group, "invalid group counter")
                         for derivation in pdas.values():
                             if derivation.account not in self.group:
@@ -495,6 +620,8 @@ class Analyzer:
                         for member in self.group:
                             check(member not in self.env, "group member shadows name")
                             self.env[member] = "@" + member
+                            if roles[member].owned:
+                                mutable.add(member)
                         self.env[name] = "u64"
                         statements.append(Statement(line, "group", name, self.expr(parse(f"len({base})")), limit=cap))
                         group_used = True
@@ -576,13 +703,13 @@ class Analyzer:
                             root, _, field = name.partition(".")
                             role = self.context[0].get(root)
                             node = parse(rhs)
+                            clear = zero_key_literal(node) and (None, "zero_key") not in self.signatures
                             check(
                                 role and (role.owned or role.layout == "fresh") and field not in ("owner", "key")
-                                and isinstance(node, (ast.Attribute, ast.Name))
-                                and self.lookup(ast.unparse(node)) == "pubkey",
+                                and (clear or isinstance(node, (ast.Attribute, ast.Name, ast.Subscript))),
                                 "expected writable owned pubkey assignment",
                             )
-                            value = Expr("pubkey", node)
+                            value = Expr("pubkey", node) if clear else self.key_operand(node)
                         else:
                             value = self.expr(parse(rhs), self.lookup(name))
                         writes.append(loan_target.get(root, root) + name[len(root):])
@@ -647,13 +774,15 @@ def account_role(root, flags, declared, roles):
             check(binding in roles and roles[binding].layout != "alias", "expected earlier full account")
         attrs = set()
     elif flags[:1] == ("remaining",):
-        check(not declared and len(flags) >= 3 and flags[2].isdecimal()
-              and 1 <= int(flags[2]) <= 16, "invalid remaining account count")
+        owned_group = len(flags) == 5 and flags[1] == "group" and flags[-1] == "owned"
+        check(bool(declared) == owned_group and len(flags) >= 3 and flags[2].isdecimal()
+              and 1 <= int(flags[2]) <= (255 if owned_group or flags[1] == "lookup" else 16),
+              "invalid remaining account count")
         remaining, capacity = flags[1], int(flags[2])
         if remaining == "group":
             check(len(flags) >= 5 and len(flags) % 2 == 1, "invalid account group")
         else:
-            check(len(flags) == 3 and remaining in {"signers", "readonly", "writable"},
+            check(len(flags) == 3 and remaining in {"signers", "readonly", "writable", "lookup"},
                   "invalid remaining account permissions")
         attrs = set()
     elif len(flags) >= 2 and flags[-2] in {"token_any", "mint_any"}:
@@ -692,6 +821,8 @@ def analyze(source, strict=True):
     from .codec import MAX_SOURCE
 
     check(len(source) <= MAX_SOURCE, "source too large")
+    if "__rbi_view_" in source:
+        check("__rbi_view_" not in re.sub(r"#.*", "", source), "reserved record expression")
     from .record_views import expand
     expanded=expand(source)
     strict = strict or expanded != source or bool(re.search(r"(?m)^\s*validate_pda\s+\w", source))
@@ -699,7 +830,10 @@ def analyze(source, strict=True):
     rows = [(i, s.partition("#")[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
-    strict = strict or any(s.split()[0] in ("break", "while") or re.match(r"zero_tail\s*\(", s) for _, s in rows)
+    strict = strict or any(s.split()[0] in ("break", "while", "lookup", "endlookup")
+                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
+                           or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
+                           for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
     check(rows and re.fullmatch(r"program \w+", rows[0][1]), "missing program")
     declarations = [Declaration(("program", ident(rows[0][1].split()[1])), ())]
@@ -751,8 +885,16 @@ def analyze(source, strict=True):
                     "invalid record field",
                 )
             records[words[1]] = fields
+            # A lookup layout is decoded directly into a read-only account.
+            # It never passes through the by-value record ABI.
+            layout_only = False
+            if "pubkey" in fields.values():
+                uses = [row for n, row in rows if n != line and re.search(rf"\b{words[1]}\b", row)]
+                layout_only = bool(uses) and all(
+                    re.fullmatch(rf"lookup \w+ = \w+\[.+\] as {words[1]} else \d+", row)
+                    for row in uses)
             if any(
-                "256" in t or t == "pubkey" or "[" in t and t.split("[")[0] not in INTS
+                "256" in t or t == "pubkey" and not layout_only or "[" in t and t.split("[")[0] not in INTS
                 for t in fields.values()
             ):
                 fallback.add("extended record")
@@ -844,15 +986,21 @@ def analyze(source, strict=True):
                 if role.remaining == "group":
                     for field, mode in zip(flags[3::2], flags[4::2]):
                         check(ident(field) not in roles and field not in env and field not in targets
-                              and mode in {"readonly", "writable", "token_write"}, "invalid group role")
+                              and (mode in {"readonly", "writable", "token_write"}
+                                   or mode == "owned" and declared), "invalid group role")
                         group[field] = root
-                        roles[field] = AccountRole(field, mode != "readonly", False, False,
+                        roles[field] = AccountRole(field, mode != "readonly", False, mode == "owned",
                                                    mode == "token_write", layout="member", binding=root)
                         records["@" + field] = {}
                 fields = {}
                 check(root not in env and root not in targets, "duplicate account")
                 env[root] = "@" + root
                 records["@" + root] = fields
+                if role.remaining == "group" and declared:
+                    check(all(t in ("u8", "u16", "u32", "u64", "u128", "pubkey")
+                              or re.fullmatch("opaque[1-9][0-9]*", t) for _, t in declared),
+                          "expected flat owned group layout")
+                    fields = records["@" + field]
             else:
                 fields = env
             if not acc:
@@ -861,7 +1009,7 @@ def analyze(source, strict=True):
             for name, kind in declared:
                 check(name not in fields, "duplicate field")
                 if re.fullmatch(r"opaque[1-9][0-9]*", kind):
-                    check(acc and int(kind[6:]) <= 32767, "invalid opaque region")
+                    check(acc and int(kind[6:]) <= MAX_ACCOUNT_DATA, "invalid opaque region")
                 fields[name] = kind
                 if (
                     kind != "pubkey"
@@ -870,6 +1018,7 @@ def analyze(source, strict=True):
                     and kind not in records
                     and not (acc and re.fullmatch(r"\w+\[\d+\]", kind) and kind.partition("[")[0] in records
                              and all(t in INTS and not t.endswith("256") for t in records[kind.partition("[")[0]].values()))
+                    and not re.fullmatch(r"pubkey\[\d+\]", kind)
                     and not re.fullmatch(r"[iu](?:8|16|32|64|128)\[(?:\w+<=)?\d+\]", kind)
                 ):
                     fallback.add("aggregate or wide field")
@@ -911,7 +1060,7 @@ def analyze(source, strict=True):
                     )
                 check(
                     not re.search(
-                        r"\b(?:invoke|zero_tail|store64|push|truncate|create_pda|close_pda|close|move_lamports)\s*\(",
+                        r"\b(?:invoke|zero_tail|store64|push|truncate|create_pda|close_pda|close|close_owned|move_lamports)\s*\(",
                         rows[end][1],
                     ),
                     "effect during exclusive borrow",
@@ -928,8 +1077,21 @@ def analyze(source, strict=True):
             set(d.prefix[2:]) <= PLAIN_DATA_FLAGS
             for d in declarations if d.prefix[0] == "account"
         ), "runtime_data requires plain checked accounts")
-        check(not any(re.search(r"\b(?:invoke|push|truncate|create_pda|close|close_pda|move_lamports)\s*\(", s) for _, s in entry),
+        check(not any(re.search(r"\b(?:invoke|log64|push|truncate|create_pda|close|close_pda|close_owned|move_lamports)\s*\(", s) for _, s in entry),
               "runtime_data permits data-only effects")
+    for d in pdas.values():
+        if d.seeds[-1].startswith("explicit_bump("):
+            bump = ast.parse(d.seeds[-1], mode="eval").body
+            check(len(bump.args) == 1 and not bump.keywords, "expected explicit_bump(u8)")
+            value = bump.args[0]
+            if isinstance(value, ast.Attribute):
+                role = roles.get(ast.unparse(value.value))
+                check(role and role.owned and records["@" + role.name].get(value.attr) == "u8",
+                      "expected owned u8 bump field")
+            else:
+                # At declaration time env contains only inputs and account roots.
+                check(isinstance(value, ast.Name) and env.get(value.id) == "u8",
+                      "expected explicit_bump(input_u8)")
     if not fallback:
         for root, role in roles.items():
             fields = records["@" + root]

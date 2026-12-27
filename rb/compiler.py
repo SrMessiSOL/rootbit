@@ -1,7 +1,9 @@
 """Lower Rootbit's checked, bounded statements to direct Solana sBPF."""
 import ast
+from .checked_wide import ProductWord, emit_product, product_value, specialize
 from . import groups, interfaces, opt, schedule, tlv, terminal
-from .collections import AT as INDEXED_ACCESS
+from .collections import AT as INDEXED_ACCESS, KEY_AT
+from .effects import check_signers, cpi_role, register_role
 from .language import Program, SPL, SPL22, SIZES, address, check, expression
 from .sbpf import Assembler, FP, FIND_PDA, INVOKE, elf, SHA256, CURVE_POINT
 
@@ -9,6 +11,20 @@ OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Mod: "%",
        ast.BitAnd: "&", ast.BitOr: "|", ast.BitXor: "^"}
 FALSE = {ast.Eq: "!=", ast.NotEq: "==", ast.Lt: ">=", ast.LtE: ">",
          ast.Gt: "<=", ast.GtE: "<"}
+
+
+def _word_bound(node):
+    """Upper bound conditional on the checked expression succeeding."""
+    if isinstance(node, ast.Constant) and type(node.value) is int and 0 <= node.value <= opt.MAX:
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.right, ast.Constant):
+        d = node.right.value
+        if type(d) is int and 1 <= d <= opt.MAX:
+            if isinstance(node.op, ast.Mod):
+                return d - 1
+            if isinstance(node.op, ast.Div):
+                return opt.MAX // d
+    return opt.MAX
 
 
 class Compiler(Assembler):
@@ -25,13 +41,16 @@ class Compiler(Assembler):
         self.p = program
         self.group_bounds=set()
         self.abi_errors={}
+        self.unused_alias_pairs = None
         self.allow_trailing_input = False
         self.dispatch_tail = False
+        self.outlining = False
         self.slot_reuse = {}
         self.ordered_pdas = set()
         self.created=set()
         self.derived=set()
         self.ratios = set()
+        self.scaled_sites = {}
         self.compact_errors = False
         self.short_power = optimize
         self.fast_returns = optimize
@@ -43,12 +62,20 @@ class Compiler(Assembler):
         self.tuned = False
         self.precision = False
         self.compact_wide=False
+        self.compact_math = False
+        self.register_alloc = False
+        self.typed_ranges = False
+        self.record_bounds = False
+        self.native_facts = self.native_env = None
+        self.intervals = None
+        self.counted_input = None
         self.fused=False
         self.optimize = optimize
         self.late = optimize
         self.relative = {}
         self.ready_descriptors = set()
         self.reg_input = False
+        self.selection = None
         self.sections = []
         self.cached_key = None
         self.locals, self.signed = {}, {}
@@ -62,9 +89,11 @@ class Compiler(Assembler):
         # Straight-line facts, register lifetimes and late rewrites have
         # not been proved across a back edge. Keep stack-based lowering.
         self.indexed = any(
-            t==INDEXED_ACCESS or (isinstance(t,ast.expr) and any(
-                isinstance(x,ast.Name) and x.id==INDEXED_ACCESS for x in ast.walk(t)))
+            t in (INDEXED_ACCESS, KEY_AT) or (isinstance(t,ast.expr) and any(
+                isinstance(x,ast.Name) and x.id in (INDEXED_ACCESS, KEY_AT) for x in ast.walk(t)))
             for _,row in program.body for t in row)
+        self.indexed |= any(isinstance(x, ast.Name) and x.id in (INDEXED_ACCESS, KEY_AT)
+                            for _, _, seeds in program.pdas for seed in seeds for x in ast.walk(seed))
         self.typed_integers = program.checked_integers
         self.modern = optimize and program.binary_ir and not (self.native_loops or self.indexed or self.typed_integers)
         self.facts = {}
@@ -93,6 +122,8 @@ class Compiler(Assembler):
         super().store(base,off+(self.record_bias if base==1 else 0),src,size)
 
     def account(self, name):
+        if self.selection and self.selection[0].name == name:
+            return self.selection[0]
         if getattr(self,"in_group",False) and name in self.p.group:return self.p.group[name]
         check(name in self.p.accounts, f"unknown account '{name}'")
         check(not self.p.accounts[name].alias,"use the canonical account, not its alias")
@@ -180,8 +211,14 @@ class Compiler(Assembler):
                 self.cached_key=None
             # Only prior validated executable records may use the short form.
             # The first ABI record cannot refer back to another account.
-            if i or not (self.late and self.modern):
+            if i or not (self.late and (self.modern or (self.indexed and self.p.binary_ir and not self.typed_integers))):
                 self.load(2, 1, 0, 1)
+                if self.unused_alias_pairs is not None:
+                    for previous, name in enumerate(list(self.p.accounts)[:i]):
+                        pair = f"alias.{a.name}.{name}"
+                        if pair in self.abi_errors:
+                            self.check("==", 2, previous, self.abi_errors[pair])
+                            self.unused_alias_pairs.discard(pair)
                 self.check("!=", 2, 255, self.abi_errors.get("alias",2))
             if i < 4:
                 a.reg = 6 + i
@@ -205,9 +242,10 @@ class Compiler(Assembler):
                 self.check("!=",2,1,5)
                 dynamic.append((i,a))
             if a.target:
-                self.key_constant(1, 8, a.target, 5)
+                status = self.abi_errors.get("target." + a.name, 5)
+                self.key_constant(1, 8, a.target, status)
                 self.load(2, 1, 3, 1)
-                self.check("!=", 2, 1, 5)
+                self.check("!=", 2, 1, status)
             self.load(2, 1, 80)
             if "fresh" in a.flags:
                 check(self.typed_integers and a.flags=={"fresh","mut"} and a.size is not None,"fresh requires checked fixed mutable data")
@@ -265,6 +303,9 @@ class Compiler(Assembler):
                 self.mark(skip)
                 self.cached_key=None
         if self.p.group:groups.parse(self)
+        elif self.p.remaining and self.p.remaining[2] == "lookup":
+            from .lookup import parse_tail
+            parse_tail(self, self.p.remaining[1])
         elif self.p.remaining:interfaces.tail(self,self.p.remaining[1])
         for a in self.p.accounts.values():
             if a.interface:
@@ -272,10 +313,20 @@ class Compiler(Assembler):
         if self.dispatch_tail:
             self.load(1, FP, self.in_data)
         self.load(2, 1)
-        self.check("<" if self.allow_trailing_input else "!=", 2, self.p.input_size, self.abi_errors.get("instruction",8))
+        bad = self.abi_errors.get("instruction", 8)
+        if self.counted_input:
+            off, header, stride, minimum = self.counted_input
+            self.check("<", 2, header + stride * minimum, bad)
+            self.check(">", 2, self.p.input_size, bad)
+            self.load(3, 1, 8 + off, 1)
+            self.alu("*", 3, stride)
+            self.alu("+", 3, header)
+            self.check("!=", 2, 3, bad, reg=True)
+        else:
+            self.check("<" if self.allow_trailing_input else "!=", 2, self.p.input_size, bad)
         self.alu("+", 1, 8)
         self.store(FP, self.in_data, 1)
-        if self.allow_trailing_input:
+        if self.allow_trailing_input or self.counted_input:
             self.alu("+",1,2,reg=True)
         elif self.p.input_size:
             self.alu("+", 1, self.p.input_size)
@@ -318,7 +369,15 @@ class Compiler(Assembler):
             if delta<=32767-80 and off+delta<=32767-31:return reg,off+delta
         return self.base(a,scratch),off
 
+    @staticmethod
+    def indexed_key(node):
+        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == KEY_AT)
+
     def key(self, node, scratch):
+        if self.indexed_key(node):
+            off, _ = self.indexed_address(node, key=True, scratch=scratch)
+            return scratch, off
         if isinstance(node, ast.Attribute):
             a, off, kind = self.field(node)
             if kind == "pubkey":
@@ -341,13 +400,14 @@ class Compiler(Assembler):
         self.pointer(2, base, delta)
         self.store(FP, offset, 2)
 
-    def derive(self, name, seeds):
+    def derive(self, name, seeds, *, signing_only=False):
         root,_,member=name.partition(".")
         a = self.account(root)
         if member:
             check(self.typed_integers and a.lookup(member)[1]=="pubkey","PDA field must be pubkey")
         check(name not in self.derived and "token_interface" not in a.flags and not a.target, "duplicate PDA or executable target")
-        self.derived.add(name)
+        if not signing_only:
+            self.derived.add(name)
         other=None
         if seeds and isinstance(seeds[0],ast.Call) and isinstance(seeds[0].func,ast.Name) and seeds[0].func.id=='program_id':
             arg=seeds[0]
@@ -359,13 +419,25 @@ class Compiler(Assembler):
         explicit=None
         if seeds and isinstance(seeds[-1],ast.Call) and ast.unparse(seeds[-1].func)=="explicit_bump":
             args=seeds[-1].args
-            check(self.typed_integers and not seeds[-1].keywords and len(args)==1 and isinstance(args[0],ast.Name) and args[0].id in self.p.inputs and self.p.inputs[args[0].id][1]=="u8","expected explicit_bump(input_u8)")
+            check(self.typed_integers and not seeds[-1].keywords and len(args)==1,
+                  "expected explicit_bump(u8)")
             explicit=args[0]
+            if isinstance(explicit, ast.Attribute):
+                account, _, kind = self.field(explicit)
+                check("owned" in account.flags and explicit.attr in account.fields and kind == "u8",
+                      "expected owned u8 bump field")
+            else:
+                check(isinstance(explicit, ast.Name) and explicit.id in self.p.inputs
+                      and self.p.inputs[explicit.id][1] == "u8", "expected explicit_bump(input_u8)")
             seeds=seeds[:-1]
-        fast = self.modern and self.frame < 3000
+        # The canonical bump search runs before statement loops and depends
+        # only on the prologue. Keep loop bodies on the stack-based path.
+        fast = (self.optimize and self.p.binary_ir and not self.typed_integers
+                and self.frame < 3000)
         descriptors = self.reserve(16 * (len(seeds) + (3 if fast else 1)))
         bump = self.reserve(8)
-        if other is None and not member:self.signed[name] = (descriptors, len(seeds) + 1, bump)
+        if other is None and not member and not signing_only:
+            self.signed[name] = (descriptors, len(seeds) + 1, bump)
         for i, seed in enumerate(seeds):
             desc = descriptors + i * 16
             if isinstance(seed, ast.Constant) and isinstance(seed.value, str):
@@ -418,7 +490,7 @@ class Compiler(Assembler):
                 ref = self.key(seed, 5)
                 check(ref is not None, "PDA seed must be a string or pubkey")
                 # Copy writable data so later writes cannot change signer seeds.
-                if isinstance(seed, ast.Attribute) and seed.attr != "key":
+                if self.indexed_key(seed) or (isinstance(seed, ast.Attribute) and seed.attr != "key"):
                     slot = self.reserve(32)
                     for j in range(0, 32, 8):
                         self.load(2, ref[0], ref[1] + j)
@@ -427,6 +499,15 @@ class Compiler(Assembler):
                 self.frame_ptr(desc, *ref)
                 size = 32
             self.frame_const(desc + 8, size)
+        if signing_only:
+            # The fixed call has a single signer. Require the runtime to
+            # supply its privilege through this exact seed list.
+            check(explicit and other is None and not member, "expected local signing seeds")
+            self.load(2, self.base(a), 1, 1)
+            self.check("!=", 2, 0, 10)
+            self.value(explicit)
+            self.store(FP, bump, 2, 1)
+            return descriptors, len(seeds) + 1, bump
         temp = self.frame
         found = self.reserve(32)
         if fast:
@@ -504,6 +585,34 @@ class Compiler(Assembler):
                 return node.left
         return node
 
+    def literal_word(self, op, n):
+        """The left operand has already been evaluated into r2."""
+        check(type(n) is int and 0 <= n <= opt.MAX, "constant outside u64")
+        if (not n and op in ("+", "-")) or (n == 1 and op in ("*", "/")):
+            return True
+        if op == "*" and not n:
+            self.const(2, 0)
+            return True
+        if op in ("/", "%") and not n:
+            return False  # retain the original division-by-zero failure
+        if op == "*":
+            maximum = opt.MAX // n
+            if maximum < 1 << 31:
+                self.check(">", 2, maximum, 11)
+            else:
+                self.const(3, maximum)
+                self.check(">", 2, 3, 11, reg=True)
+        register = n >= 1 << 31
+        if register:
+            self.const(3, n)
+        arg = 3 if register else n
+        if op == "-":
+            self.check("<", 2, arg, 11, reg=register)
+        self.alu(op, 2, arg, reg=register)
+        if op == "+":
+            self.check("<", 2, arg, 11, reg=register)
+        return True
+
     def value(self, node, env=None, depth=0):
         """Evaluate an unsigned expression into r2. Temporaries are stack-local."""
         self.visits += 1
@@ -511,6 +620,9 @@ class Compiler(Assembler):
         env = env or {}
         if not env:
             node = self.reduce_remainder(node)
+        if isinstance(node, ProductWord):
+            emit_product(self, node)
+            return
         if not env and schedule.schedulable(self,node):
             schedule.schedule(self,node,[2,3,4],OPS)
             return
@@ -554,9 +666,10 @@ class Compiler(Assembler):
                 self.const(2,0)
                 self.mark(done)
                 return
-            if self.typed_integers and name=="clock_slot":
+            if self.typed_integers and name in ("clock_slot", "clock_unix_timestamp"):
                 check(not node.args and not node.keywords and self.clock is not None,"invalid clock read")
-                self.load(2,FP,self.clock)
+                # The Solana Clock holds five consecutive 64-bit fields.
+                self.load(2, FP, self.clock + (32 if name == "clock_unix_timestamp" else 0))
                 return
             if self.typed_integers and name=="is_zero":
                 check(not node.keywords and len(node.args)==3 and isinstance(node.args[0],ast.Name),"invalid account range")
@@ -590,13 +703,19 @@ class Compiler(Assembler):
                 check(not node.keywords and len(node.args)==(3 if name=="key_at" else 2) and isinstance(node.args[0],ast.Name),"invalid account read")
                 a=self.account(node.args[0].id)
                 if name=="owned_by_key":
-                    self.key_constant(self.base(a),40,address(ast.literal_eval(node.args[1])),4<<32)
+                    status = self.abi_errors.get("owner." + a.name, 4 << 32)
+                    self.key_constant(self.base(a),40,address(ast.literal_eval(node.args[1])),status)
                     self.const(2,1)
                     return
                 size={"load8":1,"load16":2,"load32":4,"load64":8,"key_at":32}[name]
                 # The prologue established the prefix, including any growth.
                 # Never let a physical displacement overflow signed i16.
                 index = node.args[1]
+                access = self.record_accesses.get(getattr(self, "body_index", None)) if not env else None
+                if access and size <= 8:
+                    from .selected import read
+                    read(self, access, a, size)
+                    return
                 if (size <= 8 and a.minimum and isinstance(index, ast.Constant)
                         and type(index.value) is int and 0 <= index.value <= a.minimum - size
                         and index.value + 88 <= 32767):
@@ -663,8 +782,14 @@ class Compiler(Assembler):
             op = OPS[type(node.op)]
             saved = self.frame
             self.value(node.left, env, depth+1)
+            compact = self.compact_math and self.typed_integers
+            proved = self.intervals is not None and not env and self.intervals.safe(node)
+            if env and self.native_env is not None and env is self.native_env[0]:
+                proved = self.native_facts.infer(node, self.native_env[1]).total
+            if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
+                return
             # Keep the left operand's evaluation and all of its checked failures.
-            if ((self.modern or self.slot_reuse) and isinstance(node.right, ast.Constant)
+            if ((self.modern or self.slot_reuse or proved) and isinstance(node.right, ast.Constant)
                     and type(node.right.value) is int
                     and ((node.right.value == 0 and op in ('+', '-', '|', '^'))
                          or (node.right.value == 1 and op in ('*', '/')))):
@@ -674,6 +799,10 @@ class Compiler(Assembler):
                 self.alu(op, 2, node.right.value)
                 return
             safe = self.modern and not env and opt.bounds(node,self.facts) is not None
+            if compact and op in ("*", "+"):
+                left, right = _word_bound(node.left), _word_bound(node.right)
+                safe = (left * right if op == "*" else left + right) <= opt.MAX
+            safe = safe or proved
             if safe and isinstance(node.right,ast.Constant) and 0<=node.right.value<2**31:
                 self.alu(op,2,node.right.value)
                 return
@@ -724,7 +853,17 @@ class Compiler(Assembler):
               "expected a single comparison")
         op = FALSE[type(node.ops[0])]
         left, right = node.left, node.comparators[0]
-        first, second = self.key(left, 4), self.key(right, 5)
+        first = self.key(left, 4)
+        # A second indexed operand may itself need scratch registers.
+        if first and first[0] == 4 and self.indexed_key(right):
+            saved = self.frame
+            slot = self.reserve(8)
+            self.store(FP, slot, 4)
+            second = self.key(right, 5)
+            self.load(4, FP, slot)
+            self.frame = saved
+        else:
+            second = self.key(right, 5)
         if first or second:
             check(first and second and op in ("==", "!="), "compare two pubkeys with == or !=")
             self.compare_keys(first, second, fail, equal=op == "!=")
@@ -754,11 +893,25 @@ class Compiler(Assembler):
             return
         if isinstance(right, ast.Constant) and type(right.value) is int and 0 <= right.value < 1 << 31:
             self.branch(op, lr, right.value, fail)
+        elif (self.intervals is not None and not self.fixed and isinstance(right, ast.Constant)
+              and type(right.value) is int and 0 <= right.value < 1 << 64):
+            self.const(3, right.value)
+            self.branch(op, lr, 3, fail, reg=True)
         elif (self.fixed and self.late and schedule.schedulable(self,right)
               and lr!=3 and schedule.cost(right)<=2 and 4 not in self.pinned.values()):
             schedule.schedule(self,right,[3,4],OPS)
             self.branch(op,lr,3,fail,reg=True)
-        elif self.modern and not self.fixed and isinstance(right,ast.Name):
+        elif (self.indexed and self.optimize and self.p.binary_ir and not self.typed_integers
+              and isinstance(right, ast.Attribute)):
+            # A plain data field cannot call or overwrite the left operand.
+            account, offset, kind = self.field(right)
+            check(kind != "pubkey", "expected integer, got pubkey")
+            self.load(3, self.base(account), offset, SIZES[kind])
+            self.branch(op, lr, 3, fail, reg=True)
+        elif (not self.fixed and isinstance(right, ast.Name)
+              and (self.modern or (self.intervals is not None and right.id in self.p.inputs))):
+            # A scalar input only loads the word, possibly via a pointer
+            # reload in r5. Keep locals visible to spill allocation.
             self.value(right)
             opcode,_,src,off,imm,text=self.insns.pop()
             self.emit(opcode,3,src,off,imm,text.replace(" r2,", " r3,"))
@@ -782,15 +935,12 @@ class Compiler(Assembler):
               and isinstance(data, ast.List), "expected a named target and two lists")
         callee = self.account(target.id)
         check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
-        metas, used, signers = [], set(), []
+        saved = self.frame
+        metas, used, signers = [], {}, []
         limit=0
         authority=None
         for entry in args.elts:
-            check(isinstance(entry, ast.Call) and isinstance(entry.func, ast.Name)
-                  and entry.func.id in {"read", "write", "sign", "write_sign","authority","signers","read_all","write_all"}
-                  and not entry.keywords and len(entry.args) == 1
-                  and isinstance(entry.args[0], ast.Name), "invalid CPI account permission")
-            mode = entry.func.id
+            mode, name, local_seeds = cpi_role(entry)
             if mode in {"signers","read_all","write_all"}:
                 check(self.p.remaining and self.p.remaining[2]=={"signers":"signers","read_all":"readonly","write_all":"writable"}[mode],"tail permission mismatch")
                 check(self.p.remaining and entry is args.elts[-1] and entry.args[0].id==self.p.remaining[0],"expected final declared signer list")
@@ -800,19 +950,26 @@ class Compiler(Assembler):
             if mode=="authority":
                 check(self.p.remaining and self.p.remaining[2]=="signers" and authority is None,"expected single conditional authority")
                 authority=len(metas)
-            a = self.account(entry.args[0].id)
+            a = self.account(name)
             check("fresh" not in a.flags or a.name in self.created or a.size is None,"create PDA before passing to CPI")
-            check(a.name not in used and a != callee, "duplicate CPI account or target")
-            used.add(a.name)
+            check(a != callee, "duplicate CPI account or target")
+            register_role(used, a.name, mode, self.typed_integers and
+                          (a.name in self.signed or local_seeds is not None))
             writable = mode in ("write", "write_sign")
-            signer = mode in ("sign", "write_sign")
+            signer = mode in ("sign", "write_sign", "sign_again", "sign_with")
             check(not writable or "mut" in a.flags, f"cannot forward {a.name} as writable")
-            if signer and a.name in self.signed:
+            if local_seeds:
+                check(not a.alias and a.name not in self.p.group and not a.flags & {"signer", "fresh"}
+                      and all(key != a.name for _, key, _ in self.p.pdas),
+                      "sign_with requires a plain non-signer account")
+                signers.append(self.derive(a.name, local_seeds, signing_only=True))
+            elif signer and a.name in self.signed:
                 signers.append(self.signed[a.name])
             elif signer:
                 check("signer" in a.flags, f"{a.name} has no signer privilege or PDA")
             metas.append((a, writable, signer))
         check(authority is None or limit,"authority requires signer list")
+        check_signers(used, limit)
         check(len(signers) <= 16, "too many PDA signers")
         payload = []
         for arg in data.elts:
@@ -821,21 +978,26 @@ class Compiler(Assembler):
                   "encode data with u8, u64 or pubkey")
             payload.append((SIZES[arg.func.id], arg.args[0]))
 
-        saved = self.frame
         ix = self.reserve(40)
         meta = self.reserve(max(1, len(metas)+limit) * 16)
-        infos = self.reserve(max(1, len(metas)+limit) * 56)
+        infos = self.reserve(max(1, len(used)+limit) * 56)
         size = sum(width for width, _ in payload)
         raw = self.reserve(max(1, size))
         seeds = self.reserve(max(1, len(signers)) * 16)
         # Adjacent classic transfers share the immutable instruction header,
         # metadata flags and fixed token lengths. Rebuild all account pointers.
         reuse = self.modern and not self.typed_integers and self.payment_pending and self.classic_payment(node)
+        emitted = set()
         for i, (a, writable, signer) in enumerate(metas):
             base,delta = self.relative_base(a,0)
-            m, info = meta + 16*i, infos + 56*i
+            m, info = meta + 16*i, infos + 56*len(emitted)
             self.pointer(2, base, delta+8)
             self.store(FP, m, 2)
+            # Preserve every ordered meta, with one account info per outer account.
+            if a.name in emitted:
+                self.frame_const(m+8, int(writable) + (int(signer) << 8))
+                continue
+            emitted.add(a.name)
             self.store(FP, info, 2)
             if not reuse:self.frame_const(m+8, int(writable) + (int(signer) << 8))
             if self.optimize:
@@ -932,7 +1094,7 @@ class Compiler(Assembler):
         else:
             self.pointer(2, FP, infos)
         if limit:self.load(3,FP,ix+16)
-        else:self.const(3, len(metas))
+        else:self.const(3, len(used))
         if self.modern and self.late and not signers:
             self.mov(4,2)  # aligned, valid stack address for an empty slice
         else:
@@ -942,8 +1104,8 @@ class Compiler(Assembler):
         self.check("!=", 0, 0, 12)
         self.frame = saved
 
-    def indexed_address(self, node, write=False, env=None, depth=0):
-        # The IR must identify a contiguous numeric span inside one declared
+    def indexed_span(self, node, write=False, *, key=False):
+        # The IR must identify a contiguous typed span inside one declared
         # record. Recheck the physical bound even when source guards exist.
         check(len(node.args)==3 and not node.keywords, "expected array span and index")
         first, capacity, pos = node.args
@@ -961,28 +1123,58 @@ class Compiler(Assembler):
             fields,name=account.fields,first.attr
         check(name.endswith("__0") and name in fields, "expected first array element")
         off,kind=fields[name]
-        check(kind in ("u8","u64"), "expected numeric array")
+        if key:
+            check(kind == "pubkey", "expected pubkey array")
+        else:
+            check(kind in ("u8","u64"), "expected numeric array")
         width=SIZES[kind]
         check(all(fields.get(name[:-1]+str(i))==(off+i*width,kind) for i in range(count)),
               "noncontiguous array span")
+        return account, off, width, count, pos
+
+    def indexed_address(self, node, write=False, env=None, depth=0, *, key=False, scratch=4):
+        account, off, width, count, pos = self.indexed_span(node, write, key=key)
         self.value(pos,env,depth+1)
         self.check(">=",2,count,13)
         if width!=1:
             self.alu("*",2,width)
         if account is None:
-            self.load(4,FP,self.in_data)
+            self.load(scratch,FP,self.in_data)
+            if self.counted_input and off + count * width > self.counted_input[1]:
+                check(off == self.counted_input[1] and width == 1, "unexpected counted array span")
+                # The prologue proved length >= header. Test the index
+                # before adding it to the actual instruction pointer.
+                self.load(3, 4, -8)
+                self.alu("-", 3, off)
+                self.check(">=", 2, 3, 13, reg=True)
         else:
-            self.mov(4,self.base(account))
-        self.alu("+",4,2,reg=True)
+            self.mov(scratch,self.base(account, scratch))
+        self.alu("+",scratch,2,reg=True)
         return off,width
 
     def assign(self, target, expr):
         if isinstance(target,ast.Call) and ast.unparse(target.func)=="__rbi_store64":
             check(self.typed_integers and len(target.args)==2 and not target.keywords,"invalid region store")
-            a,off,kind=self.field(target.args[0])
-            check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
-            self.value(target.args[1])
-            self.check(">",2,int(kind[6:])-8,13)
+            region = target.args[0]
+            if isinstance(region, ast.Call):
+                check(isinstance(region.func, ast.Name) and region.func.id == "tail"
+                      and not region.keywords and len(region.args) == 1
+                      and isinstance(region.args[0], ast.Name), "expected tail(account)")
+                a = self.account(region.args[0].id)
+                check({"owned", "mut"} <= a.flags and a.minimum
+                      and a.flags.intersection({"prefix", "grow"}), "invalid writable tail")
+                off = 88 + a.minimum
+                self.value(target.args[1])
+                # Test the unsigned offset before adding it to an account pointer.
+                self.load(3, self.base(a), 80)
+                self.check("<", 3, a.minimum + 8, 13)
+                self.alu("-", 3, a.minimum + 8)
+                self.check(">", 2, 3, 13, reg=True)
+            else:
+                a,off,kind=self.field(region)
+                check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
+                self.value(target.args[1])
+                self.check(">",2,int(kind[6:])-8,13)
             saved=self.frame
             ptr=self.reserve(8)
             self.mov(4,self.base(a))
@@ -992,6 +1184,21 @@ class Compiler(Assembler):
             self.load(4,FP,ptr)
             self.store(4,off,2)
             self.frame=saved
+            return
+        if self.indexed_key(target):
+            off, _ = self.indexed_address(target, write=True, key=True)
+            saved = self.frame
+            if self.indexed_key(expr):
+                slot = self.reserve(8)
+                self.store(FP, slot, 4)
+            ref = self.key(expr, 5)
+            check(ref, "assignment requires a pubkey")
+            if self.indexed_key(expr):
+                self.load(4, FP, slot)
+                self.frame = saved
+            for word in range(0, 32, 8):
+                self.load(2, ref[0], ref[1]+word)
+                self.store(4, off+word, 2)
             return
         if isinstance(target,ast.Call) and isinstance(target.func,ast.Name) and target.func.id==INDEXED_ACCESS:
             off,width=self.indexed_address(target,True)
@@ -1014,6 +1221,14 @@ class Compiler(Assembler):
         check(target.attr in a.fields and ({"mut", "owned"} <= a.flags or a.name in self.created),
               "field assignment requires a writable, program-owned data field")
         if kind == "pubkey":
+            from .semantics import zero_key_literal
+            if zero_key_literal(expr):
+                check(self.typed_integers, "zero_key requires checked integers")
+                base = self.base(a)
+                self.const(2, 0)
+                for word in range(0, 32, 8):
+                    self.store(base, off+word, 2)
+                return
             ref = self.key(expr, 4)
             check(ref, "assignment requires a pubkey")
             base = self.base(a)
@@ -1076,6 +1291,9 @@ class Compiler(Assembler):
                 and isinstance(amount,ast.Call) and isinstance(amount.func,ast.Name) and amount.func.id=="u64")
 
     def begin_loop(self, words):
+        if self.typed_ranges and self.compact_math and self.optimize and self.typed_integers:
+            from .scaled_products import sites
+            self.scaled_sites.update(sites(self))
         dynamic=len(words)==9
         check(len(words) in (7,9) and words[2:6] == ["in","0",".","."] and
               isinstance(words[-1], str) and words[-1].isascii() and words[-1].isdigit(),
@@ -1090,20 +1308,33 @@ class Compiler(Assembler):
         check(len(self.loops) < 8, "loop nesting exceeds 8")
         saved = self.frame, self.locals.copy(), self.p.names.copy()
         end=bound=None
+        grouped = bool(self.p.group and dynamic and words[6] in self.group_bounds)
+        records = grouped and self.p.remaining[2] == "owned_group"
         if dynamic:
             check(words[7]=="limit" and words[6] in self.locals and not self.locals[words[6]][1],
                   "runtime bound requires an immutable snapshot")
-            bound=self.locals[words[6]][0]
+            bound=self.extra if records else self.locals[words[6]][0]
             end=self.label()
             self.load(2,FP,bound)
-            self.check(">",2,count,13)
+            if records:
+                check(count == self.p.remaining[1], "owned group requires declared capacity")
+                self.ordered_passes.append(self.body_index)
+            else:
+                self.check(">",2,count,13)
             self.branch("==",2,0,end)
-        grouped=bool(self.p.group and dynamic and words[6] in self.group_bounds)
-        if grouped:
+        if grouped and not records:
             self.load(2,FP,self.extra)
             self.load(3,FP,bound)
             self.check("!=",2,3,1,reg=True)
         name = self.p.declare(words[1])
+        if (dynamic and self.optimize and not self.p.group
+                and (not self.typed_integers or (self.typed_ranges and count > 1))
+                and self.indexed and self.p.binary_ir):
+            from .collections import emit_key_scan
+            if emit_key_scan(self, name, count, end):
+                self.frame, self.locals, self.p.names = saved
+                self.scan_skips.update((self.body_index+1, self.body_index+2))
+                return
         slot = self.reserve(8)
         self.locals[name] = (slot, False)
         self.const(2, 0)
@@ -1119,20 +1350,84 @@ class Compiler(Assembler):
         check(len(self.blocks) == depth, "branch crosses loop boundary")
         # The private immutable index starts at zero. Only this latch can
         # increment it. The positive static bound excludes wraparound.
-        self.load(2, FP, slot)
-        self.alu("+", 2, 1)
-        self.store(FP, slot, 2)
-        if bound is not None:self.load(3,FP,bound)
-        self.repeat_bounds[len(self.insns)] = count - 1
-        self.branch("<", 2, count if bound is None else 3, start, reg=bound is not None)
+        # The header has already rejected an excessive count and skipped
+        # zero. A one-trip loop has no live index at its exit.
+        if count > 1 or not self.optimize:
+            self.load(2, FP, slot)
+            self.alu("+", 2, 1)
+            self.store(FP, slot, 2)
+            if bound is not None:self.load(3,FP,bound)
+            self.repeat_bounds[len(self.insns)] = count - 1
+            self.branch("<", 2, count if bound is None else 3, start, reg=bound is not None)
         if end is not None:self.mark(end)
         if not self.loops:self.in_group=False
         self.frame, self.locals, self.p.names = saved
 
+    def close_owned(self, words):
+        """Recheck the terminal effect even for programs loaded from physical IR."""
+        from .sbpf import MEMSET
+        check(self.typed_integers and not self.blocks and not self.loops
+              and self.body_index == len(self.p.body) - 2 and len(words) == 5,
+              "close_owned must immediately precede accept at checked entry")
+        src, dst, signer = (self.account(name) for name in words[1:4])
+        field = words[4]
+        check(len(set(words[1:4])) == 3 and "signer" in signer.flags
+              and {"prefix", "mut", "owned"} <= src.flags and {"mut", "owned"} <= dst.flags
+              and field in src.fields and src.fields[field][1] == "pubkey",
+              "invalid close_owned roles or authority")
+        offset = src.fields[field][0]
+        check(88 <= offset <= 88 + src.minimum - 32, "incomplete close_owned authority")
+        # Preserve the entry authority. Reject even an indirect write through
+        # a slice/record lowered to an array or raw store using the source.
+        for _, row in self.p.body[:self.body_index]:
+            check(row[0] not in ("create_pda", "invoke", "close", "close_pda", "move_lamports")
+                  and row != ["__rbi_zero_tail", src.name], "effect before close_owned")
+            if "=" in row and row[0] not in ("let", "var", "__rbi_call"):
+                target = expression(row[:row.index("=")])
+                check(not any(isinstance(n, ast.Name) and n.id == src.name for n in ast.walk(target)),
+                      "source write before close_owned")
+
+        # Keep the local machine contract self-contained, even when a
+        # previous statement happened to load the same pointer or key.
+        self.mark(self.label())
+        x, y = self.base(src, 4), self.base(dst, 5)
+        self.load(1, FP, self.pid)
+        for base in (x, y):
+            self.load(2, base, 2, 1)
+            self.check("!=", 2, 1, 4)
+            self.compare_keys((base, 40), (1, 0), self.error(9))
+        self.load(2, x, 80)
+        self.check("<", 2, src.minimum, 6)
+        signed = self.base(signer, 5)
+        self.load(2, signed, 1, 1)
+        self.check("!=", 2, 1, 3)
+        self.compare_keys((x, offset), (signed, 8), self.error(9))
+        if y == 5 and signed == 5:
+            self.base(dst, 5)
+        self.load(2, x, 72)
+        self.load(3, y, 72)
+        self.alu("+", 2, 3, reg=True)
+        self.check("<", 2, 3, 11, reg=True)
+        self.store(y, 72, 2)
+        self.const(2, 0)
+        self.store(x, 72, 2)
+        self.pointer(1, x, 88)
+        self.load(3, x, 80)
+        self.syscall(MEMSET)
+        # No scratch register survives the syscall.
+        self.const(2, 0)
+        self.store(self.base(src, 4), 80, 2)
+        self.called = True
+
     def statement(self, words):
         head = words[0]
+        if self.selection:
+            from .lookup import check_scope
+            check_scope(self, head)
         # Never rely on a field layout or owner after a CPI can change them.
-        if head not in ("else", "end"):
+        after_invoke = (head == "__rbi_log64" and self.body_index > 0
+                        and self.p.body[self.body_index-1][1][0] == "invoke")
+        if head not in ("else", "end") and not after_invoke:
             check(not self.called, "invoke must be the final operation on a path")
         if self.loops:
             if head=="invoke" and getattr(self,"in_group",False):
@@ -1144,7 +1439,13 @@ class Compiler(Assembler):
             check(head not in ("close","close_pda","move_lamports","invoke","prove","accept"), "unsupported native loop effect")
             if head in ("else","end"):
                 check(len(self.blocks) > self.loops[-1][-2], "branch crosses loop boundary")
-        if head == "validate_pda" and "=" not in words:
+        if head == "__rbi_lookup":
+            from .lookup import begin
+            begin(self, words)
+        elif head == "__rbi_endlookup":
+            check(self.selection and words == [head], "unexpected endlookup")
+            self.selection = None
+        elif head == "validate_pda" and "=" not in words:
             check(not self.blocks and not self.loops and not self.p.group,
                   "PDA validation must be unconditional")
             self.reg_input = False
@@ -1170,8 +1471,20 @@ class Compiler(Assembler):
             check(len(words) >= 4 and words[2] == "=", "expected var/let NAME = expression")
             name = self.p.declare(words[1])
             expr = expression(words[3:])
+            if isinstance(expr, ProductWord):
+                expr = product_value(self, expr)
             start=len(self.insns)
-            self.value(expr)
+            key = None
+            if self.intervals is not None and head == "let" and not self.slot_reuse:
+                key = self.intervals.pure_key(expr)
+            if key is not None and key in self.intervals.values:
+                self.load(2, FP, self.locals[self.intervals.values[key]][0])
+            else:
+                self.value(expr)
+            if self.intervals is not None and head == "let":
+                self.intervals.bind(name, expr)
+                if key is not None:
+                    self.intervals.values[key] = name
             if self.modern and head=="let" and isinstance(expr,(ast.Name,ast.Constant,ast.Attribute)) and name not in self.uses:
                 del self.insns[start:]
                 return
@@ -1196,8 +1509,14 @@ class Compiler(Assembler):
             previous = self.slot_reuse.get(self.body_index)
             slot = self.locals[previous][0] if previous is not None else self.reserve(8)
             self.group_bounds.discard(name)
-            if self.p.group and head=="let" and (ast.unparse(expr)=="group_count()" or isinstance(expr,ast.Name) and expr.id in self.group_bounds):
-                self.group_bounds.add(name)
+            if self.p.group and head == "let":
+                # Only a declared owned-group pass introduces the canonical
+                # snapshot. A user's len(group) still has ordinary loop/error
+                # semantics, even when its limit happens to match capacity.
+                origin = (ast.unparse(expr) == "group_count()" and
+                          (self.p.remaining[2] != "owned_group" or name == "__rbi_groups"))
+                if origin or isinstance(expr, ast.Name) and expr.id in self.group_bounds:
+                    self.group_bounds.add(name)
             self.locals[name] = (slot, head == "var")
             self.store(FP, slot, 2)
         elif head == "prove":
@@ -1212,7 +1531,10 @@ class Compiler(Assembler):
                 code = int(words[-1])
                 words = words[:-2]
             test=expression(words[1:])
-            self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
+            if self.intervals is None or not self.intervals.proves(self.p.body, self.body_index, test):
+                self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
+            if self.intervals is not None:
+                self.intervals.learn(self.p.body, self.body_index, test)
             if not self.blocks:
                 opt.learn(test,set(self.proof_facts),self.proof_facts)
             if self.modern and (not self.blocks or self.fixed):
@@ -1248,15 +1570,33 @@ class Compiler(Assembler):
         elif head == "__rbi_call":
             from .wide_calls import invoke
             invoke(self, words)
+        elif head == "__rbi_log64":
+            from .ir import valid_word_log
+            from .sbpf import LOG64
+            check(self.typed_integers and len(words) == 2 and valid_word_log(words[1])
+                  and not self.blocks and not self.loops and not self.p.group
+                  and self.body_index == len(self.p.body) - 2,
+                  "expected terminal checked log64")
+            for reg, arg in enumerate(words[1].args, 1):
+                if isinstance(arg, ast.Constant):
+                    self.const(reg, arg.value)
+                else:
+                    check(arg.id in self.locals and not self.locals[arg.id][1],
+                          "log64 requires immutable word snapshots")
+                    self.load(reg, FP, self.locals[arg.id][0])
+            self.syscall(LOG64)
+        elif head == "__rbi_close_owned":
+            self.close_owned(words)
         elif head == "__rbi_zero_tail":
             from .sbpf import MEMSET
             check(self.typed_integers and not self.loops and len(words) == 2 and isinstance(words[1], str),
                   "expected checked zero_tail account")
             account = self.account(words[1])
-            check({"mut", "owned", "prefix"} <= account.flags and account.minimum,
-                  "zero_tail requires a writable owned prefix")
-            # Entry checked data length >= minimum. No resize or CPI may
-            # invalidate this borrow. A zero-length range needs no syscall.
+            check({"mut", "owned"} <= account.flags and account.minimum
+                  and account.flags.intersection({"prefix", "grow"}),
+                  "zero_tail requires a writable owned prefix or grow layout")
+            # Entry checked the prefix or grew the account after parsing all
+            # pointers. Both guarantee length >= minimum before this borrow.
             done = self.label()
             base = self.base(account)
             self.load(3, base, 80)
@@ -1337,10 +1677,38 @@ class Compiler(Assembler):
 
     def build(self, verify_all=False):
         self.verification = None
+        self.lookup_accounts = {}
+        self.ordered_passes = []
+        self.record_reuse = {}
+        self.last_record = None
+        self.record_accesses = {}
+        if self.record_bounds and self.typed_ranges and self.typed_integers and self.optimize and self.native_loops:
+            from .record_bounds import plan
+            self.record_accesses = plan(self.p)
+        record_loops = {a.loop for a in self.record_accesses.values()}
+        self.selection = None
         self.verify_all = verify_all or bool(self.p.contracts)
         if self.typed_integers:
             check(not self.verify_all, "typed integer verification is not supported")
+        from .ir import is_tail_store
+        # Retain pairs of section indices, not raw PCs. Load forwarding
+        # relocates sections, and tracing may add markers within a statement.
+        self.write_sections = []
+        # Keep linked key guards and their actual accesses in one location.
+        # A prefix scan includes the count snapshot reload and loop latch.
+        from .collections import key_intervals
+        key_lines = key_intervals(self.p.body) if self.indexed and self.typed_integers else set()
+        writes = {line for line, row in self.p.body if is_tail_store(row)}
+        if writes:
+            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
+                  "tail store verification is not supported")
+        closures = {line for line, row in self.p.body if row[0] == "__rbi_close_owned"}
+        if closures:
+            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
+                  "close_owned verification is not supported")
+            writes.update(closures)
         if any(row[0] == "__rbi_zero_tail" for _, row in self.p.body):
+            writes.update(line for line, row in self.p.body if row[0] == "__rbi_zero_tail")
             check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
                   "zero_tail verification is not supported")
         if self.indexed:
@@ -1354,8 +1722,12 @@ class Compiler(Assembler):
             original = deepcopy(self.p)
         self.sections.append(("account checks", 0))
         self.clock=None
-        needs_clock=self.typed_integers and any(isinstance(x,ast.Call) and isinstance(x.func,ast.Name) and x.func.id=="clock_slot" for _,row in self.p.body for t in row if isinstance(t,ast.expr) for x in ast.walk(t))
-        if needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
+        needs_clock = self.typed_integers and any(
+            isinstance(x, ast.Call) and isinstance(x.func, ast.Name)
+            and x.func.id in ("clock_slot", "clock_unix_timestamp")
+            for _, row in self.p.body for t in row if isinstance(t, ast.expr) for x in ast.walk(t)
+        )
+        if self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
         if needs_clock:
             self.clock=self.reserve(40)
             self.pointer(1,FP,self.clock)
@@ -1402,33 +1774,89 @@ class Compiler(Assembler):
             # Keep existing binaries stable when even the sum of declared
             # locals fits the remaining frame. Typed locals are stack-only.
             self.slot_reuse = {}
+            self.scan_skips = set()
+            skipped = set()
+            # A checked owned group has no CPI and no mutable instruction
+            # data. Only immutable locals participate in word range facts.
+            local_ranges = (self.typed_ranges and self.optimize and self.typed_integers
+                            and (not self.p.group or self.p.remaining[2] == "owned_group"))
+            if (local_ranges
+                    and self.abi_errors.get("custom.11", 11) == 11):
+                self.p.body, skipped = specialize(self.p, writes)
             if self.typed_integers and not self.modern:
                 declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
                 if self.frame + 8 * declared > 4096:
                     self.slot_reuse = schedule.local_storage(self.p.body)
+            facts = None
+            selection_gates, erased = set(), set()
+            if (self.record_bounds and local_ranges and not self.modern and not self.free
+                    and not self.slot_reuse and not self.outlining):
+                from .selected import selections, dead_addresses
+                selected = selections(self.p, skipped, saved_body)
+                self.record_accesses.update(selected)
+                selection_gates = {s.loop for s in selected.values()}
+                erased = dead_addresses(saved_body, self.record_accesses)
+            if local_ranges:
+                from .typed_ranges import Facts
+                facts = Facts(self.p)
+                self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
+                if idx in skipped or idx in self.scan_skips:
+                    continue
+                if idx in erased:
+                    self.p.declare(words[1])
+                    continue
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
                 if self.fixed and words[0] in ("else","end") and scopes:
-                    facts,pinned,free=scopes[-1]
-                    self.facts=facts.copy()
+                    prior_facts,pinned,free=scopes[-1]
+                    self.facts=prior_facts.copy()
                     self.pinned=pinned.copy()
                     self.free=free.copy()
                     if words[0]=="end":scopes.pop()
                 if self.fixed and (words[0]=="if" or "=" in words and words[0] not in ("let","var")):
                     self.facts={k:v for k,v in self.facts.items() if isinstance(k,tuple) or k.isidentifier()}
+                section = len(self.sections)
                 self.sections.append((f"line {line} {words[0]}", len(self.insns)))
                 if self.modern or self.slot_reuse:
                     words=[opt.Fold().visit(t) if isinstance(t,ast.expr) else t for t in words]
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
                 self.successors=uses.get(line,set())
+                # Check each dynamic write using its original full interval.
+                self.intervals = (None if line in writes or words[0] in
+                                  ("__rbi_zero_tail", "__rbi_close_owned") else facts)
                 self.statement(words)
+                if idx in selection_gates and words[0] == "require":
+                    from .selected import forward_guard
+                    forward_guard(self, self.sections[section][1])
+                if facts is not None:
+                    if words[0] == "if":
+                        from .typed_ranges import comparison, ordered_guard
+                        test = expression(words[1:])
+                        guard = ordered_guard(self.p.body, idx, test) if comparison(test) else None
+                        facts.enter(guard if guard is not None else test)
+                    elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
+                        facts.enter()
+                        if idx in record_loops:
+                            facts.ranges[words[1]] = (0, int(words[-1])-1)
+                    elif words[0] == "else":
+                        facts.otherwise()
+                    elif words[0] in ("end", "done"):
+                        facts.leave()
+                if (line in writes or words[0] == "__rbi_lookup" or idx in self.ordered_passes
+                        or idx in self.record_accesses or idx in record_loops or idx in selection_gates
+                        or (line in key_lines and self.sections[section][1] < len(self.insns))
+                        or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned"))):
+                    self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
             check(not self.loops, "missing done")
+            check(not self.selection, "missing endlookup")
             check(not self.blocks, "missing end")
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {line}: {exc}") from exc
         finally:
+            # Native bodies emitted by link() have independent temporaries.
+            self.intervals = None
             self.p.body=saved_body
         if self.ratios:
             from .localopt import optimize
@@ -1464,11 +1892,17 @@ class Compiler(Assembler):
             schedule.pair_keys(self)
             schedule.snapshots(self)
             schedule.forward_loads(self)
+        if self.optimize and self.indexed and self.p.binary_ir and not self.typed_integers and not self.ratios:
+            schedule.pair_keys(self)
+            schedule.forward_loads(self)
         if self.slot_reuse and self.optimize:
             # Reuse the existing basic-block pass. It invalidates loads at
             # every join and syscall and remaps labels and loop latches.
             schedule.forward_loads(self)
         self.sections.append(("returns", len(self.insns)))
+        if self.register_alloc and self.typed_integers and self.optimize:
+            from .registers import allocate
+            allocate(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -1480,6 +1914,13 @@ class Compiler(Assembler):
         return elf(code), assembly
 
 
-def compile_program(blob, optimize=True):
-    return Compiler(Program(blob), optimize).build()
+def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
+    check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(register_alloc) is bool, "expected explicit register policy")
+    compiler = Compiler(Program(blob), optimize)
+    compiler.compact_math = compact_math
+    compiler.register_alloc = register_alloc
+    check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    compiler.typed_ranges = typed_ranges
+    return compiler.build()
 

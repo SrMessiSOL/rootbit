@@ -1,0 +1,30 @@
+program portfolio_stress
+checked integers
+struct Leg size:i64 entry:u64 funding:i64 rate:u16
+input slot:u64 marks:u64[3]
+account state signer mut owned last:u64 cash:i64 equity:i128 maintenance:u128 legs:Leg[3]
+require slot > state.last else 6450
+state.last = slot
+var balance:i128 = i128(state.cash)
+var margin:u128 = 0
+for i in 0..3
+    let mark:u64 = marks[i]
+    require mark > 0 else 6451
+    with mut state.legs[i] as leg
+        require leg.rate <= 10000 else 6452
+        let size:i128 = i128(leg.size)
+        let movement:i128 = i128(mark) - i128(leg.entry)
+        balance = balance + movement * size - i128(leg.funding)
+        leg.funding = 0
+        var magnitude:i128 = size
+        if magnitude < 0
+            magnitude = 0 - size
+        end
+        let scaled:u128 = u128(magnitude) * u128(mark) * u128(leg.rate)
+        margin = margin + (scaled + 9999) / 10000
+    endwith
+done
+state.equity = balance
+state.maintenance = margin
+require balance >= i128(margin) else 6453
+accept

@@ -1,0 +1,8 @@
+program countdown
+checked integers
+input turns:u32
+account state signer mut owned remaining:u32
+require turns > 0 else 6108
+require turns <= state.remaining else 6109
+state.remaining = state.remaining - turns
+accept

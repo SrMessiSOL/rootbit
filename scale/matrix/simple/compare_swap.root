@@ -1,0 +1,7 @@
+program compare_swap
+checked integers
+input expected:u64 replacement:u64
+account state signer mut owned word:u64
+require state.word == expected else 6105
+state.word = replacement
+accept

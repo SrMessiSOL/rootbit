@@ -13,7 +13,9 @@ MANIFEST = Path("SHA256SUMS")
 
 def refresh(check):
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
-    paths = sorted(Path(p.decode()) for p in tracked.split(b"\0") if p)
+    # Compare directory components as strings. WindowsPath folds case by default.
+    paths = sorted((Path(p.decode()) for p in tracked.split(b"\0") if p),
+                   key=lambda path: path.parts)
     if BUNDLE not in paths or MANIFEST not in paths:
         raise SystemExit("Run from a complete Rootbit checkout.")
     with TemporaryDirectory() as tmp:

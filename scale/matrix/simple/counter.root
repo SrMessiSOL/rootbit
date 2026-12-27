@@ -1,0 +1,6 @@
+program counter
+checked integers
+input step:u64
+account state signer mut owned count:u64
+state.count = state.count + step
+accept

@@ -1,0 +1,12 @@
+program stake_epoch
+checked integers
+input epoch:u64 weight:u64
+account state signer mut owned total:u64 reward:u64 lastEpoch:u64 paid:u64 dust:u64
+require epoch > state.lastEpoch else 6230
+require weight > 0 else 6231
+require weight <= state.total else 6232
+let numerator:u128 = u128(weight) * u128(state.reward) + u128(state.dust)
+state.lastEpoch = epoch
+state.dust = u64(numerator % u128(state.total))
+state.paid = state.paid + u64(numerator / u128(state.total))
+accept

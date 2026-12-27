@@ -17,6 +17,23 @@ def invoke(c, name, node, params, body, env, depth):
         ),
         "invalid native leaf",
     )
+    # Even if all calls disappear, link() must validate the full call DAG.
+    if not hasattr(c, "leaves"):
+        c.leaves = {}
+    total = False
+    if c.native_facts is not None:
+        scope = {}
+        if not env and c.intervals is not None:
+            scope = c.intervals.ranges
+            replacement = c.native_facts.expand(node, scope)
+            if replacement is not None:
+                c.value(replacement, env, depth + 1)
+                return
+        elif c.native_env is not None and env is c.native_env[0]:
+            scope = c.native_env[1]
+        c.native_facts.record(name, node.args, scope)
+        # A site can be total even when another site needs a checked body.
+        total = c.native_facts.infer(node, scope).total
     saved = c.frame
     keep = c.reserve(8) if c.reg_input else None
     if keep is not None:
@@ -29,11 +46,10 @@ def invoke(c, name, node, params, body, env, depth):
     for reg, slot in enumerate(slots, 2):
         c.load(reg, FP, slot)
     c.frame = saved
-    if not hasattr(c, "leaves"):
-        c.leaves = {}
     c.leaves.setdefault(name, []).append(len(c.insns))
     c.emit(0x85, src=1, text="local " + name)
-    c.check("!=", 0, 0, 11)
+    if not total:
+        c.check("!=", 0, 0, 11)
     if keep is not None:
         c.load(0, FP, keep)
 
@@ -75,9 +91,17 @@ def append(c):
         for reg, key in enumerate(params, 2):
             env[key] = c.reserve(8)
             c.store(FP, env[key], reg)
-        c.value(body, env)
+        if c.native_facts is not None:
+            c.native_env = env, c.native_facts.parameters(name, params)
+        try:
+            c.value(body, env)
+        finally:
+            c.native_env = None
         c.finish(0)
         for status, label in c.failures.items():
+            if c.native_facts is not None and not any(
+                    row[3] == label for row in c.insns[c.sections[-1][1]:]):
+                continue
             c.mark(label)
             c.finish(status)
     c.frame, c.failures = saved

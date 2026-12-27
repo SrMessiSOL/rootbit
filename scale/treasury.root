@@ -1,0 +1,40 @@
+program treasury
+checked integers
+record Movement before:u64 after:u64
+input tag:u8 amount:u64
+account manager signer
+account ledger mut owned prefix kind:u8 bump:u8 decimals:u8 manager:pubkey mint:pubkey vault:pubkey next:u64
+account reserve mut token
+account wallet mut token
+account mint
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda reserve = ["reserve", ledger.key, explicit_bump(ledger.bump)]
+require ledger.kind == 1
+require manager.key == ledger.manager
+require mint.owner == spl.key
+require mint.key == ledger.mint
+require reserve.key == ledger.vault
+require reserve.mint == mint.key
+require wallet.mint == mint.key
+require reserve.authority == reserve.key
+require wallet.authority == manager.key
+require amount > 0
+require tag <= 1
+let decimals:u8 = ledger.decimals
+var balance:u64 = reserve.balance
+if tag == 0
+    balance = balance + amount
+else
+    balance = balance - amount
+end
+view mut movement = tail(ledger)[ledger.next] as Movement
+    movement.before = reserve.balance
+    movement.after = balance
+endview
+ledger.next = ledger.next + 1
+if tag == 0
+    invoke(spl, [write(wallet), read(mint), write(reserve), sign(manager)], [u8(12), u64(amount), u8(decimals)])
+else
+    invoke(spl, [write(reserve), read(mint), write(wallet), sign_again(reserve)], [u8(12), u64(amount), u8(decimals)])
+end
+accept

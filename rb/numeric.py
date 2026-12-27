@@ -6,6 +6,7 @@ from typing import NamedTuple
 from .language import check, ident
 from .wide import M, limb_op
 from .codec import MAX_SOURCE
+from .record_views import READ_I128, WRITE_I128
 
 TYPES = {s + str(n) for s in "iu" for n in (8, 16, 32, 64, 128)}
 MARK = "__rbi_"
@@ -408,7 +409,8 @@ class Lower:
                 if name in ("key_at", "key_matches"):
                     offset = value(expr.children[0], args).lo
                     return Value(kind, self.bind(f"{name}({node.args[0].id}, {offset}, {node.args[2].id})"))
-                if name=="clock_slot":return Value(kind,self.bind("clock_slot()"))
+                if name in ("clock_slot", "clock_unix_timestamp"):
+                    return self.unpack(kind, [self.bind(name + "()")])
                 if name=="bump_of":return Value(kind,self.bind(ast.unparse(node)))
                 if name=="is_zero":
                     offset=value(expr.children[0],args).lo
@@ -428,6 +430,11 @@ class Lower:
                     offset=", "+value(expr.children[0],args).lo if expr.children else ""
                     return Value(kind,self.bind(f"{name}({node.args[0].id}{offset})"))
                 operands=[value(child,args) for child in expr.children]
+                if name == READ_I128:
+                    v = operands[0]
+                    return self.unpack("i128", (v.lo, v.hi))
+                if name == WRITE_I128:
+                    return Value("u128", *self.twos(*operands[0]))
                 if name in self.records and receiver is None:
                     return dict(zip(self.records[name], operands, strict=True))
                 if name=="mul_div_floor":
@@ -479,12 +486,35 @@ class Lower:
             x=-node.operand.value if isinstance(node,ast.UnaryOp) else node.value
             return Value(kind,str(abs(x)&M),str(abs(x)>>64),str(int(x<0)))
 
+        def key_text(item):
+            if isinstance(item.node, ast.Subscript):
+                path = ast.unparse(item.node.value)
+                return f"{path}[{value(item.children[0]).lo}]"
+            return ast.unparse(item.node)
+
         op,key,expr=stmt.op,stmt.target,stmt.value
         if self.receiver and key.startswith("self."):
             key = self.receiver + key[4:]
         def enter(tag):
             self.scopes.append((tag,self.types.copy(),self.locals.copy(),self.mutable.copy(),self.views.copy()))
-        if op == "while":
+        if op == "lookup":
+            enter(op)
+            probe = expr.node.slice
+            if stmt.index is not None:
+                source = probe.args[0].id
+                operand = "offset " + self.bind(value(stmt.index).lo)
+            else:
+                source = probe.value.id
+                operand = "field " + probe.attr
+            layout = " ".join(n + ":" + t for n, t in self.records.get(expr.kind, {}).items())
+            self.declare(f"account {key} owned {layout}")
+            physical = " ".join(self.out.pop().split()[3:])
+            self.out.append(f"__rbi_lookup {key} {expr.node.value.id} {source} {operand} "
+                            f"{stmt.limit} {stmt.error} {physical}".strip())
+        elif op == "endlookup":
+            _,self.types,self.locals,self.mutable,self.views = self.scopes.pop()
+            self.out.append("__rbi_endlookup")
+        elif op == "while":
             # The last trip is predicate-only. Re-evaluate the full typed
             # expression inside the loop, including any checked arithmetic.
             enter(op)
@@ -500,8 +530,29 @@ class Lower:
                 a, b = self.order(left, right), "1"
             self.out.extend([f"if {a} {inverse} {b}", "break", "end",
                              f"require {counter} < {stmt.limit}"])
+        elif op == "log64":
+            # After CPI only pre-captured, infallible words can be observed.
+            # Keep consecutive payments adjacent. Never hoist field reads,
+            # arithmetic, validation or calls across a CPI.
+            pos = len(self.out)
+            while pos and self.out[pos-1].startswith("invoke("):
+                pos -= 1
+            calls = self.out[pos:]
+            if calls:
+                check(all(isinstance(x.node, (ast.Name, ast.Constant)) for x in expr.children),
+                      "log64 after invoke needs scalar names or literals")
+                del self.out[pos:]
+            words = []
+            for child in expr.children:
+                word = value(child).lo
+                words.append(word if word.isdecimal() else self.bind(word))
+            self.out.extend(calls)
+            self.out.append("__rbi_log64(" + ", ".join(words) + ")")
         elif op == "zero_tail":
             self.out.append(f"__rbi_zero_tail {key}")
+        elif op == "close_owned":
+            src, dst, signer, field = expr.node.args
+            self.out.append(f"__rbi_close_owned {src.id} {dst.id} {signer.id} {field.attr}")
         elif op=="store64":
             off,rhs=(value(x).lo for x in expr.children)
             self.out.append(f"__rbi_store64({key}, {off}) = {rhs}")
@@ -511,15 +562,17 @@ class Lower:
             self.out.append(ast.unparse(expr.node))
         elif op=="invoke":
             import copy
+            from .effects import render_invocation
             tree=copy.deepcopy(expr.node)
             for arg in tree.args[2].elts:
                 k=ast.unparse(arg.args[0])
                 if k in self.locals:arg.args[0]=ast.Name(self.locals[k].lo,ast.Load())
-            self.out.append(ast.unparse(tree))
+            self.out.append(render_invocation(tree))
         elif expr and expr.kind=="keytest":
             if op=="if":enter(op)
             suffix=" else "+stmt.error if stmt.error else ""
-            self.out.append(op+" "+ast.unparse(expr.node)+suffix)
+            left, right = map(key_text, expr.children)
+            self.out.append(f"{op} {left} {CMP[type(expr.node.ops[0])]} {right}"+suffix)
         elif expr and expr.kind in {"u256","i256"}:
             t=expr.kind
             if op in ("let","var"):
@@ -555,6 +608,9 @@ class Lower:
             size=self.bind(f"{hi} - {lo}")
             start=self.bind(f"{v.offset} + {lo}")
             self.views[key]=View(v.kind,v.base,v.capacity,size,start,v.root or parent,self.bind(f"{v.offset} + {hi}"))
+        elif op=="indexed" and expr.kind=="pubkey":
+            index = value(stmt.index).lo
+            self.out.append(f"{key}[{index}] = {key_text(expr)}")
         elif op=="indexed":
             v=self.view(key)
             index=self.bind(self.fitted("u64",*value(stmt.index)[1:]).lo)
@@ -607,7 +663,9 @@ class Lower:
             enter("for")
             self.types[key] = "u64"
             self.locals[key] = Value("u64", key)
-            self.out.extend(["let __rbi_groups = group_count()", f"for {key} in 0..__rbi_groups limit {stmt.limit}"])
+            if not any(s == "let __rbi_groups = group_count()" for s in self.out):
+                self.out.append("let __rbi_groups = group_count()")
+            self.out.append(f"for {key} in 0..__rbi_groups limit {stmt.limit}")
         elif op=="for":
             if stmt.limit is None:
                 stop=str(expr.node.value)
@@ -641,7 +699,7 @@ class Lower:
             suffix=" else "+stmt.error if stmt.error else ""
             self.out.append(f"{op} {a} {CMP[type(expr.node.ops[0])]} {b}"+suffix)
         elif op=="store" and expr.kind=="pubkey":
-            self.out.append(f"{key} = {ast.unparse(expr.node)}")
+            self.out.append(f"{key} = {key_text(expr)}")
         elif op=="store" and key in self.members:
             slots = self.member_slots(key)
             self.pack([(p, None) for p in slots], value(expr))

@@ -1,0 +1,9 @@
+program retry_log
+checked integers
+input attempts:u64 failures:u64
+account state signer mut owned attempts:u64 perFailure:u64
+state.attempts = attempts
+let ratio:u64 = attempts / failures
+require ratio > 0 else 6120
+state.perFailure = ratio
+accept
