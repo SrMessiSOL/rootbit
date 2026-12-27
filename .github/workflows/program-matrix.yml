@@ -37,7 +37,7 @@ jobs:
           python-version: '3.13'
       - name: Install pinned VM and solver
         working-directory: rootbit
-        run: python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
       - name: Require the previous ELF under the original compiler options
         working-directory: control/lean_core
         run: |
