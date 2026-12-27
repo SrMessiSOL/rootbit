@@ -1,6 +1,6 @@
-# Development branch
+# Rootbit development and review
 
-Read CONTRIBUTING.md, SECURITY.md and [the experimental status](STATUS.md) before beginning work. Keep changes on development branches until reviewed and explicitly approved for integration.
+Read CONTRIBUTING.md, SECURITY.md and [the current status](STATUS.md) before beginning work. Keep changes on development branches until reviewed and explicitly approved for integration.
 
 ## Standing language rules for every Rootbit task
 

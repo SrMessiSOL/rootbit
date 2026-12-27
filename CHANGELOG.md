@@ -1,4 +1,13 @@
 # Release history
+
+## 4.1.0-rc.1
+
+- Compile checked integers, bounded loops, dynamic records and native calls. The [format contract](VERSIONING.md) specifies reader requirements for RB 7.0 and 7.1.
+- Expose `--optimize-checked` for single-entry builds. Compare both profiles with a separate integer model and signed VM transactions.
+- Validate supported memory operations on linked images. See [migration notes and limits](RC1.md) before testing the source candidate.
+- Preserve pinned account addresses in client metadata. Decode fixed opaque fields in TypeScript and reject ABI 1 exports that cannot represent account roles.
+- Run the 50-program matrix and isolated review on PRs to main. Rebuild the Playground archive and reference ELF with two Python versions before tagging.
+
 ## 3.5.0
 
 - Add the opt-in `--range-opt --compact-errors` profile with live-range promotion, in-place wide division and inline fixed-point squaring.

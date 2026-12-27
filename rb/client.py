@@ -12,11 +12,18 @@ def base58(raw):
     return '1' * (len(raw) - len(raw.lstrip(b'\0'))) + out
 
 def interface(program,metadata=None):
+    # ABI 1 enumerates fixed, distinct metas. An incomplete list changes
+    # the instruction even when the individual fields all serialize.
+    if program.remaining is not None:
+        raise ValueError("rootbit-abi-1 cannot represent remaining accounts")
+    if any(a.alias is not None for a in program.accounts.values()):
+        raise ValueError("rootbit-abi-1 cannot represent alias accounts")
     def layout(fields, base=0):
         return [dict(name=k, offset=offset-base, type=t) for k,(offset,t) in fields.items()]
     accounts = []
     for a in program.accounts.values():
-        address = base58(a.target) if a.target is not None else None
+        fixed = a.target if a.target is not None else a.pinned
+        address = base58(fixed) if fixed is not None else None
         if 'clockvar' in a.flags:
             address = 'SysvarC1ock11111111111111111111111111111111'
         # The handler's runtime_data policy does not change requested privileges.
@@ -165,8 +172,15 @@ def decoders(abi):
         out.append('return {')
         for field in fields:
             pos=field['offset']
-            value={'u32':f'v.getUint32({pos},true)','u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
-                   'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[field['type']]
+            kind=field['type']
+            if kind.startswith('opaque'):
+                end=pos+int(kind[6:])
+                if not 0 <= pos < end <= size:
+                    raise ValueError("opaque field outside fixed layout")
+                value=f'Uint8Array.from(data.subarray({pos},{end}))'
+            else:
+                value={'u32':f'v.getUint32({pos},true)','u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
+                       'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[kind]
             out.append('['+json.dumps(field['name'])+']: '+value+',')
         out.append('};}')
     reader('decodeInstruction',abi['instructionBytes'],abi['inputs'])

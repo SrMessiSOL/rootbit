@@ -1,8 +1,8 @@
-# Rootbit v4 development snapshot
+# Rootbit 4.1 release candidate 1
 
 Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The twelve [working principles](AGENTS.md) apply to this branch.
 
-This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdbec46167ffed0070bd94c6560a10797a40. The local development label is 4.1.0-dev.0. It is not a release or a registry version. The released compiler is 4.0.0 in rootbit-tools. No change to a deployed program or stored account format is implied.
+The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed development tree onto the SSH-signed snapshot based on edb5bdbec46167ffed0070bd94c6560a10797a40. The published compiler is 4.0.0 in rootbit-tools. No deployment or account migration is implied.
 
 ## What changed
 
@@ -75,4 +75,4 @@ Local Windows run before publication: 343 unit tests passed, 53 binary fixture h
 
 The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) keeps a frozen Rust V16 benchmark and a separate Lean Core port. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict V16 comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
 
-Before proposing integration, close or specify the divergent outcomes, check the behavior of the remaining mixed paths, independently review the source and reproduced executables, and meet the contribution and signing requirements. This branch carries no merge or deployment approval.
+The [candidate review](RC1.md) specifies known differences, mixed paths, independent checks and release boundaries. Check the exact PR revision, signatures and CI before integration. A source merge grants no deployment approval.

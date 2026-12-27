@@ -3,7 +3,7 @@ on:
   push:
     branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers, experiment/checked-profile]
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
           fetch-depth: 0
       - name: Prepare and verify a clean toolchain before exporting either compiler
         env:
-          BASE: 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+          BASE: 41526b138a880b4b96a7c55705e4d560638067ef
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/toolchain"
@@ -66,7 +66,7 @@ jobs:
           '
       - name: Compare index compatibility and run the independent survey model offline
         env:
-          BASE: 6bfd0c2aa6021f15dc04c20cab7c206d64678ffb
+          BASE: 41526b138a880b4b96a7c55705e4d560638067ef
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
@@ -114,6 +114,10 @@ jobs:
             scale/matrix/simple/palette.root scale/matrix/simple/code_entry.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:scale/swap.root" > "$RUNNER_TEMP/head/scale/swap.root"
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
+          git show "$HEAD_SHA:tests/test_rc_arithmetic.py" > "$RUNNER_TEMP/checks/test_rc_arithmetic.py"
+          git archive "$HEAD_SHA" rootbit.py tests/test_checked_cli.py tests/test_opaque_client.py \
+            tests/test_client_accounts.py scale/matrix/equivalence.py \
+            scale/matrix/comparison.py compare/full.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
           git show "$HEAD_SHA:scale/treasury.root" > "$RUNNER_TEMP/head/scale/treasury.root"
           for suite in register_vm registers scalar_comparisons scalar_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
@@ -125,3 +129,7 @@ jobs:
             --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
             -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \
             -e PYTHONPATH=/compiler survey-toolchain python -B -m unittest discover -s /checks -p 'test_*.py' -v
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,size=128m --memory=2g --pids-limit=128 \
+            -v "$RUNNER_TEMP/head:/compiler:ro" -v "$RUNNER_TEMP/checks:/checks:ro" \
+            -e PYTHONPATH=/compiler:/checks survey-toolchain python -B -m unittest discover -s /compiler/tests -v

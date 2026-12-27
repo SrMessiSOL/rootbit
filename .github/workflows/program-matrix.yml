@@ -2,7 +2,7 @@ name: Rootbit program matrix
 on:
   push:
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,8 +31,14 @@ jobs:
       - name: Find the matching snapshot before this push or PR
         env:
           GH_TOKEN: ${{ github.token }}
-          PRIOR: ${{ github.event.before || github.event.pull_request.base.sha }}
-        run: python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
+          # The last 3.5 main commit predates this matrix. For that transition
+          # compare against the exact reviewed development tree instead.
+          PRIOR: ${{ github.event.pull_request.base.sha == 'edb5bdbec46167ffed0070bd94c6560a10797a40' && '1239d2dd10023b8126cb2cb7b46b96c98e39470a' || github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
+          if test "$GITHUB_EVENT_NAME" = pull_request && test "$PRIOR" = 1239d2dd10023b8126cb2cb7b46b96c98e39470a; then
+            test -s previous.json
+          fi
       - name: Replay both profiles on identical inputs
         working-directory: rootbit
         run: |

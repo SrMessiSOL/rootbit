@@ -1,6 +1,6 @@
 # Security and review status
 
-Rootbit 1.5 is an unaudited development tool. Do not use it with valuable assets, production keys or untrusted inputs. The compiler and emitted programs have had local tests and an internal review. No independent security audit or external review has been completed.
+Rootbit 4.1 RC1 is an unaudited development tool. Do not use it with valuable assets, production keys or untrusted inputs. The [candidate review](RC1.md) covers functional tests and reproducibility. No independent security audit has been completed.
 
 Review the [verification assumptions](verified/README.md) before relying on a proof. The trusted base includes the IR model, compiler, solver, token behavior and runtime.
 ## Trust boundaries
