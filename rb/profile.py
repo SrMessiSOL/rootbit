@@ -1,5 +1,9 @@
 """Static instruction counts and control-flow bounds for bounded Rootbit."""
-from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET
+from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET, LOG64
+
+SYSCALLS = {SHA256: "sha256", CURVE_POINT: "curve_validate", FIND_PDA: "find_pda",
+            INVOKE: "invoke_signed", MEMSET: "memset", LOG64: "log_64",
+            0xd56b5fe9: "get_clock_sysvar"}
 
 
 def analyze(compiler):
@@ -55,7 +59,7 @@ def analyze(compiler):
         if block:
             sections.append(dict(section=name, first_pc=start, slots=end-start,
                                  instructions=sum(op[0]!=0 for op in block),
-                                 syscalls=[{SHA256:"sha256",CURVE_POINT:"curve_validate",FIND_PDA:"find_pda",INVOKE:"invoke_signed",MEMSET:"memset"}[i[4]]
+                                 syscalls=[SYSCALLS[i[4]]
                                            for i in block if i[0]==0x85 and i[2]==0]))
     return dict(optimized=compiler.optimize, stack_bytes=compiler.peak,
                 elf_bytes=120 + 8*len(insns), min_instructions=lower[0],

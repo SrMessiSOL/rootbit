@@ -146,7 +146,7 @@ class Program:
         for a in self.accounts.values():
             if a.interface:
                 check(a.interface in self.accounts and "token_interface" in self.accounts[a.interface].flags,"expected token interface")
-        if self.remaining and self.remaining[2] == "lookup":
+        if self.remaining and self.remaining[2] in ("lookup", "owned_group"):
             check(self.checked_integers and len(self.accounts) <= 32
                   and len(self.accounts) + self.remaining[1] <= 255,
                   "lookup requires at most 32 fixed and 255 total accounts")

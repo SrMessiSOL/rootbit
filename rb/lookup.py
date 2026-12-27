@@ -73,6 +73,24 @@ def parse_tail(c, capacity):
     c.cached_key = None
 
 
+def previous_binding(c, words, source):
+    if (not c.record_bounds or not c.typed_ranges or not c.optimize or c.slot_reuse
+            or words[4] != "field" or "mut" in source.flags or c.outlining):
+        return None
+    pos = c.body_index
+    if not pos or c.p.body[pos-1][1] != ["__rbi_endlookup"]:
+        return None
+    for i in range(pos-2, -1, -1):
+        row = c.p.body[i][1]
+        if row[0] == "__rbi_lookup":
+            if row[2:7] == words[2:7]:
+                return c.lookup_accounts.get(row[1])
+            return None
+        if row[0] not in ("let", "var", "require") and "=" not in row:
+            return None
+    return None
+
+
 def begin(c, words):
     _, name, tail, source, mode, operand, length, status, *layout = words
     check(c.typed_integers and not c.selection and c.p.remaining
@@ -87,7 +105,15 @@ def begin(c, words):
     check(not c.loops or cap * c.loops[-1][-1] < 2**31, "lookup loop budget exceeded")
     src = c.account(source)
     check("fresh" not in src.flags or source in c.created, "uninitialized lookup source")
-    if mode == "offset":
+    previous = previous_binding(c, words, src)
+    if previous is not None:
+        c.load(1, FP, previous.slot)
+    elif c.body_index in c.record_accesses:
+        from .record_bounds import emit
+        check(mode == "offset" and operand in c.locals and not c.locals[operand][1],
+              "expected immutable key snapshot")
+        offset = emit(c, c.record_accesses[c.body_index], src)
+    elif mode == "offset":
         check(operand in c.locals and not c.locals[operand][1], "expected key offset snapshot")
         c.load(2, FP, c.locals[operand][0])
         c.mov(4, c.base(src, 4))
@@ -107,6 +133,9 @@ def begin(c, words):
     c.lookup_accounts[name] = account
     c.selection = account, len(c.loops), len(c.blocks)
     c.tail_used = True
+    if previous is not None:
+        c.store(FP, account.slot, 1)
+        return
     c.load(1, FP, c.start_extra)
     c.load(5, FP, c.extra)
     missing = c.error(c.abi_errors.get("custom." + str(error), error))

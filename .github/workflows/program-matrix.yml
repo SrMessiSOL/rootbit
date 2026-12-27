@@ -49,6 +49,9 @@ jobs:
       - name: Replay certificate renewal and booking across dependent transactions
         working-directory: rootbit
         run: python -B -m scale.collections.workshop > ../report/workshop.json
+      - name: Compare group traversal and late rollback across shipment transactions
+        working-directory: rootbit
+        run: python -B -m scale.collections.shipment > ../report/shipment.json
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

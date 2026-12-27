@@ -593,7 +593,9 @@ class Analyzer:
                     length = re.fullmatch(r"for (\w+) in 0\.\.len\(([\w.]+)\)", s)
                     if length and length[2] in roles and roles[length[2]].remaining == "group":
                         name, base = length.groups()
-                        check(not signature and not scopes and not group_used, "expected one top-level group loop")
+                        repeatable = all(roles[k].owned for k in self.group)
+                        check(not signature and not scopes and (not group_used or repeatable),
+                              "expected one top-level group loop")
                         check(ident(name) not in self.env and name not in self.group, "invalid group counter")
                         for derivation in pdas.values():
                             if derivation.account not in self.group:
@@ -611,6 +613,8 @@ class Analyzer:
                         for member in self.group:
                             check(member not in self.env, "group member shadows name")
                             self.env[member] = "@" + member
+                            if roles[member].owned:
+                                mutable.add(member)
                         self.env[name] = "u64"
                         statements.append(Statement(line, "group", name, self.expr(parse(f"len({base})")), limit=cap))
                         group_used = True
@@ -762,8 +766,9 @@ def account_role(root, flags, declared, roles):
             check(binding in roles and roles[binding].layout != "alias", "expected earlier full account")
         attrs = set()
     elif flags[:1] == ("remaining",):
-        check(not declared and len(flags) >= 3 and flags[2].isdecimal()
-              and 1 <= int(flags[2]) <= (255 if flags[1] == "lookup" else 16),
+        owned_group = len(flags) == 5 and flags[1] == "group" and flags[-1] == "owned"
+        check(bool(declared) == owned_group and len(flags) >= 3 and flags[2].isdecimal()
+              and 1 <= int(flags[2]) <= (255 if owned_group or flags[1] == "lookup" else 16),
               "invalid remaining account count")
         remaining, capacity = flags[1], int(flags[2])
         if remaining == "group":
@@ -973,15 +978,21 @@ def analyze(source, strict=True):
                 if role.remaining == "group":
                     for field, mode in zip(flags[3::2], flags[4::2]):
                         check(ident(field) not in roles and field not in env and field not in targets
-                              and mode in {"readonly", "writable", "token_write"}, "invalid group role")
+                              and (mode in {"readonly", "writable", "token_write"}
+                                   or mode == "owned" and declared), "invalid group role")
                         group[field] = root
-                        roles[field] = AccountRole(field, mode != "readonly", False, False,
+                        roles[field] = AccountRole(field, mode != "readonly", False, mode == "owned",
                                                    mode == "token_write", layout="member", binding=root)
                         records["@" + field] = {}
                 fields = {}
                 check(root not in env and root not in targets, "duplicate account")
                 env[root] = "@" + root
                 records["@" + root] = fields
+                if role.remaining == "group" and declared:
+                    check(all(t in ("u8", "u16", "u32", "u64", "u128", "pubkey")
+                              or re.fullmatch("opaque[1-9][0-9]*", t) for _, t in declared),
+                          "expected flat owned group layout")
+                    fields = records["@" + field]
             else:
                 fields = env
             if not acc:

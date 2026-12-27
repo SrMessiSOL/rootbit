@@ -32,8 +32,8 @@ Run `PYTHONPATH=tests python -B -m test_layout_choice` to generate the
 same `layouts.json` as the matrix job. There are 30 mixed cases, 17
 lending cases and seven calibration cases. The strict policy kept the
 inline profile for each workload. Allowing 100 extra units per case
-reduced the calibration ELF from 10,336 to 7,544 bytes, with up to 95
-additional units on one case. The mixed image could shrink from 6,808
-to 6,632 bytes but moving a numeric selection split the verification
-interval. Both policies exclude it. A separate diagnostic replay, without
-that proof, showed 11 slower calls and 7,820 versus 7,260 total units.
+reduced the calibration ELF from 9,984 to 7,104 bytes, with up to 78
+additional units on one case. The [shared numeric proof](SHARED_NUMERIC.md)
+now covers both callers of the 6,632-byte mixed image. A verified replay
+showed 11 slower calls and 7,820 versus 7,260 total units. The strict
+policy retains 6,808 bytes. Only the relaxed profile selects 6,632 bytes.

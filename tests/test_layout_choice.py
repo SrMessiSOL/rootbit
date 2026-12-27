@@ -2,7 +2,7 @@
 from hashlib import sha256
 from importlib.util import find_spec
 import json
-from struct import pack
+from struct import pack, pack_into
 import unittest
 from unittest.mock import patch
 
@@ -24,13 +24,7 @@ def mixed_replay(image, **policy):
 
 
 def checked_mixed(image, **policy):
-    try:
-        check_bundle(mixed.ROUTES, image, numeric=True, **policy)
-    except ValueError as exc:
-        # A numeric access moved into a helper cannot yet be certified.
-        if str(exc) != "numeric selection split during outlining":
-            raise
-        raise UnverifiedLayout(str(exc)) from exc
+    check_bundle(mixed.ROUTES, image, numeric=True, **policy)
     return mixed_replay(image, **policy)
 
 
@@ -82,10 +76,6 @@ def evidence():
             mixed=profile(mixed.ROUTES, checked_mixed, allowance, errors=mixed.ERRORS),
             desk=profile(linked.ROUTES, desk_replay, allowance, long_dispatch=True),
             calibration=profile(calibration, calibration_replay, allowance))
-    # Record the size and runtime cost of the unsupported layout separately.
-    # This diagnostic must never substitute for a successful numeric proof.
-    results["diagnostic_only_without_numeric_proof"] = profile(
-        mixed.ROUTES, mixed_replay, 100, errors=mixed.ERRORS)
     return results
 
 
@@ -145,17 +135,38 @@ class SignedProfiles(unittest.TestCase):
             self.assertEqual(len(strict[name]["cases"]), count)
             self.assertEqual(strict[name]["cases"], flexible[name]["cases"])
             self.assertEqual(strict[name]["selected"], "inline")
-        rejected = flexible["mixed"]["candidates"][-1]
-        self.assertFalse(rejected["eligible"])
-        self.assertIn("split", rejected["reason"])
-        diagnostic = report["diagnostic_only_without_numeric_proof"]["candidates"][-1]
-        self.assertEqual(diagnostic["sha256"], rejected["sha256"])
-        self.assertGreater(diagnostic["slower"], 0)
+        repeated = flexible["mixed"]["candidates"][-1]
+        self.assertTrue(repeated["eligible"])
+        self.assertEqual(flexible["mixed"]["selected"], "repeated")
+        self.assertGreater(repeated["slower"], 0)
         self.assertEqual(flexible["calibration"]["selected"], "repeated")
         before, _, after = flexible["calibration"]["candidates"]
         self.assertLess(after["bytes"], before["bytes"])
         self.assertLessEqual(after["max_increase"], 100)
         self.assertGreater(after["max_increase"], 0)
+
+    def test_both_callers_and_shared_access(self):
+        opts = dict(typed_ranges=True, register_alloc=True, outline=True,
+                    repeats=True, errors=mixed.ERRORS)
+        image = mixed.bundle(mixed.ROUTES, **opts)
+        def inspect(binary):
+            return check_bundle(mixed.ROUTES, binary, numeric=True, **opts)
+        report = inspect(image)
+        left, right = [site for h in report["handlers"] for site in h["numeric_sites"]
+                       if "callee" in site]
+        self.assertEqual(left["pc"], right["pc"])
+        self.assertNotEqual(left["call_pc"], right["call_pc"])
+        self.assertNotEqual(left["base_pc"], right["base_pc"])
+        for pc in (left["call_pc"]-1, right["call_pc"], right["call_pc"]+1,
+                   left["guard_pc"], left["pc"]-2, left["pc"]):
+            damaged = bytearray(image)
+            damaged[120 + pc*8+1] ^= 1
+            with self.subTest(pc=pc), self.assertRaisesRegex(ValueError, "unexpected instruction"):
+                inspect(bytes(damaged))
+        damaged = bytearray(image)
+        pack_into("<h", damaged, 120+(left["pc"]+1)*8+2, -8)
+        with self.assertRaisesRegex(ValueError, "outside private frame"):
+            inspect(bytes(damaged))
 
 
 if __name__ == "__main__":

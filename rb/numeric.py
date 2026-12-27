@@ -663,7 +663,9 @@ class Lower:
             enter("for")
             self.types[key] = "u64"
             self.locals[key] = Value("u64", key)
-            self.out.extend(["let __rbi_groups = group_count()", f"for {key} in 0..__rbi_groups limit {stmt.limit}"])
+            if not any(s == "let __rbi_groups = group_count()" for s in self.out):
+                self.out.append("let __rbi_groups = group_count()")
+            self.out.append(f"for {key} in 0..__rbi_groups limit {stmt.limit}")
         elif op=="for":
             if stmt.limit is None:
                 stop=str(expr.node.value)

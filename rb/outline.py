@@ -388,6 +388,12 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
     for key in bodies:
         if sites[key]:
             mapping = None if retained is None else retained.setdefault(key, {})
+            if mapping is not None:
+                # Relative locations only. The independent interpreter checks
+                # caller frames, transfers and the final callee instructions.
+                info[key].c.shared_ranges = [
+                    (first, last, len(stub)//8, call_pc, target)
+                    for first, (last, stub, call_pc, target) in sorted(sites[key].items())]
             bodies[key] = rewrite(info[key], sites[key], pos, total, mapping)
         pos += len(bodies[key]) // 8
     check(pos == total, "dispatch relocation size mismatch")

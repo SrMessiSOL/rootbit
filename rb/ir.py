@@ -17,6 +17,7 @@ ZERO_TAIL = 128
 CLOSE_OWNED = 256
 WORD_LOG = 512
 LOOKUP = 1024
+OWNED_GROUP = 2048
 FAMILIES = (b"RB\x06", b"RB\x07")
 
 
@@ -31,9 +32,9 @@ def header(blob):
         if len(blob) < size:
             raise ValueError("truncated IR header")
         flags = int.from_bytes(blob[4:size], "little")
-        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG | LOOKUP))
+        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP))
                 or flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK
-                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG | LOOKUP)
+                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP)
                 or flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
@@ -55,6 +56,11 @@ def _wide(row):
     return bool(row) and (row[0] == "__rbi_call" or (
         len(row) > 1 and row[0] == "fn" and isinstance(row[1], str)
         and row[1].startswith("__rbi_wide_")))
+
+
+def _owned_group(row):
+    return (len(row) > 6 and row[0] == "account" and row[2:4] == ["remaining", "group"]
+            and row[6] == "owned")
 
 
 def _runtime_data(row):
@@ -127,6 +133,10 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         if not row:continue
         head=row[0] if row[0] in (HEADS[:14]+["close","prove","invariant","ensures","move_lamports","close_pda","create_pda"]) else "STORE"
         if row[0]=="for" or row==["done"]:head=row[0]
+        if _owned_group(row):
+            if not flags & CHECKED:
+                raise ValueError("owned group requires checked integers")
+            flags |= OWNED_GROUP
         if row[0] in ("__rbi_lookup", "__rbi_endlookup"):
             if not flags & CHECKED:
                 raise ValueError("lookup requires checked integers")
@@ -193,7 +203,7 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         records.extend(pack("<BIHHB",HEADS.index(head),line,len(pre),len(post),bool(expr)))
         records.extend(b''.join(map(sym,pre+post)))
         if expr:records.extend(tree(expression(expr)))
-    if flags & (CLOSE_OWNED | WORD_LOG | LOOKUP):
+    if flags & (CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP):
         prefix = EXTENDED_71 + pack("<H", flags)
     else:
         prefix = EXTENDED + bytes([flags]) if extended else MAGIC
@@ -338,6 +348,8 @@ def decode(blob):
         raise ValueError("inconsistent log64 capability")
     if any(row and row[0] in ("__rbi_lookup", "__rbi_endlookup") for row in rows) != bool(flags & LOOKUP):
         raise ValueError("inconsistent lookup capability")
+    if any(_owned_group(row) for row in rows) != bool(flags & OWNED_GROUP):
+        raise ValueError("inconsistent owned group capability")
     if has_tail_store != bool(flags & TAIL_STORE):
         raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED

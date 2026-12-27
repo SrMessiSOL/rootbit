@@ -92,6 +92,9 @@ class Composed(Lower):
         if acc and words[2:4]==["remaining","group"]:
             check(len(words)>=7 and words[4].isdigit(),"invalid group")
             self.group=(words[1],int(words[4]))
+            if words[6] == "owned":
+                self.declare(" ".join(("account", words[5], "owned", *words[7:])))
+                line = " ".join((*words[:7], *self.out.pop().split()[3:]))
             self.out.append(line)
             return
         if acc:

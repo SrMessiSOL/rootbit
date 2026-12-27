@@ -88,7 +88,7 @@ def retained_base(code, incoming, start, use, slot):
     raise ValueError("missing pointer reload")
 
 
-def inspect_reads(compiler, code, incoming, *, start, size, retained):
+def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=()):
     program = compiler.p
     reads = list(declared(program))
     require([(idx, ast.dump(node)) for idx, node in reads]
@@ -97,21 +97,42 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained):
     previous, limit = start, start + size
     for (idx, node), (_, _, section) in zip(reads, compiler.reads):
         base, offset = node.args
-        account = program.accounts.get(base.id) or compiler.lookup_accounts.get(base.id)
+        member = bool(passes and base.id in program.group)
+        account = (program.group[base.id] if member else
+                   program.accounts.get(base.id) or compiler.lookup_accounts.get(base.id))
         require(account is not None, "unresolved scalar load account")
         require(not account.alias, "unsupported scalar alias")
         width = WIDTHS[node.func.id]
         direct = (account.minimum and isinstance(offset, ast.Constant)
                   and type(offset.value) is int and 0 <= offset.value <= account.minimum - width
                   and offset.value + 88 <= 32767)
-        scoped = base.id in compiler.lookup_accounts
+        scoped = member or base.id in compiler.lookup_accounts
         span = (1 if direct else 7) + int(account.reg is None and not scoped)
+        record = compiler.record_accesses.get(idx)
+        if record:
+            span = 3 + int(record.stride != 1) + int(account.reg is None)
         name, stop = compiler.sections[section]
         require(name == "scalar read end", "missing read boundary")
         lo, end = relocate_site([stop-span, stop], start, retained, previous, limit,
                                 incoming, "scalar read")
+        if record:
+            from tools.check_induction import check_address
+            pc, proof = check_address(compiler, code, incoming, idx, lo, account, offset.id,
+                                      width, start, limit, retained)
+            require(pc == end-1, "invalid record read length")
+            instruction(code, pc, LOAD[width], 2, 4, 88+record.offset)
+            result.append(dict(account=base.id, width=width, ir_line=program.body[idx][0],
+                               pc=pc, start=lo, kind="record", induction=proof))
+            previous = end
+            continue
         if scoped:
             reload = retained_base(code, incoming, start, lo, account.slot)
+            if member:
+                # inspect_passes proves this slot is bound on every iteration
+                # and preserved until the latch. Never reuse a previous pass.
+                require(any(p["account"] == base.id and p["binding"] < reload
+                            and end <= p["latch"] for p in passes),
+                        "scalar read outside owned group binding")
             reg, pc = 5, lo
         else:
             reg, pc = account_base(code, lo, account)

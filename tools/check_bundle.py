@@ -83,12 +83,18 @@ def check_flow(trace, code, incoming):
 def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **options):
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
+    require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
     trace = _Layout(reads)
     rebuilt = bundle(routes, _trace=trace, **options)
     require(trace.handlers.keys() == trace.layout.keys() == {s for _, s in routes},
             "missing dispatch handler")
     code = decode(image)
+    shared = {}
+    if numeric and trace.outlined:
+        base = max(v["start"]+v["size"] for v in trace.layout.values())
+        entries = [base+pc for pc in trace.outlined]
+        shared = dict(zip(entries, entries[1:]+[min(trace.native.values(), default=len(code))]))
     elf_digest = sha256(image).hexdigest()
     incoming = entrances(code)
     handlers = []
@@ -102,14 +108,17 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **
         sites = inspect_sites(compiler, expected, code, incoming, **placement)
         keys = inspect_keys(compiler, code, incoming, **placement)
         lookups = inspect_lookups(compiler, code, incoming, **placement)
-        loads = inspect_reads(compiler, code, incoming, **placement) if reads else None
+        passes = []
+        if compiler.p.remaining and compiler.p.remaining[2] == "owned_group":
+            passes, lookups = lookups, []
+        loads = inspect_reads(compiler, code, incoming, passes=passes, **placement) if reads else None
         bindings = {site["account"]: site for site in lookups}
         for read in loads or ():
             if read["account"] in bindings:
                 scope = bindings[read["account"]]
                 require(scope["end"] <= read["base_pc"] < read["pc"] < scope["scope_end"],
                         "scalar read outside lookup binding")
-        arrays = inspect_numeric(compiler, code, incoming, **placement) if numeric else None
+        arrays = inspect_numeric(compiler, code, incoming, shared=shared, **placement) if numeric else None
         check_close_binding(source, compiler.p, sites)
         assignments = None
         if records:
@@ -122,18 +131,27 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,
-                             lookups=lookups, numeric_sites=arrays, assignments=assignments))
+                             lookups=lookups, group_passes=passes, numeric_sites=arrays, assignments=assignments))
     has_keys = any(h["key_sites"] for h in handlers)
     has_writes = any(h["sites"] for h in handlers)
     has_reads = any(h["scalar_reads"] for h in handlers)
     has_arrays = any(h["numeric_sites"] for h in handlers)
     has_lookups = any(h["lookups"] for h in handlers)
-    require(has_keys or has_writes or has_reads or has_arrays or has_lookups, "no dynamic sites in bundle")
+    has_groups = any(h["group_passes"] for h in handlers)
+    require(has_keys or has_writes or has_reads or has_arrays or has_lookups or has_groups, "no dynamic sites in bundle")
     flow = check_flow(trace, code, incoming)
+    uses = {}
+    for h in handlers:
+        for site in h["numeric_sites"] or ():
+            if "callee" in site:
+                uses.setdefault((site["callee"], site["pc"]), set()).add(site["call_pc"])
+    for (entry, _), callers in uses.items():
+        require(callers == set(incoming.get(entry, ())), "unverified shared numeric caller")
     require(rebuilt == image, "image differs from link recipe")
     scope = "linked " + " and ".join(name for name, present in (
         ("dynamic write frames", has_writes), ("fixed key bounds", has_keys),
         ("bounded account lookup", has_lookups),
+        ("ordered owned groups", has_groups),
         ("scalar read bounds", has_reads), ("numeric array bounds and bases", has_arrays)) if present)
     return dict(scope=scope, elf_sha256=elf_digest,
                 handlers=handlers, flow=flow)

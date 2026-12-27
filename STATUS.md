@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Record bounds](scale/RECORD_BOUNDS.md) remove repeated scalar checks inside fixed loops and reuse immutable account searches. [Ordered owned groups](scale/OWNED_GROUPS.md) validate a bounded list of records in traversal order and permit subsequent passes to reuse the metadata.
+* [Wide division](scale/LIMB_DIVISION.md) reduces code and compute for checked unsigned quotients and remainders. [Shared numeric reads](scale/SHARED_NUMERIC.md) extend the linked checker to callers of a restricted leaf helper.
+
 * [Account lookup](scale/ACCOUNT_LOOKUP.md) selects a scoped record by full key. The [numeric checker](scale/NUMERIC_BOUNDS.md) validates recognized u8 and u64 array operations in linked images. Each checker documents the boundary of its proof.
 * [Word ratios](scale/WORD_RATIOS.md) reduce checked wide arithmetic costs in the typed range profile. [Measured layout selection](scale/LAYOUT_CHOICE.md) compares inline and shared images with a per-case compute budget.
 

@@ -49,7 +49,7 @@ def check_binding(code, incoming, first, stop, slot):
 
 
 def inspect_lookups(c, code, incoming, *, start, size, retained):
-    if not c.p.remaining or c.p.remaining[2] != "lookup":
+    if not c.p.remaining or c.p.remaining[2] not in ("lookup", "owned_group"):
         return []
     tail, cap, _ = c.p.remaining
     prove_walk(cap)
@@ -94,11 +94,15 @@ def inspect_lookups(c, code, incoming, *, start, size, retained):
     w.take(0x07, 1, imm=8)
     latch(w, origin, 3, loop)
     require(w.pc == w.stop, "unexpected account walk")
+    if c.p.remaining[2] == "owned_group":
+        from tools.check_induction import inspect_passes
+        return inspect_passes(c, code, incoming, start, end, retained, w.stop, slots)
 
     sites = []
     status = c.abi_errors.get
     active = None
-    for line, row in c.p.body:
+    prior = None
+    for pos, (line, row) in enumerate(c.p.body):
         if row[0] == "__rbi_endlookup":
             name = f"line {line} __rbi_endlookup"
             require(active is not None and name in sections, "missing lookup boundary")
@@ -118,21 +122,41 @@ def inspect_lookups(c, code, incoming, *, start, size, retained):
         require(-4096 <= view.slot <= -8 and view.slot % 8 == 0 and view.slot not in slots,
                 "invalid lookup slot")
         w, origin = window(f"line {line} __rbi_lookup")
-        if mode == "offset":
+        if w.stop-w.pc == 2:
+            require(prior is not None and mode == "field" and "mut" not in src.flags
+                    and prior[2:7] == row[2:7] and sites[-1]["scope_end"] == w.start
+                    and not incoming.get(w.start), "unproved lookup reuse")
+            slot = c.lookup_accounts[prior[1]].slot
+            require(slot != view.slot and view.size == int(length), "invalid reused slot")
+            w.take(0x79, 1, 10, slot)
+            w.take(0x7b, 10, 1, view.slot)
+            sites.append(dict(account=alias, source=source, tail=tail, capacity=cap, size=view.size,
+                              ir_line=line, pc=w.start, end=w.stop, reused=prior[1]))
+            prior = row
+            continue
+        prior = row
+        record = c.record_accesses.get(pos)
+        if record:
+            from tools.check_induction import check_address
+            require(mode == "offset", "invalid record key")
+            w.pc, proof = check_address(c, code, incoming, pos, w.pc, src, arg, 32, start, end, retained)
+            offset = 88+record.offset
+        elif mode == "offset":
             disp = w.take(0x79, 2, 10, None)[3]
             require(-4096 <= disp <= -8 and disp % 8 == 0, "invalid key offset slot")
-        if src.reg is None:
-            w.take(0x79, 4, 10, src.slot)
-        else:
-            w.take(0xbf, 4, src.reg)
-        if mode == "offset":
+        if not record:
+            if src.reg is None:
+                w.take(0x79, 4, 10, src.slot)
+            else:
+                w.take(0xbf, 4, src.reg)
+        if mode == "offset" and not record:
             w.take(0x79, 3, 4, 80)
             w.reject(0xa5, 3, 0, 13, 32)
             w.take(0x17, 3, imm=32)
             w.reject(0x2d, 2, 3, 13)
             w.take(0x0f, 4, 2)
             offset = 88
-        else:
+        elif mode != "offset":
             offset, kind = src.lookup(arg)
             require(mode == "field" and kind == "pubkey", "invalid key source")
         w.take(0x79, 1, 10, c.start_extra)
@@ -162,5 +186,7 @@ def inspect_lookups(c, code, incoming, *, start, size, retained):
         require(w.pc == w.stop and view.size == int(length), "inconsistent lookup binding")
         sites.append(dict(account=alias, source=source, tail=tail, capacity=cap, size=view.size,
                           ir_line=line, pc=w.start, loop=loop, end=w.stop))
+        if record:
+            sites[-1]["induction"] = proof
     require(active is None and sites and len(sites) == len(c.lookup_accounts), "missing lookup sites")
     return sites

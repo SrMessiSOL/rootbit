@@ -64,6 +64,7 @@ class Compiler(Assembler):
         self.compact_math = False
         self.register_alloc = False
         self.typed_ranges = False
+        self.record_bounds = False
         self.native_facts = self.native_env = None
         self.intervals = None
         self.counted_input = None
@@ -709,6 +710,11 @@ class Compiler(Assembler):
                 # The prologue established the prefix, including any growth.
                 # Never let a physical displacement overflow signed i16.
                 index = node.args[1]
+                access = self.record_accesses.get(getattr(self, "body_index", None)) if not env else None
+                if access and size <= 8:
+                    from .record_bounds import emit
+                    self.load(2, 4, emit(self, access, a), size)
+                    return
                 if (size <= 8 and a.minimum and isinstance(index, ast.Constant)
                         and type(index.value) is int and 0 <= index.value <= a.minimum - size
                         and index.value + 88 <= 32767):
@@ -1290,16 +1296,21 @@ class Compiler(Assembler):
         check(len(self.loops) < 8, "loop nesting exceeds 8")
         saved = self.frame, self.locals.copy(), self.p.names.copy()
         end=bound=None
+        grouped = bool(self.p.group and dynamic and words[6] in self.group_bounds)
+        records = grouped and self.p.remaining[2] == "owned_group"
         if dynamic:
             check(words[7]=="limit" and words[6] in self.locals and not self.locals[words[6]][1],
                   "runtime bound requires an immutable snapshot")
-            bound=self.locals[words[6]][0]
+            bound=self.extra if records else self.locals[words[6]][0]
             end=self.label()
             self.load(2,FP,bound)
-            self.check(">",2,count,13)
+            if records:
+                check(count == self.p.remaining[1], "owned group requires declared capacity")
+                self.ordered_passes.append(self.body_index)
+            else:
+                self.check(">",2,count,13)
             self.branch("==",2,0,end)
-        grouped=bool(self.p.group and dynamic and words[6] in self.group_bounds)
-        if grouped:
+        if grouped and not records:
             self.load(2,FP,self.extra)
             self.load(3,FP,bound)
             self.check("!=",2,3,1,reg=True)
@@ -1486,8 +1497,14 @@ class Compiler(Assembler):
             previous = self.slot_reuse.get(self.body_index)
             slot = self.locals[previous][0] if previous is not None else self.reserve(8)
             self.group_bounds.discard(name)
-            if self.p.group and head=="let" and (ast.unparse(expr)=="group_count()" or isinstance(expr,ast.Name) and expr.id in self.group_bounds):
-                self.group_bounds.add(name)
+            if self.p.group and head == "let":
+                # Only a declared owned-group pass introduces the canonical
+                # snapshot. A user's len(group) still has ordinary loop/error
+                # semantics, even when its limit happens to match capacity.
+                origin = (ast.unparse(expr) == "group_count()" and
+                          (self.p.remaining[2] != "owned_group" or name == "__rbi_groups"))
+                if origin or isinstance(expr, ast.Name) and expr.id in self.group_bounds:
+                    self.group_bounds.add(name)
             self.locals[name] = (slot, head == "var")
             self.store(FP, slot, 2)
         elif head == "prove":
@@ -1649,6 +1666,12 @@ class Compiler(Assembler):
     def build(self, verify_all=False):
         self.verification = None
         self.lookup_accounts = {}
+        self.ordered_passes = []
+        self.record_accesses = {}
+        if self.record_bounds and self.typed_ranges and self.typed_integers and self.optimize and self.native_loops:
+            from .record_bounds import plan
+            self.record_accesses = plan(self.p)
+        record_loops = {a.loop for a in self.record_accesses.values()}
         self.selection = None
         self.verify_all = verify_all or bool(self.p.contracts)
         if self.typed_integers:
@@ -1739,7 +1762,11 @@ class Compiler(Assembler):
             self.slot_reuse = {}
             self.scan_skips = set()
             skipped = set()
-            if (self.typed_ranges and self.optimize and self.typed_integers and not self.p.group
+            # A checked owned group has no CPI and no mutable instruction
+            # data. Only immutable locals participate in word range facts.
+            local_ranges = (self.typed_ranges and self.optimize and self.typed_integers
+                            and (not self.p.group or self.p.remaining[2] == "owned_group"))
+            if (local_ranges
                     and self.abi_errors.get("custom.11", 11) == 11):
                 self.p.body, skipped = specialize(self.p, writes)
             if self.typed_integers and not self.modern:
@@ -1747,7 +1774,7 @@ class Compiler(Assembler):
                 if self.frame + 8 * declared > 4096:
                     self.slot_reuse = schedule.local_storage(self.p.body)
             facts = None
-            if self.typed_ranges and self.optimize and self.typed_integers and not self.p.group:
+            if local_ranges:
                 from .typed_ranges import Facts
                 facts = Facts(self.p)
                 self.native_facts = facts.native
@@ -1782,11 +1809,14 @@ class Compiler(Assembler):
                         facts.enter(guard if guard is not None else test)
                     elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
                         facts.enter()
+                        if idx in record_loops:
+                            facts.ranges[words[1]] = (0, int(words[-1])-1)
                     elif words[0] == "else":
                         facts.otherwise()
                     elif words[0] in ("end", "done"):
                         facts.leave()
-                if (line in writes or words[0] == "__rbi_lookup"
+                if (line in writes or words[0] == "__rbi_lookup" or idx in self.ordered_passes
+                        or idx in self.record_accesses or idx in record_loops
                         or (line in key_lines and self.sections[section][1] < len(self.insns))
                         or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned"))):
                     self.write_sections.append((section, len(self.sections)))

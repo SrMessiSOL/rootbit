@@ -155,7 +155,7 @@ def prelude(compiler, code, incoming, start, end, limit):
     require(win.pc == end, "unexpected numeric prologue")
     return bases, slots
 
-def verify_access(win, compiler, account, off, count, width, write, slots):
+def verify_access(win, compiler, account, off, count, width, write, slots, frame=10):
     """Follow r4 and an optional spill through a scalar assignment."""
     def local(slot):
         require(-4096 <= slot <= -8 and slot % 8 == 0 and slot not in slots,
@@ -164,7 +164,7 @@ def verify_access(win, compiler, account, off, count, width, write, slots):
 
     # Prove the bound for every possible value of r2, including a forwarded index.
     if win.code[win.pc][0] == 0x79:
-        local(win.take(0x79, 2, 10, None)[3])
+        local(win.take(0x79, 2, frame, None)[3])
     guard = win.pc
     win.reject(0x35, 2, 0, 13, count)
     if width == 8:
@@ -196,7 +196,7 @@ def verify_access(win, compiler, account, off, count, width, write, slots):
         pc = win.pc
         win.take(0x71 if width == 1 else 0x79, 2, 4, off)
         if win.pc < win.stop:
-            local(win.take(0x7b, 10, 2, None)[3])
+            local(win.take(0x7b, frame, 2, None)[3])
     require(win.pc == win.stop, "unexpected numeric access suffix")
     prove_span(off, count, width, write)
     return pc, guard, spill
@@ -206,7 +206,8 @@ def preserve_bases(program, code, incoming, body, limit, sites, slots):
     """Walk all predecessors, including loop latches, until the verified ABI."""
     bases = {a.reg: a for a in program.accounts.values() if a.reg is not None}
     writes = {s["pc"] for s in sites if s["kind"] == "write"}
-    pending = [s["pc"] for s in sites]
+    calls = {s["call_pc"] for s in sites if "call_pc" in s}
+    pending = [s.get("call_pc", s["pc"]) for s in sites]
     seen = set()
     while pending:
         pc = pending.pop()
@@ -228,7 +229,7 @@ def preserve_bases(program, code, incoming, body, limit, sites, slots):
                         "unexpected direct account store")
             else:
                 require(pc in writes, "unknown indirect store before numeric use")
-        elif op not in BRANCHES:
+        elif op not in BRANCHES and pc not in calls:
             require(op in (0, 0x79, 0x71, 0x69, 0x61, 0xb7, 0xbf, 0x18)
                     or op & 0xf7 in (0x07, 0x17, 0x27, 0x37, 0x47, 0x57, 0x67, 0x77, 0x97, 0xa7),
                     f"unsupported numeric predecessor at PC {pc}")
@@ -239,7 +240,7 @@ def preserve_bases(program, code, incoming, body, limit, sites, slots):
     require(body in seen, "unreachable numeric sites")
 
 
-def inspect_numeric(compiler, code, incoming, *, start, size, retained):
+def inspect_numeric(compiler, code, incoming, *, start, size, retained, shared=None):
     declarations = list(declared(compiler.p))
     if not declarations:
         return []
@@ -259,15 +260,31 @@ def inspect_numeric(compiler, code, incoming, *, start, size, retained):
     sites = []
     for line, account, offset, count, width, write in declarations:
         require(line in bounds, "unmapped numeric selection")
-        lo, end = relocate_site(bounds[line], start, retained, previous, limit,
-                                incoming, "numeric selection")
-        win = Window(code, lo, end, False, limit)
-        pc, guard, spill = verify_access(win, compiler, account, offset, count, width, write, slots)
+        origin, following = bounds[line]
+        moved = retained is not None and origin not in retained
+        link = {}
+        if moved:
+            from tools.check_shared import region
+            require(not write and account is not None and account.reg is not None,
+                    "unsupported shared numeric address")
+            call, entry, stop, lo, end, resume = region(
+                compiler, code, incoming, start, limit, retained, shared, slots, origin, following)
+            relocate_site([lo, end], 0, None, entry, stop, incoming, "shared numeric selection")
+            require(call >= previous or sites and sites[-1].get("call_pc") == call
+                    and sites[-1]["end"] <= lo, "unordered shared numeric access")
+            link = dict(call_pc=call, callee=entry)
+        else:
+            lo, end = relocate_site(bounds[line], start, retained, previous, limit,
+                                    incoming, "numeric selection")
+            stop, resume = limit, end
+        win = Window(code, lo, end, False, stop)
+        pc, guard, spill = verify_access(win, compiler, account, offset, count, width, write,
+                                        slots, 1 if moved else 10)
         name = account.name if account is not None else None
         sites.append(dict(kind="write" if write else "read", account=name,
                           offset=offset - (88 if account is not None else 0),
                           width=width, capacity=count, ir_line=line, start=lo, end=end, pc=pc,
-                          base_pc=bases[name], guard_pc=guard, spill=spill))
-        previous = end
+                          base_pc=bases[name], guard_pc=guard, spill=spill, **link))
+        previous = resume
     preserve_bases(compiler.p, code, incoming, body, limit, sites, slots)
     return sites
