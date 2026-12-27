@@ -61,10 +61,14 @@ def dirty(path):
     return bool(git(path, "status", "--porcelain=v1", "--untracked-files=all"))
 
 
-def replay(port):
+def check_port(port):
     if (Path(git(port, "rev-parse", "--show-toplevel")).resolve() != port
             or git(port, "rev-parse", "HEAD") != PORT or dirty(port)):
         raise ValueError(f"expected a clean percolator-rootbit checkout at {PORT}")
+
+
+def replay(port):
+    check_port(port)
     # Keep the port's own assertions, independent model, ELF pins and VM checks.
     return subprocess.check_output(
         [sys.executable, "-I", "-B", "lean_core/check.py", "--lean-elf",

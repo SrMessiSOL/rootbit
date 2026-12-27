@@ -40,13 +40,15 @@ account. They exercise 278 signed cases per profile. The fiftieth row is
 the frozen V16 economic replay. A green matrix does not establish that
 50 protocols were fully implemented.
 
-The workflow adds three comparisons outside the original fixture set.
+The workflow adds five reports alongside the historical profiles.
 These reports have their own denominators and content hashes.
 
 | Report | What it tests | What remains open |
 | --- | --- | --- |
-| `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with a separate dispatch byte and slot | Other layouts, runtime-sized suffixes and joins |
-| `token-transfer.md` | [TransferChecked](token_transfer.root) with source, mint, destination and authority, compared to the classic SPL Token program in LiteSVM | Delegates, repeated roles, frozen or native accounts, extensions, multisig and other instructions |
+| `predicates.md` | Isolates existing compact predicate lowering on the 49 local single-account programs with ranges, register allocation and compact math held fixed | Bundles, signed scalar representation changes and cross-program effects |
+| `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
+| `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
+| `lean-scan.md` | Control and compact scan on the pinned port. Check the linked image, identical handler bytes, per-history CU and the same known gaps | No CU ranking for the three unsupported trades. No additional selectors |
 | `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
 
 The Lean check runs the pinned port's original test suite using the
@@ -60,11 +62,23 @@ Core only. Changes to the upstream program require separate validation.
 The four-account comparison checks the same instruction data and account
 keys in separate banks. Each program owns its own copy of the data accounts.
 It checks exact bytes, roles, fees, instruction error and rollback. It
-reports all three build recipes, including the slower results. The
+reports all four build recipes, including the slower results. The
 declarations-only control measures dispatch and account checks together
 for a no-op. The transfer has additional validation and arithmetic.
 Different dispatch orders can change which error comes first for malformed
 messages outside this corpus.
+
+Keep the 13 original inputs as a separate group. Expanding the same handler
+to support five frozen-account cases and fourteen delegation cases added
+work to the original path. With accounts first, the original inputs went
+from 4,919 CU at [46f0330](https://github.com/SrMessiSOL/rootbit/commit/46f0330e19b8aac8d09fe3e0900dafe5579d49ea)
+to 5,563 CU. Across all 32 cases, classic SPL Token uses fewer CU on all
+11 successful transactions. Rootbit rejects the six frozen inputs more
+cheaply. The sources implement different instruction sets.
+
+The predicate experiment reuses the state and error oracles. It keeps
+the historical snapshot intact. A smaller aggregate with even one slower
+case or larger program fails after writing the diagnostic report.
 
 ## Reproduce
 
@@ -77,9 +91,11 @@ python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/se
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
 git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
 python -B -m scale.matrix.run --port ../port --out ../report
+python -B -m scale.matrix.predicates --out ../report
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../lean
 git -C ../lean checkout --detach 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
 python -B -m scale.matrix.lean --port ../lean --out ../report
+python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report
 python -B -m scale.matrix.packed --out ../report
 python -B -m scale.matrix.token_transfer --out ../report
 ~~~

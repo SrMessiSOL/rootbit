@@ -97,12 +97,15 @@ def _counted(program, typed, policy):
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
+           compact_scan=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(compact_scan) is bool and (not compact_scan or decode_first),
+          "compact scan requires decode_first")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     check(type(nested) is bool and (not nested or outline and typed_ranges),
@@ -255,21 +258,36 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         a.branch(">", 2, 255, "arity")
         a.alu("+", 3, 8)
         a.mov(5, 2)
-        a.mark("scan")
+        if not compact_scan:
+            a.mark("scan")
         a.branch("==", 5, 0, "data")
+        if compact_scan:
+            a.mark("scan")
         a.load(4, 3, 0, 1)
-        a.branch("!=", 4, 255, "dup")
+        if compact_scan:
+            # Full records fall through after advancing. A short record
+            # must never be read at +80, even if it is the last account.
+            a.branch("==", 4, 255, "full")
+            a.alu("+", 3, 8)
+            a.jump("next")
+            a.mark("full")
+        else:
+            a.branch("!=", 4, 255, "dup")
         a.load(4, 3, 80)
         a.alu("+", 4, 10343)
         a.alu("&", 4, -8)
         a.alu("+", 3, 4, reg=True)
-        a.jump("next")
-        a.mark("dup")
-        a.alu("+", 3, 8)
+        if not compact_scan:
+            a.jump("next")
+            a.mark("dup")
+            a.alu("+", 3, 8)
         a.mark("next")
         a.alu("-", 5, 1)
         a.repeat_bounds[len(a.insns)] = 255
-        a.jump("scan")
+        if compact_scan:
+            a.branch("!=", 5, 0, "scan")
+        else:
+            a.jump("scan")
     else:
         start = a.label()
         for count in sorted(counts):
@@ -416,8 +434,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if split_arity:
             a.mark("excess")
             a.finish(errors["extra_accounts"])
-    a.mark("alias")
-    a.finish(errors.get("alias", 2))
+    if not compact_scan:
+        # Decode-first delegates all alias errors to the selected handler.
+        a.mark("alias")
+        a.finish(errors.get("alias", 2))
     from .outline import share_regions
     retained = {} if _trace is not None else None
     shared = share_regions(checked, bodies, retained=retained, repeats=repeats, nested=nested,

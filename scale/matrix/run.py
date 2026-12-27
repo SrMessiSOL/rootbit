@@ -26,12 +26,16 @@ def require(ok, reason):
 
 
 def measure(program):
-    # This harness also checks inner instructions, fees, owner, lamports and rollback.
-    from tests.test_compact_families import execute
     source = (ROOT / program.path).read_bytes()
     blob = ir.encode(source.decode("utf8"))
     images = [compile_program(blob, compact_math=True, register_alloc=True,
                               typed_ranges=policy)[0] for policy in (False, True)]
+    return measure_pair(program, source, images, dict(ir_sha256=digest(blob)))
+
+
+def measure_pair(program, source, images, verification):
+    # This harness also checks inner instructions, fees, owner, lamports and rollback.
+    from tests.test_compact_families import execute
     cases = []
     for c in program.cases:
         (a, base_cu), (b, test_cu) = (execute(image, c.data, c.before) for image in images)
@@ -48,7 +52,7 @@ def measure(program):
                 source=program.source, path=program.path, source_sha256=digest(source),
                 base_bytes=len(images[0]), test_bytes=len(images[1]),
                 base_sha256=digest(images[0]), test_sha256=digest(images[1]),
-                cases=cases, verification=dict(ir_sha256=digest(blob)),
+                cases=cases, verification=verification,
                 base_profile=profile(images[0]), test_profile=profile(images[1]))
 
 

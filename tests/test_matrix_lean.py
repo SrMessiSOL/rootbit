@@ -23,6 +23,30 @@ def transcript():
     return "\n".join([*lines, "", *lean.FOOTER]), sha256("\n".join(labels).encode()).hexdigest()
 
 
+class LeanScan(unittest.TestCase):
+    def test_arity_counts_until_failure(self):
+        from types import SimpleNamespace
+        from scale.matrix.lean_scan import full_records
+        calls = [SimpleNamespace(keys=keys) for keys in ([], ["a", "a", "b"], ["a"])]
+        for create in (False, True):
+            self.assertEqual(full_records(calls, None, create), 3)
+            self.assertEqual(full_records(calls, 1 + int(create), create), 2)
+            self.assertEqual(full_records(calls, 0, create), 0)
+
+    def test_only_the_dispatcher_can_change(self):
+        from scale.matrix.lean_scan import check_handlers
+        h = dict(start=16, sites=[{}]*41, scalar_reads=[{}]*93)
+        report = dict(handlers=[h])
+        tail = b"existing handlers"
+        control, candidate = bytes(264) + tail, bytes(248) + tail
+        check_handlers(control, candidate, report)
+        with self.assertRaisesRegex(ValueError, "shared code"):
+            check_handlers(control, candidate[:-1] + b"x", report)
+        h["sites"].pop()
+        with self.assertRaisesRegex(ValueError, "memory sites"):
+            check_handlers(control, candidate, report)
+
+
 class LeanEvidence(unittest.TestCase):
     def setUp(self):
         self.log, digest = transcript()

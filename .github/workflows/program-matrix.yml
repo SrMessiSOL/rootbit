@@ -52,11 +52,21 @@ jobs:
           if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
           if test -f ../previous.json; then args+=(--previous ../previous.json); fi
           python -B -m scale.matrix.run --port ../port --out ../report "${args[@]}"
+      - name: Isolate compact predicates across the 49 local programs
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.predicates --out ../report
+          cat ../report/predicates.md >> "$GITHUB_STEP_SUMMARY"
       - name: Replay the pinned Lean Core port separately from the frozen V16 control
         working-directory: rootbit
         run: |
           python -B -m scale.matrix.lean --port ../lean --out ../report
           cat ../report/lean.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the scan on the same signed histories with unchanged handlers
+        working-directory: rootbit
+        run: |
+          python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report
+          cat ../report/lean-scan.md >> "$GITHUB_STEP_SUMMARY"
       - name: Reuse the transfer and fee oracles on packed account records
         working-directory: rootbit
         run: |
