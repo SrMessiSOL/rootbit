@@ -6,6 +6,8 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
+* [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The experiment checks linked write sites, narrow reads and both halves of wide updates. It keeps the runtime guards and compiler output unchanged.
+
 * [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
 
 * [Fixed precision powers](scale/FIXED_POWERS.md) use inductive loop bounds for floor-rounded products. The signed grid varies catalog size, writable accounts, adjustments, selectors and exponent length. The paired finance report also tracks the power schedule on its own.

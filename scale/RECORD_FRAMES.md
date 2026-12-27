@@ -36,9 +36,10 @@ python -B -m unittest discover -s tests -p 'test_record_frames.py'
 
 The JSON report lists each logical assignment with its source line,
 account, record, member, stride, byte offset and physical instruction PCs.
-The `word_only` list separates raw suffix stores and clears. A source
-without a dynamic member assignment cannot pass. Fixed region assignments
-are outside this check.
+The `word_only` list separates raw stores and clears. A source without
+a member assignment in scope cannot pass. The default scope covers
+suffixes. Use `--fixed-regions` to include
+[members of fixed opaque fields](FIXED_RECORD_FRAMES.md).
 
 The checker recomputes packed offsets and strides from source declarations.
 It checks that the typed expansion captures the index and guards before the

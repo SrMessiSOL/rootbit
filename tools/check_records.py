@@ -1,4 +1,4 @@
-"""Prove local byte changes of typed assignments to checked runtime record views."""
+"""Prove local byte changes of typed assignments to checked record views."""
 
 import argparse
 import ast
@@ -15,7 +15,7 @@ if __name__ == "__main__":
 
 from rb import ir
 from rb.project import source
-from tools.check_writes import check_writes, require
+from tools.check_writes import check_writes, require, target
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,16 @@ class View:
     stride: int
     index: str
     line: int
+    region: str | None = None
+    width: int | None = None
+
+    @property
+    def destination(self):
+        return f"{self.account}.{self.region}" if self.region else f"tail({self.account})"
+
+    @property
+    def capacity(self):
+        return self.width // self.stride
 
 
 def layout(items, records):
@@ -61,7 +71,7 @@ def layout(items, records):
     return fields, width
 
 
-def assignments(text):
+def assignments(text, *, fixed_regions=False):
     records, headers, active = {}, {}, {}
     stack = []
     for line, raw in enumerate(text.splitlines(), 1):
@@ -71,17 +81,28 @@ def assignments(text):
             continue
         if words[0] == "record":
             records[words[1]] = layout(words[2:], records)
-        elif words[0] == "account" and {"prefix", "grow"}.intersection(words[2:]):
+        elif words[0] == "account":
             headers[words[1]] = words[2:]
         elif words[0] == "view":
             match = re.fullmatch(
-                r"view\s+mut\s+(\w+)\s*=\s*tail\s*\(\s*(\w+)\s*\)\[(.+)\]\s+as\s+(\w+)", row)
-            stack.append(match[1] if match else None)
-            if match:
-                name, account, index, record = match.groups()
-                header = layout(headers[account], records)[1]
-                active[name] = View(account, header, record, records[record][1],
-                                    index.strip(), line)
+                r"view\s+mut\s+(\w+)\s*=\s*(?:tail\s*\(\s*(\w+)\s*\)|(\w+)\.(\w+))"
+                r"\[(.+)\]\s+as\s+(\w+)", row)
+            if not match or (match[4] and not fixed_regions):
+                stack.append(None)
+                continue
+            name, suffix, root, region, index, record = match.groups()
+            account = suffix or root
+            fields, header = layout(headers[account], records)
+            stride = records[record][1]
+            width = None
+            if region:
+                member = fields.get(region)
+                require(member and member.kind.startswith("opaque") and stride >= 8
+                        and member.size >= stride and member.size % stride == 0,
+                        "expected whole records in a fixed region")
+                header, width = member.offset, member.size
+            stack.append(name)
+            active[name] = View(account, header, record, stride, index.strip(), line, region, width)
         elif words[0] == "endview":
             name = stack.pop()
             if name is not None:
@@ -91,6 +112,12 @@ def assignments(text):
             if write and write[1] in active:
                 view = active[write[1]]
                 yield line, view, write[2], records[view.record][0][write[2]]
+
+
+def needs_fixed_reads(text):
+    """Only a narrow fixed member depends on the previous word in its field."""
+    return any(view.region and field.size < 8
+               for _, view, _, field in assignments(text, fixed_regions=True))
 
 
 def match_tree(node, expected):
@@ -111,13 +138,16 @@ def prove(z, given, claim):
 
 
 @lru_cache(maxsize=256)
-def prove_range(header, stride, start, size):
+def prove_range(header, stride, start, size, width=None):
     """A selected window cannot touch another record, even on the last index."""
     import z3 as z
     index, length, byte = z.Ints("index length byte")
     body = length - header
     valid = z.And(length >= header, length < 2**64, index >= 0, index < 2**64,
                   body % stride == 0, index < body / stride)
+    if width is not None:
+        # The exclusive end is that of the field, even if the account has a footer.
+        valid = z.And(valid, length == header + width)
     record = header + index * stride
     lo, hi = record + start, record + start + size
     prove(z, valid, z.And(header <= record, record <= lo, lo < hi,
@@ -129,17 +159,25 @@ def prove_range(header, stride, start, size):
 def guards(view, statements, positions):
     """Check the effective guard order and captured location in typed lowering."""
     tmp = f"rbpackedtmp{view.line}"
-    pos = positions[tmp + "index"]
-    checks = (
-        ("let", tmp+"index", view.index),
-        ("let", tmp+"bytes", f"data_len({view.account}) - {view.header}"),
-        ("require", "", f"{tmp}bytes % {view.stride} == 0"),
-        ("require", "", f"{tmp}index < {tmp}bytes / {view.stride}"),
-        ("let", tmp, f"{tmp}index * {view.stride}"),
-    )
+    if view.region and tmp+"index" not in positions:
+        require(re.fullmatch(r"0|[1-9][0-9]{0,9}", view.index)
+                and int(view.index) < view.capacity, "missing fixed record guard")
+        return int(view.index) * view.stride
+    require(tmp+"index" in positions, "missing record index")
+    pos = positions[tmp+"index"]
+    checks = [("let", tmp+"index", view.index)]
+    if view.region:
+        capacity = view.capacity
+    else:
+        checks.extend([("let", tmp+"bytes", f"data_len({view.account}) - {view.header}"),
+                       ("require", "", f"{tmp}bytes % {view.stride} == 0")])
+        capacity = f"{tmp}bytes / {view.stride}"
+    checks.extend([("require", "", f"{tmp}index < {capacity}"),
+                   ("let", tmp, f"{tmp}index * {view.stride}")])
+    require(pos + len(checks) <= len(statements), "truncated record guards")
     for i, (op, target, expr) in enumerate(checks, pos):
         stmt = statements[i]
-        require((stmt.op, stmt.target) == (op, target), "missing record guards")
+        require((stmt.op, stmt.target) == (op, target) and not stmt.error, "missing record guards")
         match_tree(stmt.value.node, expr)
     return tmp
 
@@ -225,23 +263,30 @@ def prove_payload(field, tmp, stores, start):
 
 def displacement(node, base, position):
     require(isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add)
-            and isinstance(node.left, ast.Name) and node.left.id == base
+            and ((isinstance(node.left, ast.Name) and node.left.id == base)
+                 or (isinstance(node.left, ast.Constant) and type(node.left.value) is int
+                     and node.left.value == base))
             and isinstance(node.right, ast.Constant) and type(node.right.value) is int
             and node.right.value == position, "wrong record displacement")
 
 
 def typed_field(statements, index, line, view, field, position):
     tmp = f"rbpackedtmp{line}"
+    require(tmp in index and (isinstance(position, int) or position in index), "missing field capture")
     slot = index[tmp]
-    require(slot > index[position] and statements[slot].value.kind == field.kind,
+    require((isinstance(position, int) or slot > index[position])
+            and statements[slot].value.kind == field.kind,
             "wrong field capture")
     cursor = slot + 1
     start = min(field.offset, view.stride-8)
     if field.size < 8 or field.kind == "i128":
+        require(cursor < len(statements), "missing packed temporary")
         stmt = statements[cursor]
         if field.size < 8:
             var = tmp + "word"
-            expr = f"load64({view.account}, {position} + {view.header + start})"
+            offset = view.header + start
+            address = position + offset if isinstance(position, int) else f"{position} + {offset}"
+            expr = f"load64({view.account}, {address})"
         else:
             var = tmp + "bits"
             expr = f"__rbi_view_write_i128({tmp})"
@@ -252,24 +297,24 @@ def typed_field(statements, index, line, view, field, position):
     require(cursor + count <= len(statements), "incomplete wide assignment")
     stores = statements[cursor:cursor+count]
     for i, stmt in enumerate(stores):
-        require(stmt.op == "store64" and stmt.target == f"tail({view.account})",
+        require(stmt.op == "store64" and stmt.target == view.destination,
                 "wrong record destination")
         displacement(stmt.value.children[0].node, position, start+8*i)
-    prove_range(view.header, view.stride, start, max(8, field.size))
+    prove_range(view.header, view.stride, start, max(8, field.size), view.width)
     prove_payload(field, tmp, stores, start)
     return start, range(cursor, cursor+count)
 
 
-def physical_fields(program, frames, statements):
+def physical_fields(program, frames, statements, fixed_regions):
     """Align typed effects with decoded IR definitions and checked ELF sites."""
     from rb.language import expression
     typed = [n for n, stmt in enumerate(statements) if stmt.op in ("zero_tail", "close_owned")
-             or (stmt.op == "store64" and stmt.target.startswith("tail("))]
+             or (stmt.op == "store64" and (fixed_regions or stmt.target.startswith("tail(")))]
     physical = [(i, line, row) for i, (line, row) in enumerate(program.body)
-                if ir.is_tail_store(row) or row[0] in ("__rbi_zero_tail", "__rbi_close_owned")]
+                if target(row, fixed_regions) is not None]
     require(len(typed) == len(physical) == len(frames), "missing dynamic writes")
     mapping = {}
-    for n, (i, line, row), site in zip(typed, physical, frames):
+    for k, (n, (i, line, row), site) in enumerate(zip(typed, physical, frames)):
         stmt = statements[n]
         require(line == site["ir_line"], "incorrect physical location")
         if stmt.op == "close_owned":
@@ -282,36 +327,101 @@ def physical_fields(program, frames, statements):
             require(site["kind"] == "clear" and site["account"] == stmt.target,
                     "wrong clear account")
             continue
-        require(site["kind"] == "word" and f"tail({site['account']})" == stmt.target,
-                "incorrect physical destination")
         lhs = expression(row[:row.index("=")])
-        mapping[n] = (i, lhs.args[1], row[-1], site)
+        if site["kind"] == "region":
+            destination = f"{site['account']}.{site['field']}"
+        else:
+            require(site["kind"] == "word", "incorrect physical store")
+            destination = f"tail({site['account']})"
+        require(destination == stmt.target, "incorrect physical destination")
+        match_tree(lhs.args[0], destination)
+        previous_pc = frames[k-1]["pc"] if k else -1
+        mapping[n] = (i, lhs.args[1], row[-1], site, previous_pc)
     return mapping
 
 
-def physical_field(body, definitions, mapping, bases, view, line, field, start, stores, typed):
+def fixed_guard(program, product, symbol, view):
+    """Check the compact or three-way comparison of the same captured index."""
+    body = program.body
+    limit = view.capacity
+    require(product >= 2, "missing physical index guard")
+    check = body[product-1][1]
+    require(len(check) == 2 and check[0] == "require", "missing physical index guard")
+    guard = check[1]
+    if isinstance(guard, ast.Compare) and isinstance(guard.left, ast.Name) and guard.left.id == symbol:
+        match_tree(guard, f"{symbol} < {limit}")
+        capture = product - 2
+    else:
+        require(product >= 10, "incomplete physical comparison")
+        capture = product - 10
+        rows = [row for _, row in body[capture+1:product]]
+        require(len(rows[0]) == 4, "missing comparison flag")
+        flag = rows[0][1]
+        expected = [
+            ["var", flag, "=", "1"], ["if", f"{symbol} < {limit}"],
+            [flag, "=", "0"], ["else"], ["if", f"{symbol} > {limit}"],
+            [flag, "=", "2"], ["end"], ["end"], ["require", f"{flag} < 1"],
+        ]
+        actual = [[ast.unparse(w) if isinstance(w, ast.AST) else w for w in row]
+                  for row in rows]
+        require(actual == expected, "wrong physical index guard")
+    row = body[capture][1]
+    require(row[:3] == ["let", symbol, "="], "wrong physical index capture")
+    if view.index in program.inputs:
+        match_tree(row[-1], view.index)
+
+
+def physical_base(program, definitions, bases, view, at, position):
+    """Find the unique captured product, or verify the literal byte position."""
+    if isinstance(position, int):
+        return position
+    body = program.body
+    expr = body[at][1][-1]
+    require(isinstance(expr, ast.BinOp) and isinstance(expr.left, ast.Name),
+            "missing record base")
+    base = expr.left.id
+    if view.line in bases:
+        require(bases[view.line] == base, "different record base")
+        return base
+    require(base in definitions and definitions[base] < at, "unbound record base")
+    capture = body[definitions[base]][1][-1]
+    require(isinstance(capture, ast.Name) and capture.id in definitions, "expected captured record base")
+    product_at = definitions[capture.id]
+    product = body[product_at][1][-1]
+    require(product_at < definitions[base] and isinstance(product, ast.BinOp)
+            and isinstance(product.op, ast.Mult) and isinstance(product.left, ast.Name)
+            and isinstance(product.right, ast.Constant) and product.right.value == view.stride,
+            "wrong physical stride")
+    if view.region:
+        require(base not in bases.values() and product_at+1 == definitions[base],
+                "unexpected fixed record capture")
+        fixed_guard(program, product_at, product.left.id, view)
+    bases[view.line] = base
+    return base
+
+
+def physical_field(program, definitions, mapping, bases, view, line, field, start, stores, typed,
+                   position, reads):
     """Recognize offset, narrow merge and two-limb decomposition in physical IR."""
+    body = program.body
     result = []
+    read_pc = None
     for limb, n in enumerate(stores):
-        pc, address, value, site = mapping[n]
+        pc, address, value, site, previous_pc = mapping[n]
         require(site["header"] == view.header and site["account"] == view.account,
                 "record/account mismatch")
+        if view.region:
+            span = program.accounts[view.account].fields[view.region]
+            require(site["kind"] == "region" and site["field"] == view.region
+                    and site["width"] == view.width and span == (88+view.header, f"opaque{view.width}"),
+                    "fixed record layout mismatch")
         require(isinstance(address, ast.Name) and isinstance(value, ast.Name),
                 "unrecognized physical write")
         at = definitions[address.id]
         require(at < pc, "unbound physical address")
         expr = body[at][1][-1]
-        require(isinstance(expr, ast.BinOp) and isinstance(expr.left, ast.Name),
-                "missing record base")
-        base = bases.setdefault(view.line, expr.left.id)
+        base = physical_base(program, definitions, bases, view, at, position)
         displacement(expr, base, start + limb*8)
-        capture = body[definitions[base]][1][-1]
-        require(isinstance(capture, ast.Name), "expected captured record base")
-        product = body[definitions[capture.id]][1][-1]
-        require(isinstance(product, ast.BinOp) and isinstance(product.op, ast.Mult)
-                and isinstance(product.left, ast.Name)
-                and isinstance(product.right, ast.Constant) and product.right.value == view.stride,
-                "wrong physical stride")
         if field.size == 16:
             if limb == 0:
                 lo, hi = body[at-2][1][1], body[at-1][1][1]
@@ -322,12 +432,23 @@ def physical_field(body, definitions, mapping, bases, view, line, field, start, 
         else:
             # In this template the RHS is captured first, then the old word
             # is read and bound before computing the checked address.
-            arg, pointer, load, word = [row for _, row in body[at-4:at]]
-            require(all(row[0] == "let" for row in (arg, pointer, load, word)),
-                    "missing narrow load")
-            displacement(pointer[-1], base, view.header + start)
-            match_tree(load[-1], f"load64({view.account}, {pointer[1]})")
+            count = 3 if isinstance(base, int) else 4
+            require(at >= count, "missing narrow operands")
+            prefix = [row for _, row in body[at-count:at]]
+            require(all(row[0] == "let" for row in prefix), "missing narrow load")
+            arg, load, word = prefix[0], prefix[-2], prefix[-1]
+            if isinstance(base, int):
+                pointer = base + view.header + start
+            else:
+                displacement(prefix[1][-1], base, view.header + start)
+                pointer = prefix[1][1]
+            match_tree(load[-1], f"load64({view.account}, {pointer})")
             match_tree(word[-1], load[1])
+            if view.region:
+                read = reads.get(body[at-2][0])
+                require(read and read["account"] == view.account and read["width"] == 8
+                        and previous_pc < read["pc"] < site["guard"], "missing fixed record read")
+                read_pc = read["pc"]
             tmp = f"rbpackedtmp{line}"
 
             def expand(node, depth=0):
@@ -347,16 +468,19 @@ def physical_field(body, definitions, mapping, bases, view, line, field, start, 
             expected = ast.unparse(typed[n].value.children[1].node).replace(f"u64({tmp})", tmp)
             match_tree(tree, expected)
         result.append(site["pc"])
-    return result
+    return result, read_pc
 
 
-def check_records(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
+def check_records(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False,
+                  fixed_regions=False):
     blob, model = ir.encode_typed(text)
-    return inspect_records(text, blob, model, check_writes(
-        text, optimize, compact_math=compact_math, register_alloc=register_alloc, typed_ranges=typed_ranges))
+    frames = check_writes(text, optimize, compact_math=compact_math, register_alloc=register_alloc,
+                          typed_ranges=typed_ranges, fixed_regions=fixed_regions,
+                          reads=fixed_regions and needs_fixed_reads(text))
+    return inspect_records(text, blob, model, frames, fixed_regions=fixed_regions)
 
 
-def inspect_records(text, blob, model, frames):
+def inspect_records(text, blob, model, frames, *, fixed_regions=False):
     """Match the actual typed entry against standalone or post-link write sites."""
     require(model and model.analysis and model.analysis.entry and not model.analysis.fallback,
             "record proofs require a complete typed entry")
@@ -364,30 +488,36 @@ def inspect_records(text, blob, model, frames):
     positions = {s.target: i for i, s in enumerate(statements) if s.op == "let"}
     plans = []
     last = -1
-    for line, view, name, field in assignments(text):
+    for line, view, name, field in assignments(text, fixed_regions=fixed_regions):
         pos = guards(view, statements, positions)
         start, stores = typed_field(statements, positions, line, view, field, pos)
         require(last < stores.start, "reordered record assignment")
         last = stores.stop - 1
-        plans.append((line, view, name, field, start, stores))
+        plans.append((line, view, name, field, start, stores, pos))
     require(plans, "no dynamic record assignments")
     require(sha256(blob).hexdigest() == frames["ir_sha256"], "IR drift")
     from rb.language import Program
     program = Program(blob)
-    mapping = physical_fields(program, frames["sites"], statements)
+    mapping = physical_fields(program, frames["sites"], statements, fixed_regions)
+    reads = {s["ir_line"]: s for s in frames.get("scalar_reads") or ()}
     definitions = {row[1]: i for i, (_, row) in enumerate(program.body) if row[0] == "let"}
     bases, checked, covered = {}, [], set()
-    for line, view, name, field, start, stores in plans:
-        pcs = physical_field(program.body, definitions, mapping, bases, view, line,
-                             field, start, stores, statements)
-        checked.append(dict(line=line, account=view.account, record=view.record, field=name,
-                            offset=field.offset, kind=field.kind, stride=view.stride, pcs=pcs))
+    for line, view, name, field, start, stores, position in plans:
+        pcs, read_pc = physical_field(program, definitions, mapping, bases, view, line,
+                                      field, start, stores, statements, position, reads)
+        item = dict(line=line, account=view.account, record=view.record, field=name,
+                    offset=field.offset, kind=field.kind, stride=view.stride, pcs=pcs)
+        if view.region:
+            item.update(region=view.region, origin=view.header, capacity=view.capacity,
+                        window=start, index=view.index, read_pc=read_pc)
+        checked.append(item)
         covered.update(pcs)
-    for n, (_, _, _, site) in mapping.items():
+    for n, (_, _, _, site, _) in mapping.items():
         if site["pc"] not in covered:
             require("rbpackedtmp" not in ast.unparse(statements[n].value.node),
                     "unmatched record store")
-    return dict(scope="typed dynamic record frames", optimized=frames["optimized"],
+    return dict(scope="typed record frames" if fixed_regions else "typed dynamic record frames",
+                optimized=frames["optimized"],
                 ir_sha256=frames["ir_sha256"], elf_sha256=frames["elf_sha256"],
                 assignments=checked,
                 word_only=[s for s in frames["sites"] if s["pc"] not in covered])
@@ -397,9 +527,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program", type=Path)
     parser.add_argument("--no-optimize", action="store_true")
+    parser.add_argument("--fixed-regions", action="store_true",
+                        help="also check mutable views of fixed opaque fields and required reads")
     args = parser.parse_args()
     try:
-        report = check_records(source(args.program.resolve()), not args.no_optimize)
+        report = check_records(source(args.program.resolve()), not args.no_optimize,
+                               fixed_regions=args.fixed_regions)
     except (ImportError, ValueError, KeyError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))

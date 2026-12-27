@@ -432,14 +432,18 @@ def region_site(code, account, pcs, protected, row):
 
 
 def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False,
-                 fixed_regions=False):
+                 fixed_regions=False, reads=False):
     require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
     expected = [(idx, site) for idx, (_, row) in enumerate(program.body)
                 if (site := target(row, fixed_regions)) is not None]
     require(expected, "no dynamic writes")
-    compiler = TracedCompiler(program, optimize)
+    if reads:
+        from tools.check_reads import ReadCompiler, inspect_reads
+        compiler = ReadCompiler(program, optimize)
+    else:
+        compiler = TracedCompiler(program, optimize)
     compiler.fixed_regions = fixed_regions
     compiler.compact_math = compact_math
     require(type(register_alloc) is bool, "expected explicit register policy")
@@ -449,11 +453,16 @@ def check_writes(text, optimize=True, *, compact_math=False, register_alloc=Fals
     compiler.ranges = []
     image, _ = compiler.build()
     code = decode(image)
-    sites = inspect_sites(compiler, expected, code, entrances(code))
+    incoming = entrances(code)
+    sites = inspect_sites(compiler, expected, code, incoming)
     check_close_binding(text, program, sites)
-    return dict(scope="standalone dynamic write frames", optimized=optimize,
-                ir_sha256=sha256(blob).hexdigest(), elf_sha256=sha256(image).hexdigest(),
-                sites=sites)
+    report = dict(scope="standalone dynamic write frames", optimized=optimize,
+                  ir_sha256=sha256(blob).hexdigest(), elf_sha256=sha256(image).hexdigest(),
+                  sites=sites)
+    if reads:
+        report["scalar_reads"] = inspect_reads(compiler, code, incoming, start=0, size=len(code),
+                                              retained=None)
+    return report
 
 
 def entrances(code):

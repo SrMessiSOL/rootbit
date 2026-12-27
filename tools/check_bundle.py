@@ -11,8 +11,9 @@ from tools.check_writes import TracedCompiler, check_close_binding, decode, entr
 
 
 class _Layout:
-    def __init__(self, reads=False, fixed_regions=False):
-        self.compiler_type = ReadCompiler if reads else TracedCompiler
+    def __init__(self, reads=False, fixed_regions=False, fixed_records=False):
+        self.reads = reads
+        self.fixed_records = fixed_records
         self.fixed_regions = fixed_regions
         self.handlers = {}
         self.layout = {}
@@ -21,7 +22,11 @@ class _Layout:
 
     def compiler(self, source, blob, typed, program):
         require(source not in self.handlers, "repeated dispatch compilation")
-        compiler = self.compiler_type(program)
+        reads = self.reads
+        if self.fixed_records and not reads:
+            from tools.check_records import needs_fixed_reads
+            reads = needs_fixed_reads(source)
+        compiler = ReadCompiler(program) if reads else TracedCompiler(program)
         compiler.fixed_regions = self.fixed_regions
         compiler.ranges = []
         expected = [(i, site) for i, (_, words) in enumerate(program.body)
@@ -87,7 +92,7 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
     routes = list(routes)
     require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
-    trace = _Layout(reads, fixed_regions)
+    trace = _Layout(reads, fixed_regions, records and fixed_regions)
     rebuilt = bundle(routes, _trace=trace, **options)
     require(trace.handlers.keys() == trace.layout.keys() == {s for _, s in routes},
             "missing dispatch handler")
@@ -113,7 +118,8 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
         passes = []
         if compiler.p.remaining and compiler.p.remaining[2] == "owned_group":
             passes, lookups = lookups, []
-        loads = inspect_reads(compiler, code, incoming, passes=passes, **placement) if reads else None
+        loads = (inspect_reads(compiler, code, incoming, passes=passes, **placement)
+                 if isinstance(compiler, ReadCompiler) else None)
         bindings = {site["account"]: site for site in lookups}
         for read in loads or ():
             if read["account"] in bindings:
@@ -126,10 +132,12 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
         if records:
             from tools.check_records import assignments as declared, inspect_records
             assignments = []
-            if any(declared(source)):
+            if any(declared(source, fixed_regions=fixed_regions)):
                 require(sites, "missing record sites in handler")
-                frames = dict(ir_sha256=digest, elf_sha256=elf_digest, optimized=True, sites=sites)
-                assignments = inspect_records(source, blob, typed, frames)["assignments"]
+                frames = dict(ir_sha256=digest, elf_sha256=elf_digest, optimized=True, sites=sites,
+                              scalar_reads=loads)
+                assignments = inspect_records(source, blob, typed, frames,
+                                              fixed_regions=fixed_regions)["assignments"]
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,

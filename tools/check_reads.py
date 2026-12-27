@@ -18,8 +18,8 @@ def scalar(node):
 class ReadCompiler(TracedCompiler):
     """Markers move with register allocation and do not change emitted code."""
 
-    def __init__(self, program):
-        super().__init__(program)
+    def __init__(self, program, optimize=True):
+        super().__init__(program, optimize)
         self.reads = []
 
     def value(self, node, *args, **kwargs):

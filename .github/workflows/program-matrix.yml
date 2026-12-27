@@ -73,6 +73,18 @@ jobs:
         run: |
           PYTHONPATH=tests python -B -m test_paired_ratios > ../report/paired-ratios.json
           PYTHONPATH=tests python -B -m test_shared_calls > ../report/shared-calls.txt
+      - name: Check fixed record writes and replay signed transactions
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_fixed_record_vm > ../report/fixed-records.jsonl
+          jq -es 'length == 12 and all(.verification_delta_bytes == 0 and .max_abs_verification_delta_cu == 0)' ../report/fixed-records.jsonl
+          {
+            echo '### Fixed record updates'
+            echo
+            echo '| Rows | Register allocation | ELF bytes | Distance CU | Status CU | Two-call rollback CU |'
+            echo '| ---: | :--- | ---: | ---: | ---: | ---: |'
+            jq -r '"| \(.rows) | \(.register_alloc) | \(.elf_bytes) | \(.cu.success.fleet_last) | \(.cu.success.weather_last) | \(.cu.rejected.undo_both) |"' ../report/fixed-records.jsonl
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

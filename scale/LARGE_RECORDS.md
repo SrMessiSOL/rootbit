@@ -62,8 +62,10 @@ the selected window, assuming the evaluated offset and right-hand
 side. The runtime store guard remains. Equality of a source record
 selection and its eventual write offset through arbitrary expressions
 is still open. The signed traffic program checks that relation against
-the complete expected bytes, including rollback. This option is
-separate from the [suffix record assignment proof](RECORD_FRAMES.md).
+the complete expected bytes, including rollback. Combining `records=True`
+with `fixed_regions=True` in the linked checker also checks
+[fixed member updates](FIXED_RECORD_FRAMES.md) in the supported templates.
+The [suffix record proof](RECORD_FRAMES.md) remains available on its own.
 
 ## Capacity replay
 
