@@ -1,0 +1,10 @@
+program transfer_checked
+checked integers
+input qty:u64 decimals:u8
+account state signer mut owned srcMint:u64 dstMint:u64 precision:u8 source:u64 destination:u64
+require state.srcMint == state.dstMint else 6201
+require decimals == state.precision else 6202
+require qty <= state.source else 6203
+state.source = state.source - qty
+state.destination = state.destination + qty
+accept

@@ -1,0 +1,7 @@
+program seat_claim
+checked integers
+input seat:u64
+account state signer mut owned taken:u8[4]
+require state.taken[seat] == 0 else 6121
+state.taken[seat] = 1
+accept

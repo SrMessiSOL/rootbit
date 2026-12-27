@@ -1,10 +1,12 @@
 # Rootbit v4 development snapshot
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The ten [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The eleven [working principles](AGENTS.md) apply to this branch.
 
 This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdbec46167ffed0070bd94c6560a10797a40. The local development label is 4.1.0-dev.0. It is not a release or a registry version. The released compiler is 4.0.0 in rootbit-tools. No change to a deployed program or stored account format is implied.
 
 ## What changed
+
+* [Typed ranges](scale/TYPED_RANGES.md) can reuse facts about immutable values in checked programs. The [program matrix](scale/matrix/README.md) measures both profiles across 50 workloads and distinguishes live controls from historical comparisons.
 
 * [Register lifetimes](scale/REGISTER_LIFETIMES.md) can remove dead frame stores and keep short-lived checked values in registers. Outlined calls preserve live results for each caller. An ELF profiler measures physical slots by region.
 

@@ -60,6 +60,8 @@ class Compiler(Assembler):
         self.compact_wide=False
         self.compact_math = False
         self.register_alloc = False
+        self.typed_ranges = False
+        self.intervals = None
         self.counted_input = None
         self.fused=False
         self.optimize = optimize
@@ -728,10 +730,12 @@ class Compiler(Assembler):
             saved = self.frame
             self.value(node.left, env, depth+1)
             compact = self.compact_math and self.typed_integers
-            if compact and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
+            proved = (self.intervals is not None and not env
+                      and opt.bounds(node, self.intervals.ranges) is not None)
+            if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
                 return
             # Keep the left operand's evaluation and all of its checked failures.
-            if ((self.modern or self.slot_reuse) and isinstance(node.right, ast.Constant)
+            if ((self.modern or self.slot_reuse or proved) and isinstance(node.right, ast.Constant)
                     and type(node.right.value) is int
                     and ((node.right.value == 0 and op in ('+', '-', '|', '^'))
                          or (node.right.value == 1 and op in ('*', '/')))):
@@ -744,6 +748,7 @@ class Compiler(Assembler):
             if compact and op in ("*", "+"):
                 left, right = _word_bound(node.left), _word_bound(node.right)
                 safe = (left * right if op == "*" else left + right) <= opt.MAX
+            safe = safe or proved
             if safe and isinstance(node.right,ast.Constant) and 0<=node.right.value<2**31:
                 self.alu(op,2,node.right.value)
                 return
@@ -1320,7 +1325,17 @@ class Compiler(Assembler):
             name = self.p.declare(words[1])
             expr = expression(words[3:])
             start=len(self.insns)
-            self.value(expr)
+            key = None
+            if self.intervals is not None and head == "let" and not self.slot_reuse:
+                key = self.intervals.pure_key(expr)
+            if key is not None and key in self.intervals.values:
+                self.load(2, FP, self.locals[self.intervals.values[key]][0])
+            else:
+                self.value(expr)
+            if self.intervals is not None and head == "let":
+                self.intervals.bind(name, expr)
+                if key is not None:
+                    self.intervals.values[key] = name
             if self.modern and head=="let" and isinstance(expr,(ast.Name,ast.Constant,ast.Attribute)) and name not in self.uses:
                 del self.insns[start:]
                 return
@@ -1361,7 +1376,10 @@ class Compiler(Assembler):
                 code = int(words[-1])
                 words = words[:-2]
             test=expression(words[1:])
-            self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
+            if self.intervals is None or not opt.prove(test, self.intervals.ranges):
+                self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
+            if self.intervals is not None:
+                self.intervals.learn(self.p.body, self.body_index, test)
             if not self.blocks:
                 opt.learn(test,set(self.proof_facts),self.proof_facts)
             if self.modern and (not self.blocks or self.fixed):
@@ -1576,12 +1594,16 @@ class Compiler(Assembler):
                 declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
                 if self.frame + 8 * declared > 4096:
                     self.slot_reuse = schedule.local_storage(self.p.body)
+            facts = None
+            if self.typed_ranges and self.optimize and self.typed_integers and not self.p.group:
+                from .typed_ranges import Facts
+                facts = Facts(self.p)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
                 if self.fixed and words[0] in ("else","end") and scopes:
-                    facts,pinned,free=scopes[-1]
-                    self.facts=facts.copy()
+                    prior_facts,pinned,free=scopes[-1]
+                    self.facts=prior_facts.copy()
                     self.pinned=pinned.copy()
                     self.free=free.copy()
                     if words[0]=="end":scopes.pop()
@@ -1593,7 +1615,19 @@ class Compiler(Assembler):
                     words=[opt.Fold().visit(t) if isinstance(t,ast.expr) else t for t in words]
                 if self.fixed and words[0]=="if":scopes.append((self.facts.copy(),self.pinned.copy(),self.free.copy()))
                 self.successors=uses.get(line,set())
+                # Check each dynamic write using its original full interval.
+                self.intervals = (None if line in writes or words[0] in
+                                  ("__rbi_zero_tail", "__rbi_close_owned") else facts)
                 self.statement(words)
+                if facts is not None:
+                    if words[0] == "if":
+                        facts.enter(expression(words[1:]))
+                    elif words[0] in ("for", "while"):
+                        facts.enter()
+                    elif words[0] == "else":
+                        facts.otherwise()
+                    elif words[0] in ("end", "done"):
+                        facts.leave()
                 if line in writes or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned")):
                     self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
@@ -1602,6 +1636,8 @@ class Compiler(Assembler):
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {line}: {exc}") from exc
         finally:
+            # Native bodies emitted by link() have independent temporaries.
+            self.intervals = None
             self.p.body=saved_body
         if self.ratios:
             from .localopt import optimize
@@ -1656,11 +1692,13 @@ class Compiler(Assembler):
         return elf(code), assembly
 
 
-def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False):
+def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
     compiler.compact_math = compact_math
     compiler.register_alloc = register_alloc
+    check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    compiler.typed_ranges = typed_ranges
     return compiler.build()
 

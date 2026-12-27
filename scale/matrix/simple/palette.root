@@ -1,0 +1,6 @@
+program palette
+checked integers
+input color:u16
+account state signer mut owned flags:u8 color:u8 theme:u16
+state.color = u8(color)
+accept

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "archive": {
+    "version": "3.4",
+    "path": "compare/fused34-finance.json",
+    "file_sha256": "ac1d71ffa92f226eecd6f8969824813a9fdef333d67bd688083eb73d5361b88d",
+    "inputs_sha256": "752b1a0d867e3ffc42b9d6ab9bf968eef3eea649866037396a0f11d02bc9f1e4",
+    "cases_per_implementation": 140000,
+    "operations": 14
+  },
+  "signed_archive": {
+    "version": "3.4",
+    "path": "compare/signed34.json",
+    "file_sha256": "68659f5c5361d094df6e731ddaa689240b66f9f2c985b9e26de1b5e637aefc23",
+    "inputs_sha256": "049d2743c94fceb2774dd40aa996924ed98d140c6771ced5d4a81c08458ad36e",
+    "cases_per_implementation": 40000,
+    "operations": 4
+  },
+  "profiles": [
+    {"id":"rootbit","name":"Rootbit","category":"language","source":"https://github.com/SrMessiSOL/rootbit","archive_id":"rootbit"},
+    {"id":"assembly","name":"sBPF assembly","category":"assembly","source":"https://github.com/deanmlittle/hello-solana-asm","archive_id":"assembly"},
+    {"id":"c","name":"C","category":"language","source":"https://github.com/anza-xyz/cargo-build-sbf","archive_id":"c"},
+    {"id":"rust","name":"Rust","category":"language","source":"https://github.com/anza-xyz/platform-tools","archive_id":"rust"},
+    {"id":"pinocchio","name":"Pinocchio","category":"library","source":"https://github.com/anza-xyz/pinocchio","archive_id":"pinocchio"},
+    {"id":"quasar","name":"Quasar","category":"framework","source":"https://github.com/blueshift-gg/quasar","archive_id":"quasar"},
+    {"id":"anchor","name":"Anchor","category":"framework","source":"https://github.com/solana-foundation/anchor","archive_id":"anchor"},
+    {"id":"typesol","name":"TypeSOL","category":"frontend","source":"https://github.com/typesol/typesol","archive_id":"typesol"},
+    {"id":"lean","name":"Lean-SVM","category":"compiler","source":"https://github.com/aeyakovenko/lean-svm","archive_id":"lean"},
+    {"id":"rattle","name":"Rattle","category":"language","source":"https://github.com/Lean-Client/lean-rattle","archive_id":"rattle"},
+    {"id":"sated","name":"Sated","category":"language","source":"https://github.com/TheTradoor/Sated/blob/6dd8765/docs/sbpf.md","archive_id":"sated"},
+    {"id":"crust","name":"Crust","category":"language","source":"https://github.com/Solizardking/Crust/tree/af4cd41c8e0a80fd7117f6406f98e1b9d31c183f","archive_id":"crust"},
+    {"id":"zig","name":"Zig","category":"language","source":"https://github.com/joncinque/solana-program-sdk-zig","archive_id":null},
+    {"id":"cpp","name":"C++","category":"language","source":"https://github.com/solana-labs/solana/blob/v1.18.26/sdk/sbf/c/sbf.mk","archive_id":null},
+    {"id":"solang","name":"Solang","category":"compiler","source":"https://github.com/hyperledger-solang/solang","archive_id":null},
+    {"id":"seahorse","name":"Seahorse","category":"frontend","source":"https://github.com/solana-developers/seahorse","archive_id":null},
+    {"id":"steel","name":"Steel","category":"framework","source":"https://github.com/regolith-labs/steel","archive_id":null},
+    {"id":"purp","name":"Purp","category":"frontend","source":"https://github.com/DosukaSOL/purp-scl","archive_id":null},
+    {"id":"solanapython","name":"SolanaPython","category":"interpreter","source":"https://github.com/SolanaPython/SolanaPython","archive_id":null}
+  ]
+}

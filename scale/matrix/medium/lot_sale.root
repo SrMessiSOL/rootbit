@@ -1,0 +1,13 @@
+program lot_sale
+checked integers
+input lots:u16 quote:u64
+account state signer mut owned lotSize:u16 unitPrice:u32 inventory:u64 revenue:u64
+require lots > 0 else 6213
+require state.lotSize > 0 else 6214
+let units:u64 = u64(lots) * u64(state.lotSize)
+require units <= state.inventory else 6215
+let price:u64 = units * u64(state.unitPrice)
+require price == quote else 6216
+state.inventory = state.inventory - units
+state.revenue = state.revenue + price
+accept

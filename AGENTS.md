@@ -14,6 +14,12 @@ Read CONTRIBUTING.md, SECURITY.md and [the experimental status](STATUS.md) befor
 8. If that fails, revise the general solution and replay earlier cases.
 9. Never condition an optimization on a specific program.
 10. Protect existing advantages with regression tests.
+11. If we have already proved mathematically that an operation is safe, why are we still paying to check it at runtime?
+
+For principle 11 identify the exact property, the assumptions and the
+point at which the proof holds. Keep the check whenever evidence is
+missing or a write, call, branch or loop can invalidate a premise.
+Always preserve observable errors, their order and account effects.
 
 Carry these rules into follow-up prompts and implementation plans. Keep experiments
 off main. Record the decision, failed attempts, evidence and remaining scope.

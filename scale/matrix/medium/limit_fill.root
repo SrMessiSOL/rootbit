@@ -1,0 +1,15 @@
+program limit_fill
+checked integers
+input price:u64 requested:u64
+account state signer mut owned minimum:u64 left:u64 filled:u64 proceeds:u64
+require price >= state.minimum else 6217
+require requested > 0 else 6218
+require state.left > 0 else 6219
+var qty:u64 = requested
+if qty > state.left
+    qty = state.left
+end
+state.left = state.left - qty
+state.filled = state.filled + qty
+state.proceeds = state.proceeds + qty * price
+accept

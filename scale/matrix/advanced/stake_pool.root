@@ -1,0 +1,26 @@
+program stake_pool
+checked integers
+input lamports:u64 minimum:u64
+account state signer mut owned stake:u64 supply:u64 numerator:u64 denominator:u64 user:u64 manager:u64
+require lamports > 0 else 6420
+require state.numerator <= state.denominator else 6421
+var shares:u64 = lamports
+if state.stake > 0
+    if state.supply > 0
+        shares = u64(u128(lamports) * u128(state.supply) / u128(state.stake))
+    end
+end
+require shares > 0 else 6422
+var fee:u64 = 0
+if state.denominator > 0
+    let base:u128 = u128(state.denominator)
+    let product:u128 = u128(shares) * u128(state.numerator)
+    fee = u64((product + base - 1) / base)
+end
+let received:u64 = shares - fee
+state.stake = state.stake + lamports
+state.supply = state.supply + shares
+state.manager = state.manager + fee
+require received >= minimum else 6423
+state.user = state.user + received
+accept

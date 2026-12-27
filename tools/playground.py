@@ -19,7 +19,7 @@ modules = (
     'dev division effects evaluation features fixture flow fraction fresh frontend groups '
     'interfaces ir language layouts leaf localopt numeric opt paired precision profile project '
     'quad ranges35 ratio record_views registers registry sbpf scale40 schedule semantics solana terminal '
-    'tlv tuned typed_calls verify wide wide_calls'
+    'tlv tuned typed_calls typed_ranges verify wide wide_calls'
 )
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', type=Path, default=root/'docs/compiler.zip')

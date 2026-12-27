@@ -1,0 +1,22 @@
+program whirlpool_b
+checked integers
+input first:u128 second:u128 round_up:u8 maximum:u64
+account state signer mut owned liquidity:u128 amount_b:u64 quotes:u64
+require round_up <= 1 else 6430
+let q:u128 = 18446744073709551616
+var span:u128 = 0
+if first < second
+    span = second - first
+else
+    span = first - second
+end
+let product:u128 = state.liquidity * span
+state.amount_b = u64(product / q)
+if round_up == 1
+    if product % q > 0
+        state.amount_b = state.amount_b + 1
+    end
+end
+require state.amount_b <= maximum else 6431
+state.quotes = state.quotes + 1
+accept

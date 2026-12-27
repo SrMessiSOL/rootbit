@@ -1,0 +1,19 @@
+program depot
+checked integers
+struct Bin units:u32 volume:u16
+fn Bin.reserve(mut self, requested:u32)
+    require requested <= self.units else 6240
+    self.units = self.units - requested
+endfn
+input requests:u32[4] maxVolume:u64
+account state signer mut owned bins:Bin[4] reserved:u64
+var load:u64 = 0
+for i in 0..4
+    with mut state.bins[i] as item
+        item.reserve(requests[i])
+        load = load + u64(requests[i]) * u64(item.volume)
+    endwith
+done
+require load <= maxVolume else 6241
+state.reserved = state.reserved + load
+accept

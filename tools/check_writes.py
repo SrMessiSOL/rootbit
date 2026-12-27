@@ -391,7 +391,7 @@ def word_site(code, account, pcs, protected):
     return end-1
 
 
-def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False):
+def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False):
     require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
@@ -402,6 +402,8 @@ def check_writes(text, optimize=True, *, compact_math=False, register_alloc=Fals
     compiler.compact_math = compact_math
     require(type(register_alloc) is bool, "expected explicit register policy")
     compiler.register_alloc = register_alloc
+    require(type(typed_ranges) is bool, "expected explicit typed range policy")
+    compiler.typed_ranges = typed_ranges
     compiler.ranges = []
     image, _ = compiler.build()
     code = decode(image)

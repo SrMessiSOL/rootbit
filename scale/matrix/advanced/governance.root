@@ -1,0 +1,22 @@
+program governance
+checked integers
+input slot:u64 revision:u64
+account state signer mut owned version:u64 end_slot:u64 power:u64 yes:u64 deny:u64 threshold:u8 status:u8 required:u64
+require revision == state.version else 6410
+require state.status == 0 else 6411
+require slot > state.end_slot else 6412
+require state.power > 0 else 6413
+require state.threshold > 0 else 6413
+require state.threshold <= 100 else 6413
+require state.yes <= state.power else 6414
+require state.deny <= state.power - state.yes else 6414
+let numerator:u128 = u128(state.power) * u128(state.threshold)
+state.required = u64((numerator + 99) / 100)
+state.status = 2
+if state.yes >= state.required
+    if state.yes > state.deny
+        state.status = 1
+    end
+end
+state.version = state.version + 1
+accept

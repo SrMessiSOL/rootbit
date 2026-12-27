@@ -1,0 +1,9 @@
+program sequence
+checked integers
+input revision:u64 value:u16
+account state signer mut owned revision:u64 value:u16
+let next:u64 = state.revision + 1
+require revision == next else 6119
+state.revision = next
+state.value = value
+accept

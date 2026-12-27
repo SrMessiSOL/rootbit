@@ -1,0 +1,171 @@
+"""Measure the experimental range pass against an otherwise identical build."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+from statistics import median
+import subprocess
+import sys
+from importlib.metadata import version
+
+from rb import ir
+from rb.compiler import compile_program
+from scale.matrix.comparison import catalog, paired, ROOT
+from scale.matrix.report import save
+from tools.profile_elf import profile
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def measure(program):
+    # This harness also checks inner instructions, fees, owner, lamports and rollback.
+    from tests.test_compact_families import execute
+    source = (ROOT / program.path).read_bytes()
+    blob = ir.encode(source.decode("utf8"))
+    images = [compile_program(blob, compact_math=True, register_alloc=True,
+                              typed_ranges=policy)[0] for policy in (False, True)]
+    cases = []
+    for c in program.cases:
+        (a, base_cu), (b, test_cu) = (execute(image, c.data, c.before) for image in images)
+        require(a == b, f"receipt mismatch in {c.label}")
+        error = (None if c.error is None else
+                 f"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom({c.error}))))")
+        require(a[:2] == (error, c.after), f"wrong outcome in {c.label}: {a[:2]!r}")
+        require(c.error is None or c.before == c.after, "bad rollback oracle")
+        cases.append(dict(label=c.label, success=c.error is None, custom=c.error,
+                          tx_sha256=digest(a[3]), initial_sha256=digest(c.before),
+                          state_sha256=digest(c.after), fee=a[2],
+                          base_cu=base_cu, test_cu=test_cu))
+    return dict(number=program.number, name=program.name, scope=program.scope,
+                source=program.source, path=program.path, source_sha256=digest(source),
+                base_bytes=len(images[0]), test_bytes=len(images[1]),
+                base_sha256=digest(images[0]), test_sha256=digest(images[1]),
+                cases=cases, verification=dict(ir_sha256=digest(blob)),
+                base_profile=profile(images[0]), test_profile=profile(images[1]))
+
+
+def summarize(row, previous=None):
+    cases = row["cases"]
+    ok = sum(c["success"] for c in cases)
+    require(0 < ok < len(cases), "need successful and rejected transactions")
+    require(all(type(c["success"]) is bool and type(c[k]) is int and c[k] >= 0
+                for c in cases for k in ("base_cu", "test_cu")), "invalid measurement")
+    row.update(success=ok, rejected=len(cases) - ok)
+    row["compute"] = {}
+    for mode in ("base", "test"):
+        for group, success in (("ok", True), ("fail", False)):
+            costs = sorted(c[mode + "_cu"] for c in cases if c["success"] == success)
+            key = mode + "_" + group
+            row[key] = sum(costs)
+            row["compute"][key] = dict(median=median(costs), p95=costs[(95*len(costs)-1)//100],
+                                       maximum=costs[-1])
+    differences = [c["test_cu"] - c["base_cu"] for c in cases]
+    row["slower"] = sum(d > 0 for d in differences)
+    row["max_increase"] = max([0] + differences)
+    # A recommendation for this corpus only. Never rewrite compiler defaults.
+    if (row["test_bytes"] > row["base_bytes"] or row["slower"]
+            or row["verification"].get("slower_including_controls", 0)):
+        row["decision"] = "retain"
+    elif row["test_bytes"] < row["base_bytes"] or min(differences) < 0:
+        row["decision"] = "improved"
+    else:
+        row["decision"] = "flat"
+    # Never compare a new workload with a previous specimen of a different shape.
+    identity = [row["number"], row["path"], row.get("source_sha256"), row["source"],
+                [{k: v for k, v in c.items() if k not in ("base_cu", "test_cu")} for c in cases]]
+    row["fixture"] = digest(json.dumps(identity, sort_keys=True).encode())
+    if previous and previous["fixture"] == row["fixture"]:
+        row["since"] = {k: row[k] - previous[k] for k in ("test_bytes", "test_ok", "test_fail")}
+    return row
+
+
+def selected(spec):
+    selected_ids = set()
+    for part in spec.split(","):
+        start, sep, end = part.partition("-")
+        lo, hi = int(start), int(end if sep else start)
+        require(1 <= lo <= hi <= 50, "use numbers 1..50")
+        selected_ids.update(range(lo, hi + 1))
+    return selected_ids
+
+
+def inputs(ids):
+    if min(ids) <= 20:
+        from . import simple
+        yield from simple.programs()
+    if ids.intersection(range(21, 41)):
+        from . import medium
+        yield from medium.programs()
+    if ids.intersection(range(41, 50)):
+        from . import advanced
+        yield from advanced.programs()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=Path, default=ROOT.parent / "port")
+    parser.add_argument("--out", type=Path, default=ROOT.parent / "report")
+    parser.add_argument("--only", default="1-50")
+    parser.add_argument("--previous", type=Path)
+    args = parser.parse_args()
+    require(__debug__, "assertions required for the VM harness")
+    ids = selected(args.only)
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    previous = json.loads(args.previous.read_text()) if args.previous else {}
+    before = {r["number"]: r for r in previous.get("rows", [])}
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)
+    current = sha + ("+local" if dirty else "")
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        require(not dirty, "CI requires an unmodified compiler checkout")
+    report = dict(schema=1, revision=current, previous=previous.get("revision"),
+                  python=sys.version.split()[0], solders=version("solders"), rows=[], errors={})
+    rows, errors = report["rows"], report["errors"]
+
+    def attempt(key, fn):
+        try:
+            return fn()
+        except Exception as ex:
+            import traceback
+            traceback.print_exc()
+            errors[str(key)] = f"{type(ex).__name__}: {ex}"
+
+    def record(row):
+        number = row["number"]
+        rows.append(summarize(row, before.get(number)))
+        print(number, row["name"], row["decision"], row["base_bytes"], row["test_bytes"], flush=True)
+
+    for p in inputs(ids):
+        if p.number in ids:
+            attempt(p.number, lambda: record(measure(p)))
+    if 50 in ids:
+        def port():
+            dest = out / "percolator.json"
+            dest.unlink(missing_ok=True)
+            subprocess.run([sys.executable, "-B", "-m", "scale.matrix.percolator",
+                            "--port", str(args.port.resolve()), "--out", str(dest)],
+                           check=True, cwd=ROOT)
+            record(json.loads(dest.read_text()))
+        attempt(50, port)
+    if ([r["number"] for r in rows] != sorted(ids)
+            or len({r["path"] for r in rows}) != len(ids)
+            or len({r.get("source_sha256", r["path"]) for r in rows}) != len(ids)):
+        errors["coverage"] = "Missing, out-of-order or duplicate workloads"
+    report["catalog"] = attempt("archive", catalog)
+    report["auxiliary"] = attempt("paired", paired)
+    save(out, report)
+    if errors:
+        raise SystemExit("Matrix incomplete. Read summary.md and the job log.")
+
+
+if __name__ == "__main__":
+    main()

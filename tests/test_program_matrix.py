@@ -1,0 +1,70 @@
+"""Evidence must not promote a performance regression or a changed workload."""
+from importlib.util import find_spec
+from io import BytesIO
+import json
+import unittest
+from zipfile import ZipFile
+
+from scale.matrix.previous import snapshot
+
+
+def sample(size=100, costs=(4, 4, 4)):
+    return dict(number=1, name="probe", path="probe.root", source="", verification={},
+                base_bytes=100, test_bytes=size, cases=[
+                    dict(label=str(i), success=i != 2, base_cu=5, test_cu=cost)
+                    for i, cost in enumerate(costs)])
+
+
+@unittest.skipUnless(find_spec("solders"), "matrix requires solders")
+class Matrix(unittest.TestCase):
+    def test_decision_is_pareto_over_calls(self):
+        from scale.matrix.run import summarize
+        self.assertEqual(summarize(sample())["decision"], "improved")
+        self.assertEqual(summarize(sample(100, (5, 5, 5)))["decision"], "flat")
+        self.assertEqual(summarize(sample(101))["decision"], "retain")
+        r = summarize(sample(90, (1, 6, 4)))
+        self.assertEqual((r["decision"], r["slower"], r["max_increase"]), ("retain", 1, 1))
+        self.assertEqual(r["compute"]["test_ok"]["p95"], 6)
+        self.assertEqual(summarize(sample(90, (1, 1, 6)))["decision"], "retain")
+        controls = sample()
+        controls["verification"]["slower_including_controls"] = 1
+        self.assertEqual(summarize(controls)["decision"], "retain")
+        with self.assertRaises(ValueError):
+            summarize(dict(sample(), cases=[]))
+
+    def test_previous_fixture_identity(self):
+        from scale.matrix.run import summarize
+        prev = summarize(sample())
+        new = summarize(sample(90, (2, 3, 6)), prev)
+        self.assertEqual(new["since"], dict(test_bytes=-10, test_ok=-3, test_fail=2))
+        changed = sample()
+        changed["cases"][0]["tx_sha256"] = "altered"
+        self.assertNotIn("since", summarize(changed, prev))
+
+    def test_order_and_oracles(self):
+        from scale.matrix.run import inputs, selected
+        suite = list(inputs(selected("1-50")))
+        self.assertEqual([p.number for p in suite], list(range(1, 50)))
+        self.assertEqual(len({p.path for p in suite}), 49)
+        for p in suite:
+            self.assertEqual({c.error is None for c in p.cases}, {True, False}, p.name)
+            self.assertTrue(all(c.before == c.after for c in p.cases if c.error is not None))
+        for invalid in ("0", "51", "10-9", "1-51"):
+            with self.assertRaises(ValueError):
+                selected(invalid)
+
+
+class PriorEvidence(unittest.TestCase):
+    def test_only_a_matching_complete_snapshot(self):
+        def archive(count):
+            payload = dict(revision="d"*40, rows=[dict(number=n+1, fixture="a"*64,
+                           test_bytes=1, test_ok=1, test_fail=2) for n in range(count)])
+            stream = BytesIO()
+            with ZipFile(stream, "w") as z:
+                z.writestr("snapshot.json", json.dumps(payload))
+            return stream.getvalue()
+        self.assertEqual(len(snapshot(archive(50), "d"*40)["rows"]), 50)
+        with self.assertRaises(ValueError):
+            snapshot(archive(49), "d"*40)
+        with self.assertRaises(ValueError):
+            snapshot(archive(50), "a"*40)
