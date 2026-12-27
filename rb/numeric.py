@@ -25,7 +25,59 @@ def width(t):
     return int(t[1:])
 
 
+BIAS = 1 << 63
+
+
+def word_eligible(analysis):
+    """Only direct scalar data flow. No implicit conversions or call ABI changes."""
+    if analysis.functions:
+        return False
+
+    def valid(e):
+        if e is None:
+            return True
+        n = e.node
+        if e.kind == "i64":
+            if isinstance(n, ast.BinOp):
+                if not isinstance(n.op, (ast.Add, ast.Sub)):
+                    return False
+            elif not isinstance(n, (ast.Name, ast.Attribute, ast.Constant)):
+                return False
+        elif any(x.kind == "i64" for x in e.children):
+            if not (isinstance(n, ast.Compare) or
+                    isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                    and n.func.id == "u64"):
+                return False
+        return all(valid(x) for x in e.children)
+
+    allowed = {"let", "var", "store", "if", "else", "end", "require", "accept",
+               "create_pda", "close_pda", "invoke"}
+    # Invocation payloads use raw ABI words, never biased local values.
+    signed = {s.target for s in analysis.entry.statements
+              if s.op in ("let", "var") and s.value.kind == "i64"}
+    for s in analysis.entry.statements:
+        if s.op not in allowed or s.index is not None or not valid(s.value):
+            return False
+        if s.op == "invoke" and any(isinstance(n, ast.Name) and n.id in signed
+                                    for n in ast.walk(s.value.node)):
+            return False
+    return True
+
+
 class Lower:
+    scalar_words = False
+
+    def biased_sum(self, op, a, b):
+        # E(x) = x + 2**63. E(x +/- y) = E(x) +/- (E(y) - 2**63).
+        # Both magnitudes fit u64, including abs(MIN). Existing checked
+        # unsigned arithmetic traps exactly outside the signed result range.
+        plus, minus = ("+", "-") if isinstance(op, ast.Add) else ("-", "+")
+        result = self.bind("0", True)
+        self.out.extend([f"if {b.lo} >= {BIAS}",
+                         f"{result} = {a.lo} {plus} ({b.lo} - {BIAS})",
+                         "else", f"{result} = {a.lo} {minus} ({BIAS} - {b.lo})", "end"])
+        return Value("i64", result)
+
     def __init__(self):
         self.out = []
         self.serial = 0
@@ -117,6 +169,8 @@ class Lower:
         return self.unpack(t, parts)
 
     def unpack(self, t, parts):
+        if self.scalar_words and t == "i64":
+            return Value(t, f"({parts[0]} ^ {BIAS})")
         n = width(t)
         if n == 128:
             lo, hi = parts
@@ -144,6 +198,9 @@ class Lower:
         self.pack(self.field(key, v.kind), v)
 
     def pack(self, parts, v):
+        if self.scalar_words and v.kind == "i64":
+            self.out.append(f"{parts[0][0]} = {v.lo} ^ {BIAS}")
+            return
         lo, hi = self.twos(*v)
         if width(v.kind) == 128:
             a, b = self.bind(lo), self.bind(hi)
@@ -187,6 +244,9 @@ class Lower:
 
     def binary(self, op, a, b):
         t = a.kind
+        if self.scalar_words and t == "i64":
+            check(b.kind == t and isinstance(op, (ast.Add, ast.Sub)), "invalid word operation")
+            return self.biased_sum(op, a, b)
         check(t == b.kind, "mixed integers require a checked conversion")
         check(type(op) in OPS, "expected + - * / or %")
         if isinstance(op, (ast.Div, ast.Mod)):
@@ -429,6 +489,15 @@ class Lower:
                 if name in ("load8", "load16", "load32", "load64", "data_len"):
                     offset=", "+value(expr.children[0],args).lo if expr.children else ""
                     return Value(kind,self.bind(f"{name}({node.args[0].id}{offset})"))
+                if self.scalar_words and name == "u64" and expr.children[0].kind == "i64":
+                    arg = expr.children[0]
+                    if isinstance(arg.node, ast.BinOp) and isinstance(arg.node.op, ast.Sub):
+                        # The bias cancels. Underflow rejects negative results.
+                        # The upper bound preserves the inner signed overflow trap.
+                        a, b = (value(child, args) for child in arg.children)
+                        delta = self.bind(f"{a.lo} - {b.lo}")
+                        self.guard(f"{delta} < {BIAS}")
+                        return Value("u64", delta)
                 operands=[value(child,args) for child in expr.children]
                 if name == READ_I128:
                     v = operands[0]
@@ -441,6 +510,9 @@ class Lower:
                     from .fraction import ratio
                     return Value(kind,*ratio(self,*operands))
                 if name in TYPES:
+                    if self.scalar_words and operands[0].kind == "i64":
+                        check(kind == "u64", "invalid word conversion")
+                        return Value(kind, self.bind(f"{operands[0].lo} - {BIAS}"))
                     return self.fitted(kind,*operands[0][1:])
                 if receiver:
                     name=node.func.attr
@@ -484,6 +556,8 @@ class Lower:
                 v=value(expr.children[0],args)
                 return self.fitted(kind,v.lo,v.hi,self.bind(f"1 - {v.neg}"))
             x=-node.operand.value if isinstance(node,ast.UnaryOp) else node.value
+            if self.scalar_words and kind == "i64":
+                return Value(kind, str(x + BIAS))
             return Value(kind,str(abs(x)&M),str(abs(x)>>64),str(int(x<0)))
 
         def key_text(item):
@@ -688,7 +762,9 @@ class Lower:
             memory = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
                          and n.func.id in ("load8", "load16", "load32", "load64", "load128", "is_zero", "data_len")
                          for n in ast.walk(expr.node))
-            if (memory or self.large_body) and left.kind.startswith("u") and width(left.kind) <= 64:
+            if self.scalar_words and left.kind == "i64":
+                a, b = left.lo, right.lo
+            elif (memory or self.large_body) and left.kind.startswith("u") and width(left.kind) <= 64:
                 a, b = left.lo, right.lo
             elif (memory or self.large_body) and left.kind == "u128" and isinstance(expr.node.ops[0], (ast.Eq, ast.NotEq)):
                 a = f"(({left.lo} ^ {right.lo}) | ({left.hi} ^ {right.hi}))"
@@ -716,7 +792,7 @@ class Lower:
             self.types[key]=v.kind
             self.locals[key]=Value(v.kind,self.bind(v.lo,mutable),
                 self.bind(v.hi,mutable) if width(v.kind)==128 else "0",
-                self.bind(v.neg,mutable) if v.kind[0]=="i" else "0")
+                self.bind(v.neg,mutable) if v.kind[0]=="i" and not (self.scalar_words and v.kind == "i64") else "0")
 
     def statement(self, line):
         def parse(s):
@@ -797,7 +873,7 @@ class Lower:
         self.write(key, self.expr(parse(expr.strip()), self.types[key]))
 
 
-def lower_analyzed(analysis, models=None, *, compact_predicates=False):
+def lower_analyzed(analysis, models=None, *, compact_predicates=False, scalar_words=False):
     """Physical scalar lowering. No source parser or function type inference."""
     from .typed_calls import CheckedProgram
     check(analysis.entry is not None and not analysis.fallback, "incomplete semantic model")
@@ -814,7 +890,8 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False):
     c.record_arrays={}
     # Structured code with more statements than a frame has word slots
     # benefits from avoiding materialized three-way comparisons.
-    c.large_body = compact_predicates or len(analysis.entry.statements) > 4096 // 8
+    c.scalar_words = scalar_words and word_eligible(analysis)
+    c.large_body = scalar_words or compact_predicates or len(analysis.entry.statements) > 4096 // 8
     c.budget=4096
     c.native=analysis.native
     c.out.append(" ".join(analysis.declarations[0].prefix))
@@ -843,7 +920,7 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False):
     return "\n".join(c.out),c.layouts
 
 
-def lower(source, *, models=None, compact_predicates=False):
+def lower(source, *, models=None, compact_predicates=False, scalar_words=False):
     # The explicit mode gives old u8/u64/u128 programs byte stability.
     code = re.sub(r"#.*", "", source)
     if not re.search(r"(?m)^\s*checked integers\s*$", code):
@@ -856,7 +933,7 @@ def lower(source, *, models=None, compact_predicates=False):
     from .semantics import analyze
     analysis = analyze(source, strict=False)
     if analysis.entry:
-        return lower_analyzed(analysis, models, compact_predicates=compact_predicates)
+        return lower_analyzed(analysis, models, compact_predicates=compact_predicates, scalar_words=scalar_words)
     leaves = {}
     original_source = source
     if re.search(r"(?m)^\s*(?:native fn |endfn\b|with mut )", code):

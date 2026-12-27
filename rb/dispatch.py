@@ -98,7 +98,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           nested=False, _trace=None, _layout=None):
+           nested=False, scalar_words=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -171,11 +171,11 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(all(len(variants) == 1 or trailing_inputs.isdisjoint(variants)
               or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
+    check(type(scalar_words) is bool, "expected scalar word policy")
     for source in sources:
-        blob, typed = ir.encode_typed(source)
-        # Normalize comparisons only if the physical local count alone
-        # already requires slot reuse. Keep small handlers byte-stable.
-        if (outline and typed and typed.analysis.entry
+        blob, typed = ir.encode_typed(source, scalar_words=scalar_words)
+        # Without scalar_words, normalize comparisons only under slot pressure.
+        if (not scalar_words and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             blob, typed = ir.encode_typed(source, compact_predicates=True)
@@ -205,6 +205,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
         compiler.record_bounds = record_bounds
+        compiler.scalar_words = scalar_words
         if source in counted_inputs:
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input

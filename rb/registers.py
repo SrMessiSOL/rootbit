@@ -481,8 +481,41 @@ def allocate(c):
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
         reuse_predicates(c)
+        if getattr(c, 'scalar_words', False):
+            reuse_literals(c)
         # Local spill deletion can change the selected shared regions and
         # move calls onto short paths. Preserve the input to that selection.
         if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):
             retire_private(c)
             retain_reads(c)
+
+
+def reuse_literals(c):
+    """Forget facts at every label, call, unknown operation and protected write."""
+    code, skip, facts = c.insns, set(), {}
+    joins = set(c.labels.values())
+    barriers = protected(c)
+    for pc, (op, d, s, off, imm, _) in enumerate(code):
+        if pc in joins or pc in barriers:
+            facts.clear()
+        if pc in barriers:
+            continue
+        if op in (0x18, 0xb7):
+            end = pc + (2 if op == 0x18 else 1)
+            if end == pc + 2 and (pc + 1 in joins or pc + 1 in barriers):
+                facts.clear()
+                continue
+            key = (op, imm, code[pc+1][4] if op == 0x18 else None)
+            if facts.get(d) == key:
+                skip.update(range(pc, end))
+            elif op == 0x18 and key in facts.values():
+                r = next(k for k, v in facts.items() if v == key)
+                code[pc] = (0xbf, d, r, 0, 0, f"mov r{d}, r{r}")
+                skip.add(pc+1)
+            facts[d] = key
+        elif op in READ or op in ARITH or op == 0xbf:
+            facts.pop(d, None)
+        elif op not in BRANCH and op not in WRITE and op != 0:
+            facts.clear()
+    if skip:
+        compact(c, skip)
