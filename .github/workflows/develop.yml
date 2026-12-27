@@ -107,7 +107,8 @@ jobs:
           git show "$HEAD_SHA:scale/swap.root" > "$RUNNER_TEMP/head/scale/swap.root"
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
           git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
-          for suite in register_vm registers profile_elf range_safety typed_ranges; do
+          for suite in register_vm registers profile_elf range_safety typed_ranges range_calls \
+                       proven_division wide_intervals range_order; do
             git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
           done
           docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \

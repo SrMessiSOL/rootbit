@@ -1,6 +1,47 @@
-"""Bounded unsigned 128-bit division, emitted directly into sBPF."""
+"""Bounded unsigned 128-bit division, emitted directly into sBPF.
+
+When a checked magnitude fits one word and its divisor is a proven
+positive word, quotient and remainder must agree with single-word
+division and the remainder's high limb is zero. A proven wider divisor
+gives quotient zero and leaves that magnitude unchanged. Retain the
+general path for unknown bounds or potentially failing operands. A known
+zero upper divisor limb alone may prune the full-divisor branches, with
+all operands still evaluated and the zero check still in place.
+Signed conversion, MIN / -1, zero checks and error order remain the
+responsibility of the surrounding checked lowering.
+"""
 import ast
+from . import opt
 from .language import check
+
+
+def single_word(c, node, env, depth):
+    """Specialize only materialized caller operands on this execution path."""
+    if env or c.intervals is None:
+        return False
+    # A skipped operand must be a valid literal or an immutable word,
+    # including the discarded low limb when returning a zero remainder high.
+    if not all(isinstance(arg, (ast.Name, ast.Constant)) for arg in node.args):
+        return False
+    limits = [opt.bounds(arg, c.intervals.ranges) for arg in node.args]
+    if None in limits or limits[1] != (0, 0):
+        return False
+    low, _, divisor, _ = node.args
+    mode = node.func.id
+    if limits[3][0] > 0:
+        if mode == "__rb17remlo":
+            c.value(low, env, depth + 1)
+        else:
+            c.const(2, 0)
+    elif limits[3] == (0, 0) and limits[2][0] > 0:
+        if mode == "__rb17remhi":
+            c.const(2, 0)
+        else:
+            operation = ast.Div() if mode == "__rb17quot" else ast.Mod()
+            c.value(ast.BinOp(low, operation, divisor), env, depth + 1)
+    else:
+        return False
+    return True
 
 
 def compact(c, node, env, depth):
@@ -67,6 +108,8 @@ def compact(c, node, env, depth):
 
 def emit(c, node, env, depth):
     check(len(node.args)==4 and not node.keywords, 'expected four limbs')
+    if single_word(c, node, env, depth):
+        return
     if c.compact_math and c.typed_integers and compact(c, node, env, depth):
         return
     fp = 10
@@ -87,17 +130,20 @@ def emit(c, node, env, depth):
     high,loop,done = c.label(),c.label(),c.label()
     c.const(4,0)
     # Full-width divisor and a smaller dividend: quotient zero, remainder dividend.
-    narrow=c.label()
-    small=c.label()
-    c.branch('==',6,0,narrow)
-    c.branch('<',3,6,small,reg=True)
-    c.branch('>',3,6,high,reg=True)
-    c.branch('>=',2,5,high,reg=True)
-    c.mark(small)
-    if node.func.id=='__rb17quot':c.const(2,0)
-    elif node.func.id=='__rb17remhi':c.mov(2,3)
-    c.jump(done)
-    c.mark(narrow)
+    word_divisor = (not env and c.intervals is not None
+                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
+    if not word_divisor:
+        narrow=c.label()
+        small=c.label()
+        c.branch('==',6,0,narrow)
+        c.branch('<',3,6,small,reg=True)
+        c.branch('>',3,6,high,reg=True)
+        c.branch('>=',2,5,high,reg=True)
+        c.mark(small)
+        if node.func.id=='__rb17quot':c.const(2,0)
+        elif node.func.id=='__rb17remhi':c.mov(2,3)
+        c.jump(done)
+        c.mark(narrow)
     c.check('==',5,0,13)
     if node.func.id=='__rb17remhi':
         c.const(2,0)
@@ -116,7 +162,8 @@ def emit(c, node, env, depth):
     # together when the shifted remainder still fits in one register.
     slow=c.label()
     c.const(8,64)
-    c.branch('!=',6,0,slow)
+    if not word_divisor:
+        c.branch('!=',6,0,slow)
     c.const(7,1<<32)
     c.branch('>=',3,7,slow,reg=True)
     c.mov(9,2)

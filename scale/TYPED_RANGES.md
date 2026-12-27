@@ -62,3 +62,26 @@ correctness proof remains open.
 
 See the [50-workload matrix](matrix/README.md) for the measurement
 protocol, local commands and limits of the ecosystem comparison.
+
+## Next contract · wide intervals, order and function reuse
+
+After `require amount <= 1000 else 7001` on a u128 input,
+`amount / 10` can use a single word. After an upper bound of 2^64 + 5,
+the low word can still be 2^64 − 1. Only project a low interval from a
+single high word. Never infer low-word ordering from a general comparison
+of two pairs. Signed comparisons need their complete sign correction.
+Keep it intact. The same unsigned rules can apply to magnitudes after
+the existing signed conversion.
+
+After `require available >= amount else 7002`, a checked subtraction of
+these immutable words cannot underflow on the continuing edge. Forget
+this order at a join if the check was local to one path. Two source
+functions calling the same pure scalar native function on the same
+immutable arguments can share its result only after the first call
+has returned successfully. Preserve the original error path, all mutable
+loads and the existing stack slot lifetime rules.
+
+Use order transitively on a single path. If available >= reserved and
+reserved >= amount, available - amount is safe. Give up the proof if
+the traversal exceeds its fixed budget. Never reuse a path-local edge
+after the branch or carry one into the next loop iteration.

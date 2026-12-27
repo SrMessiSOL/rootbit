@@ -23,34 +23,62 @@ def literal(node):
     return isinstance(node, ast.Constant) and type(node.value) is int and 0 <= node.value <= opt.MAX
 
 
-def ordered_guard(body, i, test):
-    """Recognize a complete unsigned three-way comparison in older typed IR.
-
-    The output flag must be fresh and contain exactly 0, 1 or 2. Never
-    approximate a multiword or signed comparison from its final fragment.
-    Only use the meaning on the successful edge of the *existing* guard.
-    """
-    if i < 8 or not isinstance(test.left, ast.Name) or not literal(test.comparators[0]):
+def limb(rows, flag):
+    """A greater or lesser limb overwrites the previous order. A tie preserves it."""
+    if rows[2] != ["else"] or rows[5:] != [["end"], ["end"]]:
         return None
-    rows = [row for _, row in body[i-8:i]]
-    flag = test.left.id
-    for ix, prefix, value in ((0, ["var", flag, "="], 1), (2, [flag, "="], 0), (5, [flag, "="], 2)):
-        row = rows[ix]
-        if row[:-1] != prefix or not literal(row[-1]) or row[-1].value != value:
+    for row, value in ((rows[1], 0), (rows[4], 2)):
+        if row[:-1] != [flag, "="] or not literal(row[-1]) or row[-1].value != value:
             return None
-    if rows[3] != ["else"] or rows[6:] != [["end"], ["end"]]:
+    if any(r[:-1] != ["if"] or not comparison(r[-1]) for r in (rows[0], rows[3])):
         return None
-    if any(r[:-1] != ["if"] or not comparison(r[-1]) for r in (rows[1], rows[4])):
-        return None
-    a, b = rows[1][1], rows[4][1]
+    a, b = rows[0][1], rows[3][1]
     if not (isinstance(a.ops[0], ast.Lt) and isinstance(b.ops[0], ast.Gt)
             and ast.dump(a.left) == ast.dump(b.left)
             and ast.dump(a.comparators[0]) == ast.dump(b.comparators[0])):
         return None
+    return a.left, a.comparators[0]
+
+
+def ordered_guard(body, i, test, *, wide=False):
+    """Require a fresh flag and the entire unsigned lowering, in limb order."""
+    length = 15 if wide else 8
+    if i < length or not isinstance(test.left, ast.Name) or not literal(test.comparators[0]):
+        return None
+    flag = test.left.id
+    first = body[i-length][1]
+    if first[:-1] != ["var", flag, "="] or not literal(first[-1]) or first[-1].value != 1:
+        return None
     allowed = tuple(n for n in range(3) if COMPARE[type(test.ops[0])](n, test.comparators[0].value))
-    if allowed in ORDER:
-        return ast.Compare(a.left, [ORDER[allowed]()], a.comparators)
-    return None
+    if allowed not in ORDER:
+        return None
+    rows = [row for _, row in body[i-length+1:i]]
+    low = limb(rows[:7], flag)
+    if not low:
+        return None
+    if wide:
+        high = limb(rows[7:], flag)
+        return (low, high, ORDER[allowed]) if high else None
+    return ast.Compare(low[0], [ORDER[allowed]()], [low[1]])
+
+
+def intersect(interval, op, other):
+    """Conservative projection onto the left operand on the successful edge."""
+    lo, hi = interval
+    x, y = other
+    if op is ast.Lt:
+        hi = min(hi, y - 1)
+    elif op is ast.LtE:
+        hi = min(hi, y)
+    elif op is ast.Gt:
+        lo = max(lo, x + 1)
+    elif op is ast.GtE:
+        lo = max(lo, x)
+    elif op is ast.Eq:
+        lo, hi = max(lo, x), min(hi, y)
+    elif x == y:
+        lo, hi = lo + int(lo == x), hi - int(hi == x)
+    return (lo, hi) if lo <= hi else interval
 
 
 class Facts:
@@ -60,6 +88,8 @@ class Facts:
         self.ranges = {name: (0, 255) if kind == "u8" else WORD
                        for name, (_, kind) in program.inputs.items() if kind in ("u8", "u64")}
         self.values = {}
+        self.leaves = {name for name in getattr(program, "functions", {})
+                       if name.startswith("__rbi_leaf_")}
         self.scopes = []
 
     def enter(self, test=None):
@@ -80,30 +110,64 @@ class Facts:
         if not comparison(test):
             return
         a, b, op = test.left, test.comparators[0], type(test.ops[0])
-        if literal(a):
-            a, b, op = b, a, SWAP[op]
-        # Narrow only immutable words after the comparison has executed.
-        if not isinstance(a, ast.Name) or a.id not in self.ranges:
+        for left, right, rel in ((a, b, op), (b, a, SWAP[op])):
+            if not isinstance(left, ast.Name) or left.id not in self.ranges:
+                continue
+            bounds = opt.bounds(right, self.ranges)
+            if bounds is not None:
+                self.ranges[left.id] = intersect(self.ranges[left.id], rel, bounds)
+                if isinstance(right, ast.Name) and rel in (ast.Gt, ast.GtE, ast.Eq):
+                    edge = "ge", left.id, right.id
+                    if edge not in self.ranges:
+                        self.ranges[edge] = True
+                        key = "below", left.id
+                        # Stable order and immutable edges across branch snapshots.
+                        self.ranges[key] = self.ranges.get(key, ()) + (right.id,)
+
+    def safe(self, node):
+        if opt.bounds(node, self.ranges) is not None:
+            return True
+        if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub)
+                and isinstance(node.left, ast.Name) and isinstance(node.right, ast.Name)
+                and node.left.id in self.ranges and node.right.id in self.ranges):
+            return False
+        # Only a chain of proved, dominating, unsigned inequalities suffices.
+        # Stop after 64 edges, including cycles, regardless of program size.
+        todo, seen, budget = [node.left.id], set(), 64
+        while todo:
+            name = todo.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            for other in self.ranges.get(("below", name), ()):
+                if not budget:
+                    return False
+                budget -= 1
+                if other == node.right.id:
+                    return True
+                todo.append(other)
+        return False
+
+    def refine_pair(self, low, high, op):
+        lows = [opt.bounds(n, self.ranges) for n in low]
+        highs = [opt.bounds(n, self.ranges) for n in high]
+        if None in lows or None in highs:
             return
-        bounds = opt.bounds(b, self.ranges)
-        if bounds is None:
-            return
-        x, y = bounds
-        lo, hi = self.ranges[a.id]
-        if op is ast.Lt:
-            hi = min(hi, y - 1)
-        elif op is ast.LtE:
-            hi = min(hi, y)
-        elif op is ast.Gt:
-            lo = max(lo, x + 1)
-        elif op is ast.GtE:
-            lo = max(lo, x)
-        elif op is ast.Eq:
-            lo, hi = max(lo, x), min(hi, y)
-        elif x == y:
-            lo, hi = lo + int(lo == x), hi - int(hi == x)
-        if lo <= hi:
-            self.ranges[a.id] = lo, hi
+        pairs = [tuple((h << 64) + l for h, l in zip(hi, lo))
+                 for hi, lo in zip(highs, lows)]
+        narrowed = [intersect(pairs[j], rel, pairs[1-j]) for j, rel in enumerate((op, SWAP[op]))]
+        for j, (start, end) in enumerate(narrowed):
+            upper = start >> 64, end >> 64
+            if isinstance(high[j], ast.Name):
+                name = high[j].id
+                self.ranges[name] = intersect(self.ranges[name], ast.Eq, upper)
+            if upper[0] == upper[1] and isinstance(low[j], ast.Name):
+                name = low[j].id
+                lower = start & opt.MAX, end & opt.MAX
+                self.ranges[name] = intersect(self.ranges[name], ast.Eq, lower)
+        # Only equal high limbs make a pair comparison a low-word comparison.
+        if len({n >> 64 for interval in narrowed for n in interval}) == 1:
+            self.refine(ast.Compare(low[0], [op()], [low[1]]))
 
     def learn(self, body, i, test):
         if comparison(test):
@@ -111,13 +175,22 @@ class Facts:
             lowered = ordered_guard(body, i, test)
             if lowered is not None:
                 self.refine(lowered)
+            else:
+                pair = ordered_guard(body, i, test, wide=True)
+                if pair:
+                    self.refine_pair(*pair)
 
     def bind(self, name, expr):
         self.ranges[name] = opt.bounds(expr, self.ranges) or WORD
 
     def pure_key(self, expr):
-        # Share only already evaluated, total arithmetic on immutable
-        # values. No fields, variable reads, pointers, calls or indices.
+        # Only a dominating successful let can populate this cache. Native
+        # scalar bodies are restricted to parameters, arithmetic and earlier
+        # pure functions. Never reuse a field read or mutable call argument.
         if isinstance(expr, ast.BinOp) and opt.bounds(expr, self.ranges) is not None:
+            return ast.dump(expr)
+        if (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
+                and expr.func.id in self.leaves and not expr.keywords
+                and all(opt.bounds(arg, self.ranges) is not None for arg in expr.args)):
             return ast.dump(expr)
         return None

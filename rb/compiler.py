@@ -730,8 +730,7 @@ class Compiler(Assembler):
             saved = self.frame
             self.value(node.left, env, depth+1)
             compact = self.compact_math and self.typed_integers
-            proved = (self.intervals is not None and not env
-                      and opt.bounds(node, self.intervals.ranges) is not None)
+            proved = self.intervals is not None and not env and self.intervals.safe(node)
             if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
                 return
             # Keep the left operand's evaluation and all of its checked failures.
