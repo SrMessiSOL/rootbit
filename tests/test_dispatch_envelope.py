@@ -241,6 +241,21 @@ accept
             for role, account in before.items():
                 self.assertEqual(vm.get_account(keys[role]), account)
 
+    def test_separate_excess_and_standard_statuses(self):
+        rules = dict(ERR, extra_accounts="InvalidArgument")
+        rules.update({"signer.tech": "MissingRequiredSignature",
+                      "custom.72": "AccountAlreadyInitialized"})
+        code = bundle(ROUTES, decode_first=True, errors=rules)
+        self.check_call(code, JOB, "T", "NotEnoughAccountKeys")
+        self.check_call(code, JOB, "TSX", "InvalidArgument")
+        self.check_call(code, JOB[:-1], "TSX", "InvalidInstructionData")
+        self.check_call(code, JOB, "TS", "MissingRequiredSignature", flags="unsigned")
+        self.check_call(code, pack("<BQ", 11, 8), "TS", "AccountAlreadyInitialized")
+        self.check_call(code, JOB, "TS")
+        for opt in ({}, {"decode_first": True, "allow_extra_accounts": True}):
+            with self.assertRaisesRegex(ValueError, "extra_accounts"):
+                bundle(ROUTES, errors=rules, **opt)
+
     def test_default_order_and_opt_in(self):
         self.check_call(self.legacy, JOB, "TS")
         self.check_call(self.legacy, JOB[:-1], "TS", 62, flags="unsigned")

@@ -229,6 +229,7 @@ def match(program, start, mode, uses):
 
 def specialize(program, protected):
     """Keep every original index for write tracing and source diagnostics."""
+    from .typed_ranges import direct_guard
     body = program.body
     uses = None
     skip = set()
@@ -241,6 +242,19 @@ def specialize(program, protected):
         elif (row[0] == "require" and len(row) > 1 and isinstance(row[1], ast.Compare)
               and isinstance(row[1].left, ast.BinOp) and isinstance(row[1].left.op, ast.BitOr)):
             modes = ("divide", "remainder", "bound_quotient")
+        elif row[0] == "var" and i + 8 < len(body):
+            if uses is None:
+                uses = extents(body)
+            direct = direct_guard(program, i + 8, uses)
+            if direct is None or any(n in protected for n, _ in body[i:i + 9]):
+                continue
+            if body is program.body:
+                body = list(body)
+            for j in range(i, i + 8):
+                body[j] = (body[j][0], [""])
+                skip.add(j)
+            body[i + 8] = (body[i + 8][0], direct)
+            continue
         else:
             continue
         if uses is None:

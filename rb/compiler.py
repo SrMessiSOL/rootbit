@@ -2,7 +2,7 @@
 import ast
 from .checked_wide import ProductWord, emit_product, product_value, specialize
 from . import groups, interfaces, opt, schedule, tlv, terminal
-from .collections import AT as INDEXED_ACCESS
+from .collections import AT as INDEXED_ACCESS, KEY_AT
 from .language import Program, SPL, SPL22, SIZES, address, check, expression
 from .sbpf import Assembler, FP, FIND_PDA, INVOKE, elf, SHA256, CURVE_POINT
 
@@ -84,9 +84,11 @@ class Compiler(Assembler):
         # Straight-line facts, register lifetimes and late rewrites have
         # not been proved across a back edge. Keep stack-based lowering.
         self.indexed = any(
-            t==INDEXED_ACCESS or (isinstance(t,ast.expr) and any(
-                isinstance(x,ast.Name) and x.id==INDEXED_ACCESS for x in ast.walk(t)))
+            t in (INDEXED_ACCESS, KEY_AT) or (isinstance(t,ast.expr) and any(
+                isinstance(x,ast.Name) and x.id in (INDEXED_ACCESS, KEY_AT) for x in ast.walk(t)))
             for _,row in program.body for t in row)
+        self.indexed |= any(isinstance(x, ast.Name) and x.id in (INDEXED_ACCESS, KEY_AT)
+                            for _, _, seeds in program.pdas for seed in seeds for x in ast.walk(seed))
         self.typed_integers = program.checked_integers
         self.modern = optimize and program.binary_ir and not (self.native_loops or self.indexed or self.typed_integers)
         self.facts = {}
@@ -202,7 +204,7 @@ class Compiler(Assembler):
                 self.cached_key=None
             # Only prior validated executable records may use the short form.
             # The first ABI record cannot refer back to another account.
-            if i or not (self.late and self.modern):
+            if i or not (self.late and (self.modern or (self.indexed and self.p.binary_ir and not self.typed_integers))):
                 self.load(2, 1, 0, 1)
                 if self.unused_alias_pairs is not None:
                     for previous, name in enumerate(list(self.p.accounts)[:i]):
@@ -356,7 +358,15 @@ class Compiler(Assembler):
             if delta<=32767-80 and off+delta<=32767-31:return reg,off+delta
         return self.base(a,scratch),off
 
+    @staticmethod
+    def indexed_key(node):
+        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == KEY_AT)
+
     def key(self, node, scratch):
+        if self.indexed_key(node):
+            off, _ = self.indexed_address(node, key=True, scratch=scratch)
+            return scratch, off
         if isinstance(node, ast.Attribute):
             a, off, kind = self.field(node)
             if kind == "pubkey":
@@ -400,7 +410,10 @@ class Compiler(Assembler):
             check(self.typed_integers and not seeds[-1].keywords and len(args)==1 and isinstance(args[0],ast.Name) and args[0].id in self.p.inputs and self.p.inputs[args[0].id][1]=="u8","expected explicit_bump(input_u8)")
             explicit=args[0]
             seeds=seeds[:-1]
-        fast = self.modern and self.frame < 3000
+        # The canonical bump search runs before statement loops and depends
+        # only on the prologue. Keep loop bodies on the stack-based path.
+        fast = (self.optimize and self.p.binary_ir and not self.typed_integers
+                and self.frame < 3000)
         descriptors = self.reserve(16 * (len(seeds) + (3 if fast else 1)))
         bump = self.reserve(8)
         if other is None and not member:self.signed[name] = (descriptors, len(seeds) + 1, bump)
@@ -456,7 +469,7 @@ class Compiler(Assembler):
                 ref = self.key(seed, 5)
                 check(ref is not None, "PDA seed must be a string or pubkey")
                 # Copy writable data so later writes cannot change signer seeds.
-                if isinstance(seed, ast.Attribute) and seed.attr != "key":
+                if self.indexed_key(seed) or (isinstance(seed, ast.Attribute) and seed.attr != "key"):
                     slot = self.reserve(32)
                     for j in range(0, 32, 8):
                         self.load(2, ref[0], ref[1] + j)
@@ -805,7 +818,17 @@ class Compiler(Assembler):
               "expected a single comparison")
         op = FALSE[type(node.ops[0])]
         left, right = node.left, node.comparators[0]
-        first, second = self.key(left, 4), self.key(right, 5)
+        first = self.key(left, 4)
+        # A second indexed operand may itself need scratch registers.
+        if first and first[0] == 4 and self.indexed_key(right):
+            saved = self.frame
+            slot = self.reserve(8)
+            self.store(FP, slot, 4)
+            second = self.key(right, 5)
+            self.load(4, FP, slot)
+            self.frame = saved
+        else:
+            second = self.key(right, 5)
         if first or second:
             check(first and second and op in ("==", "!="), "compare two pubkeys with == or !=")
             self.compare_keys(first, second, fail, equal=op == "!=")
@@ -835,11 +858,25 @@ class Compiler(Assembler):
             return
         if isinstance(right, ast.Constant) and type(right.value) is int and 0 <= right.value < 1 << 31:
             self.branch(op, lr, right.value, fail)
+        elif (self.intervals is not None and not self.fixed and isinstance(right, ast.Constant)
+              and type(right.value) is int and 0 <= right.value < 1 << 64):
+            self.const(3, right.value)
+            self.branch(op, lr, 3, fail, reg=True)
         elif (self.fixed and self.late and schedule.schedulable(self,right)
               and lr!=3 and schedule.cost(right)<=2 and 4 not in self.pinned.values()):
             schedule.schedule(self,right,[3,4],OPS)
             self.branch(op,lr,3,fail,reg=True)
-        elif self.modern and not self.fixed and isinstance(right,ast.Name):
+        elif (self.indexed and self.optimize and self.p.binary_ir and not self.typed_integers
+              and isinstance(right, ast.Attribute)):
+            # A plain data field cannot call or overwrite the left operand.
+            account, offset, kind = self.field(right)
+            check(kind != "pubkey", "expected integer, got pubkey")
+            self.load(3, self.base(account), offset, SIZES[kind])
+            self.branch(op, lr, 3, fail, reg=True)
+        elif (not self.fixed and isinstance(right, ast.Name)
+              and (self.modern or (self.intervals is not None and right.id in self.p.inputs))):
+            # A scalar input only loads the word, possibly via a pointer
+            # reload in r5. Keep locals visible to spill allocation.
             self.value(right)
             opcode,_,src,off,imm,text=self.insns.pop()
             self.emit(opcode,3,src,off,imm,text.replace(" r2,", " r3,"))
@@ -1023,8 +1060,8 @@ class Compiler(Assembler):
         self.check("!=", 0, 0, 12)
         self.frame = saved
 
-    def indexed_address(self, node, write=False, env=None, depth=0):
-        # The IR must identify a contiguous numeric span inside one declared
+    def indexed_span(self, node, write=False, *, key=False):
+        # The IR must identify a contiguous typed span inside one declared
         # record. Recheck the physical bound even when source guards exist.
         check(len(node.args)==3 and not node.keywords, "expected array span and index")
         first, capacity, pos = node.args
@@ -1042,16 +1079,23 @@ class Compiler(Assembler):
             fields,name=account.fields,first.attr
         check(name.endswith("__0") and name in fields, "expected first array element")
         off,kind=fields[name]
-        check(kind in ("u8","u64"), "expected numeric array")
+        if key:
+            check(kind == "pubkey", "expected pubkey array")
+        else:
+            check(kind in ("u8","u64"), "expected numeric array")
         width=SIZES[kind]
         check(all(fields.get(name[:-1]+str(i))==(off+i*width,kind) for i in range(count)),
               "noncontiguous array span")
+        return account, off, width, count, pos
+
+    def indexed_address(self, node, write=False, env=None, depth=0, *, key=False, scratch=4):
+        account, off, width, count, pos = self.indexed_span(node, write, key=key)
         self.value(pos,env,depth+1)
         self.check(">=",2,count,13)
         if width!=1:
             self.alu("*",2,width)
         if account is None:
-            self.load(4,FP,self.in_data)
+            self.load(scratch,FP,self.in_data)
             if self.counted_input and off + count * width > self.counted_input[1]:
                 check(off == self.counted_input[1] and width == 1, "unexpected counted array span")
                 # The prologue proved length >= header. Test the index
@@ -1060,8 +1104,8 @@ class Compiler(Assembler):
                 self.alu("-", 3, off)
                 self.check(">=", 2, 3, 13, reg=True)
         else:
-            self.mov(4,self.base(account))
-        self.alu("+",4,2,reg=True)
+            self.mov(scratch,self.base(account, scratch))
+        self.alu("+",scratch,2,reg=True)
         return off,width
 
     def assign(self, target, expr):
@@ -1096,6 +1140,21 @@ class Compiler(Assembler):
             self.load(4,FP,ptr)
             self.store(4,off,2)
             self.frame=saved
+            return
+        if self.indexed_key(target):
+            off, _ = self.indexed_address(target, write=True, key=True)
+            saved = self.frame
+            if self.indexed_key(expr):
+                slot = self.reserve(8)
+                self.store(FP, slot, 4)
+            ref = self.key(expr, 5)
+            check(ref, "assignment requires a pubkey")
+            if self.indexed_key(expr):
+                self.load(4, FP, slot)
+                self.frame = saved
+            for word in range(0, 32, 8):
+                self.load(2, ref[0], ref[1]+word)
+                self.store(4, off+word, 2)
             return
         if isinstance(target,ast.Call) and isinstance(target.func,ast.Name) and target.func.id==INDEXED_ACCESS:
             off,width=self.indexed_address(target,True)
@@ -1208,6 +1267,13 @@ class Compiler(Assembler):
             self.load(3,FP,bound)
             self.check("!=",2,3,1,reg=True)
         name = self.p.declare(words[1])
+        if (dynamic and self.optimize and not self.typed_integers and not self.p.group
+                and self.indexed and self.p.binary_ir):
+            from .collections import emit_key_scan
+            if emit_key_scan(self, name, count, end):
+                self.frame, self.locals, self.p.names = saved
+                self.scan_skips.update((self.body_index+1, self.body_index+2))
+                return
         slot = self.reserve(8)
         self.locals[name] = (slot, False)
         self.const(2, 0)
@@ -1598,6 +1664,7 @@ class Compiler(Assembler):
             # Keep existing binaries stable when even the sum of declared
             # locals fits the remaining frame. Typed locals are stack-only.
             self.slot_reuse = {}
+            self.scan_skips = set()
             skipped = set()
             if (self.typed_ranges and self.optimize and self.typed_integers and not self.p.group
                     and self.abi_errors.get("custom.11", 11) == 11):
@@ -1612,7 +1679,7 @@ class Compiler(Assembler):
                 facts = Facts(self.p)
                 self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
-                if idx in skipped:
+                if idx in skipped or idx in self.scan_skips:
                     continue
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
@@ -1690,6 +1757,9 @@ class Compiler(Assembler):
             schedule.dead_addresses(self)
             schedule.pair_keys(self)
             schedule.snapshots(self)
+            schedule.forward_loads(self)
+        if self.optimize and self.indexed and self.p.binary_ir and not self.typed_integers and not self.ratios:
+            schedule.pair_keys(self)
             schedule.forward_loads(self)
         if self.slot_reuse and self.optimize:
             # Reuse the existing basic-block pass. It invalidates loads at

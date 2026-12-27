@@ -62,6 +62,37 @@ def ordered_guard(body, i, test, *, wide=False):
     return ast.Compare(low[0], [ORDER[allowed]()], [low[1]])
 
 
+def direct_guard(program, i, uses):
+    """Retire a private word-order flag consumed by exactly one guard.
+
+    ordered_guard validates the complete assignment tree and maps the
+    flag's three possible values to the original word predicate. Dropping
+    the second pair of loads is valid only for stable scalar operands.
+    """
+    row = program.body[i][1]
+    if not ((len(row) == 2 and row[0] in ("if", "require"))
+            or (len(row) == 4 and row[0] == "require" and row[2] == "else")):
+        return None
+    test = row[1]
+    if not comparison(test):
+        return None
+    direct = ordered_guard(program.body, i, test)
+    if direct is None:
+        return None
+    flag = test.left.id
+    if (not flag.startswith("__rbi_") or not flag.isidentifier() or flag in program.names
+            or uses.get(flag) != [i - 8, i]):
+        return None
+    for operand in (direct.left, direct.comparators[0]):
+        if literal(operand):
+            continue
+        if not isinstance(operand, ast.Name) or operand.id == flag:
+            return None
+        if operand.id in program.inputs and program.inputs[operand.id][1] not in ("u8", "u64"):
+            return None
+    return [row[0], direct, *row[2:]]
+
+
 def intersect(interval, op, other):
     """Conservative projection onto the left operand on the successful edge."""
     lo, hi = interval

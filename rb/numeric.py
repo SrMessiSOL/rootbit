@@ -486,6 +486,12 @@ class Lower:
             x=-node.operand.value if isinstance(node,ast.UnaryOp) else node.value
             return Value(kind,str(abs(x)&M),str(abs(x)>>64),str(int(x<0)))
 
+        def key_text(item):
+            if isinstance(item.node, ast.Subscript):
+                path = ast.unparse(item.node.value)
+                return f"{path}[{value(item.children[0]).lo}]"
+            return ast.unparse(item.node)
+
         op,key,expr=stmt.op,stmt.target,stmt.value
         if self.receiver and key.startswith("self."):
             key = self.receiver + key[4:]
@@ -529,7 +535,8 @@ class Lower:
         elif expr and expr.kind=="keytest":
             if op=="if":enter(op)
             suffix=" else "+stmt.error if stmt.error else ""
-            self.out.append(op+" "+ast.unparse(expr.node)+suffix)
+            left, right = map(key_text, expr.children)
+            self.out.append(f"{op} {left} {CMP[type(expr.node.ops[0])]} {right}"+suffix)
         elif expr and expr.kind in {"u256","i256"}:
             t=expr.kind
             if op in ("let","var"):
@@ -565,6 +572,9 @@ class Lower:
             size=self.bind(f"{hi} - {lo}")
             start=self.bind(f"{v.offset} + {lo}")
             self.views[key]=View(v.kind,v.base,v.capacity,size,start,v.root or parent,self.bind(f"{v.offset} + {hi}"))
+        elif op=="indexed" and expr.kind=="pubkey":
+            index = value(stmt.index).lo
+            self.out.append(f"{key}[{index}] = {key_text(expr)}")
         elif op=="indexed":
             v=self.view(key)
             index=self.bind(self.fitted("u64",*value(stmt.index)[1:]).lo)
@@ -651,7 +661,7 @@ class Lower:
             suffix=" else "+stmt.error if stmt.error else ""
             self.out.append(f"{op} {a} {CMP[type(expr.node.ops[0])]} {b}"+suffix)
         elif op=="store" and expr.kind=="pubkey":
-            self.out.append(f"{key} = {ast.unparse(expr.node)}")
+            self.out.append(f"{key} = {key_text(expr)}")
         elif op=="store" and key in self.members:
             slots = self.member_slots(key)
             self.pack([(p, None) for p in slots], value(expr))

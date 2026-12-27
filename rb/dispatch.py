@@ -24,18 +24,21 @@ def _error_map(errors, decode_first):
         check(
             value in ("IllegalOwner", "InsufficientFunds", "InvalidAccountData",
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
-                      "InvalidInstructionData", "NotEnoughAccountKeys")
+                      "InvalidInstructionData", "NotEnoughAccountKeys",
+                      "MissingRequiredSignature", "AccountAlreadyInitialized")
             or (type(value) is int and 0 <= value < 2**31),
             "expected custom error number",
         )
         check(
-            key in {"alias", "callee", "instruction", "accounts"} or key in alias_pairs
+            key in {"alias", "callee", "instruction", "accounts", "extra_accounts"} or key in alias_pairs
             or key.startswith(("size.", "pda.", "owner.","signer.","mut."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
         )
         if value == "UninitializedAccount":
             errors[key] = 10 << 32
+        elif value == "MissingRequiredSignature":errors[key]=8<<32
+        elif value == "AccountAlreadyInitialized":errors[key]=9<<32
         elif value == "InvalidInstructionData":errors[key]=3<<32
         elif value == "NotEnoughAccountKeys":errors[key]=11<<32
         elif value == "IncorrectProgramId":errors[key]=7<<32
@@ -110,6 +113,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     counted_inputs = dict(counted_inputs or {})
     check(not counted_inputs or wire_variants, "counted input requires exact wire variants")
     errors, alias_pairs = _error_map(errors, decode_first)
+    split_arity = "extra_accounts" in errors
+    check(not split_arity or (decode_first and not allow_extra_accounts),
+          "extra_accounts errors require exact decode_first")
     local_errors = {}
     for source, overrides in dict(handler_errors or {}).items():
         mapping, _ = _error_map(overrides, decode_first)
@@ -269,6 +275,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     def select_accounts(candidates):
         check(len({arity[s] for s in candidates}) == len(candidates),
               "ambiguous selector and arity")
+        if split_arity:
+            # A gap between two legal arities is still missing accounts
+            # for the next layout. Excess begins strictly above the largest.
+            a.branch(">", 2, max(arity[s] for s in candidates), "excess")
         if len(candidates) == 1:
             handler = candidates[0]
             a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
@@ -339,6 +349,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     if decode_first:
         a.mark("arity")
         a.finish(errors.get("accounts", 1))
+        if split_arity:
+            a.mark("excess")
+            a.finish(errors["extra_accounts"])
     a.mark("alias")
     a.finish(errors.get("alias", 2))
     from .outline import share_regions

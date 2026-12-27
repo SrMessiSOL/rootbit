@@ -72,6 +72,31 @@ class Analyzer:
         check(m and m[1] in INTS and 0 < int(m[3]) <= 1024, "expected scalar array or slice")
         return m[1], int(m[3])
 
+    def key_span(self, path):
+        m = re.fullmatch(r"pubkey\[(\d+)\]", self.lookup(path))
+        if m:
+            check(1 <= int(m[1]) <= 1024, "invalid key array capacity")
+            return int(m[1])
+        return None
+
+    def key_operand(self, node):
+        if isinstance(node, ast.Subscript):
+            cap = self.key_span(ast.unparse(node.value))
+            check(cap, "expected a fixed pubkey array")
+            return Expr("pubkey", node, (self.key_index(node.slice, cap),))
+        check(isinstance(node, (ast.Name, ast.Attribute))
+              and self.lookup(ast.unparse(node)) == "pubkey", "expected key equality or copy")
+        return Expr("pubkey", node)
+
+    def key_index(self, node, cap):
+        check(isinstance(node, (ast.Name, ast.Constant, ast.Attribute)),
+              "use a scalar for a pubkey index")
+        idx = self.index(node)
+        check(idx.kind in ("u8", "u64"), "expected u8 or u64 key index")
+        if isinstance(node, ast.Constant):
+            check(node.value < cap, "array index out of bounds")
+        return idx
+
     def index(self, n):
         v = self.expr(n)
         check(
@@ -91,6 +116,8 @@ class Analyzer:
 
     def infer(self, n):
         if isinstance(n, ast.Subscript):
+            if self.key_span(ast.unparse(n.value)):
+                return "pubkey"
             return self.array(ast.unparse(n.value))[0]
         if isinstance(n, ast.Call) and ast.unparse(n.func) == "len":
             return "u64"
@@ -440,6 +467,15 @@ class Analyzer:
                 elif store:
                     base, index, rhs = store.groups()
                     check(base.split(".")[0] in mutable, "immutable array")
+                    cap = self.key_span(base)
+                    if cap:
+                        role = roles.get(base.split(".")[0])
+                        check(not signature and role and (role.owned or role.layout == "fresh"),
+                              "expected writable owned pubkey array")
+                        idx = self.key_index(parse(index), cap)
+                        statements.append(Statement(line, "indexed", base, self.key_operand(parse(rhs)), index=idx))
+                        writes.append(base)
+                        continue
                     kind, _ = self.array(base)
                     statements.append(
                         Statement(
@@ -499,13 +535,12 @@ class Analyzer:
                         check(t in INTS and t not in ("u256", "i256"), "while expects integer comparison up to 128 bits")
                     if t == "pubkey":
                         check(
-                            isinstance(n.ops[0], (ast.Eq, ast.NotEq))
-                            and self.lookup(ast.unparse(right)) == t
-                            and self.lookup(ast.unparse(n.left)) == t,
+                            isinstance(n.ops[0], (ast.Eq, ast.NotEq)),
                             "expected key equality",
                         )
                         statements.append(
-                            Statement(line, op, value=Expr("keytest", n), error=error)
+                            Statement(line, op, value=Expr("keytest", n, (
+                                self.key_operand(n.left), self.key_operand(right))), error=error)
                         )
                         if op == "if":
                             scopes.append(("if", self.env.copy(), mutable.copy()))
@@ -622,11 +657,10 @@ class Analyzer:
                             node = parse(rhs)
                             check(
                                 role and (role.owned or role.layout == "fresh") and field not in ("owner", "key")
-                                and isinstance(node, (ast.Attribute, ast.Name))
-                                and self.lookup(ast.unparse(node)) == "pubkey",
+                                and isinstance(node, (ast.Attribute, ast.Name, ast.Subscript)),
                                 "expected writable owned pubkey assignment",
                             )
-                            value = Expr("pubkey", node)
+                            value = self.key_operand(node)
                         else:
                             value = self.expr(parse(rhs), self.lookup(name))
                         writes.append(loan_target.get(root, root) + name[len(root):])
@@ -918,6 +952,7 @@ def analyze(source, strict=True):
                     and kind not in records
                     and not (acc and re.fullmatch(r"\w+\[\d+\]", kind) and kind.partition("[")[0] in records
                              and all(t in INTS and not t.endswith("256") for t in records[kind.partition("[")[0]].values()))
+                    and not re.fullmatch(r"pubkey\[\d+\]", kind)
                     and not re.fullmatch(r"[iu](?:8|16|32|64|128)\[(?:\w+<=)?\d+\]", kind)
                 ):
                     fallback.add("aggregate or wide field")

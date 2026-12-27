@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Fixed public-key arrays](scale/KEY_ARRAYS.md) support bounded runtime selection and key copies. The [staking benchmark](scale/collections/README.md) compares the expanded and native programs with a separate Pinocchio build in signed Token-2022 tests.
+* [Scalar comparisons](scale/SCALAR_COMPARISONS.md) remove private order flags for direct word guards under typed ranges. The dispatcher supports a separate status for excess accounts when exact counts are required.
+
 * [Checked wide arithmetic](scale/CHECKED_WIDE.md) specializes products, quotients and narrowing conversions under typed ranges. [Native wide facts](scale/WIDE_NATIVE_FACTS.md) let proven nonnegative functions use a one-word body. The [independent build lane](scale/matrix/PEERS.md) checks five other implementations against the same financial corpus.
 
 * [Native call ranges](scale/NATIVE_FACTS.md) and branch joins carry proofs between checked scalar expressions. Small total functions can be inlined, while shared bodies keep the bounds required by all callers. Private spill reuse requires register allocation and typed ranges together.

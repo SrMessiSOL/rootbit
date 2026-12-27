@@ -1,0 +1,111 @@
+program staking
+input op:u8 idx:u8 qty:u64
+account wallet signer
+account pool mut owned admin:pubkey principal:pubkey rewards:pubkey start:u64 total:u64 count:u64 paused:u64 phase:u64 owners:pubkey[32] balances:u64[32] checkpoints:u64[32] accrued:u64[32]
+account usertoken mut token2022
+account vault mut token2022
+account rewardvault mut token2022
+account authority
+account clock clockvar
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+pda authority = ["stake", pool.key]
+require pool.size == 1928
+if usertoken.size != 165
+    require usertoken.size == 170
+end
+if vault.size != 165
+    require vault.size == 170
+end
+if rewardvault.size != 165
+    require rewardvault.size == 170
+end
+require usertoken.authority == wallet.key
+require vault.authority == authority.key
+require rewardvault.authority == authority.key
+require usertoken.mint == vault.mint
+require rewardvault.mint == vault.mint
+require idx < 32
+let now = clock.unix_timestamp
+if op == 0
+    require pool.is_signer == 1
+    require pool.start == 0
+    require now > 0
+    require now < 4102444800
+    require qty <= 1
+    if qty == 0
+        require rewardvault.balance >= 500000000
+    else
+        require rewardvault.balance >= 5000000000
+    end
+    pool.admin = wallet.key
+    pool.principal = vault.key
+    pool.rewards = rewardvault.key
+    pool.start = now
+    pool.phase = qty
+else
+    require pool.start > 0
+    require now >= pool.start
+    require pool.principal == vault.key
+    require pool.rewards == rewardvault.key
+    if op == 4
+        require wallet.key == pool.admin
+        require qty <= 1
+        pool.paused = qty
+    else
+        require op <= 3
+        require idx <= pool.count
+        if idx == pool.count
+            require op == 1
+            for j in 0..idx limit 32
+                require wallet.key != pool.owners[j]
+            done
+            pool.count = pool.count + 1
+        end
+        if pool.checkpoints[idx] == 0
+            pool.owners[idx] = wallet.key
+        else
+            require pool.owners[idx] == wallet.key
+        end
+        var duration = 604800
+        var walletcap = 5000000000
+        var globalcap = 50000000000
+        if pool.phase == 1
+            duration = 1209600
+            walletcap = 10000000000
+            globalcap = 250000000000
+        end
+        var until = now
+        if now > pool.start + duration
+            until = pool.start + duration
+        end
+        let stake = pool.balances[idx]
+        let elapsed = until - pool.checkpoints[idx]
+        let credit = pool.accrued[idx] + stake * elapsed
+        pool.accrued[idx] = credit
+        pool.checkpoints[idx] = until
+        if op == 1
+            require pool.paused == 0
+            require now < pool.start + duration
+            require qty > 0
+            require stake + qty <= walletcap
+            require pool.total + qty <= globalcap
+            pool.total = pool.total + qty
+            pool.balances[idx] = stake + qty
+            invoke(spl, [write(usertoken),write(vault),sign(wallet)], [u8(3),u64(qty)])
+        else
+            if op == 2
+                require qty > 0
+                require qty <= stake
+                pool.total = pool.total - qty
+                pool.balances[idx] = stake - qty
+                invoke(spl, [write(vault),write(usertoken),sign(authority)], [u8(3),u64(qty)])
+            else
+                let payout = credit / 60480000
+                require payout > 0
+                pool.accrued[idx] = credit - payout * 60480000
+                invoke(spl, [write(rewardvault),write(usertoken),sign(authority)], [u8(3),u64(payout)])
+            end
+        end
+    end
+end
+accept

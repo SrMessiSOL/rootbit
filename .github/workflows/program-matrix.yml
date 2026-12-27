@@ -84,13 +84,16 @@ jobs:
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
       - name: Rebuild pinned Rust, C, Crust, Pinocchio and assembly implementations
         working-directory: rootbit
-        run: bash scale/matrix/rebuild-peers.sh ../peer-build
+        run: |
+          bash scale/matrix/rebuild-peers.sh ../peer-build
+          bash scale/collections/rebuild.sh ../peer-build
       - name: Replay each rebuilt peer and checked Rootbit
         working-directory: rootbit
         run: |
           bash scale/matrix/generate-finance.sh
           python -B -m scale.matrix.peers --artifacts ../peer-build --vectors ../full.csv --out ../report
-          cat ../report/peers.md | tee -a "$GITHUB_STEP_SUMMARY"
+          python -B -m scale.collections.replay --rust ../peer-build/staking.so --out ../report
+          cat ../report/peers.md ../report/staking.md | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rootbit-peers-${{ github.sha }}

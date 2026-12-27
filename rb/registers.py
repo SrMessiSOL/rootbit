@@ -133,6 +133,53 @@ def reuse_words(c):
             compact(c, dead)
 
 
+def reuse_predicates(c):
+    """Keep a single value through branches with identical incoming facts.
+
+    Loads require the same base, width, offset and destination. Even an
+    unrelated store could alias a load. A literal, however, remains in
+    its register across stores. Calls and all other operations drop the
+    fact. A backedge forces an unknown value on entry to its target.
+    """
+    joins = set(c.labels.values())
+    barriers = protected(c)
+    incoming = {}
+    for pc, (op, _, _, target, _, _) in enumerate(c.insns):
+        if op in BRANCH and target in c.labels and c.labels[target] <= pc:
+            incoming[c.labels[target]] = None
+
+    skip = set()
+    last = None
+    for pc, insn in enumerate(c.insns):
+        op, dst, src, off, _, _ = insn
+        if pc in joins:
+            # At a join after an unconditional jump, no fallthrough edge
+            # exists. Otherwise the fallthrough must agree too.
+            edge = incoming.get(pc)
+            if not pc or (c.insns[pc - 1][0] != 5 and last != edge):
+                last = None
+            else:
+                last = edge
+        if pc in barriers:
+            last = None
+        if op in BRANCH:
+            if off in c.labels:
+                target = c.labels[off]
+                incoming[target] = last if incoming.get(target, last) == last else None
+            if op == 5:
+                last = None
+        elif pc in barriers:
+            continue
+        elif op == 0xb7 or (op in READ and dst != src and src != FP):
+            if last == insn[:5]:
+                skip.add(pc)
+            last = insn[:5]
+        elif not (op in WRITE and last and last[0] == 0xb7):
+            last = None
+    if skip:
+        compact(c, skip)
+
+
 def allocate(c):
     """Keep private values in the reload register where its interval is free."""
     # Checked ratio calls are still symbolic here. They observe all registers
@@ -191,3 +238,4 @@ def allocate(c):
         compact(c, skip)
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
+        reuse_predicates(c)
