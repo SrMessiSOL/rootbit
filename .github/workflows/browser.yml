@@ -18,8 +18,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '24'
+          node-version-file: website/.nvmrc
           package-manager-cache: false
+      - name: Rebuild the published pages and require a clean diff
+        working-directory: website
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
       - name: Load five pages and compile fee and dynamic account programs
         run: |
           node --check tools/adoption-worker.mjs
