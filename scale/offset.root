@@ -1,0 +1,8 @@
+program offset
+checked integers
+input offset:i32 count:u8
+account reading signer mut owned value:i64
+for i in 0..count limit 32
+    reading.value = reading.value + i64(offset)
+done
+accept

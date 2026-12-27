@@ -1,0 +1,134 @@
+name: Rootbit program matrix
+on:
+  push:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
+          path: port
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        working-directory: rootbit
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Find the matching snapshot before this push or PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The last 3.5 main commit predates this matrix. For that transition
+          # compare against the exact reviewed development tree instead.
+          PRIOR: ${{ github.event.pull_request.base.sha == 'edb5bdbec46167ffed0070bd94c6560a10797a40' && '1239d2dd10023b8126cb2cb7b46b96c98e39470a' || github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
+          if test "$GITHUB_EVENT_NAME" = pull_request && test "$PRIOR" = 1239d2dd10023b8126cb2cb7b46b96c98e39470a; then
+            test -s previous.json
+          fi
+      - name: Replay both profiles on identical inputs
+        working-directory: rootbit
+        run: |
+          args=()
+          if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
+          if test -f ../previous.json; then args+=(--previous ../previous.json); fi
+          python -B -m scale.matrix.run --port ../port --out ../report "${args[@]}"
+      - name: Verify linked key operations and replay signed first-error and rollback cases
+        working-directory: rootbit
+        run: python -B -m scale.collections.linked > ../report/linked-keys.json
+      - name: Compare measured inline and shared images on signed workloads
+        working-directory: rootbit
+        run: PYTHONPATH=tests python -B -m test_layout_choice > ../report/layouts.json
+      - name: Replay certificate renewal and booking across dependent transactions
+        working-directory: rootbit
+        run: python -B -m scale.collections.workshop > ../report/workshop.json
+      - name: Compare group traversal and late rollback across shipment transactions
+        working-directory: rootbit
+        run: python -B -m scale.collections.shipment > ../report/shipment.json
+      - name: Scale the record catalog and the number of writable jobs independently
+        working-directory: rootbit
+        run: |
+          python -B -m scale.collections.selection > ../report/selection.json
+          python -B -m scale.collections.selection --summary ../report/selection.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Vary record counts, accounts, arithmetic and instruction selectors
+        working-directory: rootbit
+        run: |
+          python -B -m scale.collections.powers > ../report/powers.json
+          python -B -m scale.collections.powers ../report/powers.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Recheck quotient reuse and relocated shared loads
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_paired_ratios > ../report/paired-ratios.json
+          PYTHONPATH=tests python -B -m test_shared_calls > ../report/shared-calls.txt
+      - name: Regenerate the pinned arithmetic corpus and compare matched inputs
+        working-directory: rootbit
+        run: |
+          bash scale/matrix/generate-finance.sh
+          python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
+          head -n 32 ../report/equivalence.md
+      - name: Show program and language tables
+        if: always()
+        run: |
+          if test -s report/summary.md; then
+            cat report/summary.md >> "$GITHUB_STEP_SUMMARY"
+            if test -s report/equivalence.md; then cat report/equivalence.md >> "$GITHUB_STEP_SUMMARY"; fi
+          else
+            echo 'Incomplete matrix. See job logs.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rootbit-50-${{ github.sha }}
+          path: report/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success() && github.event_name == 'push'
+        with:
+          name: matrix-snapshot-${{ github.sha }}
+          path: report/snapshot.json
+          if-no-files-found: error
+  peers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        working-directory: rootbit
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Rebuild pinned Rust, C, Crust, Pinocchio and assembly implementations
+        working-directory: rootbit
+        run: |
+          bash scale/matrix/rebuild-peers.sh ../peer-build
+          bash scale/collections/rebuild.sh ../peer-build
+      - name: Replay each rebuilt peer and checked Rootbit
+        working-directory: rootbit
+        run: |
+          bash scale/matrix/generate-finance.sh
+          python -B -m scale.matrix.peers --artifacts ../peer-build --vectors ../full.csv --out ../report
+          python -B -m scale.collections.replay --rust ../peer-build/staking.so --out ../report
+          cat ../report/peers.md ../report/staking.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rootbit-peers-${{ github.sha }}
+          path: report/
+          if-no-files-found: error

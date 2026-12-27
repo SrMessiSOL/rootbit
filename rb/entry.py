@@ -13,6 +13,8 @@ class Entry:
     def __init__(self,m,end):
         self.m=m
         self.p=m.ref.p
+        check(not self.p.remaining and not any(a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()),"dynamic interface proofs unavailable")
+        check(not any(isinstance(s,ast.Call) and ast.unparse(s.func)=="explicit_bump" for _,_,seeds in self.p.pdas for s in seeds),"explicit bump proofs unavailable")
         self.end=end
         self.pc=0
         self.cached=None
@@ -32,6 +34,13 @@ class Entry:
         if target is None:self.m.rejection(dest,self.end)
         else:check(dest==target,'incorrect entry jump target')
 
+    def token_state(self,a):
+        if "allow_frozen" in a.flags:
+            self.take(0x71,2,1,196)
+            self.branch(0x15,2,0)
+            self.branch(0x25,2,2)
+        else:self.byte(196,1)
+
     def byte(self,off,value):
         self.take(0x71,2,1,off)
         self.branch(0x55,2,value)
@@ -41,8 +50,8 @@ class Entry:
             self.take(0x79,2,1,off+8*i)
             if self.cached!=data:
                 word=int.from_bytes(data[8*i:8*i+8],'little')
-                if word < 2**31:
-                    self.take(0xb7,r,imm=word)
+                if word < 2 ** 31:
+                    self.take(0xb7, r, imm=word)
                 else:
                     self.take(0x18,r,imm=word)
                     self.take(0,imm=word>>32)
@@ -81,7 +90,7 @@ class Entry:
             if 'signer' in a.flags:self.byte(1,1)
             if 'mut' in a.flags:self.byte(2,1)
             if 'clockvar' in a.flags:
-                self.literal(8,address('SysvarC1ock11111111111111111111111111111111'))
+                self.literal(8, address('SysvarC1ock11111111111111111111111111111111'))
             if a.target:
                 self.literal(8,a.target)
                 self.byte(3,1)
@@ -90,7 +99,7 @@ class Entry:
                 self.branch(0x55,2,a.size)
                 if 'token' in a.flags:
                     self.literal(40,address(SPL))
-                    self.byte(196,1)
+                    self.token_state(a)
                 t(7,1,imm=10336+8*((a.size+7)//8))
             else:
                 mint='mint2022' in a.flags
@@ -99,7 +108,8 @@ class Entry:
                     self.branch(0xa5,2,base)
                     self.branch(0x15,2,355)
                     self.literal(40,address(SPL22))
-                    self.byte(133 if mint else 196,1)
+                    if mint:self.byte(133,1)
+                    else:self.token_state(a)
                     t(0x79,2,1,80)
                     self.branch(0x15,2,base,target=self.pc+(5 if mint else 4))
                     if mint:self.branch(0xa5,2,166)
@@ -134,19 +144,23 @@ class Entry:
     def pda(self):
         check(len(self.p.pdas)==1,'expected one signer derivation')
         _,name,seeds=self.p.pdas[0]
-        check(len(seeds)==2 and isinstance(seeds[0],ast.Constant) and isinstance(seeds[0].value,str)
-              and isinstance(seeds[1],ast.Attribute) and seeds[1].attr=='key','unsupported signer seeds')
+        n = len(seeds)
+        check(n in (2, 3), 'unsupported signer seeds')
+        check(isinstance(seeds[0], ast.Constant) and isinstance(seeds[0].value, str), 'unsupported signer layout')
         seed=seeds[0].value.encode()
         names=list(self.p.accounts)
-        authority=names.index(seeds[1].value.id)
+        keys = []
+        for s in seeds[1:]:
+            check(isinstance(s, ast.Attribute) and s.attr == 'key' and isinstance(s.value, ast.Name), 'invalid seed format')
+            keys.append(names.index(s.value.id))
         vault=names.index(name)
-        check(0<len(seed)<=8 and max(authority,vault)<4,'unsupported signer layout')
-        desc=-16-8*max(0,len(names)-4)-80
+        check(vault < 4 and all(index < 4 for index in keys) and 1 <= len(seed) <= 8, 'unsupported signer layout')
+        desc = -16 - 8 * max(0, len(names) - 4) - 16 * (n + 3)
         bump=desc-8
         literal=bump-8
         found=literal-32
         marker=found-24
-        check(self.m.c.signed=={name:(desc,3,bump)},'unexpected signer map')
+        check(self.m.c.signed == {name: (desc, n + 1, bump)}, 'unexpected signer map')
         self.m.protected.append((literal,literal+8))
         t=self.take
         self.stack_word(literal,seed)
@@ -155,20 +169,21 @@ class Entry:
             t(0x7b,10,2,desc+offset)
             t(0x7a,10,off=desc+offset+8,imm=size)
         item(0,10,literal,len(seed))
-        item(16,6+authority,8,32)
+        for i, key in enumerate(keys, start=1):
+            item(i * 16, key + 6, 8, 32)
         domain=b'ProgramDerivedAddress'
         for i in range(0,len(domain),8):self.stack_word(marker+i,domain[i:i+8])
-        item(32,10,bump,1)
+        item(16 * n, 10, bump, 1)
         t(0x79,2,10,-16)
-        t(0x7b,10,2,desc+48)
-        t(0x7a,10,off=desc+56,imm=32)
-        item(64,10,marker,len(domain))
+        t(0x7b, 10, 2, desc + 16 * (n + 1))
+        t(0x7a, 10, off=desc + 16 * (n + 1) + 8, imm=32)
+        item(16 * (n + 2), 10, marker, len(domain))
         done=self.end-13
         for candidate in (255,254,253):
             t(0x7a,10,off=bump,imm=candidate)
             retry=self.pc
             self.pointer(1,10,desc)
-            t(0xb7,2,imm=5)
+            t(0xb7, 2, imm=n + 3)
             self.pointer(3,10,found)
             t(0x85,imm=SHA256)
             self.branch(0x55,0)
@@ -183,7 +198,7 @@ class Entry:
         t(0x73,10,2,bump)
         self.branch(0x55,2,target=retry)
         self.pointer(1,10,desc)
-        t(0xb7,2,imm=2)
+        t(0xb7, 2, imm=n)
         t(0x79,3,10,-16)
         self.pointer(4,10,found)
         self.pointer(5,10,bump)

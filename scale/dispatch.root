@@ -1,0 +1,12 @@
+program dispatch
+input count:u64 lots:u64[count<=32]
+account stock signer mut owned available:u64
+account receipt mut owned filled:u64 accepted:u64[filled<=32]
+for i in 0..len(lots)
+    let units = lots[i]
+    require units > 0 else 201
+    require units <= stock.available else 202
+    stock.available = stock.available - units
+    push(receipt.accepted, units)
+done
+accept

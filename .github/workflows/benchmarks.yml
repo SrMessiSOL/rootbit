@@ -1,7 +1,7 @@
 name: Rootbit benchmarks
 on:
   push:
-    branches: [main]
+    branches: [main, 'experiment/release/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,6 +34,34 @@ jobs:
       - name: Check the playground bundle and repository manifest
         if: success() || failure()
         run: python3 tools/refresh.py --check
+  reproduce:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - run: bash tools/security/reproduce.sh "$RUNNER_TEMP/py311"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Compare both builds before tagging
+        run: |
+          bash tools/security/reproduce.sh "$RUNNER_TEMP/py312"
+          for file in compiler.zip full.so SHA256SUMS; do
+            cmp "$RUNNER_TEMP/py311/$file" "$RUNNER_TEMP/py312/$file"
+          done
+          cat "$RUNNER_TEMP/py312/SHA256SUMS"
+          python3 -B tools/package.py
+          python3 -B dist/rootbit --version
+          python3 -B dist/rootbit --version | cmp - <(python3 -B rootbit.py --version)
+          python3 -B dist/rootbit --compact-errors compare/full.root -o "$RUNNER_TEMP/packaged.so"
+          cmp "$RUNNER_TEMP/packaged.so" "$RUNNER_TEMP/py312/full.so"
+          node --check editor/extension.js
   verify:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04

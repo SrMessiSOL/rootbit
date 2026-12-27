@@ -1,0 +1,980 @@
+{
+  "versions": [
+    "0.12.0",
+    "0.13.1"
+  ],
+  "idls": [
+    "1ef48eaf5b211cf5f7fe0ff6dda293559f2288d0e238794d16ed5db13199d4e0",
+    "2324dde3dfea8b0b86f3434db6bdb6cc062fd499b9b3c908e28dce7819939e6d"
+  ],
+  "programs": [
+    "942f609d03440911f15c40e8df1733d808670768fd9042af1de956964fb2f0e6",
+    "7f5d4326271e182f9c9e246a40190c2f2ac5bf4c75c5e8afc1d18bf5a65aa910"
+  ],
+  "cases": [
+    {
+      "name": "exact-in",
+      "verdict": "DIFFERENT",
+      "cu": [
+        40314,
+        33484
+      ],
+      "status": null,
+      "channels": [
+        "cpi"
+      ],
+      "errors": [
+        null,
+        null
+      ],
+      "debit": 100000,
+      "credit": 68323,
+      "changes": [
+        "/cpi/0"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "minimum-met",
+      "verdict": "DIFFERENT",
+      "cu": [
+        40314,
+        33484
+      ],
+      "status": null,
+      "channels": [
+        "cpi"
+      ],
+      "errors": [
+        null,
+        null
+      ],
+      "debit": 100000,
+      "credit": 68323,
+      "changes": [
+        "/cpi/0"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "minimum-missed",
+      "verdict": "DIFFERENT",
+      "cu": [
+        42095,
+        35135
+      ],
+      "status": [
+        0,
+        6003
+      ],
+      "channels": [
+        "cpi",
+        "program_logs"
+      ],
+      "errors": [
+        "ExceededAmountSlippageTolerance",
+        "ExceededAmountSlippageTolerance"
+      ],
+      "debit": 0,
+      "credit": 0,
+      "changes": [
+        "/cpi/0",
+        "/program_logs/1"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {},
+        {}
+      ]
+    },
+    {
+      "name": "exact-out",
+      "verdict": "DIFFERENT",
+      "cu": [
+        43135,
+        36276
+      ],
+      "status": null,
+      "channels": [
+        "cpi"
+      ],
+      "errors": [
+        null,
+        null
+      ],
+      "debit": 1463622,
+      "credit": 1000000,
+      "changes": [
+        "/cpi/0"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 40707102,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 1477076,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12930686426519024154,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 40707102,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 1477076,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12930686426519024154,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "budget-missed",
+      "verdict": "DIFFERENT",
+      "cu": [
+        20997,
+        17612
+      ],
+      "status": [
+        0,
+        6104
+      ],
+      "channels": [
+        "program_logs"
+      ],
+      "errors": [
+        "InsufficientInAmount",
+        "InsufficientInAmount"
+      ],
+      "debit": 0,
+      "credit": 0,
+      "changes": [
+        "/program_logs/1"
+      ],
+      "cpi_appended_one": false,
+      "events": [
+        [],
+        []
+      ],
+      "fields": [
+        {},
+        {}
+      ]
+    },
+    {
+      "name": "zero",
+      "verdict": "DIFFERENT",
+      "cu": [
+        16684,
+        13422
+      ],
+      "status": [
+        0,
+        6002
+      ],
+      "channels": [
+        "program_logs"
+      ],
+      "errors": [
+        "InvalidInput",
+        "InvalidInput"
+      ],
+      "debit": 0,
+      "credit": 0,
+      "changes": [
+        "/program_logs/1"
+      ],
+      "cpi_appended_one": false,
+      "events": [
+        [],
+        []
+      ],
+      "fields": [
+        {},
+        {}
+      ]
+    },
+    {
+      "name": "dust",
+      "verdict": "DIFFERENT",
+      "cu": [
+        23664,
+        19493
+      ],
+      "status": [
+        0,
+        6039
+      ],
+      "channels": [
+        "program_logs"
+      ],
+      "errors": [
+        "InsufficientOutAmount",
+        "InsufficientOutAmount"
+      ],
+      "debit": 0,
+      "credit": 0,
+      "changes": [
+        "/program_logs/1"
+      ],
+      "cpi_appended_one": false,
+      "events": [
+        [],
+        []
+      ],
+      "fields": [
+        {},
+        {}
+      ]
+    },
+    {
+      "name": "legacy",
+      "verdict": "DIFFERENT",
+      "cu": [
+        39752,
+        32966
+      ],
+      "status": null,
+      "channels": [
+        "cpi"
+      ],
+      "errors": [
+        null,
+        null
+      ],
+      "debit": 100000,
+      "credit": 68323,
+      "changes": [
+        "/cpi/0"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41638779,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 127730,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12926327550356431613,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "larger",
+      "verdict": "DIFFERENT",
+      "cu": [
+        40313,
+        33485
+      ],
+      "status": null,
+      "channels": [
+        "cpi"
+      ],
+      "errors": [
+        null,
+        null
+      ],
+      "debit": 1000000,
+      "credit": 683237,
+      "changes": [
+        "/cpi/0"
+      ],
+      "cpi_appended_one": true,
+      "events": [
+        [
+          "Swap",
+          "Swap2Evt"
+        ],
+        [
+          "Swap",
+          "Swap2Evt",
+          "Swap3Evt"
+        ]
+      ],
+      "fields": [
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41023865,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 1018308,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12929204359771109878,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "oracle": {
+            "changes": [],
+            "trailing_bytes": [
+              3200,
+              3200
+            ]
+          },
+          "bin_array_1": {
+            "changes": [
+              {
+                "field": "BinArray.bins[15].amount_x",
+                "before": 41707102,
+                "after": 41023865,
+                "spans": [
+                  [
+                    2216,
+                    2224
+                  ],
+                  [
+                    2216,
+                    2224
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].amount_y",
+                "before": 28777,
+                "after": 1018308,
+                "spans": [
+                  [
+                    2224,
+                    2232
+                  ],
+                  [
+                    2224,
+                    2232
+                  ]
+                ]
+              },
+              {
+                "field": "BinArray.bins[15].fee_amount_y_per_token_stored",
+                "before": 12926007870940472354,
+                "after": 12929204359771109878,
+                "spans": [
+                  [
+                    2312,
+                    2328
+                  ],
+                  [
+                    2312,
+                    2328
+                  ]
+                ]
+              }
+            ],
+            "trailing_bytes": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "solders": "0.29.0",
+  "discriminator_changes": {
+    "instructions": {
+      "removed": [
+        "close_bin_array",
+        "withdraw_protocol_fee",
+        "zap_protocol_fee"
+      ],
+      "added": [
+        "claim_protocol_fee2",
+        "patch_bin_array_bitmap_extension"
+      ],
+      "renamed": []
+    },
+    "accounts": {
+      "removed": [],
+      "added": [],
+      "renamed": []
+    },
+    "events": {
+      "removed": [],
+      "added": [
+        "ClaimProtocolFee2Evt",
+        "Swap3Evt"
+      ],
+      "renamed": []
+    }
+  }
+}

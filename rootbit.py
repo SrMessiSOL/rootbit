@@ -11,6 +11,9 @@ from rb import legacy, project, registry, client
 import sys
 
 def main():
+    if sys.argv[1:2] in (["fmt"], ["lint"]):
+        from rb.style import run
+        raise SystemExit(run(sys.argv[1:]))
     if sys.argv[1:]==["lsp"]:
         from rb.lsp import serve
         return serve()
@@ -46,6 +49,9 @@ def main():
     parser.add_argument("--compact-wide",action="store_true",help="optimize wide divisions and register lifetimes")
     parser.add_argument("--range-opt",action="store_true",help="experimental spill promotion for fused builds")
     parser.add_argument("--fused",action="store_true",help="use quotient scaling and fused register allocation")
+    parser.add_argument("--native-loops", action="store_true", help="use bounded native loops for short source ranges")
+    parser.add_argument("--optimize-checked", action="store_true",
+                        help="use typed ranges, compact arithmetic and register allocation for checked integers")
     parser.add_argument("--no-specialize",action="store_true",help="disable bounded ratio and dispatch specializations")
     parser.add_argument("--short-power",action=argparse.BooleanOptionalAction,default=None,help="exit scaled powers when the remaining factor rounds to zero")
     parser.add_argument("--equivalence",action="store_true",help="prove linked scalar branches and settlement kernels before and after late optimization")
@@ -61,6 +67,14 @@ def main():
     parser.add_argument("--emit", choices=["so","rbb","asm","bits","json","idl","mjs","ts","rs"], default="so")
     args = parser.parse_args(sys.argv[2:] if cmd else sys.argv[1:])
     try:
+        if args.optimize_checked:
+            if cmd not in (None, "build", "check"):
+                raise ValueError("--optimize-checked requires compilation, build or check")
+            if (args.no_opt or args.no_specialize or args.compact_errors or args.live_alloc
+                    or args.fast_returns is not None or args.short_power is not None
+                    or args.range_opt or args.fused or args.compact_wide or args.precision
+                    or args.tuned or args.global_alloc or args.adaptive or args.pair_ratios):
+                raise ValueError("--optimize-checked conflicts with other code generation policies")
         if args.cpi_spec and (cmd!="verify" or args.equivalence):raise ValueError("custom CPI specs require IR verify")
         if args.equivalence and (cmd!="verify" or args.no_opt):raise ValueError("--equivalence needs optimized verify")
         if args.against and cmd!="verify":raise ValueError("--against requires verify")
@@ -90,9 +104,15 @@ def main():
         else:
             text = project.source(p)
             first = next(legacy.lines(text), (0, [""]))[1][0]
-            blob = ir.encode(text,metadata) if first == "program" else legacy.assemble(text)
-        if blob.startswith((MAGIC,ir.MAGIC)):
+            blob = ir.encode(text,metadata,native_loops=args.native_loops) if first == "program" else legacy.assemble(text)
+        if args.optimize_checked and not blob.startswith(ir.FAMILIES):
+            raise ValueError("--optimize-checked requires checked integers")
+        if blob.startswith((MAGIC,*ir.FAMILIES)):
             compiler = Compiler(Program(blob), not args.no_opt)
+            if args.optimize_checked:
+                if not compiler.typed_integers:
+                    raise ValueError("--optimize-checked requires checked integers")
+                compiler.typed_ranges = compiler.compact_math = compiler.register_alloc = True
             compiler.compact_errors=args.compact_errors
             if args.fast_returns is not None:compiler.fast_returns=args.fast_returns
             if args.no_specialize:compiler.specialize=False
@@ -127,12 +147,12 @@ def main():
         if args.external_cu is not None and args.budget_cu is None:
             raise ValueError("--external-cu requires --budget-cu")
         if args.budget_cu is not None:
-            if not blob.startswith((MAGIC,ir.MAGIC)):
+            if not blob.startswith((MAGIC,*ir.FAMILIES)):
                 raise ValueError("budget checks require a modern Rootbit program")
             total = enforce_budget(compiler,args.budget_cu,args.external_cu)
             print(f"Modeled CU {total}/{args.budget_cu} including {args.external_cu or 0} assumed external CU",file=sys.stderr)
         if cmd=="verify":
-            if not blob.startswith(ir.MAGIC) or not compiler.verification:
+            if not blob.startswith(ir.FAMILIES) or not compiler.verification:
                 raise ValueError("verify requires binary IR and verification properties")
             import hashlib
             report=dict(compiler.verification,ir_sha256=hashlib.sha256(blob).hexdigest(),

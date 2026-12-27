@@ -1,0 +1,23 @@
+program reserve
+checked integers
+input op:u8 amount:u64
+account state signer mut owned available:u64 borrowed:u128 supply:u64 output:u64
+require op <= 1
+let wad:u256 = 1000000000000000000
+let total:u256 = u256(state.available) * wad + u256(state.borrowed)
+var rate:u256 = wad
+if state.supply != 0
+if total != 0
+rate = u256(state.supply) * wad * wad / total
+end
+end
+if op == 0
+state.output = u64(u256(amount) * rate / wad)
+state.available = state.available + amount
+state.supply = state.supply + state.output
+else
+state.output = u64(u256(amount) * wad / rate)
+state.supply = state.supply - amount
+state.available = state.available - state.output
+end
+accept

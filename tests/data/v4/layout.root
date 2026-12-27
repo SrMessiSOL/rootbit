@@ -1,0 +1,16 @@
+program layout
+checked integers
+account market owned
+account portfolio owned
+account receipt mut owned slots:u64 incarnation:u64
+require data_len(portfolio) == 9419
+require data_len(market) >= 1190
+require load64(market, 0) == 5784119745589622272
+require load64(portfolio, 0) == 5784119745589622272
+require load64(market, 8) % 16777216 == 65552
+require load64(portfolio, 8) % 16777216 == 131088
+let tail:u64 = data_len(market) - 1190
+require tail % 1797 == 0
+receipt.slots = tail / 1797
+receipt.incarnation = load64(portfolio, 9411)
+accept

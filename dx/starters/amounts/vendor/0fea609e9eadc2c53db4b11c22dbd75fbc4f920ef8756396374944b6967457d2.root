@@ -1,0 +1,4 @@
+# Checked conversion for amounts expressed in lamports.
+fn whole_sol(lamports) = lamports / 1000000000
+fn sub_sol(lamports) = lamports % 1000000000
+fn to_lamports(whole) = whole * 1000000000

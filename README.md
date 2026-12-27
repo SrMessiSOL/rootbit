@@ -4,6 +4,10 @@
 <p align="center">A verification-first programming language for Solana</p>
 <p align="center"><a href="https://github.com/SrMessiSOL/rootbit-tools/releases/tag/v4.0.0">Compiler v4.0.0</a> · <a href="CHANGELOG.md">Historical releases</a> · <a href="LANGUAGE.md">Language</a> · <a href="V15.md">Developer tools</a> · <a href="verified/README.md">Verification</a> · <a href="https://rootbit.org/4.0/#compute">Benchmark dashboard</a></p>
 
+**Rootbit 4.1 RC1** | [Migration and review](RC1.md) | [Changes and tests](STATUS.md) | [Language design](ARCHITECTURE.md)
+
+This source candidate reports `4.1.0-rc.1`. The published compiler linked above remains 4.0.0. Check [compatibility limits](RC1.md) before rebuilding a program. Historical benchmark results and verification claims apply only to the builds that produced them.
+
 Rootbit compiles account declarations, checked arithmetic, program-derived addresses (PDAs) and cross-program invocations (CPIs) directly to Solana sBPF. You can inspect the binary IR, read the emitted assembly and check supported state transitions with Z3.
 
 [Install Rootbit and try checked fee limits](https://rootbit.org/docs/) or try **Checked portfolio** in the [playground](https://rootbit.org/playground/). Step through a checked array write and inspect the registers, then change the index to 4 to trigger the bounds check. See the [language guide](LANGUAGE.md#checked-data-and-functions-in-24).

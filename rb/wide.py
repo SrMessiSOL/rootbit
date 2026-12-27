@@ -39,36 +39,7 @@ def lower(source):
         check(isinstance(n,ast.BinOp),'expected a wide arithmetic expression')
         a,h=compute(n.left)
         b,k=compute(n.right)
-        if isinstance(n.op,(ast.Add,ast.Sub)):
-            lo=bind('0',True)
-            if isinstance(n.op,ast.Add):
-                hi=bind(f'{h}+{k}',True)
-                output.extend([f'if {a} > {M}-{b}',f'{lo} = {a}-({M}-{b})-1',
-                               f'{hi} = {hi}+1','else',f'{lo} = {a}+{b}','end'])
-            else:
-                hi=bind(f'{h}-{k}',True)
-                output.extend([f'if {a} < {b}',f'{lo} = {M}-({b}-{a})+1',
-                               f'{hi} = {hi}-1','else',f'{lo} = {a}-{b}','end'])
-            return lo,hi
-        if isinstance(n.op,ast.Mult):
-            # Base 2^32 convolution. Any nonzero high-high product overflows.
-            output.append(f'require {h}*{k} == 0')
-            p=bind(f'({a}%{B})*({b}%{B})')
-            u=bind(f'({a}/{B})*({b}%{B})+{p}/{B}')
-            v=bind(f'({b}/{B})*({a}%{B})+{u}%{B}')
-            lo=bind(f'({v}%{B})*{B}+{p}%{B}')
-            hi=bind(f'({a}/{B})*({b}/{B})+{u}/{B}+{v}/{B}+{a}*{k}+{b}*{h}')
-            return lo,hi
-        check(isinstance(n.op,(ast.Div,ast.Mod)), 'unsupported wide operator')
-
-        args=f'({a},{h},{b},{k})'
-        if isinstance(n.op,ast.Mod):
-            return bind('__rb17remlo'+args), ('0' if k=='0' else bind('__rb17remhi'+args))
-        lo=bind('__rb17quot'+args)
-        if k=='0':return lo,bind(f'{h}/{b}')
-        high=bind('0',True)
-        output.extend([f'if {k} == 0',f'{high} = {h}/{b}','end'])
-        return lo,high
+        return limb_op(n.op,(a,h),(b,k),bind,output)
 
     def ratio(node):
         # Only fuse scalar leaves. Compound operands may require wide
@@ -129,3 +100,42 @@ def lower(source):
                 continue
         output.append(line)
     return '\n'.join(output)
+
+
+def limb_op(op, left, right, bind, output, guard=None):
+    """Shared checked two-word arithmetic. Operands are unsigned magnitudes."""
+    a,h=left
+    b,k=right
+    if guard is None:
+        guard=lambda cond:output.append("require "+cond)
+    if isinstance(op,(ast.Add,ast.Sub)):
+        lo=bind('0',True)
+        if isinstance(op,ast.Add):
+            hi=bind(f'{h}+{k}',True)
+            output.extend([f'if {a} > {M}-{b}',f'{lo} = {a}-({M}-{b})-1',
+                           f'{hi} = {hi}+1','else',f'{lo} = {a}+{b}','end'])
+        else:
+            hi=bind(f'{h}-{k}',True)
+            output.extend([f'if {a} < {b}',f'{lo} = {M}-({b}-{a})+1',
+                           f'{hi} = {hi}-1','else',f'{lo} = {a}-{b}','end'])
+        return lo,hi
+    if isinstance(op,ast.Mult):
+        # Base 2^32 convolution. Any nonzero high-high product overflows.
+        if h != '0' and k != '0':
+            guard(f'{h}*{k} == 0')
+        p=bind(f'({a}%{B})*({b}%{B})')
+        u=bind(f'({a}/{B})*({b}%{B})+{p}/{B}')
+        v=bind(f'({b}/{B})*({a}%{B})+{u}%{B}')
+        lo=bind(f'({v}%{B})*{B}+{p}%{B}')
+        hi=bind(f'({a}/{B})*({b}/{B})+{u}/{B}+{v}/{B}+{a}*{k}+{b}*{h}')
+        return lo,hi
+    check(isinstance(op,(ast.Div,ast.Mod)), 'unsupported wide operator')
+
+    args=f'({a},{h},{b},{k})'
+    if isinstance(op,ast.Mod):
+        return bind('__rb17remlo'+args), ('0' if k=='0' else bind('__rb17remhi'+args))
+    lo=bind('__rb17quot'+args)
+    if k=='0':return lo,bind(f'{h}/{b}')
+    high=bind('0',True)
+    output.extend([f'if {k} == 0',f'{high} = {h}/{b}','end'])
+    return lo,high

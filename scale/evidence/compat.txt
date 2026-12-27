@@ -1,0 +1,16 @@
+allocation 1 expected )
+arithmetic 0 2464
+flags 0 2584
+ledger 1 expected )
+order 1 expected )
+pricing 0 3112
+risk 1 expected )
+statistics 0 3320
+amm 1 expected distinct mut owned account
+book 1 expected distinct mut owned account
+lending 1 expected distinct mut owned account
+staking 1 expected distinct mut owned account
+swap 1 expected distinct mut owned account
+stake 1 expected distinct mut owned account
+repay 1 expected distinct mut owned account
+fill 1 expected distinct mut owned account

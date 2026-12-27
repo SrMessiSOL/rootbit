@@ -21,7 +21,7 @@ accept</textarea></article>
 <script>
 const $=id=>document.getElementById(id);
 let compiled,version=0;
-function show(){if(compiled){const v=compiled[$('tab').value];$('out').textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}}
+function show(){if(compiled){const v=compiled[$('tab').value]??compiled.clientError;$('out').textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}}
 function reset(){version++;compiled=null;$('save').disabled=true;$('out').textContent='';$('status').className='';$('status').textContent='Source changed'}
 async function build(){
  reset();const n=version;$('status').textContent='Compiling…';
@@ -31,7 +31,7 @@ async function build(){
  compiled=v;show();$('save').disabled=false;$('status').textContent=atob(v.elf).length+' bytes · '+v.profile.stack_bytes+' stack bytes · ≤ '+v.profile.max_instructions+' local instructions';
  }catch(e){if(n!==version)return;$('status').className='bad';$('status').textContent='Compile error';$('out').textContent=e.message}
 }
-$('save').onclick=()=>{if(!compiled)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(compiled.elf),x=>x.charCodeAt(0))]));a.download=compiled.interface.program+'.so';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('save').onclick=()=>{if(!compiled)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(compiled.elf),x=>x.charCodeAt(0))]));a.download=compiled.program+'.so';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 $('tab').onchange=show;$('build').onclick=build;$('src').oninput=reset;
 $('src').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();build()}};build();
 </script></html>

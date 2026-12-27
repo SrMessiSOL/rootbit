@@ -1,0 +1,61 @@
+lang,bytes,reverse,case,input,minimum,spent,paid,calls,cu,status
+rootbit,38608,0,swap,1000,1,1000,1976,2,5096,ok
+rootbit,38608,0,slippage,1000,9000,0,0,0,2804,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+rootbit,38608,0,funds,30000,1,0,0,1,4093,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+rootbit,38608,0,frozen,1000,1,0,0,0,159,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))"
+rootbit,38608,0,overflow,1000,1,0,0,0,2901,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+rootbit,38608,0,resume,100,0,100,193,2,5098,ok
+rootbit,38608,0,small,12,0,12,21,2,5098,ok
+rootbit,38608,0,trade,1001,1,1001,1935,2,5096,ok
+rootbit,38608,0,dust,1,0,0,0,0,2228,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+rootbit,38608,0,zero,0,0,0,0,0,1927,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"
+rootbit,38608,1,swap,1000,1,999,496,2,5105,ok
+rootbit,38608,1,slippage,1000,9000,0,0,0,2813,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+rootbit,38608,1,funds,30000,1,0,0,1,4102,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+rootbit,38608,1,frozen,1000,1,0,0,0,159,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(7))))"
+rootbit,38608,1,overflow,1000,1,0,0,0,2910,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+rootbit,38608,1,resume,100,0,99,48,2,5107,ok
+rootbit,38608,1,small,12,0,12,5,2,5107,ok
+rootbit,38608,1,trade,1001,1,1000,491,2,5105,ok
+rootbit,38608,1,dust,1,0,0,0,0,2237,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+rootbit,38608,1,zero,0,0,0,0,0,1936,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"
+rust,54696,0,swap,1000,1,1000,1976,2,8913,ok
+rust,54696,0,slippage,1000,9000,0,0,0,5287,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+rust,54696,0,funds,30000,1,0,0,1,6902,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+rust,54696,0,frozen,1000,1,0,0,0,4376,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))"
+rust,54696,0,overflow,1000,1,0,0,0,5293,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+rust,54696,0,resume,100,0,100,193,2,8755,ok
+rust,54696,0,small,12,0,12,21,2,8755,ok
+rust,54696,0,trade,1001,1,1001,1935,2,8913,ok
+rust,54696,0,dust,1,0,0,0,0,4498,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+rust,54696,0,zero,0,0,0,0,0,4414,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"
+rust,54696,1,swap,1000,1,999,496,2,8915,ok
+rust,54696,1,slippage,1000,9000,0,0,0,5289,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+rust,54696,1,funds,30000,1,0,0,1,6904,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+rust,54696,1,frozen,1000,1,0,0,0,4378,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))"
+rust,54696,1,overflow,1000,1,0,0,0,5295,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+rust,54696,1,resume,100,0,99,48,2,8757,ok
+rust,54696,1,small,12,0,12,5,2,8757,ok
+rust,54696,1,trade,1001,1,1000,491,2,8915,ok
+rust,54696,1,dust,1,0,0,0,0,4500,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+rust,54696,1,zero,0,0,0,0,0,4416,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"
+anchor,98488,0,swap,1000,1,1000,1976,2,9025,ok
+anchor,98488,0,slippage,1000,9000,0,0,0,5397,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+anchor,98488,0,funds,30000,1,0,0,1,7015,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+anchor,98488,0,frozen,1000,1,0,0,0,4496,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))"
+anchor,98488,0,overflow,1000,1,0,0,0,5404,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+anchor,98488,0,resume,100,0,100,193,2,8867,ok
+anchor,98488,0,small,12,0,12,21,2,8867,ok
+anchor,98488,0,trade,1001,1,1001,1935,2,9025,ok
+anchor,98488,0,dust,1,0,0,0,0,4612,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+anchor,98488,0,zero,0,0,0,0,0,4531,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"
+anchor,98488,1,swap,1000,1,999,496,2,9029,ok
+anchor,98488,1,slippage,1000,9000,0,0,0,5401,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6003))))"
+anchor,98488,1,funds,30000,1,0,0,1,7019,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))"
+anchor,98488,1,frozen,1000,1,0,0,0,4500,"TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))"
+anchor,98488,1,overflow,1000,1,0,0,0,5408,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6004))))"
+anchor,98488,1,resume,100,0,99,48,2,8871,ok
+anchor,98488,1,small,12,0,12,5,2,8871,ok
+anchor,98488,1,trade,1001,1,1000,491,2,9029,ok
+anchor,98488,1,dust,1,0,0,0,0,4616,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6001))))"
+anchor,98488,1,zero,0,0,0,0,0,4535,"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6000))))"

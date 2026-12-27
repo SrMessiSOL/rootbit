@@ -1,0 +1,7 @@
+program credits
+input count:u64 amounts:u64[count<=128]
+account ledger signer mut owned balance:u64
+for i in 0..count limit 128
+    ledger.balance = ledger.balance + amounts[i]
+done
+accept

@@ -1,0 +1,133 @@
+program,iterations,case,mode,bytes,cu,upper,status
+recurrence,1,0,native,728,60,60,
+recurrence,1,0,expanded,584,44,44,
+recurrence,1,1,native,728,60,60,
+recurrence,1,1,expanded,584,44,44,
+recurrence,1,2,native,728,40,60,"[0, 13]"
+recurrence,1,2,expanded,584,30,44,"[0, 13]"
+recurrence,1,3,native,728,48,60,"[0, 11]"
+recurrence,1,3,expanded,584,36,44,"[0, 11]"
+recurrence,1,4,native,728,52,60,"[0, 11]"
+recurrence,1,4,expanded,584,40,44,"[0, 11]"
+inventory,1,5,native,784,59,60,
+inventory,1,5,expanded,640,43,44,
+inventory,1,6,native,784,60,60,
+inventory,1,6,expanded,640,44,44,
+inventory,1,7,native,784,59,60,
+inventory,1,7,expanded,640,43,44,
+inventory,1,8,native,784,55,60,"[0, 99]"
+inventory,1,8,expanded,640,43,44,"[0, 99]"
+inventory,1,9,native,784,56,60,"[0, 99]"
+inventory,1,9,expanded,640,44,44,"[0, 99]"
+nested,1,10,native,680,78,78,
+nested,1,10,expanded,520,36,36,
+recurrence,4,0,native,728,114,114,
+recurrence,4,0,expanded,936,88,88,
+recurrence,4,1,native,728,114,114,
+recurrence,4,1,expanded,936,88,88,
+recurrence,4,2,native,728,40,114,"[0, 13]"
+recurrence,4,2,expanded,936,32,88,"[0, 13]"
+recurrence,4,3,native,728,48,114,"[0, 11]"
+recurrence,4,3,expanded,936,38,88,"[0, 11]"
+recurrence,4,4,native,728,52,114,"[0, 11]"
+recurrence,4,4,expanded,936,42,88,"[0, 11]"
+inventory,4,5,native,784,122,141,
+inventory,4,5,expanded,1016,72,76,
+inventory,4,6,native,784,126,141,
+inventory,4,6,expanded,1016,76,76,
+inventory,4,7,native,784,124,141,
+inventory,4,7,expanded,1016,74,76,
+inventory,4,8,native,784,120,141,"[0, 99]"
+inventory,4,8,expanded,1016,74,76,"[0, 99]"
+inventory,4,9,native,784,56,141,"[0, 99]"
+inventory,4,9,expanded,1016,40,76,"[0, 99]"
+nested,4,10,native,680,204,204,
+nested,4,10,expanded,1024,99,99,
+recurrence,16,0,native,728,330,330,
+recurrence,16,0,expanded,2280,256,256,
+recurrence,16,1,native,728,330,330,
+recurrence,16,1,expanded,2280,256,256,
+recurrence,16,2,native,728,40,330,"[0, 13]"
+recurrence,16,2,expanded,2280,32,256,"[0, 13]"
+recurrence,16,3,native,728,48,330,"[0, 11]"
+recurrence,16,3,expanded,2280,38,256,"[0, 11]"
+recurrence,16,4,native,728,52,330,"[0, 11]"
+recurrence,16,4,expanded,2280,42,256,"[0, 11]"
+inventory,16,5,native,784,374,465,
+inventory,16,5,expanded,2648,204,220,
+inventory,16,6,native,784,390,465,
+inventory,16,6,expanded,2648,220,220,
+inventory,16,7,native,784,382,465,
+inventory,16,7,expanded,2648,212,220,
+inventory,16,8,native,784,378,465,"[0, 99]"
+inventory,16,8,expanded,2648,212,220,"[0, 99]"
+inventory,16,9,native,784,56,465,"[0, 99]"
+inventory,16,9,expanded,2648,40,220,"[0, 99]"
+nested,16,10,native,680,708,708,
+nested,16,10,expanded,3040,351,351,
+recurrence,32,0,native,728,618,618,
+recurrence,32,0,expanded,4072,480,480,
+recurrence,32,1,native,728,618,618,
+recurrence,32,1,expanded,4072,480,480,
+recurrence,32,2,native,728,40,618,"[0, 13]"
+recurrence,32,2,expanded,4072,32,480,"[0, 13]"
+recurrence,32,3,native,728,48,618,"[0, 11]"
+recurrence,32,3,expanded,4072,38,480,"[0, 11]"
+recurrence,32,4,native,728,52,618,"[0, 11]"
+recurrence,32,4,expanded,4072,42,480,"[0, 11]"
+inventory,32,5,native,784,710,897,
+inventory,32,5,expanded,4824,380,412,
+inventory,32,6,native,784,742,897,
+inventory,32,6,expanded,4824,412,412,
+inventory,32,7,native,784,726,897,
+inventory,32,7,expanded,4824,396,412,
+inventory,32,8,native,784,722,897,"[0, 99]"
+inventory,32,8,expanded,4824,396,412,"[0, 99]"
+inventory,32,9,native,784,56,897,"[0, 99]"
+inventory,32,9,expanded,4824,40,412,"[0, 99]"
+nested,32,10,native,680,1380,1380,
+nested,32,10,expanded,5728,687,687,
+recurrence,64,0,native,728,1194,1194,
+recurrence,64,0,expanded,7656,928,928,
+recurrence,64,1,native,728,1194,1194,
+recurrence,64,1,expanded,7656,928,928,
+recurrence,64,2,native,728,40,1194,"[0, 13]"
+recurrence,64,2,expanded,7656,32,928,"[0, 13]"
+recurrence,64,3,native,728,48,1194,"[0, 11]"
+recurrence,64,3,expanded,7656,38,928,"[0, 11]"
+recurrence,64,4,native,728,52,1194,"[0, 11]"
+recurrence,64,4,expanded,7656,42,928,"[0, 11]"
+inventory,64,5,native,784,1382,1761,
+inventory,64,5,expanded,9176,732,796,
+inventory,64,6,native,784,1446,1761,
+inventory,64,6,expanded,9176,796,796,
+inventory,64,7,native,784,1414,1761,
+inventory,64,7,expanded,9176,764,796,
+inventory,64,8,native,784,1410,1761,"[0, 99]"
+inventory,64,8,expanded,9176,764,796,"[0, 99]"
+inventory,64,9,native,784,56,1761,"[0, 99]"
+inventory,64,9,expanded,9176,40,796,"[0, 99]"
+nested,64,10,native,680,2724,2724,
+nested,64,10,expanded,11104,1359,1359,
+recurrence,65,0,native,728,1212,1212,
+recurrence,65,1,native,728,1212,1212,
+recurrence,65,2,native,728,40,1212,"[0, 13]"
+recurrence,65,3,native,728,48,1212,"[0, 11]"
+recurrence,65,4,native,728,52,1212,"[0, 11]"
+inventory,65,5,native,784,1403,1788,
+inventory,65,6,native,784,1468,1788,
+inventory,65,7,native,784,1435,1788,
+inventory,65,8,native,784,1431,1788,"[0, 99]"
+inventory,65,9,native,784,56,1788,"[0, 99]"
+nested,65,10,native,680,2766,2766,
+recurrence,257,0,native,728,4668,4668,
+recurrence,257,1,native,728,4668,4668,
+recurrence,257,2,native,728,40,4668,"[0, 13]"
+recurrence,257,3,native,728,48,4668,"[0, 11]"
+recurrence,257,4,native,728,52,4668,"[0, 11]"
+inventory,257,5,native,784,5435,6972,
+inventory,257,6,native,784,5692,6972,
+inventory,257,7,native,784,5563,6972,
+inventory,257,8,native,784,5559,6972,"[0, 99]"
+inventory,257,9,native,784,56,6972,"[0, 99]"
+nested,257,10,native,680,10830,10830,

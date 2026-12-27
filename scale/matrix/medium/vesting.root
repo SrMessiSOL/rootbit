@@ -1,0 +1,16 @@
+program vesting
+checked integers
+input slot:u64
+account state signer mut owned start:u64 finish:u64 allocation:u64 claimed:u64 paid:u64
+require state.start < state.finish else 6225
+require slot >= state.start else 6226
+var unlocked:u64 = state.allocation
+if slot < state.finish
+    let duration:u64 = state.finish - state.start
+    let accrued:u128 = u128(state.allocation) * u128(slot - state.start)
+    unlocked = u64(accrued / u128(duration))
+end
+require unlocked > state.claimed else 6227
+state.paid = unlocked - state.claimed
+state.claimed = unlocked
+accept

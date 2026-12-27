@@ -1,0 +1,25 @@
+program median
+checked integers
+input a:u64 b:u64 c:u64
+account state signer mut owned cap:u64 price:u64 spread:u64
+var low:u64 = a
+var mid:u64 = b
+var high:u64 = c
+if low > mid
+    low = b
+    mid = a
+end
+if high < mid
+    high = mid
+    mid = c
+end
+if low > mid
+    let tmp:u64 = low
+    low = mid
+    mid = tmp
+end
+require low > 0 else 6234
+require high - low <= state.cap else 6235
+state.price = mid
+state.spread = high - low
+accept

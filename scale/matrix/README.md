@@ -1,0 +1,106 @@
+# Rootbit v4 · program matrix
+
+Which improvements hold across workloads as complexity increases? A small
+program should keep its existing strengths. Adding a new protocol must
+never require its name, constants or ABI in the optimizer.
+
+The [arithmetic replay](EQUIVALENCE.md) is a separate comparison of
+14 operations on matched success inputs. Each push regenerates the full
+140,000 rows, checks the input digest, replays the Rootbit profiles and
+compares archived per-case CU for the other implementations. The workflow
+publishes `equivalence.json` and `equivalence.md` with the matrix.
+
+Pull requests fail after publishing the comparison data locally if a
+matched public case consumes more CU than its previous candidate.
+Only identical fixtures with archived per-case costs participate.
+New or changed inputs and unavailable snapshots remain unscored.
+The workflow uploads the report on failure for diagnosis.
+
+The matrix contains exactly 50 distinct Rootbit workloads ordered by a
+rough increase in source and state complexity. This order is a sampling
+choice. It does not imply monotonic size or CU. Adapters are local
+contracts with their own layouts. They exercise selected operations, not
+the entire upstream applications. Inspect each oracle and upstream link
+before generalizing.
+
+| Rows | Observable contract |
+|---|---|
+| [1–20](SIMPLE.md) | Scalar and small account programs, narrowing, bounds and error precedence |
+| [21–40](MEDIUM.md) | Balances, prices, batches, signed arithmetic, ring buffers and time policies |
+| [41–49](ADVANCED.md) | Selected fees, governance, staking, lending, liquidity, order matching and portfolio operations |
+| [50](https://github.com/SrMessiSOL/percolator-rootbit/blob/2f77744dd54f8b11ef3b79c36e434d5adb8b5179/reports/ECONOMIC_CYCLE.md) | Frozen Percolator V16 port, 31 of 50 dispatch tags, multiple accounts, CPI and recovery |
+
+## Reproduce
+
+Start in a Rootbit checkout using Python 3.13 on Linux. Use a fresh
+sibling directory for the port. Keep it clean. All workloads execute
+locally without a wallet or RPC.
+
+~~~sh
+python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
+git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
+python -B -m scale.matrix.run --port ../port --out ../report
+~~~
+
+Use `--only 1-20,38,47` to diagnose a subset. A partial report labels
+its actual denominator. `--previous ../prior/snapshot.json` compares
+the candidate with a previous candidate on identical fixture identities.
+Use the root of a clean Git checkout for attribution. Local changes are
+marked with `+local`. The V16 control is intentionally frozen at the
+original ELF hash. Update the pinned port, review the oracle and renew
+the control together if a future compiler changes the default bytes.
+
+## Interpretation
+
+1. Compile the same inputs with compact arithmetic and register allocation
+   enabled. Change only `typed_ranges`. Row 50 keeps the complete pinned
+   linking recipe, including outlining. Inspect both linked images. Check
+   actual loader-v3 deployment and activation with exact capacity under
+   LiteSVM, separately from execution costs. The Rust loader column is a
+   historical reference from the same port revision.
+2. Require each signed transaction to have identical observables in both
+   builds. Programs 1–49 also use independent Python oracles for complete
+   state and first error, including total rollback. The port replays its
+   own historical Rust receipt hashes. Separate public histories from
+   historical snapshots, extra diagnostics and CU limit probes. Equal
+   samples do not establish equivalence at every possible compute limit.
+3. Mark a candidate improved only when at least one metric improves and
+   neither size nor any sampled transaction regresses. A slower auxiliary
+   V16 control also retains the original policy. The recommendation is
+   advisory. It never selects compiler behavior by program name. A
+   correctness failure, failed proof or missing row fails the job. The
+   report keeps raw measurements visible for performance review.
+4. Summarize by family so a large program cannot hide a regression in a
+   small one. CU totals weight each recorded transaction once. They are
+   neither production traffic estimates nor transaction fees. The JSON
+   includes the input identities, per-case CU, separate median, nearest-rank
+   p95 and maximum by outcome, and static sBPF instruction profiles.
+   Direct frame loads and stores count instructions, not stack depth.
+5. Read the [language survey](LANGUAGES.md) separately. A second live
+   panel compares the eight existing untyped kernels with handwritten
+   sBPF from the tracked listings, checking all 224 valid calls and 64
+   negative controls per implementation. Every assembly CU value must
+   match its archived control. These eight are an auxiliary calibration
+   outside the 50. This comparison does not measure the new range pass.
+   The 0.9 and 3.4 columns come from historical corpora. A blank entry
+   means no matched measurement. They do not rank v4 against every tool.
+
+## Reports on GitHub
+
+[The workflow](../../.github/workflows/program-matrix.yml) runs on each
+push, a pull request targeting develop or a manual dispatch once installed.
+Find the program and language tables in the job summary. Download
+`rootbit-50-<SHA>` for HTML, CSV, Markdown and detailed JSON. A successful
+push also records a small snapshot. The next push compares with the exact
+pre-push SHA, or with the base SHA for a PR. First runs, expired artifacts,
+missing permissions and changed fixtures display a dash. The fresh
+control-versus-candidate comparison is always independent of that lookup.
+Retention follows the repository settings. Reports never push commits.
+
+The two final columns compare each candidate transaction with its own
+previous CU measurement. A positive count calls for review even when
+the total fell. Inspect `prior_regressions` in matrix.json for the
+individual labels and increases. The decision column always uses the
+control compiled on the same revision. Older snapshots can recover
+case costs from their matching full report when it is still available.

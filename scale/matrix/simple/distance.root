@@ -1,0 +1,11 @@
+program distance
+checked integers
+input point:u64
+account state signer mut owned anchor:u64 gap:u64
+require point != state.anchor else 6110
+if point > state.anchor
+    state.gap = point - state.anchor
+else
+    state.gap = state.anchor - point
+end
+accept

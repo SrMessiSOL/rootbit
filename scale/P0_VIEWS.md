@@ -1,0 +1,12 @@
+# Views and effects trial
+
+Baseline b3dedd9. Require nested scalar layout identity, typed indices, readonly propagation, scope exit, bounded lengths and ordered range checks. Parent slices are logical ranges, not copied memory. Revalidate after resizing. Reject effects while holding an exclusive reference. Evaluate a bound once. Preserve signed 256-bit behavior. Record required privileges and seed origins before lowering. Keep the existing emitter as control and never count analyzer-only coverage as full separation.
+
+## Decisions and failures
+
+1. Type nested record access and scalar arrays before choosing slots. The first implementation let an unused recursive record pass. Validate field names and prior type definitions even when unused. Limit expansion. Unused recursive record rejection now passes test_composition.
+2. Views follow a logical range in live storage. Recheck the end against the current length on use. Restore scope at branch boundaries. A truncate followed by refill can expose new elements. A snapshot would require different semantics. Share one physical resize implementation between the typed and mixed paths. Dynamic disjointness and exclusive record borrows still require work.
+3. Route supported wide operations to existing limb arithmetic. Retain fallback for wide signatures, records and arrays. Numeric regressions alone cannot establish general typed coverage.
+4. Collect account flags, seed expressions, ordered CPI privileges and exact payload widths. Distinguish external derivations from local signing. The callee declaration test formerly expected fallback and initially assumed the callee was the first declaration. Check membership and retain late-declaration rejection. Seed encoding, dynamic interfaces and runtime privileges still depend on later stages.
+5. Keep mixed and legacy lowering. Removing a length snapshot changed sensor_batch bytes. Restoring it recovered strict compatibility. Coverage from python scale/check_analysis.py is 18 typed, 17 mixed and five legacy. On the original 38 sources the change is 10 to 16 typed. An entry tree is weaker than a backend consuming only typed operations. The current backend still serializes expressions and rechecks types.
+6. See percolator-rootbit/BOUNDARY.md. Freeze before attempting original layout. Next require a second independent variable-region program before accepting any general layout change. Measure original handler state and errors before comparing CU.

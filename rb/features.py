@@ -2,13 +2,40 @@
 import ast
 import re
 from .language import ident,check
-from .codec import MAX_SOURCE
+from .codec import MAX_SOURCE, LEX
 
 HEADER=re.compile(r'fn\s+(\w+)\s*\(([^()]*)\)\s*')
 GENERIC=re.compile(r'fn\s+(\w+)<(\w+)>\s*\(([^()]*)\)\s*->\s*\2')
 QUOTED=r'"(?:[^"\\]|\\.)*"'
 DECL={'type','program','struct','enum','checked','input','account','callee','pda','fn','error','invariant','ensures'}
 PREFIX='__rb24_'
+
+
+def call_expression(expr, defs):
+    """Associate generic widths with call sites without inventing identifiers."""
+    widths = {}
+    if '<' in expr:
+        tokens = [m for m in LEX.finditer(expr) if not m[0].isspace()]
+        masked = bytearray(expr.encode())
+        # Python AST columns are UTF-8 byte offsets, even in a Unicode line.
+        pos = byte_pos = 0
+        for i in range(len(tokens)-4):
+            name = tokens[i]
+            if name[0] not in defs or (i and tokens[i-1][0] == '.'):
+                continue
+            opening, kind, closing, paren = tokens[i+1:i+5]
+            if (opening[0], closing[0], paren[0]) != ('<', '>', '('):
+                continue
+            if expr[name.end():closing.end()] != '<'+kind[0]+'>' or not kind[0].isidentifier():
+                continue
+            byte_pos += len(expr[pos:name.start()].encode())
+            pos = name.start()
+            widths[byte_pos] = kind[0]
+            start = byte_pos + len(name[0].encode())
+            size = len(kind[0].encode()) + 2
+            masked[start:start+size] = b' ' * size
+        expr = masked.decode()
+    return ast.parse(expr, mode='eval').body, widths
 
 
 def functions(text):
@@ -92,11 +119,8 @@ def functions(text):
             continue
         prefix,expr=statement.groups()
         expr,sep,error=expr.partition(' else ') if prefix.strip()=='require' else (expr,'','')
-        typed=re.fullmatch(r'(\w+)<(\w+)>\s*(\(.*\))',expr)
-        if typed and typed[1] in defs:expr=typed[1]+typed[3]
-        else:typed=None
         try:
-            tree=ast.parse(expr,mode='eval').body
+            tree, widths = call_expression(expr, defs)
         except SyntaxError:
             output.append(line)
             continue
@@ -159,7 +183,7 @@ def functions(text):
             if not named(node):
                 return node
             return emit(node, prefix if direct and node is tree else None,
-                        typed[2] if node is tree and typed else None)
+                        widths.get(node.func.col_offset))
         lowered = OrderedCalls(tree, named, expand, bind).visit(tree)
         if not direct:output.append(prefix+ast.unparse(lowered)+sep+error)
     return '\n'.join(output)

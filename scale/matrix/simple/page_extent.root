@@ -1,0 +1,10 @@
+program page_extent
+checked integers
+input page:u64
+account state signer mut owned first:u64 last:u64
+require page <= 1048575 else 6115
+let start:u64 = page * 4096
+let base:u64 = page * 4096
+state.first = start
+state.last = base + 4095
+accept

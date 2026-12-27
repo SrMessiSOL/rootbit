@@ -1,0 +1,12 @@
+program twap
+checked integers
+input slot:u64 price:u64
+account state signer mut owned start:u64 observed:u64 price:u64 integral:u128 average:u64
+require state.start <= state.observed else 6228
+require slot > state.observed else 6229
+let delta:u128 = u128(state.price) * u128(slot - state.observed)
+state.integral = state.integral + delta
+state.average = u64(state.integral / u128(slot - state.start))
+state.observed = slot
+state.price = price
+accept

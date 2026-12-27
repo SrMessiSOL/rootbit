@@ -1,0 +1,10 @@
+program code_entry
+checked integers
+input digits:u8[4]
+account state signer mut owned pattern:u8[4] progress:u8
+state.progress = 0
+for i in 0..4
+    require digits[i] == state.pattern[i] else 6122
+    state.progress = state.progress + 1
+done
+accept

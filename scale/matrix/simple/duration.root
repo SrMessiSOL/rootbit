@@ -1,0 +1,8 @@
+program duration
+checked integers
+input seconds:u64
+account state signer mut owned millis:u64
+require seconds > 0 else 6111
+require seconds <= 86400 else 6112
+state.millis = seconds * 1000
+accept

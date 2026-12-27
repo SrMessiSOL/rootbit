@@ -1,0 +1,78 @@
+program initialize
+checked integers
+input op:u8 tn:u64 td:u64 onum:u64 od:u64 wn:u64 wd:u64 hn:u64 hd:u64 curve:u8 parameter:u64 p1:u64 p2:u64 p3:u64
+account pool mut owned version:u8 initialized:u8 bump:u8 tokenprogram:pubkey a:pubkey b:pubkey lp:pubkey ma:pubkey mb:pubkey fee:pubkey tn:u64 td:u64 onum:u64 od:u64 wn:u64 wd:u64 hn:u64 hd:u64 curve:u8 parameter:u64 p1:u64 p2:u64 p3:u64
+account authority
+account left token
+account right token
+account mint mut flag:u32 ownerkey:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account fee token
+account shares mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+require op == 0
+require pool.version == 0 else 1000
+require left.authority == authority.key
+require right.authority == authority.key
+require left.mint != right.mint
+require left.delegate_option == 0
+require right.delegate_option == 0
+require left.close_authority_option == 0
+require right.close_authority_option == 0
+require fee.authority != authority.key
+require shares.authority != authority.key
+require mint.owner == spl.key
+require mint.flag == 1
+require mint.live == 1
+require mint.ownerkey == authority.key
+require mint.supply == 0
+require mint.freeze == 0 else 18
+require shares.mint == mint.key
+require fee.mint == mint.key
+require left.balance > 0
+require curve <= 2 else 25
+if curve == 0
+    require right.balance > 0
+else
+    require parameter > 0 else 26
+end
+if tn > 0
+    require tn < td else 23
+end
+if onum > 0
+    require onum < od else 23
+end
+if wn > 0
+    require wn < wd else 23
+end
+if hn > 0
+    require hn < hd else 23
+end
+pool.version = 1
+pool.initialized = 1
+pool.bump = bump_of(authority)
+pool.tokenprogram = spl.key
+pool.a = left.key
+pool.b = right.key
+pool.ma = left.mint
+pool.mb = right.mint
+pool.lp = mint.key
+pool.fee = fee.key
+pool.tn = tn
+pool.td = td
+pool.onum = onum
+pool.od = od
+pool.wn = wn
+pool.wd = wd
+pool.hn = hn
+pool.hd = hd
+pool.curve = curve
+pool.parameter = parameter
+if curve == 0
+    pool.parameter = 0
+end
+pool.p1 = 0
+pool.p2 = 0
+pool.p3 = 0
+invoke(spl,[write(mint),write(shares),sign(authority)],[u8(7),u64(1000000000)])
+accept

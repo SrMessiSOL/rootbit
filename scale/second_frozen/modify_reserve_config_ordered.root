@@ -1,0 +1,37 @@
+program modify_reserve_config
+checked integers
+struct Config utilization:u8 ltv:u8 bonus:u8 threshold:u8 minimum:u8 optimal:u8 maximum:u8 borrow_fee:u64 flash_fee:u64 host:u8
+input tag:u8 proposed:Config
+account reserve mut owned runtime_data version:u8 slot:u64 stale:u8 market:pubkey positions:opaque257 config:Config padding:opaque248
+account market owned version:u8 bump:u8 authority:pubkey rest:opaque224
+account manager
+require tag == 14 else 16
+require proposed.utilization <= 100 else 17
+require proposed.ltv < 100 else 17
+require proposed.bonus <= 100 else 17
+require proposed.threshold > proposed.ltv else 17
+require proposed.threshold <= 100 else 17
+require proposed.optimal >= proposed.minimum else 17
+require proposed.optimal <= proposed.maximum else 17
+require proposed.borrow_fee < 1000000000000000000 else 17
+require proposed.flash_fee < 1000000000000000000 else 17
+require proposed.host <= 100 else 17
+require market.version != 0 else 22
+require market.version == 1 else 18
+require manager.key == market.authority else 19
+require manager.is_signer == 1 else 21
+require reserve.version != 0 else 22
+require reserve.version == 1 else 18
+require reserve.stale <= 1 else 18
+require reserve.market == market.key else 20
+reserve.config.utilization = proposed.utilization
+reserve.config.ltv = proposed.ltv
+reserve.config.bonus = proposed.bonus
+reserve.config.threshold = proposed.threshold
+reserve.config.minimum = proposed.minimum
+reserve.config.optimal = proposed.optimal
+reserve.config.maximum = proposed.maximum
+reserve.config.borrow_fee = proposed.borrow_fee
+reserve.config.flash_fee = proposed.flash_fee
+reserve.config.host = proposed.host
+accept

@@ -1,0 +1,12 @@
+program set_market_owner
+checked integers
+input tag:u8 successor:pubkey
+account market mut owned runtime_data version:u8 bump:u8 authority:pubkey rest:opaque224
+account manager
+require tag == 1 else 16
+require market.version != 0 else 22
+require market.version == 1 else 18
+require manager.key == market.authority else 19
+require manager.is_signer == 1 else 21
+market.authority = successor
+accept

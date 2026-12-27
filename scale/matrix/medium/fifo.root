@@ -1,0 +1,16 @@
+program fifo
+checked integers
+input take:u64
+account state signer mut owned count:u64 orders:u32[count<=6] dispatched:u64
+require take > 0 else 6238
+require take <= len(state.orders) else 6239
+slice shipped = state.orders[0..take]
+for i in 0..len(shipped)
+    state.dispatched = state.dispatched + u64(shipped[i])
+done
+slice keep = state.orders[take..len(state.orders)]
+for j in 0..len(keep)
+    state.orders[j] = keep[j]
+done
+truncate(state.orders, len(keep))
+accept

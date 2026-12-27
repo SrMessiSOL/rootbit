@@ -48,7 +48,7 @@ def encode(text):
 
 def decode(blob):
     from . import ir
-    if blob.startswith(ir.MAGIC):return ir.decode(blob)
+    if blob.startswith(b'RB') and not blob.startswith(MAGIC):return ir.decode(blob)
     if len(blob) > MAX_SOURCE or not blob.startswith(MAGIC):
         raise ValueError("expected a Rootbit 0.5 binary")
     pos, lines, row = len(MAGIC), [], []
@@ -73,7 +73,9 @@ def decode(blob):
             value = take(take(1)[0]).decode()
             if code == NAME and (not value.isascii() or not value.isidentifier() or value in TOKENS):
                 raise ValueError("invalid identifier in binary")
-            row.append(value if code == NAME else json.dumps(value))
+            # The expression parser reads Python literals. It treats JSON
+            # surrogate pairs as two code points, so keep Unicode intact.
+            row.append(value if code == NAME else json.dumps(value, ensure_ascii=False))
         else:
             raise ValueError(f"unknown binary token {code}")
     if row:

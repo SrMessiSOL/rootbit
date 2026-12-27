@@ -3,7 +3,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import base64
 import json
 import pkgutil
-from .client import interface, sdk
+from .client import UnsupportedClient, interface, sdk
 from .compiler import Compiler
 from .ir import encode
 from .language import Program
@@ -13,9 +13,15 @@ def compile_text(source):
     if len(source.encode())>16384:raise ValueError('16 KiB playground input limit')
     compiler=Compiler(Program(encode(source)))
     binary,asm=compiler.build()
-    abi=interface(compiler.p)
-    return dict(assembly=asm,profile=analyze(compiler),interface=abi,sdk=sdk(abi),
+    result=dict(assembly=asm,profile=analyze(compiler),program=compiler.p.name,
                 elf=base64.b64encode(binary).decode())
+    try:
+        abi=interface(compiler.p)
+    except UnsupportedClient as exc:
+        result.update(interface=None, sdk=None, clientError=str(exc))
+    else:
+        result.update(interface=abi, sdk=sdk(abi))
+    return result
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass

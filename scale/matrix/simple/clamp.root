@@ -1,0 +1,14 @@
+program clamp
+checked integers
+input value:u64
+account state signer mut owned low:u64 high:u64 sample:u64
+require state.low <= state.high else 6114
+var clipped:u64 = value
+if value < state.low
+    clipped = state.low
+end
+if value > state.high
+    clipped = state.high
+end
+state.sample = clipped
+accept

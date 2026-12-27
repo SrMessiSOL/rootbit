@@ -2,14 +2,14 @@ const base=new URL('./playground/wasm/',self.location.href).href;
 async function boot(){
   importScripts(base+'pyodide.js');
   const py=await loadPyodide({indexURL:base});
-  const bundle=await fetch('compiler.zip?v=34');
+  const bundle=await fetch('compiler.zip?v=4.1.0-rc.1');
   if(!bundle.ok) throw Error('Compiler bundle unavailable');
   py.unpackArchive(await bundle.arrayBuffer(),'zip');
   py.runPython(`
 from rb.compiler import Compiler
 from rb.language import Program
 from rb.ir import encode
-from rb.client import interface,typed
+from rb.client import UnsupportedClient,interface,typed
 from rb.profile import analyze
 from rb.dev import simulate
 from rb.fixture import pack,writable_state
@@ -29,9 +29,13 @@ def build(source,fixture,compact,fast,live,paired):
     c.compact_wide=paired
     c.fused=paired
     binary,listing=c.build()
-    abi=interface(c.p,metadata)
-    output=dict(assembly=listing,idl=abi,typescript=typed(abi),profile=analyze(c),
-        elf=base64.b64encode(binary).decode())
+    output=dict(assembly=listing,profile=analyze(c),elf=base64.b64encode(binary).decode())
+    try:
+        abi=interface(c.p,metadata)
+    except UnsupportedClient as exc:
+        output.update(idl=None,typescript=None,clientError=str(exc))
+    else:
+        output.update(idl=abi,typescript=typed(abi))
     if fixture.strip():
         try:
             case=json.loads(fixture)

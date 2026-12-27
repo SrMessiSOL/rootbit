@@ -2,6 +2,11 @@
 import ast
 import json
 
+
+class UnsupportedClient(ValueError):
+    """The program is valid but its account list has no ABI 1 client."""
+
+
 def base58(raw):
     n = int.from_bytes(raw, 'big')
     out = ''
@@ -12,15 +17,31 @@ def base58(raw):
     return '1' * (len(raw) - len(raw.lstrip(b'\0'))) + out
 
 def interface(program,metadata=None):
+    # ABI 1 enumerates fixed, distinct metas. An incomplete list changes
+    # the instruction even when the individual fields all serialize.
+    if program.remaining is not None:
+        raise UnsupportedClient("rootbit-abi-1 cannot represent remaining accounts")
+    if any(a.alias is not None for a in program.accounts.values()):
+        raise UnsupportedClient("rootbit-abi-1 cannot represent alias accounts")
     def layout(fields, base=0):
         return [dict(name=k, offset=offset-base, type=t) for k,(offset,t) in fields.items()]
     accounts = []
+    fixed_keys = set()
     for a in program.accounts.values():
-        address = base58(a.target) if a.target is not None else None
+        fixed = a.target if a.target is not None else a.pinned
+        address = base58(fixed) if fixed is not None else None
         if 'clockvar' in a.flags:
             address = 'SysvarC1ock11111111111111111111111111111111'
+        if 'rentvar' in a.flags:
+            address = 'SysvarRent111111111111111111111111111111111'
+        if address is not None:
+            # Repeated checked callees use the VM's short duplicate record.
+            if address in fixed_keys:
+                raise UnsupportedClient("rootbit-abi-1 cannot represent duplicate fixed accounts")
+            fixed_keys.add(address)
+        # The handler's runtime_data policy does not change requested privileges.
         accounts.append(dict(name=a.name, signer='signer' in a.flags,
-                             writable='mut' in a.flags, flags=sorted(a.flags),
+                             writable='mut' in a.flags, flags=sorted(a.flags - {'runtime_data'}),
                              address=address, size=a.size, fields=layout(a.fields,88)))
     extra={k:v for k,v in (metadata or {}).items() if v}
     if 'enumFields' in extra:
@@ -82,14 +103,14 @@ def typed(abi,rust=False):
     acc=abi['accounts']
     if rust:
         from .language import address
-        out=['pub type Key=[u8;32];','#[allow(non_snake_case)]','pub struct Args {']
+        out=['pub type Key=[u8;32];','#[allow(non_snake_case)]\npub struct Args {']
         for f in fields:
             out.append('pub arg_'+f['name']+': '+('Key' if f['type']=='pubkey' else f['type'])+',')
         out+=['}','pub fn encode(args:&Args)->Vec<u8>{','let mut data=Vec::new();']
         for f in fields:
             arg='args.arg_'+f['name']
             out.append('data.extend_from_slice(&'+arg+('' if f['type']=='pubkey' else '.to_le_bytes()')+');')
-        out+=['data','}','#[allow(non_snake_case)]','pub struct Accounts {']
+        out+=['data','}','#[allow(non_snake_case)]\npub struct Accounts {']
         for a in acc:
             if not a['address']:out.append('pub key_'+a['name']+': Key,')
         out+=['}','pub struct Meta { pub key:Key,pub signer:bool,pub writable:bool }',
@@ -114,8 +135,7 @@ def typed(abi,rust=False):
                 out.append(f'if args.arg_{f["name"]} >= {limit} {{return Err("{kind}");}}')
         out+=['Ok(encode(args))}']
         for name,code in abi.get('errors',{}).items():
-            out.append('#[allow(non_upper_case_globals)]')
-            out.append(f'pub const ERROR_{name}: u32 = {code};')
+            out.append(f'#[allow(non_upper_case_globals)]\npub const ERROR_{name}: u32 = {code};')
     else:
         out=[]
         for key in ('errors','enums','arrays'):
@@ -165,8 +185,15 @@ def decoders(abi):
         out.append('return {')
         for field in fields:
             pos=field['offset']
-            value={'u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
-                   'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[field['type']]
+            kind=field['type']
+            if kind.startswith('opaque'):
+                end=pos+int(kind[6:])
+                if not 0 <= pos < end <= size:
+                    raise ValueError("opaque field outside fixed layout")
+                value=f'Uint8Array.from(data.subarray({pos},{end}))'
+            else:
+                value={'u32':f'v.getUint32({pos},true)','u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
+                       'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[kind]
             out.append('['+json.dumps(field['name'])+']: '+value+',')
         out.append('};}')
     reader('decodeInstruction',abi['instructionBytes'],abi['inputs'])

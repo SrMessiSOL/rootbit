@@ -1,0 +1,77 @@
+program swap
+checked integers
+fn charge(q:u64, n:u64, d:u64) -> u64
+    var cost:u64 = 0
+    if n > 0
+        let product:u128 = u128(q) * u128(n)
+        cost = u64(product / u128(d))
+        if cost == 0
+            cost = 1
+        end
+    end
+    return cost
+endfn
+input op:u8 amount:u64 minimum:u64 reverse:u8
+# include pool_state.inc
+account source mut token
+account left mut token
+account right mut token
+account dest mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = [pool.key]
+require op == 1
+# include pool_guards.inc
+if reverse == 0
+    require pool.a == left.key
+    require pool.b == right.key
+    require pool.ma == left.mint
+    require pool.mb == right.mint
+else
+    require reverse == 1
+    require pool.b == left.key
+    require pool.a == right.key
+    require pool.mb == left.mint
+    require pool.ma == right.mint
+end
+require left.authority == authority.key
+require right.authority == authority.key
+require source.mint == left.mint
+require dest.mint == right.mint
+require source.authority == trader.key
+require pool.onum == 0
+require amount > 0 else 6000
+require left.balance > 0 else 6000
+require right.balance > 0 else 6000
+if pool.tn > 0
+    require pool.tn < pool.td else 6000
+end
+
+let trade:u64 = charge(amount, pool.tn, pool.td)
+let owner:u64 = charge(amount, pool.onum, pool.od)
+require trade < amount else 6001
+let rest:u64 = amount - trade
+require owner < rest else 6001
+let net:u64 = rest - owner
+let k:u128 = u128(left.balance) * u128(right.balance)
+let denom:u128 = u128(left.balance) + u128(net)
+let floor:u128 = k / denom
+require floor > 0 else 6002
+var y:u128 = floor
+var x:u128 = denom
+if k % denom > 0
+    y = floor + 1
+    x = k / y
+    if k % y > 0
+        x = x + 1
+    end
+end
+require y < u128(right.balance) else 6002
+let paid:u64 = right.balance - u64(y)
+require paid >= minimum else 6003
+let total:u128 = x + u128(trade) + u128(owner)
+require total <= 18446744073709551615 else 6004
+let debit:u64 = u64(total) - left.balance
+require dest.balance <= 18446744073709551615 - paid else 6004
+invoke(spl, [write(source),write(left),sign(trader)], [u8(3),u64(debit)])
+invoke(spl, [write(right),write(dest),sign(authority)], [u8(3),u64(paid)])
+accept

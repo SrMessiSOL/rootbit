@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootbit v4 · Compiler evidence</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vw;max-width:1520px;background:#0a1116;color:#f1f5f8;font:16px/1.5 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;color:#77edbf;letter-spacing:.12em;font-weight:700}
+h1{font-size:clamp(40px,6vw,86px);line-height:1.05;letter-spacing:-.055em;margin:40px 0 12px}
+code,small,p{color:#b6cad3}p{max-width:95ch}code{overflow-wrap:anywhere}p:first-of-type{color:#73e8bb;font-size:20px;font-weight:600}
+h2{margin:52px 0 14px;font-size:22px;font-weight:550}.frame{overflow:auto;border:1px solid #334350;border-radius:12px;max-height:76vh}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+th{background:#182632;position:sticky;top:0;color:#c3d3df}td,th{padding:13px;border-bottom:1px solid #23333e}
+td:first-child,th:first-child,#t1 td:nth-child(2),#t1 th:nth-child(2){text-align:left}tr:hover{background:#15232e}
+small{white-space:normal;display:block;max-width:38ch}a{color:#8acbff;text-decoration-thickness:1px;text-underline-offset:3px}
+.improved,summary{color:#73e8bb}.flat{color:#c3d3df}.retain{color:#ffac80}
+input{font:inherit;padding:10px 14px;border:1px solid #455965;background:#15232e;color:white;border-radius:9px;margin-bottom:16px;width:min(400px,100%)}
+summary{cursor:pointer}pre{overflow:auto}
+@media print{body,th,td,p,a,small{background:white!important;color:black!important}.frame{overflow:visible;max-height:none}table{font-size:9px}td,th{padding:4px}input{display:none}}
+</style>
+<header>ROOTBIT<span>v4 / EXPERIMENTAL</span></header>
+<main><!--matrix--></main>
+<script>
+document.querySelector('#filter').addEventListener('input', event => {
+  const term = event.target.value.toLowerCase().trim();
+  for (const row of document.querySelectorAll('#t1 tbody tr')) {
+    row.hidden = !row.textContent.toLowerCase().includes(term);
+  }
+});
+</script>
+</html>
