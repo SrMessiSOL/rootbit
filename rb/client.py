@@ -2,6 +2,11 @@
 import ast
 import json
 
+
+class UnsupportedClient(ValueError):
+    """The program is valid but its account list has no ABI 1 client."""
+
+
 def base58(raw):
     n = int.from_bytes(raw, 'big')
     out = ''
@@ -15,9 +20,9 @@ def interface(program,metadata=None):
     # ABI 1 enumerates fixed, distinct metas. An incomplete list changes
     # the instruction even when the individual fields all serialize.
     if program.remaining is not None:
-        raise ValueError("rootbit-abi-1 cannot represent remaining accounts")
+        raise UnsupportedClient("rootbit-abi-1 cannot represent remaining accounts")
     if any(a.alias is not None for a in program.accounts.values()):
-        raise ValueError("rootbit-abi-1 cannot represent alias accounts")
+        raise UnsupportedClient("rootbit-abi-1 cannot represent alias accounts")
     def layout(fields, base=0):
         return [dict(name=k, offset=offset-base, type=t) for k,(offset,t) in fields.items()]
     accounts = []
@@ -32,7 +37,7 @@ def interface(program,metadata=None):
         if address is not None:
             # Repeated checked callees use the VM's short duplicate record.
             if address in fixed_keys:
-                raise ValueError("rootbit-abi-1 cannot represent duplicate fixed accounts")
+                raise UnsupportedClient("rootbit-abi-1 cannot represent duplicate fixed accounts")
             fixed_keys.add(address)
         # The handler's runtime_data policy does not change requested privileges.
         accounts.append(dict(name=a.name, signer='signer' in a.flags,

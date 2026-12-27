@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Load five pages and compile a fee program
+      - name: Load five pages and compile fee and dynamic account programs
         run: |
           node --check tools/adoption-worker.mjs
           python3 -m http.server 8080 --bind 127.0.0.1 --directory docs > /tmp/rootbit-server.log 2>&1 &
@@ -111,5 +111,57 @@ jobs:
               console.log('Validated fees.root',elf.length,'ELF bytes',await text('measured'),'CU')
               assert.deepEqual(errors,[])
             } finally {console.log('Browser errors',errors)}
+
+            // Isolate compiler output from the Playground's activity events.
+            const sources = {
+              lookup: `program weather
+            checked integers
+            struct Sensor value:u64
+            account log mut owned device:pubkey reading:u64
+            account probes remaining lookup 4
+            lookup sample = probes[log.device] as Sensor else 63
+                log.reading = sample.value
+            endlookup
+            accept`,
+              owned_group: `program counters
+            checked integers
+            input amount:u64
+            account rows remaining group 4 row owned count:u64
+            for i in 0..len(rows)
+                row.count = row.count + amount
+            done
+            accept`
+            }
+            const compiled = await page.evaluate(sources=>new Promise((resolve,reject)=>{
+              const worker = new Worker('/compiler.js')
+              const timeout = setTimeout(()=>finish(new Error('Compiler worker timeout')),90000)
+              const results = {}
+              function finish(error){
+                clearTimeout(timeout)
+                worker.terminate()
+                if(error) reject(error)
+                else resolve(results)
+              }
+              worker.onerror = event=>finish(new Error(event.message))
+              worker.onmessage = ({data})=>{
+                if(data.error) return finish(new Error(data.error))
+                if(data.ready){
+                  for(const [id,source] of Object.entries(sources))
+                    worker.postMessage({id,source,fixture:'',compact:false})
+                  return
+                }
+                results[data.id] = data.result
+                if(Object.keys(results).length===Object.keys(sources).length) finish()
+              }
+            }),sources)
+            for(const name of Object.keys(sources)){
+              const output = JSON.parse(compiled[name])
+              const bytes = Buffer.from(output.elf,'base64')
+              assert.equal(bytes.subarray(0,4).toString('hex'),'7f454c46',name)
+              assert.equal(output.idl,null,name)
+              assert.equal(output.typescript,null,name)
+              assert.match(output.clientError,/rootbit-abi-1/,name)
+              console.log('Validated',name,bytes.length,'ELF bytes with unsupported client')
+            }
           } finally {await browser.close()}
           JS

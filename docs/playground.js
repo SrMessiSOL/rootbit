@@ -164,7 +164,7 @@ el('cursor').oninput=()=>stepTo(+el('cursor').value);
 el('prev').onclick=()=>stepTo(+el('cursor').value-1);
 el('next').onclick=()=>stepTo(+el('cursor').value+1);
 el('resetStep').onclick=()=>stepTo(0);
-const worker=new Worker('/compiler.js?v=34');
+const worker=new Worker('/compiler.js?v=4.1.0-rc.1');
 const examples=[{source:el('src').value,fixture:el('fixture').value}];
 let lastStep=0;
 let result,version=0,ready=false,vm,timer;
@@ -215,7 +215,8 @@ function show(){
   chart.hidden=key!=='trace';out.style.display=chart.hidden?'block':'none';
   if(!result)return;
   if(chart.hidden){
-    out.textContent=typeof result[key]==='string'?result[key]:JSON.stringify(result[key],null,2);
+    const view=result[key]??result.clientError;
+    out.textContent=typeof view==='string'?view:JSON.stringify(view,null,2);
     return;
   }
   chart.replaceChildren();

@@ -1,6 +1,8 @@
 """Reproducible compiler bundle for the static GitHub Pages worker."""
-import json
 import argparse
+import ast
+from importlib.util import resolve_name
+import json
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
@@ -12,19 +14,41 @@ def entry(name):
     return info
 
 
+def dependencies(path):
+    """Include imports inside functions and branches without executing the compiler."""
+    for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("rb."):
+                    yield alias.name[3:]
+        elif isinstance(node, ast.ImportFrom):
+            module = resolve_name("." * node.level + (node.module or ""), "rb")
+            if module == "rb":
+                for alias in node.names:
+                    if alias.name != "__version__":  # Defined by rb/__init__.py.
+                        yield alias.name
+            elif module.startswith("rb."):
+                yield module[3:]
+
+
+def compiler_modules(root):
+    # The Python entry points in docs/compiler.js. Only ship their dependency tree.
+    pending = {"__init__", "compiler", "language", "ir", "client", "profile", "dev", "fixture"}
+    seen = set()
+    while pending:
+        name = pending.pop()
+        seen.add(name)
+        pending.update(set(dependencies(root / "rb" / (name + ".py"))) - seen)
+    return sorted(seen)
+
 
 root=Path(__file__).resolve().parents[1]
-modules = (
-    '__init__ adaptive blocks bounded checked_wide client codec collections compact compiler composition '
-    'dev division effects evaluation features fixture flow fraction fresh frontend groups '
-    'interfaces ir language layouts leaf localopt native_facts numeric opt paired precision profile project '
-    'quad ranges35 ratio record_views registers registry sbpf scale40 schedule semantics solana terminal '
-    'tlv tuned typed_calls typed_ranges verify wide wide_calls wide_facts'
-)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', type=Path, default=root/'docs/compiler.zip')
-with ZipFile(parser.parse_args().output,'w') as bundle:
-    for name in modules.split():
+output = parser.parse_args().output
+modules = compiler_modules(root)
+with ZipFile(output,'w') as bundle:
+    for name in modules:
         path=f'rb/{name}.py'
         bundle.writestr(entry(path),(root/path).read_bytes(),compress_type=ZIP_STORED)
     bundle.writestr(entry('finance.root'),(root/'compare/full.root').read_bytes(),compress_type=ZIP_STORED)

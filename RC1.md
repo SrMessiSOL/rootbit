@@ -40,7 +40,8 @@ the import with `git diff --exit-code 1239d2dd 756751e`. Inspect
   and Clock sysvars are fixed in generated clients. ABI 1 cannot represent
   required duplicates or variable account lists. IDL, JS, TS and Rust
   export fail explicitly on aliases, repeated fixed addresses and remaining
-  accounts. This restriction applies only to export.
+  accounts. Both Playgrounds keep the compiled ELF available and explain
+  why a client cannot be generated in the corresponding output panes.
 * The [typed analysis](scale/P0.md) reports incomplete coverage where a
   legacy path remains. Strict analysis rejects unsupported bodies. Linked
   memory checks establish only the documented properties at recognized sites.

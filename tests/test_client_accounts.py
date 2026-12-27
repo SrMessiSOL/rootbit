@@ -3,6 +3,7 @@
 RB ABI 1 cannot describe a required duplicate or a variable account list.
 Reject those exports before writing any file. The programs still build.
 """
+from base64 import b64decode
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +12,8 @@ import unittest
 
 from rb import client, ir
 from rb.language import Program
+from rb.compiler import compile_program
+from rb.play import compile_text
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +43,16 @@ accept
 
 
 class ClientAccounts(unittest.TestCase):
+    def test_playground_keeps_the_elf_without_an_incomplete_client(self):
+        for source in (ALIAS, REPEATED, LOOKUP):
+            with self.subTest(program=source.splitlines()[0]):
+                result = compile_text(source)
+                self.assertIsNone(result["interface"])
+                self.assertIsNone(result["sdk"])
+                self.assertIn("rootbit-abi-1", result["clientError"])
+                self.assertEqual(result["program"], source.split()[1])
+                self.assertEqual(b64decode(result["elf"]), compile_program(ir.encode(source))[0])
+
     def test_required_accounts_are_never_silently_dropped(self):
         with TemporaryDirectory() as tmp:
             src, out = Path(tmp) / "input.root", Path(tmp) / "result"
