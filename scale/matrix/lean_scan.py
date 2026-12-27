@@ -281,6 +281,10 @@ def measure(port, *, scalars=False):
                                   effect=next(h["fixed_close"] for h in linked["handlers"]
                                               if h["selectors"] == [19]),
                                   cases=added, original_cu=[r["owner_cu"] for r in extended_rows])
+        from scale.matrix import lean_profiles
+        extra["linked_profiles"] = lean_profiles.measure(
+            check, routes, priority, audit, rows, observed, replay, reference,
+            limits.call_args.args[1:], inventory, compare_ownership)
     lean.check_port(port)
     revision = lean.git(lean.ROOT, "rev-parse", "HEAD") + ("+local" if lean.dirty(lean.ROOT) else "")
     return dict(revision=revision, port=lean.PORT, core=lean.CORE, reference=lean.LEAN_SHA,
@@ -353,6 +357,9 @@ def markdown(data):
                       f'costs {direct["rootbit_cu"]} vs {direct["lean_cu"]} CU. '
                       'These cases stay outside the pinned workload.',
                       f'SHA-256 {ext["sha256"]}'])
+    if "linked_profiles" in data:
+        from scale.matrix import lean_profiles
+        lines.extend(["", *lean_profiles.markdown(data["linked_profiles"])])
     if "workloads" in data:
         lines.extend(["", "### Which operations still cost more?", "",
                       "Each group includes matching successes and rejections. Excess sums only "

@@ -1,0 +1,20 @@
+program retire_market
+checked integers
+input tag:u8
+account market mut owned magic:u32 status:u8 header:opaque171 rent_to:pubkey settings:opaque144 active_legs:u64 pool:u64 insurance:u64 positive_pnl:u64 fronted:u64 buffer:u64 accrued:u64 reserved:opaque48
+account destination mut
+require market.lamports != 0 else 31
+require market.magic == 1347701581 else 100
+require market.status == 2 else 101
+require market.rent_to == destination.key else 111
+require market.active_legs == 0 else 119
+require market.positive_pnl == 0 else 119
+require market.pool == 0 else 119
+require market.insurance == 0 else 119
+require market.buffer == 0 else 119
+require market.accrued == 0 else 119
+require destination.lamports <= 18446744073709551615 - market.lamports else 34
+let now:u64 = clock_slot()
+close(market, destination, public_refund(market.rent_to))
+log64(tag, now, 0, 0, 0)
+accept

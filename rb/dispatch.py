@@ -100,7 +100,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
-           header_guards=None, _trace=None, _layout=None):
+           header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
+           _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -111,6 +112,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
           "word proofs require typed ranges")
+    check(type(prefix_loops) is bool and (not prefix_loops or typed_ranges),
+          "prefix loops require typed ranges")
+    check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
+          "packed loads require typed ranges")
     check(type(compact_predicates) is bool, "expected explicit predicate policy")
     check(type(signed_word) is bool, "expected explicit signed word policy")
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
@@ -150,7 +155,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     local_errors = {}
     for source, overrides in dict(handler_errors or {}).items():
         mapping, _ = _error_map(overrides, decode_first)
-        check(all(k.startswith("custom.") for k in mapping), "expected handler custom error")
+        check(all(k.startswith(("custom.", "mut.", "signer.", "alias.")) for k in mapping),
+              "expected handler custom, permission or alias error")
         local_errors[source] = mapping
     a = Assembler()
     unused_pairs = alias_pairs.copy()
@@ -170,6 +176,16 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         seen.add((tag, source))
         groups.setdefault(tag, []).append(source)
     check(groups, "empty dispatch")
+    # Reorder only the selector tests. Variant resolution, body placement
+    # and shared code must continue to use the original route list.
+    if dispatch_order is None:
+        tags = sorted(groups)
+    else:
+        check(decode_first and type(dispatch_order) in (tuple, list),
+              "dispatch_order requires decode_first and a tuple or list")
+        tags = tuple(dispatch_order)
+        check(len(tags) == len(groups) and all(type(tag) is int for tag in tags)
+              and set(tags) == groups.keys(), "dispatch_order must list each selector exactly once")
     bodies = {}
     checked = {}
     tails = {}
@@ -231,6 +247,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
         compiler.word_proofs = word_proofs
+        compiler.prefix_loops = prefix_loops
+        compiler.packed_loads = packed_loads
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds
@@ -238,12 +256,24 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input
             widths[source] = range(header + minimum * stride, p.input_size + 1, stride)
-        compiler.abi_errors = {**errors, **local_errors.get(source, {})}
-        if alias_pairs:
-            compiler.unused_alias_pairs = unused_pairs
+        overrides = local_errors.get(source, {})
+        for key in overrides:
+            if key.startswith(("mut.", "signer.")):
+                flag, name = key.split(".", 1)
+                role = p.accounts.get(name)
+                check(role and not role.alias and flag in role.flags
+                      and not (flag == "mut" and "runtime_data" in role.flags),
+                      "unknown or unchecked handler permission")
+        compiler.abi_errors = {**errors, **overrides}
+        local_pairs = {k for k in overrides if k.startswith("alias.")}
+        if alias_pairs or local_pairs:
+            compiler.unused_alias_pairs = unused_pairs | local_pairs
         compiler.allow_trailing_input = allow_trailing_input or source in trailing_inputs
         check(compiler.typed_integers, "expected checked handler")
         binary = compiler.build()[0]
+        if compiler.unused_alias_pairs is not None:
+            check(not local_pairs & compiler.unused_alias_pairs, "unused handler alias pair")
+            unused_pairs.intersection_update(compiler.unused_alias_pairs)
         code = binary[120:]
         check(elf(code) == binary and len(code) % 8 == 0, "unexpected handler ELF layout")
         starts = [pc for name, pc in compiler.sections
@@ -375,7 +405,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 a.branch(">=" if allow_extra_accounts else "==", 2, arity[s], labels[s])
             a.jump("arity")
 
-    for tag, variants in sorted(groups.items()):
+    for tag in tags:
+        variants = groups[tag]
         if decode_first:
             if len(variants) > 1 and variants[0] in trailing_inputs:
                 # All alternatives opt into suffixes. Only the exact account

@@ -69,6 +69,9 @@ class Compiler(Assembler):
         self.register_alloc = False
         self.typed_ranges = False
         self.word_proofs = False
+        self.prefix_loops = False
+        self.packed_loads = False
+        self.prefix_guards = {}
         self.record_bounds = False
         self.store_bounds = False
         self.fixed_store_checks = []
@@ -1435,6 +1438,15 @@ class Compiler(Assembler):
         self.loops.append((start, slot, count, saved, end, bound, len(self.blocks), product))
         if grouped:groups.begin(self)
 
+    def loop_exit(self):
+        # Dynamic loops already have a zero-trip exit. Fixed loops need
+        # one only when a break or a proven permanent miss targets it.
+        start, slot, count, saved, end, bound, depth, product = self.loops[-1]
+        if end is None:
+            end = self.label()
+            self.loops[-1] = (start, slot, count, saved, end, bound, depth, product)
+        return end
+
     def end_loop(self):
         check(self.loops, "unexpected done")
         start, slot, count, saved, end, bound, depth, _ = self.loops.pop()
@@ -1524,10 +1536,15 @@ class Compiler(Assembler):
               "stored-key close must be terminal at checked entry")
         check(not any("grow" in role.flags for role in self.p.accounts.values()),
               "effect before stored-key close")
-        check(src.flags <= {"owned", "mut", "signer"} and "signer" in dst.flags
-              and dst.flags <= {"owned", "mut", "signer"},
-              "stored-key close requires fixed source and signed recipient")
         key = call.args[2]
+        public = isinstance(key, ast.Call)
+        if public:
+            check(isinstance(key.func, ast.Name) and key.func.id == "public_refund"
+                  and len(key.args) == 1 and not key.keywords, "expected public_refund(source.field)")
+            key = key.args[0]
+        check(src.flags <= {"owned", "mut", "signer"} and ("signer" in dst.flags or public)
+              and dst.flags <= {"owned", "mut", "signer"},
+              "stored-key close requires fixed source and signed recipient or public_refund")
         check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
               and key.value.id == src.name and key.attr not in ("owner", "key")
               and key.attr in src.fields and src.fields[key.attr][1] == "pubkey",
@@ -1585,13 +1602,7 @@ class Compiler(Assembler):
         elif head == "break":
             check(words == ["break"] and self.typed_integers and self.loops and not self.p.group,
                   "break requires a checked native loop without groups")
-            # Dynamic loops already have a zero-trip exit. Fixed loops only
-            # need an exit label when a break actually targets their latch.
-            start, slot, count, saved, end, bound, depth, product = self.loops[-1]
-            if end is None:
-                end = self.label()
-                self.loops[-1] = (start, slot, count, saved, end, bound, depth, product)
-            self.jump(end)
+            self.jump(self.loop_exit())
         elif head in ("var", "let"):
             check(len(words) >= 4 and words[2] == "=", "expected var/let NAME = expression")
             name = self.p.declare(words[1])
@@ -1605,7 +1616,16 @@ class Compiler(Assembler):
             if key is not None and key in self.intervals.values:
                 self.load(2, FP, self.locals[self.intervals.values[key]][0])
             else:
-                self.value(expr)
+                packed = None
+                if (self.packed_loads and self.intervals is not None and head == "let"
+                        and isinstance(expr, ast.BinOp)):
+                    from .packed_loads import field
+                    packed = field(self, expr)
+                if packed is None:
+                    self.value(expr)
+                else:
+                    role, offset, width = packed
+                    self.load(2, *self.relative_base(role, offset), width)
             if self.intervals is not None and head == "let":
                 self.intervals.bind(name, expr)
                 if key is not None:
@@ -1674,7 +1694,13 @@ class Compiler(Assembler):
         elif head == "if":
             check(len(self.blocks) < 64, "too many nested branches")
             otherwise = self.label()
-            self.condition(expression(words[1:]), otherwise)
+            test = expression(words[1:])
+            target = otherwise
+            if self.prefix_guards:
+                from .prefix_loops import permanent
+                if permanent(self, test):
+                    target = self.loop_exit()
+            self.condition(test, target)
             self.blocks.append((otherwise, self.frame, self.locals.copy(), self.p.names.copy(), None))
         elif head in ("else", "end"):
             check(self.blocks and len(words) == 1, f"unexpected {head}")
@@ -1929,6 +1955,9 @@ class Compiler(Assembler):
                 declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
                 if self.frame + 8 * declared > 4096:
                     self.slot_reuse = schedule.local_storage(self.p.body)
+            if self.prefix_loops and local_ranges and self.native_loops and not self.slot_reuse:
+                from .prefix_loops import guards
+                self.prefix_guards = guards(self.p.body, skipped)
             facts = None
             selection_gates, erased = set(), set()
             if (self.record_bounds and local_ranges and not self.modern and not self.free
@@ -2060,7 +2089,8 @@ class Compiler(Assembler):
 
 
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
-                    typed_ranges=False, reuse_literals=False, word_proofs=False):
+                    typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
+                    packed_loads=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2071,6 +2101,12 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
           "word proofs require typed ranges")
     compiler.word_proofs = word_proofs
+    check(type(prefix_loops) is bool and (not prefix_loops or typed_ranges),
+          "prefix loops require typed ranges")
+    compiler.prefix_loops = prefix_loops
+    check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
+          "packed loads require typed ranges")
+    compiler.packed_loads = packed_loads
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
           "literal reuse requires registers and typed ranges")
     compiler.reuse_literals = reuse_literals

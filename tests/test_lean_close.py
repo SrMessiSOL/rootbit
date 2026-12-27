@@ -37,9 +37,29 @@ log64(tag, saved, 0, 0, 0)
 accept
 """
 PLAIN = RECEIPT.replace("log64(tag, saved, 0, 0, 0)\n", "")
+PUBLIC = RECEIPT.replace("mut signer", "mut").replace(
+    "receipt.refund)", "public_refund(receipt.refund))")
 
 
 class StoredKeyClose(unittest.TestCase):
+    def test_public_refund_is_explicit_and_rechecked(self):
+        blob, typed = ir.encode_typed(PUBLIC)
+        self.assertEqual(typed.analysis.entry.writes, ("receipt", "renter"))
+        compile_program(blob)
+        for expr in ("receipt.refund", "public_refund()", "public_refund(receipt.key)",
+                     "public_refund(receipt.serial)", "public_refund(renter.key)",
+                     "public_refund(receipt.refund, renter.key)", "other(receipt.refund)",
+                     "public_refund(public_refund(receipt.refund))"):
+            with self.subTest(expr=expr), self.assertRaises(ValueError):
+                ir.encode(PUBLIC.replace("public_refund(receipt.refund)", expr))
+        with self.assertRaises(ValueError):
+            ir.encode(PUBLIC.replace("let saved", "receipt.refund = renter.key\nlet saved"))
+        program = Program(blob)
+        action = next(row[1] for _, row in program.body if row[0] == "close")
+        action.args[2] = action.args[2].args[0]
+        with self.assertRaisesRegex(ValueError, "signed recipient"):
+            Compiler(program).build()
+
     def test_policy_and_legacy(self):
         blob, typed = ir.encode_typed(PLAIN)
         self.assertEqual(typed.analysis.entry.writes, ("receipt", "renter"))
@@ -138,6 +158,18 @@ class Rental(unittest.TestCase):
                 self.assertIn("exceeded CUs meter", result.meta().logs()[-1])
         self.assertEqual(vm.get_account(src), receipt)
         self.assertEqual(vm.get_account(dst), recipient)
+
+    def test_public_beneficiary_and_explicit_signer(self):
+        image = compile_program(ir.encode(PUBLIC))[0]
+        self.execute(image, 0, 0, signed=True)
+        self.execute(image, 0, 0, signed=False, refill=True)
+        used = self.execute(image, 0, 0, signed=False, budget=100_000)
+        self.execute(image, 0, 0, signed=False, budget=used-1, reason="ProgramFailedToComplete")
+        self.execute(image, 0, 0, signed=False, reason=11, balance=(1 << 64)-1)
+        for index in (7, 15, 23, 31):
+            self.execute(image, 0, 0, signed=False, reason=9, flip=index)
+        explicit = PUBLIC.replace("renter mut", "renter mut signer")
+        self.execute(compile_program(ir.encode(explicit))[0], 0, 0, signed=False, reason=3)
 
     def test_complete_key_clear_and_rollback(self):
         # Exercise both sides of the memset cutoff, including spilled bases.

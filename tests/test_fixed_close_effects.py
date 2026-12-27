@@ -5,11 +5,18 @@ import unittest
 from rb.dispatch import bundle
 from tools.check_bundle import check_bundle
 from tools.check_fixed_close import prove
-from test_lean_close import RECEIPT, PLAIN
+from test_lean_close import RECEIPT, PLAIN, PUBLIC
 
 
 @unittest.skipUnless(find_spec("z3"), "requires Z3")
 class CloseEffects(unittest.TestCase):
+    def test_distinguish_declared_refund_policies(self):
+        for source, public, signer in ((RECEIPT, False, True), (PUBLIC, True, False),
+                                      (PUBLIC.replace("renter mut", "renter mut signer"), True, True)):
+            routes = [(7, source)]
+            site = check_bundle(routes, bundle(routes))["handlers"][0]["fixed_close"]
+            self.assertEqual((site["public_refund"], site["recipient_signer"]), (public, signer))
+
     def test_register_stack_and_packed_array(self):
         for size, other, suffix in ((41, 0, ""), (255, 3, "memo:opaque214"),
                                     (256, 4, "memo:opaque215"), (4096, 5, "memo:opaque4055"),

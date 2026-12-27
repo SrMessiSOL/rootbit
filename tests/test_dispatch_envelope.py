@@ -64,6 +64,9 @@ class DispatchEnvelope(unittest.TestCase):
                              - len(bundle(ROUTES, compact_scan=True, **options)), saved)
 
     def test_local_error_contract(self):
+        for name in ("mut.missing", "mut.tech", "signer.shop", "alias.tech.shop", "alias.shop.missing"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                bundle(ROUTES, decode_first=True, handler_errors={FINISH: {name: 71}})
         self.assertEqual(bundle(ROUTES), bundle(ROUTES, handler_errors={}, long_dispatch=False))
         for options in (dict(long_dispatch=1), dict(handler_errors={SET: {"custom.72": -1}}),
                         dict(handler_errors={FINISH + " ": {"custom.72": 71}}),
@@ -420,6 +423,19 @@ accept
         self.check_call(code, RECEIPT, "TST", 61)
         self.check_call(code, RECEIPT, "TSS")
         self.check_call(code, JOB[:-1], "TT", "InvalidInstructionData")
+
+    def test_handler_permissions_do_not_leak_between_operations(self):
+        local = {FINISH: {"mut.shop": 82, "signer.tech": 83, "alias.shop.tech": 84}}
+        for global_errors, other_alias in ((ERR, 61), ({**ERR, "alias.shop.tech": 85}, 85)):
+            code = bundle(ROUTES, decode_first=True, errors=global_errors, handler_errors=local)
+            self.check_call(code, JOB, "TS", 82, flags="readonly")
+            self.check_call(code, JOB, "TS", 83, flags="unsigned")
+            self.check_call(code, JOB, "TT", 84)
+            self.check_call(code, RECEIPT, "TSS", 63, flags="readonly")
+            self.check_call(code, RECEIPT, "TSS", 62, flags="unsigned")
+            self.check_call(code, RECEIPT, "TTT", other_alias)
+            self.check_call(code, JOB, "TS")
+            self.check_call(code, RECEIPT, "TSS")
 
     def test_tail_and_aliases(self):
         for code in self.strict, self.extra:

@@ -1,0 +1,8 @@
+program release
+checked integers
+input tag:u8
+account receipt mut owned active:u8 serial:u64 refund:pubkey
+account renter mut signer
+require receipt.active == 0 else 61
+close(receipt, renter, receipt.refund)
+accept

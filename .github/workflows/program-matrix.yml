@@ -77,6 +77,25 @@ jobs:
         run: |
           python -B -m scale.matrix.lean_close --port ../lean --out ../report
           cat ../report/lean-close.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Rebuild and compare the declared linked effects
+        working-directory: rootbit
+        run: |
+          python -B rootbit.py effects scale/effects/example.json -o "$RUNNER_TEMP/effects.so" > ../report/effects.json
+          python -B rootbit.py effects scale/effects/example.json --against "$RUNNER_TEMP/effects.so" > "$RUNNER_TEMP/checked.json"
+          cmp ../report/effects.json "$RUNNER_TEMP/checked.json"
+      - name: Check public market refunds against Lean Core
+        working-directory: rootbit
+        run: python -B -m scale.matrix.lean_market --port ../lean > ../report/lean-market.json
+      - name: Isolate packed loads and bounded loop exits on each local workload
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.portable --out ../report
+          cat ../report/portable.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check multi-account lending histories and transaction limits
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lending --out ../report
+          cat ../report/lending.md >> "$GITHUB_STEP_SUMMARY"
       - name: Check governance histories with nonzero untouched state
         working-directory: rootbit
         run: |

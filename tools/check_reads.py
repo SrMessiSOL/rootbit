@@ -173,13 +173,19 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained, passes=())
             instruction(code, pc+1, 0x79, 3, 4, 80)
             instruction(code, pc+2, 0xa5, 3, off=None, imm=width)
             instruction(code, pc+3, 0x17, 3, imm=width)
-            instruction(code, pc+4, 0x2d, 2, 3, off=None)
+            # Allocation may rename r2. Prove the bound for any offset at
+            # this comparison. The next word must consume that same register
+            # without an intervening write or a second entry into the site.
+            index = instruction(code, pc+4, 0x2d, None, 3, off=None)[1]
+            require(index == 2 or (compiler.register_alloc and 0 <= index < 10
+                                   and index not in (3, 4, reg)),
+                    f"unexpected instruction at PC {pc+4}, invalid scalar offset register")
             for guard in (pc+2, pc+4):
                 fail = guard + 1 + code[guard][3]
                 require(end <= fail and fail+1 < limit, "invalid read rejection")
                 instruction(code, fail, 0xb7, imm=13)
                 instruction(code, fail+1, 0x95)
-            instruction(code, pc+5, 0x0f, 4, 2)
+            instruction(code, pc+5, 0x0f, 4, index)
             instruction(code, pc+6, LOAD[width], 2, 4, 88)
             prove_read(width)
         result.append(dict(account=base.id, width=width, ir_line=program.body[idx][0],

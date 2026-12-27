@@ -488,13 +488,19 @@ class Analyzer:
                             children = (self.expr(amount, "u64"),)
                         elif bound_close:
                             key = call.args[2]
+                            public = isinstance(key, ast.Call)
+                            if public:
+                                check(isinstance(key.func, ast.Name) and key.func.id == "public_refund"
+                                      and not key.keywords and len(key.args) == 1,
+                                      "expected public_refund(source.field)")
+                                key = key.args[0]
                             check(not scopes and rows[-1][1] == "accept" and
                                   (line == rows[-2][0] or (len(rows) >= 3 and line == rows[-3][0]
                                                            and re.match(r"log64\s*\(", rows[-2][1]))),
                                   "stored-key close must be terminal at entry")
                             check(not roles[src].layout and not roles[src].runtime_data
-                                  and roles[dst].signer and not roles[dst].layout,
-                                  "stored-key close requires fixed source and signed recipient")
+                                  and (roles[dst].signer or public) and not roles[dst].layout,
+                                  "stored-key close requires fixed source and signed recipient or public_refund")
                             check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
                                   and key.value.id == src and key.attr not in ("key", "owner")
                                   and self.lookup(ast.unparse(key)) == "pubkey",

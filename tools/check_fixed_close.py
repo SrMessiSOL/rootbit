@@ -16,6 +16,8 @@ class Effect:
     field: str
     offset: int
     width: int
+    public: bool
+    signed: bool
 
 
 def packed(items, records):
@@ -52,18 +54,26 @@ def declaration(source, typed, program):
             ast.dump(calls[0]) == ast.dump(effects[0]) == ast.dump(physical[0]),
             "fixed close binding differs from source")
     src, dst, field = calls[0].args
+    public = isinstance(field, ast.Call)
+    if public:
+        require(isinstance(field.func, ast.Name) and field.func.id == "public_refund"
+                and len(field.args) == 1 and not field.keywords, "unexpected refund policy")
+        field = field.args[0]
     require(isinstance(src, ast.Name) and isinstance(dst, ast.Name) and src.id != dst.id
             and isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name)
             and field.value.id == src.id and entry.writes == (src.id, dst.id)
             and {"mut", "owned"} <= set(accounts[src.id]) and "prefix" not in accounts[src.id]
-            and {"mut", "signer"} <= set(accounts[dst.id]), "wrong fixed close roles")
+            and "mut" in accounts[dst.id], "wrong fixed close roles")
+    signed = "signer" in accounts[dst.id]
+    require((signed or public) and signed == ("signer" in program.accounts[dst.id].flags),
+            "wrong fixed close signature policy")
     fields, width = packed(accounts[src.id], records)
     role = program.accounts[src.id]
     require(32 <= width <= 4096 and role.size == width and field.attr in fields
             and fields[field.attr].kind == "pubkey", "wrong fixed close layout")
     offset = 88 + fields[field.attr].offset
     require(role.fields[field.attr] == (offset, "pubkey"), "wrong fixed close authority")
-    return Effect(src.id, dst.id, field.attr, offset, width)
+    return Effect(src.id, dst.id, field.attr, offset, width, public, signed)
 
 
 @lru_cache(maxsize=256)
@@ -191,6 +201,7 @@ def inspect_close(source, typed, compiler, code, incoming, *, start, size, retai
     instruction(code, pc+1, 0x95)
     prove(spec.width, spec.offset, credit, tuple(clears))
     return dict(account=spec.source, recipient=spec.recipient, authority=spec.field,
+                public_refund=spec.public, recipient_signer=spec.signed,
                 authority_offset=spec.offset, data_bytes=spec.width, start=begin, end=end,
                 credit_pc=credit_pc, stores=stores, memset_pc=memset,
                 zero_range=[40, 88+spec.width], credit_range=[72, 80])

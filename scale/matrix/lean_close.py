@@ -107,8 +107,9 @@ def require(value, description):
         raise ValueError(description)
 
 
-def build(routes=(), options=None, *, ordered=True):
+def extend(routes=(), options=None, *, ordered=True):
     source = SOURCE.read_text(encoding="utf-8")
+    routes = list(routes)
     require(all(tag != 19 for tag, _ in routes), "close is already integrated")
     combined = [*routes, (19, source)]
     flags = dict(OPTIONS if options is None else options)
@@ -116,7 +117,15 @@ def build(routes=(), options=None, *, ordered=True):
     require(all(errors.get(k, v) == v for k, v in OPTIONS["errors"].items()), "incompatible close ABI")
     flags["errors"] = {**errors, **OPTIONS["errors"]}
     if ordered:
-        flags["header_guards"] = {source: 2}
+        flags["header_guards"] = {**flags.get("header_guards", {}), source: 2}
+    if flags.get("dispatch_order") is not None:
+        require(type(flags["dispatch_order"]) in (tuple, list), "expected an ordered selector list")
+        flags["dispatch_order"] = (*flags["dispatch_order"], 19)
+    return combined, flags
+
+
+def build(routes=(), options=None, *, ordered=True):
+    combined, flags = extend(routes, options, ordered=ordered)
     image = bundle(combined, **flags)
     report = check_bundle(combined, image, reads=True, **flags)
     handler, = (h for h in report["handlers"] if h["selectors"] == [19])
@@ -143,7 +152,19 @@ def replace_funds(account, funds):
     return Account(funds, account.data, account.owner, account.executable, account.rent_epoch)
 
 
-def execute(image, case, *, baseline_order=False):
+def portfolio_data(case, dst):
+    raw = bytearray(case.size)
+    raw[:4] = b"PFLO"
+    raw[40:72] = bytes(dst)
+    raw[72:104] = bytes(PROGRAM)
+    if "dirty" in case.flags:
+        raw[4:40] = b"\x93" * 36
+        for i in range(136, 904, 96):
+            raw[i+1:i+96] = b"\x7f" * 95
+    return raw
+
+
+def execute(image, case, *, baseline_order=False, tag=19, record=portfolio_data):
     # Deterministic local-only signers and transactions in independent banks.
     payer, owner = (Keypair.from_seed(bytes([i]) * 32) for i in (1, 2))
     dst = owner.pubkey()
@@ -153,14 +174,8 @@ def execute(image, case, *, baseline_order=False):
     vm.warp_to_slot(SLOT)
     vm.add_program(PROGRAM, image)
     vm.airdrop(payer.pubkey(), 10**9)
-    raw = bytearray(case.size)
-    raw[:4] = b"PFLO"
-    raw[40:72] = bytes(dst)
-    raw[72:104] = bytes(PROGRAM)
-    if "dirty" in flags:
-        raw[4:40] = b"\x93" * 36
-        for i in range(136, 904, 96):
-            raw[i+1:i+96] = b"\x7f" * 95
+    raw = record(case, dst)
+    require(len(raw) == case.size, f"{case.name}, wrong record length")
     for offset in case.flips:
         raw[offset] ^= 0x80
     vm.set_account(dst, Account(case.balance, b"abc", RECORD if "external" in flags else PROGRAM))
@@ -172,7 +187,7 @@ def execute(image, case, *, baseline_order=False):
         accounts.append(AccountMeta(dst, signed, "locked" not in flags))
     if "extra" in flags:
         accounts.append(AccountMeta(payer.pubkey(), True, True))
-    ix = Instruction(PROGRAM, b"\x13" + b"x" * ("extra_byte" in flags), accounts)
+    ix = Instruction(PROGRAM, bytes([tag]) + b"x" * ("extra_byte" in flags), accounts)
     instructions = [ix]
     if "refill" in flags:
         instructions.append(transfer(dict(from_pubkey=payer.pubkey(), to_pubkey=src, lamports=FUNDS)))
@@ -201,18 +216,18 @@ def execute(image, case, *, baseline_order=False):
     state = [vm.get_account(k) for k in (src, dst, payer.pubkey())]
     require(state == expected_state, f"{case.name}, state or fee rollback")
     logs = [s for s in meta.logs() if s.startswith("Program log:")]
-    event = f"Program log: 0x13, {SLOT:#x}, 0x0, 0x0, 0x0"
+    event = f"Program log: {tag:#x}, {SLOT:#x}, 0x0, 0x0, 0x0"
     require(logs == ([event] if expected is None or case.index else []), f"{case.name}, events")
     require(not any(meta.inner_instructions()) and not meta.return_data().data, f"{case.name}, CPI or data")
     return (bytes(tx), before, state, meta.fee(), meta.return_data(), logs), meta.compute_units_consumed()
 
 
-def histories(image, reference, *, ordered=True):
+def compare(image, reference, suite, tag, record, *, ordered=True):
     require(sha256(reference).hexdigest() == lean.LEAN_SHA, "unexpected Lean Core image")
     rows = []
-    for case in cases():
-        control, lean_cu = execute(reference, case)
-        actual, rootbit_cu = execute(image, case, baseline_order=not ordered)
+    for case in suite:
+        control, lean_cu = execute(reference, case, tag=tag, record=record)
+        actual, rootbit_cu = execute(image, case, tag=tag, record=record, baseline_order=not ordered)
         require(control == actual and min(lean_cu, rootbit_cu) > 0, case.name)
         signed, before, state, fee, _, logs = actual
         rows.append(dict(
@@ -223,6 +238,11 @@ def histories(image, reference, *, ordered=True):
             before=[sha256(bytes(a)).hexdigest() if a else None for a in before],
             after=[sha256(bytes(a)).hexdigest() if a else None for a in state],
         ))
+    return rows
+
+
+def histories(image, reference, *, ordered=True):
+    rows = compare(image, reference, cases(), 19, portfolio_data, ordered=ordered)
     require(len(rows) == 45 and len({r["case"] for r in rows}) == 45
             and sum(r["lean_error"] is None for r in rows) == 6, "incomplete close suite")
     return rows

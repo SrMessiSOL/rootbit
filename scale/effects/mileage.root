@@ -1,0 +1,9 @@
+program odometer
+checked integers
+record Entry serial:u64 distance:u64
+input tag:u8 slot:u64 delta:u64
+account fleet signer mut owned version:u64 vehicles:opaque512
+view mut entry = fleet.vehicles[slot] as Entry
+    entry.distance = entry.distance + delta
+endview
+accept
