@@ -1,4 +1,4 @@
-"""Measure the optional scan on the existing pinned Core replay.
+"""Measure the optional scan and scalar profiles on the pinned Core replay.
 
 Run as a separate isolated process. Retain the original suite, image pins,
 strict errors, CPI and state checks. Observe inputs on the control run.
@@ -44,16 +44,107 @@ def inventory(report):
             for h in report["handlers"]]
 
 
+def initial_digest(slot, calls, initial, pid, payer, pfl):
+    """Bind supplied accounts, including absent records, and the ordered call ABI."""
+    accounts = sorted((str(key), None if record is None else sha256(bytes(record)).hexdigest())
+                      for key, record in initial.items())
+    instructions = [(call.data.hex(), [(str(k), k in call.signed, k in call.writable)
+                                       for k in call.keys]) for call in calls]
+    inputs = [slot, str(pid), str(payer), str(pfl), accounts, instructions]
+    return sha256(json.dumps(inputs, separators=(",", ":")).encode()).hexdigest()
+
+
+def signed_replay(check, replay, *args, **kwargs):
+    # Observe the real signed bytes without reconstructing the transaction
+    # or changing the VM. The pin signs exactly once for both images.
+    transaction = check.Transaction
+    digests = []
+
+    class Capture:
+        @staticmethod
+        def new_signed_with_payer(*values, **options):
+            tx = transaction.new_signed_with_payer(*values, **options)
+            digests.append(sha256(bytes(tx)).hexdigest())
+            return tx
+
+    _, calls, _, initial, pid, _, payer, pfl, _ = args
+    start = initial_digest(check.SLOT, calls, initial, pid, payer, pfl)
+    with patch.object(check, "Transaction", Capture):
+        costs = replay(*args, **kwargs)
+    digest, = digests
+    if any(type(value) is not int or value <= 0 for value in costs):
+        raise ValueError("invalid signed replay cost")
+    return costs, dict(initial_sha256=start, tx_sha256=digest)
+
+
 def compare_scalars(rows, observed, replay, images):
-    for row, (args, kwargs, (_, lean_cu)) in zip(rows, observed, strict=True):
-        cost, repeated = replay(*args[:-1], images, **kwargs)
+    for row, (args, kwargs, (_, lean_cu), fixture) in zip(rows, observed, strict=True):
+        (cost, repeated), actual = replay(*args[:-1], images, **kwargs)
+        if actual != fixture:
+            raise ValueError((row["label"], "changed scalar fixture"))
         if repeated != lean_cu or cost > row["after"]:
             raise ValueError((row["label"], "unexpected scalar cost", row["after"], cost, lean_cu, repeated))
         row["scalar_cu"] = cost
 
 
+def bind_groups(rows, control):
+    """Cross-check both control cost columns against the complete pinned transcript."""
+    if Counter(r["group"] for r in rows) != dict(commit=386, rollback=444, readonly=14, absent=22):
+        raise ValueError("incomplete signed replay")
+    offset = 0
+    for ok, failed in zip(control["accepted"][:-1], control["rejected"][:-1], strict=True):
+        end = offset + ok["cases"] + failed["cases"]
+        cohort = rows[offset:end]
+        for group, expected in (("commit", ok), ("rollback", failed)):
+            part = [r for r in cohort if r["group"] == group]
+            if (len(part) != expected["cases"]
+                    or sum(r["before"] for r in part) != expected["rootbit_cu"]
+                    or sum(r["lean_cu"] for r in part) != expected["lean_cu"]
+                    or sum(r["before"] < r["lean_cu"] for r in part) != expected["rootbit_lower"]):
+                raise ValueError(("changed control group", expected["workload"], group))
+            for row in part:
+                row["workload"] = expected["workload"]
+        offset = end
+    for row in rows:
+        row["strict"] = row["group"] in ("commit", "rollback")
+        if row["strict"] != ("workload" in row) or (row["failure"] is None) != (row["group"] == "commit"):
+            raise ValueError("inconsistent signed outcome")
+        if not row["strict"]:
+            row["workload"] = None
+
+
+def strict_comparison(rows):
+    result = {}
+    for group in ("commit", "rollback"):
+        cohort = [r for r in rows if r["strict"] and r["group"] == group]
+        deltas = [r["scalar_cu"] - r["lean_cu"] for r in cohort]
+        result[group] = dict(cases=len(cohort), rootbit_cu=sum(r["scalar_cu"] for r in cohort),
+                             lean_cu=sum(r["lean_cu"] for r in cohort),
+                             rootbit_lower=sum(d < 0 for d in deltas), equal=deltas.count(0),
+                             rootbit_higher=sum(d > 0 for d in deltas))
+    return result
+
+
+def workload_costs(rows):
+    """Keep local losses visible even when another operation saves more CU."""
+    exact = [r for r in rows if r["strict"]]
+    result = []
+    for name in dict.fromkeys(r["workload"] for r in exact):
+        group = [r for r in exact if r["workload"] == name]
+        deltas = [r["scalar_cu"] - r["lean_cu"] for r in group]
+        result.append(dict(workload=name, cases=len(group),
+                           successes=sum(r["group"] == "commit" for r in group),
+                           rootbit_cu=sum(r["scalar_cu"] for r in group),
+                           lean_cu=sum(r["lean_cu"] for r in group),
+                           higher=sum(d > 0 for d in deltas),
+                           excess=sum(d for d in deltas if d > 0),
+                           worst=max([0, *deltas])))
+    return result
+
+
 def measure(port, *, scalars=False):
     from scale.matrix import lean
+    from tools.profile_elf import profile
 
     lean.check_port(port)
     os.environ["ROOTBIT_HOME"] = str(lean.ROOT)
@@ -67,20 +158,33 @@ def measure(port, *, scalars=False):
     # arguments without replacing any result or editing the checkout.
     transcript = io.StringIO()
     observed = []
-    replay = check.replay
+    original_replay = check.replay
+
+    def replay(*args, **kwargs):
+        return signed_replay(check, original_replay, *args, **kwargs)
 
     def record(*args, **kwargs):
-        costs = replay(*args, **kwargs)
-        observed.append((args, kwargs, costs))
+        costs, fixture = replay(*args, **kwargs)
+        observed.append((args, kwargs, costs, fixture))
         return costs
+
+    # Public, deterministic LiteSVM fixtures only. Keep the normal standalone
+    # checker on fresh wallets. Never include any signing material in output.
+    keypair = check.Keypair
+    seeds = iter(range(6))
+
+    def test_wallet():
+        seed = sha256(f"rootbit/lean-core/matrix/{next(seeds)}".encode()).digest()
+        return keypair.from_seed(seed)
 
     argv = ["check.py", "--lean-elf", str(core / "fixtures/core-54c7ebe.elf")]
     with (redirect_stdout(transcript), patch.object(sys, "argv", argv),
+          patch.object(check, "Keypair", test_wallet if scalars else keypair),
           patch.object(check, "bundle", wraps=check.bundle) as link,
           patch.object(check, "trade_limits", wraps=check.trade_limits) as limits,
           patch.object(check, "replay", record)):
         check.main()
-    lean.parse(transcript.getvalue())
+    control_report = lean.report(transcript.getvalue())
     link.assert_called_once()
     limits.assert_called_once()
     routes, = link.call_args.args
@@ -89,41 +193,50 @@ def measure(port, *, scalars=False):
     report = check.check_bundle(routes, candidate, reads=True, **options)
     control, reference = limits.call_args.args[0]
     if (sha256(control).hexdigest() != lean.ROOTBIT_SHA
+            or sha256(candidate).hexdigest() != report["elf_sha256"]
             or sha256(reference).hexdigest() != lean.LEAN_SHA or len(candidate) >= len(control)):
         raise ValueError("unexpected control or candidate size")
     check_handlers(control, candidate, report)
     images = [candidate, reference]
     rows = []
-    for args, kwargs, (before, lean_cu) in observed:
+    for args, kwargs, (before, lean_cu), fixture in observed:
         name, calls, failure, initial, _, _, _, pfl, original = args
         if original != [control, reference]:
             raise ValueError("unexpected replay images")
-        after, repeated = replay(*args[:-1], images, **kwargs)
+        (after, repeated), actual = replay(*args[:-1], images, **kwargs)
+        if actual != fixture:
+            raise ValueError((name, "changed scan fixture"))
         create = pfl in initial and initial[pfl] is None
         records = full_records(calls, failure, create)
         if repeated != lean_cu or before - after != 2 * records:
             raise ValueError((name, "unexpected cost", before, after, records, lean_cu, repeated))
         rows.append(dict(label=name, group=kwargs.get("gap") or ("commit" if failure is None else "rollback"),
-                         full_records=records, before=before, after=after))
-    if Counter(r["group"] for r in rows) != dict(commit=386, rollback=444, readonly=14, absent=22):
-        raise ValueError("incomplete signed replay")
+                         failure=failure, tags=[call.data[0] if call.data else None for call in calls],
+                         full_records=records, before=before, after=after, lean_cu=lean_cu, **fixture))
+    bind_groups(rows, control_report)
     # The three unsupported trades have an independent state and error
     # oracle but no per-transaction CU return value. Keep them unscored.
     check.trade_limits(images, *limits.call_args.args[1:])
     extra = {}
     if scalars:
+        from scale.matrix import lean_positions
         flags = dict(options, compact_predicates=True, signed_word=True, reuse_literals=True)
         combined = check.bundle(routes, **flags)
         verified = check.check_bundle(routes, combined, reads=True, **flags)
-        if inventory(report) != inventory(verified) or len(combined) >= len(candidate):
+        if (inventory(report) != inventory(verified) or len(combined) >= len(candidate)
+                or sha256(combined).hexdigest() != verified["elf_sha256"]):
             raise ValueError("unexpected scalar inventory or size")
         compare_scalars(rows, observed, replay, [combined, reference])
         check.trade_limits([combined, reference], *limits.call_args.args[1:])
-        extra.update(scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined))
+        extra.update(scalar_sha256=verified["elf_sha256"], scalar_bytes=len(combined),
+                     scalar_profile=profile(combined), strict_comparison=strict_comparison(rows))
+        extra["workloads"] = workload_costs(rows)
+        extra["withdrawals"] = lean_positions.measure(observed, replay, control, combined, reference)
     lean.check_port(port)
     revision = lean.git(lean.ROOT, "rev-parse", "HEAD") + ("+local" if lean.dirty(lean.ROOT) else "")
     return dict(revision=revision, port=lean.PORT, core=lean.CORE, reference=lean.LEAN_SHA,
-                base_sha256=lean.ROOTBIT_SHA, scan_sha256=report["elf_sha256"],
+                control_report=control_report, reference_bytes=len(reference),
+                base_sha256=lean.ROOTBIT_SHA, scan_sha256=report["elf_sha256"], base_profile=profile(control),
                 base_bytes=len(control), scan_bytes=len(candidate), cases=rows,
                 unsupported_trades_unscored=3, **extra)
 
@@ -143,11 +256,36 @@ def markdown(data):
     if "scalar_bytes" in data:
         rows = data["cases"]
         lines.extend(["", f'Adding the three scalar options yields {data["scalar_bytes"]} bytes. '
-                      f'Total CU across {len(rows)} scored histories goes from '
+                      f'Total Rootbit CU across {len(rows)} measured histories goes from '
                       f'{sum(r["after"] for r in rows)} with scan alone to '
                       f'{sum(r["scalar_cu"] for r in rows)}. '
                       f'{sum(r["scalar_cu"] < r["after"] for r in rows)} use fewer CU. '
-                      'The rest tie. Known differences are still required.'])
+                      'The rest tie. This diagnostic includes the 36 different errors.', "",
+                      "### Optimized Rootbit against the pinned Lean Core ELF", "",
+                      "Both images receive identical signed transactions and starting accounts. "
+                      "The matrix uses reproducible public test wallets in isolated LiteSVM banks. "
+                      "Only exact matches enter this comparison. The 36 different errors and "
+                      "three unsupported trades remain outside both cost rows.", "",
+                      "| History | Cases | Rootbit CU | Lean CU | Rootbit lower | Equal | Rootbit higher |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for group, title in (("commit", "Success"), ("rollback", "Matched rejection")):
+            lines.append((f"| {title} | " + "{cases} | {rootbit_cu} | {lean_cu} | {rootbit_lower} | "
+                          "{equal} | {rootbit_higher} |").format(**data["strict_comparison"][group]))
+        lines.extend(["", "These ELFs provide different functionality. Only the tested subset is comparable.",
+                      f'- Optimized Rootbit, {data["scalar_bytes"]} bytes, SHA-256 {data["scalar_sha256"]}',
+                      f'- Lean Core, {data["reference_bytes"]} bytes, SHA-256 {data["reference"]}'])
+    if "workloads" in data:
+        lines.extend(["", "### Which operations still cost more?", "",
+                      "Each group includes matching successes and rejections. Excess sums only "
+                      "the positive CU differences against Lean, before any savings elsewhere.", "",
+                      "| Group | Cases | Rootbit CU | Lean CU | Rootbit higher | Excess CU | Worst excess CU |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for row in data["workloads"]:
+            lines.append(("| {workload} | {cases} | {rootbit_cu} | {lean_cu} | "
+                          "{higher} | {excess} | {worst} |").format(**row))
+    if "withdrawals" in data:
+        from scale.matrix import lean_positions
+        lines.extend(["", *lean_positions.markdown(data["withdrawals"])])
     return "\n".join(lines) + "\n"
 
 

@@ -80,13 +80,15 @@ against the control in that sample. The control and delayed builds have
 362 static calls each, compared with 371 for early reuse with comparisons.
 The delayed V16 digest is `9e97076af2e3e0d6c058202f6fb4775bc57be22a1aef0441647e3b0d89da1992`.
 
-Lean Core is a separate comparison against its original Rootbit build.
+Lean Core now supplies row 50. This table compares against its original Rootbit build.
 Only that row also enables compact scan. The scan-only check still
 requires identical handler bytes. A separate link checks scalar code
 against the same reference and the same per-handler memory site counts.
 The scored rows include 36 existing error differences. Three additional
 unsupported trades remain unscored. The 830 strict matches in 869 histories
-do not imply coverage beyond the tested subset.
+do not imply coverage beyond the tested subset. Row 50 and the direct
+comparison to Lean restrict the CU totals to those 830 matches. The
+866-case diagnostic above is internal to Rootbit. V16 remains separate.
 
 ## External staking fixtures
 

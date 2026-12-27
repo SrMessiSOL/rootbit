@@ -1,4 +1,4 @@
-"""Replay Percolator's pinned economic suite in an isolated matrix process."""
+"""Replay the historical V16 control independently of the 50 current workloads."""
 import argparse
 from collections import Counter
 from hashlib import sha256
@@ -93,7 +93,7 @@ def replay(port, *, scalar_report=None):
     assert Path(economic.__file__).resolve() == tests / "check_economic.py"
     assert economic.IMAGE == CONTROL
     verification = dict(port_commit=PORT, rust_reference="frozen receipt digests")
-    row = dict(number=50, name="Percolator", scope="V16 economic cycle, 31 of 50 tags",
+    row = dict(series="historical-v16", name="Percolator V16", scope="V16 economic cycle, 31 of 50 tags",
                source=f"https://github.com/SrMessiSOL/percolator-rootbit/tree/{PORT}",
                path="tests/check_economic.py", cases=[], verification=verification)
     counts = Counter()

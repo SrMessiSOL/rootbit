@@ -1,4 +1,4 @@
-"""Measure the experimental range pass against an otherwise identical build."""
+"""Measure local range policies and replay the active Lean Core benchmark."""
 import argparse
 import hashlib
 import json
@@ -84,7 +84,7 @@ def summarize(row, previous=None):
         row["decision"] = "flat"
     # Never compare a new workload with a previous specimen of a different shape.
     identity = [row["number"], row["path"], row.get("source_sha256"), row["source"],
-                [{k: v for k, v in c.items() if k not in ("base_cu", "test_cu")} for c in cases]]
+                [{k: v for k, v in c.items() if k not in ("base_cu", "test_cu", "lean_cu")} for c in cases]]
     row["fixture"] = digest(json.dumps(identity, sort_keys=True).encode())
     if previous and previous["fixture"] == row["fixture"]:
         row["since"] = {k: row[k] - previous[k] for k in ("test_bytes", "test_ok", "test_fail")}
@@ -129,16 +129,18 @@ def inputs(ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=Path, default=ROOT.parent / "port")
+    parser.add_argument("--lean", type=Path, default=ROOT.parent / "lean",
+                        help="clean percolator-rootbit checkout pinned to the Lean Core port")
     parser.add_argument("--out", type=Path, default=ROOT.parent / "report")
     parser.add_argument("--only", default="1-50")
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--fail-on-slower", action="store_true")
-    parser.add_argument("--scalar-profiles", action="store_true")
     args = parser.parse_args()
     require(__debug__, "assertions required for the VM harness")
     ids = selected(args.only)
     out = args.out.resolve()
+    if 50 in ids:
+        require(not out.is_relative_to(args.lean.resolve()), "keep reports outside the pinned checkout")
     out.mkdir(parents=True, exist_ok=True)
     previous = json.loads(args.previous.read_text()) if args.previous else {}
     before = {r["number"]: r for r in previous.get("rows", [])}
@@ -171,15 +173,14 @@ def main():
         if p.number in ids:
             attempt(p.number, lambda: record(measure(p)))
     if 50 in ids:
-        def port():
-            dest = out / "percolator.json"
-            dest.unlink(missing_ok=True)
-            subprocess.run([sys.executable, "-B", "-m", "scale.matrix.percolator",
-                            "--port", str(args.port.resolve()), "--out", str(dest),
-                            *(["--scalar-report", str(out)] if args.scalar_profiles else [])],
-                           check=True, cwd=ROOT)
-            record(json.loads(dest.read_text()))
-        attempt(50, port)
+        def core():
+            from scale.matrix.lean import matrix_row
+            # A fresh process resets the reference's unique account sequence.
+            subprocess.run([sys.executable, "-I", "-B", "scale/matrix/lean_scan.py",
+                            "--port", str(args.lean.resolve()), "--out", str(out), "--scalars"],
+                           cwd=ROOT, check=True)
+            record(matrix_row(json.loads((out / "lean-scan.json").read_text(encoding="utf8")), current))
+        attempt(50, core)
     if ([r["number"] for r in rows] != sorted(ids)
             or len({r["path"] for r in rows}) != len(ids)
             or len({r.get("source_sha256", r["path"]) for r in rows}) != len(ids)):

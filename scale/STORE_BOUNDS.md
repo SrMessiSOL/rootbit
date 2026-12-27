@@ -144,8 +144,8 @@ to the same account. The source caps work at 1,001 iterations.
 Across the 152 paired direct and wide cases and 12 paired loop cases,
 the byte models check successful state, failure codes, fees and rollback.
 The matrix publishes `store-bounds.jsonl` and `store-batch.jsonl` on
-each push and PR. The existing 50-program comparison still measures its
-original profiles. It cannot establish a speedup for this optional pass.
+each push and PR. The 50-program comparison does not isolate this
+optional pass and cannot establish a speedup for it.
 These observations assume enough compute for both executions. A budget
 between their costs can change the transaction outcome. There is no
 equivalence claim for exhaustion, arbitrary program logic or deployment.

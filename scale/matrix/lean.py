@@ -1,4 +1,4 @@
-"""Report the pinned Lean Core differential test alongside the 50 programs.
+"""Check the pinned Lean Core control for row 50 using fresh local wallets.
 
 Keep the historical Rust V16 control unchanged. Only run the existing checker
 from its clean, pinned checkout with the current Rootbit sources. Require both
@@ -9,6 +9,7 @@ or generated port belongs in these reports.
 """
 
 import argparse
+from collections import Counter
 from hashlib import sha256
 import json
 import os
@@ -24,6 +25,8 @@ ROOTBIT_SHA = "87d1cb4bdf1f8c79edbc48be234c1eeb07422dbb2433760334c25110e3c82ba5"
 LEAN_SHA = "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf"
 # Ordered success labels from the pinned suite, joined with LF without the final LF.
 LABELS_SHA = "f00596e2ef7f884c8c54d8e9be477349a309d7768a1b7784614bec9c8360c680"
+# Stable across clean processes, including the 36 known error differences.
+INPUTS_SHA = "275184b795b55286bc582e3da482453ce835c79a7b2b52110512e1418f86b715"
 GROUPS = (
     ("Markets and portfolios", 160, 310),
     ("Oracle", 63, 23),
@@ -152,13 +155,69 @@ def report(log):
         **cases)
 
 
+def inputs_digest(rows):
+    fields = ("label", "initial_sha256", "tx_sha256", "failure", "group", "tags", "workload")
+    ordered = [[r[k] for k in fields] for r in rows]
+    return sha256(json.dumps(ordered, separators=(",", ":")).encode()).hexdigest()
+
+
+def matrix_row(data, revision):
+    """Make row 50 comparable only to the same pinned Core inputs."""
+    control = data["control_report"]
+    if (data["revision"] != revision or control["revision"] != revision
+            or data["port"] != PORT or data["core"] != CORE
+            or control["port"] != PORT or control["lean_core"] != CORE
+            or data["reference"] != LEAN_SHA or data["reference_bytes"] != 265912
+            or data["base_sha256"] != ROOTBIT_SHA or data["base_bytes"] != 174648):
+        raise ValueError("wrong matrix revision or Lean Core pin")
+    cases = []
+    rows = data["cases"]
+    if (Counter(r["group"] for r in rows) != dict(commit=386, rollback=444, readonly=14, absent=22)
+            or data["unsupported_trades_unscored"] != 3
+            or control["histories"] != 869 or control["strict_matches"] != 830
+            or [d["cases"] for d in control["differences"]] != [14, 22, 3]):
+        raise ValueError("incomplete Lean Core evidence")
+    if inputs_digest(rows) != INPUTS_SHA:
+        raise ValueError("changed Lean Core inputs or outcome groups")
+    for n, r in enumerate(rows, 1):
+        success = r["group"] == "commit"
+        if (r["strict"] is not (r["group"] in ("commit", "rollback"))
+                or success != (r["failure"] is None)
+                or any(type(r[k]) is not int or r[k] <= 0 for k in ("before", "scalar_cu", "lean_cu"))):
+            raise ValueError(f"invalid Lean Core observation {n}")
+        if r["strict"]:
+            cases.append(dict(label=f'{n:04d} {r["label"]}', success=success, workload=r["workload"],
+                              failure=r["failure"], tags=r["tags"], tx_sha256=r["tx_sha256"],
+                              initial_sha256=r["initial_sha256"], base_cu=r["before"],
+                              test_cu=r["scalar_cu"], lean_cu=r["lean_cu"]))
+    # Pin the source and oracle in the fixture, without binding any measured
+    # CU or the changing compiler revision. Keep the legacy 49 IDs intact.
+    source_digest = sha256(f"{PORT}/{CORE}/{LEAN_SHA}".encode()).hexdigest()
+    verified_tags = {tag for c in cases if c["success"] for tag in c["tags"]}
+    selectors = control["selectors"]
+    if verified_tags != set(selectors["tested"] + selectors["partial"]):
+        raise ValueError("selector inventory differs from signed successes")
+    verification = dict(port_commit=PORT, lean_core=CORE, signed_matches=len(cases), inputs_sha256=INPUTS_SHA,
+                        error_differences=36, unsupported_trades=3)
+    return dict(number=50, name="Percolator Lean Core",
+                scope="Markets, portfolios, oracles, refresh, partial trading, liquidation and recovery",
+                path="lean_core/check.py", source=control["links"]["port"], source_sha256=source_digest,
+                selectors=selectors, histories=control["histories"],
+                differences=control["differences"], strict_matches=control["strict_matches"],
+                base_bytes=data["base_bytes"], base_sha256=data["base_sha256"], base_profile=data["base_profile"],
+                test_bytes=data["scalar_bytes"], test_sha256=data["scalar_sha256"], test_profile=data["scalar_profile"],
+                lean_bytes=data["reference_bytes"], lean_sha256=data["reference"],
+                cases=cases, verification=verification)
+
+
 def markdown(data):
     selectors = data["selectors"]
     lines = [
         "## Percolator Lean Core signed replay",
         "",
-        "The 50-program matrix keeps Rust V16 as its historical control. "
-        "This additional replay uses the active port at the revision below.",
+        "Row 50 uses this pinned Lean Core reference. This standalone check "
+        "repeats the original Rootbit build with fresh test wallets. "
+        "See lean-scan.md for the optimized build on repeatable inputs.",
         "",
         f"Supported selectors in the tested domain **{len(selectors['tested'])}/23**. "
         "Including partial direct trade (11), **18/23** have a successful replay. "

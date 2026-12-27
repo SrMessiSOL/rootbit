@@ -6,11 +6,13 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
-* [Independent scalar profiles](scale/SCALAR_PROFILES.md) separate direct comparisons, checked signed words and literal reuse. Shared procedures are selected before compacting their callers. The matrix keeps the historical control, measures the three options on local fixtures and V16, and documents separate offline experiments for two six-route staking layouts. The release defaults stay unchanged.
+* [Workload 50](scale/matrix/README.md) measures the existing partial Percolator Lean Core port against its pinned Lean executable. The repeatable replay excludes 39 known differences from the CU comparison. A second pass uses fresh test wallets. Frozen Rust V16 runs separately and contributes neither costs nor coverage to the 50. The compiler defaults and application sources are unchanged.
+
+* [Independent scalar profiles](scale/SCALAR_PROFILES.md) separate direct comparisons, checked signed words and literal reuse. Shared procedures are selected before compacting their callers. The matrix tests the three options on local fixtures and Lean Core. Separate experiments cover two six-route staking layouts and the frozen V16 control. The release defaults stay unchanged.
 
 * The optional [compact account scan](scale/COMPACT_SCAN.md) saves two CU per full ABI account in decode-first dispatch. The [matrix](scale/matrix/README.md) checks this separately on the pinned Lean Core subset, packed transfers and fees, and 32 TransferChecked cases against classic SPL Token. A separate diagnostic isolates the existing compact predicate lowering on 49 local programs. The release defaults and the 39 known Lean differences are unchanged.
 
-* [Consecutive fixed writes](scale/CONSECUTIVE_STORES.md) reuse proven private offsets across checked account stores. The [matrix](scale/matrix/README.md) distinguishes test coverage from protocol coverage. It adds separate signed replays for packed transfers and fees, four-account TransferChecked against SPL Token, and the pinned Lean Core port. The historical Rust V16 control stays frozen.
+* [Consecutive fixed writes](scale/CONSECUTIVE_STORES.md) reuse proven private offsets across checked account stores. The [matrix](scale/matrix/README.md) distinguishes test coverage from protocol coverage. It adds separate signed replays for packed transfers and fees and four-account TransferChecked against SPL Token.
 
 * [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The default build remains unchanged. [Store bounds](scale/STORE_BOUNDS.md) optionally remove a repeated window check after register allocation and validate the remaining instructions in the linked image.
 

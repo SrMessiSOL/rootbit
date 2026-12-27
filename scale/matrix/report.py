@@ -19,9 +19,14 @@ def coverage(row):
     """Describe the benchmark contract after fixture identity has been computed."""
     count = len(row["cases"])
     if row["number"] == 50:
-        return dict(kind="Frozen Rust V16", case_count=count, evidence="Pinned Rust receipt digests",
-                    limits="19 missing tags and known receipt differences",
-                    dispatch_tags=dict(covered=31, total=50, missing=19))
+        selectors = row["selectors"]
+        if (count != row["strict_matches"]
+                or count + totals(row["differences"], "cases") != row["histories"]):
+            raise ValueError("only strict Lean matches may enter the matrix")
+        return dict(kind="Percolator Lean Core", case_count=count, evidence="Pinned Lean ELF and state model",
+                    limits=f'{len(selectors["partial"])} partial and {len(selectors["missing"])} missing selectors',
+                    lean_ok=sum(c["lean_cu"] for c in row["cases"] if c["success"]),
+                    lean_fail=sum(c["lean_cu"] for c in row["cases"] if not c["success"]))
     if row["source"]:
         limits = {
             21: "Delegation, frozen accounts and extensions",
@@ -43,7 +48,7 @@ def coverage(row):
 
 def groups(rows):
     for lo, hi, name in ((1, 20, "Simple"), (21, 40, "State and batches"),
-                         (41, 49, "Protocol models"), (50, 50, "Percolator")):
+                         (41, 49, "Protocol models"), (50, 50, "Percolator Lean Core")):
         part = [r for r in rows if lo <= r["number"] <= hi]
         if part:
             yield [name, len(part), *(delta(totals(part, "base_"+k), totals(part, "test_"+k))
@@ -70,7 +75,7 @@ def sections(data):
                      " / ".join(f"{change[k]:+,}" for k in ("test_bytes", "test_ok", "test_fail"))
                      if change else "—", r.get("prior_slower", "—"), r.get("prior_max_increase", "—")])
         values.append(cols)
-    yield "Control → typed ranges", ["ID", "Program", "OK / rejected", "ELF bytes", "Success CU",
+    yield "Rootbit control → candidate", ["ID", "Program", "OK / rejected", "ELF bytes", "Success CU",
                                       "Rejection CU", "Decision", "Slower calls", "Prior Δ B / OK / reject",
                                       "Slower vs prior", "Worst prior increase (CU)"], values
     inventory = []
@@ -80,16 +85,19 @@ def sections(data):
                           info["kind"], info["evidence"], info["limits"]])
     yield "Implementation scope", ["ID", "Program", "Tested operation", "Cases", "Kind",
                                     "Evidence", "Outside coverage"], inventory
-    if rows and "rust_archive" in rows[-1]:
+    if rows and rows[-1]["number"] == 50:
         port = rows[-1]
-        keys = ("bytes", "transactions", "rent", "fees", "debit")
-        deposits = []
-        for label, column in (("Rootbit control · 31 tags", "base_deployment"),
-                              ("Rootbit ranges · 31 tags", "test_deployment"),
-                              ("Rust V16 · archived, 50 tags", "rust_archive")):
-            deposits.append([label, *(format(port[column][k], ",") for k in keys)])
-        yield "Percolator · exact-capacity local loader v3, simulated lamports", [
-            "Build", "ELF bytes", "Transactions", "Balance retained", "Fees spent", "Payer debit"], deposits
+        info = coverage(port)
+        comparison = []
+        for key, label in (("base", "Rootbit control"), ("test", "Rootbit candidate")):
+            deltas = [c[key+"_cu"] - c["lean_cu"] for c in port["cases"]]
+            comparison.append([label, *(format(port[key+"_"+k], ",") for k in ("bytes", "ok", "fail")),
+                               sum(d < 0 for d in deltas), deltas.count(0), sum(d > 0 for d in deltas)])
+        comparison.append(["Lean Core reference", f'{port["lean_bytes"]:,}', f'{info["lean_ok"]:,}',
+                           f'{info["lean_fail"]:,}', "-", "-", "-"])
+        yield "Percolator Lean Core · strict matches only", [
+            "Build", "Full ELF bytes", "Success CU", "Rejection CU", "Calls below Lean CU",
+            "Tied calls", "Calls above Lean CU"], comparison
     if data["auxiliary"]:
         live = data["auxiliary"]["live"]
         by_name = {name: [r for r in live if r["name"] == name] for name in ("Rootbit v4", "sBPF assembly")}
@@ -142,12 +150,19 @@ def intro(data):
     if counts["Protocol model"]:
         yield ("Protocol models test selected rules in a local account layout. "
                "Source links identify those rules. The upstream programs are not replayed here.")
+    if any(r["number"] < 50 for r in rows):
+        yield "Rows 1–49 compare Rootbit with typed ranges off and on."
     if rows and rows[-1]["number"] == 50:
-        yield ("Percolator covers 31 of 50 frozen Rust V16 dispatch tags. "
-               "Lean Core has a separate reference and selector count. "
-               "Extra probes and known differences stay outside the public case count. "
-               "The local deployment simulation does not predict mainnet results. Rust values are archived.")
-        v = rows[-1]["verification"]
+        port = rows[-1]
+        selectors = port["selectors"]
+        yield ("Row 50 uses the pinned Rootbit build as its control. The candidate adds compact scan and "
+               "the three scalar options. The separate Lean comparison ranks only matching histories. "
+               "The full ELF sizes reflect different functionality. Rust V16 is a separate historical control.")
+        yield (f'Percolator Lean Core · {len(selectors["tested"])}/{selectors["total"]} selectors tested, '
+               f'{coverage(port)["limits"]}. {port["strict_matches"]}/{port["histories"]} strict matches. '
+               "Excluded from the CU comparison · "
+               + " · ".join(f'{d["condition"]} ({d["cases"]})' for d in port["differences"]) + ".")
+        v = port["verification"]
         yield ("Percolator verification · " + json.dumps(v, sort_keys=True, ensure_ascii=False))
     yield ("The auxiliary comparison replays checked-in kernels independently of the 50. "
            "Compare implementations within a single archive column only. Each historical Rootbit value belongs "
@@ -172,11 +187,16 @@ def html(data):
         else:
             parts.append(f"<p>{cell(line)}</p>")
     for n, (title, headers, entries) in enumerate(sections(data)):
-        parts.append(f"<h2>{cell(title)}</h2>")
+        parts.append(f'<h2 id="title{n}">{cell(title)}</h2>')
+        if title.startswith("Percolator Lean Core"):
+            parts.append('<p><a href="lean-scan.md">Direct Lean comparison and replay limits</a></p>')
         if n == 1:
-            parts.append('<input id="filter" type="search" placeholder="Find a program, operation or decision" aria-label="Filter programs">')
-        parts.append(f'<div class="frame"><table id="t{n}"><thead><tr>')
-        parts.extend(f"<th>{cell(h)}</th>" for h in headers)
+            parts.append('<input id="filter" type="search" placeholder="Find a program, operation or decision" '
+                         'aria-label="Filter programs and implementation scope" aria-controls="t1 t2">'
+                         '<output id="matches" for="filter"></output>')
+        parts.append(f'<div class="frame" role="region" tabindex="0" aria-labelledby="title{n}">'
+                     f'<table id="t{n}" aria-labelledby="title{n}"><thead><tr>')
+        parts.extend(f'<th scope="col">{cell(h)}</th>' for h in headers)
         parts.append("</tr></thead><tbody>")
         for i, entry in enumerate(entries):
             fields = [cell(x) for x in entry]
@@ -187,8 +207,9 @@ def html(data):
                     metrics = []
                     for key, item in r["compute"].items():
                         metrics.append(f'{key:10} {item["median"]:>9,} {item["p95"]:>9,} {item["maximum"]:>9,}')
-                    for name in ("stack_loads", "stack_stores", "local_calls", "syscalls"):
-                        metrics.append(f'{name:15} {r["base_profile"][name]:,} → {r["test_profile"][name]:,}')
+                    if "base_profile" in r and "test_profile" in r:
+                        for name in ("stack_loads", "stack_stores", "local_calls", "syscalls"):
+                            metrics.append(f'{name:15} {r["base_profile"][name]:,} → {r["test_profile"][name]:,}')
                     fields[1] += ('<details><summary>CU and code</summary><pre>CU            median       p95   maximum\n'
                                   + cell("\n".join(metrics)) + '</pre></details>')
                 fields[6] = f'<b class="{cell(r["decision"])}">{fields[6]}</b>'
@@ -214,7 +235,8 @@ def save(out, data):
         fields = ["number", "name", "scope", "path", "source", "success", "rejected",
                   "base_bytes", "test_bytes", "base_ok", "test_ok", "base_fail", "test_fail",
                   "slower", "max_increase", "decision", "prior_slower", "prior_max_increase",
-                  "base_sha256", "test_sha256", "case_count", "kind", "evidence", "limits"]
+                  "base_sha256", "test_sha256", "case_count", "kind", "evidence", "limits",
+                  "lean_bytes", "lean_ok", "lean_fail", "lean_sha256", "histories", "strict_matches"]
         writer = csv.DictWriter(handle, fields, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(detailed)
@@ -222,5 +244,7 @@ def save(out, data):
     lines[0] = "# " + lines[0]
     for title, headers, entries in sections(data):
         lines.extend(["## " + title, table(headers, entries)])
+        if title.startswith("Percolator Lean Core"):
+            lines.append("[Direct Lean comparison and replay limits](lean-scan.md)")
     write("summary.md", "\n\n".join(lines))
     write("Rootbit-50-Report.html", html(data))

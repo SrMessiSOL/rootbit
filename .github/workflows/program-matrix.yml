@@ -19,12 +19,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/percolator-rootbit
-          ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
-          path: port
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: SrMessiSOL/percolator-rootbit
           ref: 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
           path: lean
           persist-credentials: false
@@ -45,29 +39,24 @@ jobs:
           if test "$GITHUB_EVENT_NAME" = pull_request && test "$PRIOR" = 1239d2dd10023b8126cb2cb7b46b96c98e39470a; then
             test -s previous.json
           fi
-      - name: Replay both profiles on identical inputs
+      - name: Replay 49 local workloads and the pinned Percolator Lean Core subset
         working-directory: rootbit
         run: |
           args=()
           if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
           if test -f ../previous.json; then args+=(--previous ../previous.json); fi
-          python -B -m scale.matrix.run --port ../port --out ../report --scalar-profiles "${args[@]}"
-          cat ../report/v16-scalars.md >> "$GITHUB_STEP_SUMMARY"
+          python -B -m scale.matrix.run --lean ../lean --out ../report "${args[@]}"
+          cat ../report/lean-scan.md | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compare independent scalar passes across the 49 local programs
         working-directory: rootbit
         run: |
           python -B -m scale.matrix.predicates --profiles --out ../report
           cat ../report/predicates.md ../report/scalars.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Replay the pinned Lean Core port separately from the frozen V16 control
+      - name: Repeat the pinned Lean Core control with fresh local test wallets
         working-directory: rootbit
         run: |
           python -B -m scale.matrix.lean --port ../lean --out ../report
           cat ../report/lean.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the scan on the same signed histories with unchanged handlers
-        working-directory: rootbit
-        run: |
-          python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report --scalars
-          cat ../report/lean-scan.md >> "$GITHUB_STEP_SUMMARY"
       - name: Reuse the transfer and fee oracles on packed account records
         working-directory: rootbit
         run: |
@@ -158,6 +147,38 @@ jobs:
         with:
           name: matrix-snapshot-${{ github.sha }}
           path: report/snapshot.json
+          if-no-files-found: error
+  historical-v16:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
+          path: port
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Replay the frozen historical control outside the matrix
+        working-directory: rootbit
+        run: |
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          mkdir -p ../history
+          python -B -m scale.matrix.percolator --port ../port --out ../history/v16.json --scalar-report ../history
+          cat ../history/v16-scalars.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rootbit-historical-v16-${{ github.sha }}
+          path: history/
           if-no-files-found: error
   peers:
     runs-on: ubuntu-24.04

@@ -28,7 +28,7 @@ before generalizing.
 | [1–20](SIMPLE.md) | Scalar and small account programs, narrowing, bounds and error precedence |
 | [21–40](MEDIUM.md) | Balances, prices, batches, signed arithmetic, ring buffers and time policies |
 | [41–49](ADVANCED.md) | Selected fees, governance, staking, lending, liquidity, order matching and portfolio operations |
-| [50](https://github.com/SrMessiSOL/percolator-rootbit/blob/2f77744dd54f8b11ef3b79c36e434d5adb8b5179/reports/ECONOMIC_CYCLE.md) | Frozen Percolator V16 port, 31 of 50 dispatch tags, multiple accounts, CPI and recovery |
+| [50](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) | Percolator Lean Core, partial port with a signed differential replay against the pinned Lean ELF |
 
 ## Implementation coverage
 
@@ -36,9 +36,49 @@ The scope table in the reports lists the operation, case count, evidence
 and exclusions for every measured workload. The current small and medium
 contracts and protocol models comprise 39 local programs and 10 models
 of externally specified operations. Each of those 49 fixtures has one
-account. They exercise 278 signed cases per profile. The fiftieth row is
-the frozen V16 economic replay. A green matrix does not establish that
-50 protocols were fully implemented.
+account. They exercise 278 signed cases per profile. The fiftieth row adds
+830 exact matches from 869 histories. The public sample has 1,108 cases
+per profile. This counts workloads, not complete implementations of 50
+protocols. Rust V16 runs as a frozen historical job in its own artifact.
+
+### Contract for row 50
+
+* Require the pinned port, reference and control ELF. Run the unmodified
+  checker with fresh test wallets. For the repeatable matrix, supply six
+  public deterministic test wallets in a separate process. Keep both the
+  reference and the independent state model in each replay.
+* Compare the original Rootbit build with the build using compact scan,
+  compact predicates, signed word lowering and delayed literal reuse.
+  Verify the scan alone on the same histories. Rank each Rootbit build
+  against Lean only when the state, status, first error, rollback, fees,
+  return data, application logs and transfers all match. Count signed
+  transactions, including those with several instructions, once each.
+* Keep 386 accepted cases and 444 matching rejections separate. Report
+  14 read-only CPI and 22 absent-record differences without ranking them.
+  Check three more unsupported trade scenarios separately with no CU
+  scores. A changed discrepancy requires review, even if it disappears.
+* Bind comparisons across pushes to the pinned sources, reference,
+  ordered inputs, slot, account contents, permissions and signed bytes.
+  Costs and candidate image bytes cannot define the input identity. The
+  first transition from V16 can match at most 49 previously measured rows.
+  Artifacts for V16 never supply a baseline for Lean.
+  `INPUTS_SHA` also pins the ordered identities, groups and failure
+  indices of all 866 measurements, including the error differences.
+  Review the signed inputs and their state oracle before changing it.
+* Separately vary the number of active positions from one to eight on
+  a withdrawal, keeping eight slots and eight supplied markets. Compare
+  forward and reversed key order at exact margin and one unit below it.
+  Require the same model, error, fees, transfer and rollback checks.
+  These 32 observations never add cases to the main workload.
+
+The report shows each operation group's total costs and its sum of
+positive CU differences against Lean. Savings on unrelated paths cannot
+cancel those differences. At the pinned baseline, the eight-position
+withdrawal needs 7,158 CU against 6,215 at exact margin and 5,829 against
+4,764 when capital is short by one. Both market orders have the same
+cost at eight active positions. At one position with the match first,
+the exact-margin costs are 2,730 and 2,892. This isolates a scaling
+question. It does not identify which compiler instruction causes it.
 
 The workflow adds the following reports alongside the historical profiles.
 These reports have their own denominators and content hashes.
@@ -47,10 +87,10 @@ These reports have their own denominators and content hashes.
 | --- | --- | --- |
 | `predicates.md` | Isolates existing compact predicate lowering on the 49 local single-account programs with ranges, register allocation and compact math held fixed | Bundles, signed scalar representation changes and cross-program effects |
 | `scalars.md` | Measures all eight [scalar configurations](../SCALAR_PROFILES.md) on the same 49 fixtures, with per-case costs in JSON | Linked multi-account programs and CPI |
-| `v16-scalars.md` | Compares the three options together against the same range-enabled V16 build and checks the linked write inventory | Other function combinations, missing instructions, previously documented Rust differences |
+| `v16-scalars.md` in the historical artifact | Frozen V16 at [2f77744](https://github.com/SrMessiSOL/percolator-rootbit/blob/2f77744dd54f8b11ef3b79c36e434d5adb8b5179/reports/ECONOMIC_CYCLE.md), 31 of 50 tags, archived Rust receipts and linked write inventory | Missing instructions and previously documented Rust differences |
 | `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with store bounds and [compact scan](../COMPACT_SCAN.md) switched independently | Other layouts, runtime-sized suffixes and joins |
 | `token-transfer.md` | [TransferChecked](token_transfer.root) with four distinct roles against classic SPL Token in LiteSVM. Includes frozen accounts and pre-existing grants, exhaustion and rollback | Creating or revoking grants separately, repeated roles, native accounts, extensions, multisig and other instructions |
-| `lean-scan.md` | Control and compact scan on the pinned port. Check identical handler bytes for scan alone. Independently link the combined scalar build and check its memory inventory, per-history CU and known gaps | No CU ranking for the three unsupported trades. No additional selectors |
+| `lean-scan.md` | Row 50 with fixed test wallets, the original control, scan alone with identical handler bytes and an independently linked scalar build against Lean | No CU ranking for any of the 39 differences. No additional selectors |
 | `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
 
 The Lean check runs the pinned port's original test suite using the
@@ -85,26 +125,33 @@ case or larger program fails after writing the diagnostic report.
 ## Reproduce
 
 Start in a Rootbit checkout using Python 3.13 on Linux. Use a fresh
-sibling directory for the port. Keep it clean. All workloads execute
-locally without a wallet or RPC.
+sibling directory for each pinned checkout. Keep it clean. All workloads
+execute locally without a funded wallet or RPC.
 
 ~~~sh
 python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
-git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
-git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
-python -B -m scale.matrix.run --port ../port --out ../report --scalar-profiles
-python -B -m scale.matrix.predicates --profiles --out ../report
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../lean
 git -C ../lean checkout --detach 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
+python -B -m scale.matrix.run --lean ../lean --out ../report
 python -B -m scale.matrix.lean --port ../lean --out ../report
-python -I -B scale/matrix/lean_scan.py --port ../lean --out ../report --scalars
+python -B -m scale.matrix.predicates --profiles --out ../report
 python -B -m scale.matrix.packed --out ../report
 python -B -m scale.matrix.token_transfer --out ../report
 ~~~
 
+To reproduce the separate historical control, use its own checkout.
+
+~~~sh
+git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
+git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
+mkdir -p ../history
+python -B -m scale.matrix.percolator --port ../port --out ../history/v16.json --scalar-report ../history
+~~~
+
 ### Which staking program is measured?
 
-Row 30 measures an epoch calculation. The matrix peer job separately
+Row 30 measures an epoch calculation. Row 43 models a stake pool deposit.
+The matrix peer job separately
 rebuilds a Rust pilot and checks the 32-position program in
 [collections](../collections/replay.py). The two six-route experiments
 need external local fixtures. The CI tests their accounting model and
@@ -122,21 +169,18 @@ the control together if a future compiler changes the default bytes.
 
 ## Interpretation
 
-1. Compile the same inputs with compact arithmetic and register allocation
-   enabled. Change only `typed_ranges`. Row 50 keeps the complete pinned
-   linking recipe, including outlining. Inspect both linked images. Check
-   actual loader-v3 deployment and activation with exact capacity under
-   LiteSVM, separately from execution costs. The Rust loader column is a
-   historical reference from the same port revision.
+1. For rows 1-49 compile the same inputs with compact arithmetic and
+   register allocation enabled. Change only `typed_ranges`. Row 50 uses
+   the profile comparison above. Full ELF sizes include different sets
+   of handlers. Avoid inferring equal functionality or deployment cost.
 2. Require each signed transaction to have identical observables in both
    builds. Programs 1–49 also use independent Python oracles for complete
-   state and first error, including total rollback. The port replays its
-   own historical Rust receipt hashes. Separate public histories from
-   historical snapshots, extra diagnostics and CU limit probes. Equal
+   state and first error, including total rollback. Row 50 replays the
+   pinned Lean ELF. Separate public histories from historical snapshots,
+   extra diagnostics and CU limit probes. Equal
    samples do not establish equivalence at every possible compute limit.
 3. Mark a candidate improved only when at least one metric improves and
-   neither size nor any sampled transaction regresses. A slower auxiliary
-   V16 control also retains the original policy. The recommendation is
+   neither size nor any sampled transaction regresses. The recommendation is
    advisory. It never selects compiler behavior by program name. A
    correctness failure, failed proof or missing row fails the job. The
    report keeps raw measurements visible for performance review.
