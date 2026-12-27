@@ -15,6 +15,7 @@ BOUNDED_WHILE = 32
 WIDE_CALLS = 64
 ZERO_TAIL = 128
 CLOSE_OWNED = 256
+WORD_LOG = 512
 FAMILIES = (b"RB\x06", b"RB\x07")
 
 
@@ -29,9 +30,9 @@ def header(blob):
         if len(blob) < size:
             raise ValueError("truncated IR header")
         flags = int.from_bytes(blob[4:size], "little")
-        if (wide != bool(flags & CLOSE_OWNED)
+        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG))
                 or flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK
-                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED)
+                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG)
                 or flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
@@ -42,7 +43,7 @@ def header(blob):
     raise ValueError("invalid IR")
 
 
-HEADS = "program input account callee pda fn require if else end let var invoke accept STORE close prove invariant ensures for done move_lamports close_pda create_pda validate_pda break while __rbi_zero_tail __rbi_call __rbi_close_owned".split()
+HEADS = "program input account callee pda fn require if else end let var invoke accept STORE close prove invariant ensures for done move_lamports close_pda create_pda validate_pda break while __rbi_zero_tail __rbi_call __rbi_close_owned __rbi_log64".split()
 LEGACY_COUNT = HEADS.index('for')
 OPS = [ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod,ast.BitAnd,ast.BitOr,ast.BitXor,
        ast.Eq,ast.NotEq,ast.Lt,ast.LtE,ast.Gt,ast.GtE]
@@ -144,6 +145,11 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
                 raise ValueError("expected checked close_owned operands")
             flags |= CLOSE_OWNED
             head = row[0]
+        if row[0] == "__rbi_log64":
+            if not flags & CHECKED:
+                raise ValueError("log64 requires checked integers")
+            flags |= WORD_LOG
+            head = row[0]
         if head == "STORE" and is_tail_store(row):
             if not flags & CHECKED:
                 raise ValueError("tail store requires checked integers")
@@ -164,7 +170,9 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
             head = row[0]
         pre=row[1:] if head!="STORE" else row
         expr=post=[]
-        if head in ("require","prove","invariant","ensures","if","invoke","close","move_lamports","close_pda","create_pda"):
+        if head == "__rbi_log64":
+            expr, pre = row, []
+        elif head in ("require","prove","invariant","ensures","if","invoke","close","move_lamports","close_pda","create_pda"):
             expr,pre=pre,[]
             if head in ("invoke","close","move_lamports","close_pda","create_pda"):expr=row
             if head=="require" and "else" in expr:
@@ -178,7 +186,7 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         records.extend(pack("<BIHHB",HEADS.index(head),line,len(pre),len(post),bool(expr)))
         records.extend(b''.join(map(sym,pre+post)))
         if expr:records.extend(tree(expression(expr)))
-    if flags & CLOSE_OWNED:
+    if flags & (CLOSE_OWNED | WORD_LOG):
         prefix = EXTENDED_71 + pack("<H", flags)
     else:
         prefix = EXTENDED + bytes([flags]) if extended else MAGIC
@@ -288,10 +296,12 @@ def decode(blob):
         if head in ("invoke","close","move_lamports","close_pda","create_pda"):
             if not expr or not isinstance(expr[0],ast.Call) or not isinstance(expr[0].func,ast.Name) or expr[0].func.id!=head:
                 raise ValueError("invalid CPI")
-        if has != (head in ("__rbi_call","if","require","prove","invariant","ensures","STORE","pda","fn","let","var","invoke","close","move_lamports","close_pda","create_pda")) or (post and head!="require"):
+        if head == "__rbi_log64" and (pre or not expr or not valid_word_log(expr[0])):
+            raise ValueError("invalid log64 operands")
+        if has != (head in ("__rbi_log64","__rbi_call","if","require","prove","invariant","ensures","STORE","pda","fn","let","var","invoke","close","move_lamports","close_pda","create_pda")) or (post and head!="require"):
             raise ValueError("invalid operands")
         if head in ("invoke","require","prove","invariant","ensures","if","close") and pre:raise ValueError("unexpected prefix")
-        if head=="STORE" and (not pre or pre[0] in (HEADS[:14]+["__rbi_call","__rbi_zero_tail","__rbi_close_owned","while","break","close","prove","invariant","ensures","move_lamports","close_pda","create_pda"])):raise ValueError("invalid store")
+        if head=="STORE" and (not pre or pre[0] in (HEADS[:14]+["__rbi_log64","__rbi_call","__rbi_zero_tail","__rbi_close_owned","while","break","close","prove","invariant","ensures","move_lamports","close_pda","create_pda"])):raise ValueError("invalid store")
         if head == "STORE" and is_tail_store(pre):
             has_tail_store = True
         rows.extend([()]*(line-len(rows)-1))
@@ -309,6 +319,8 @@ def decode(blob):
         raise ValueError("inconsistent zero_tail capability")
     if any(row and row[0] == "__rbi_close_owned" for row in rows) != bool(flags & CLOSE_OWNED):
         raise ValueError("inconsistent close_owned capability")
+    if any(row and row[0] == "__rbi_log64" for row in rows) != bool(flags & WORD_LOG):
+        raise ValueError("inconsistent log64 capability")
     if has_tail_store != bool(flags & TAIL_STORE):
         raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED
@@ -320,3 +332,11 @@ def decode(blob):
     if markers != int(bool(flags & CHECKED)):
         raise ValueError("inconsistent checked integer mode, rebuild from source")
     return rows
+
+
+def valid_word_log(node):
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == "__rbi_log64" and not node.keywords and len(node.args) == 5
+            and all(isinstance(arg, ast.Name) or (
+                isinstance(arg, ast.Constant) and type(arg.value) is int
+                and 0 <= arg.value < 1 << 64) for arg in node.args))

@@ -167,6 +167,14 @@ class Facts:
             return True
         left, right = target.left, target.comparators[0]
         op = type(target.ops[0])
+        if (op is ast.NotEq and literal(right) and right.value == 0
+                and isinstance(left, ast.BinOp) and isinstance(left.op, ast.BitOr)):
+            # Checked division tests both limbs. A set bit survives OR,
+            # but neither operand may carry an unproved arithmetic error.
+            a = opt.bounds(left.left, self.ranges)
+            b = opt.bounds(left.right, self.ranges)
+            if a and b and (a[0] or b[0]):
+                return True
         if op is ast.LtE:
             left, right = right, left
         return op in (ast.GtE, ast.LtE) and self.safe(ast.BinOp(left, ast.Sub(), right))
@@ -183,10 +191,25 @@ class Facts:
                 self.ranges[left.id] = intersect(self.ranges[left.id], rel, bounds)
                 if isinstance(right, ast.Name) and rel in (ast.Gt, ast.GtE, ast.Eq):
                     self.add_edge(left.id, right.id)
+                    if rel is ast.Gt:
+                        self.ranges["gt", left.id, right.id] = True
+                    complement = self.ranges.get(("complement", left.id))
+                    if complement is not None:
+                        # right <= MAX - complement on this branch.
+                        self.ranges["sum", right.id, complement] = True
+                        self.ranges["sum", complement, right.id] = True
 
     def safe(self, node):
         if opt.bounds(node, self.ranges) is not None:
             return True
+        if isinstance(node, ast.BinOp):
+            x, y = node.left, node.right
+            if isinstance(node.op, ast.Add) and isinstance(x, ast.Name) and isinstance(y, ast.Name):
+                return ("sum", x.id, y.id) in self.ranges
+            if (isinstance(node.op, ast.Sub) and literal(y) and y.value == 1
+                    and isinstance(x, ast.BinOp) and isinstance(x.op, ast.Sub)
+                    and isinstance(x.left, ast.Name) and isinstance(x.right, ast.Name)):
+                return ("gt", x.left.id, x.right.id) in self.ranges
         if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub)
                 and isinstance(node.left, ast.Name) and isinstance(node.right, ast.Name)
                 and node.left.id in self.ranges and node.right.id in self.ranges):
@@ -241,6 +264,10 @@ class Facts:
                     self.refine_pair(*pair)
 
     def bind(self, name, expr):
+        if (isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Sub)
+                and literal(expr.left) and expr.left.value == opt.MAX
+                and isinstance(expr.right, ast.Name) and expr.right.id in self.ranges):
+            self.ranges["complement", name] = expr.right.id
         if (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
                 and expr.func.id in self.native.functions):
             self.ranges[name] = self.native.infer(expr, self.ranges).interval

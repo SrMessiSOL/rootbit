@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* The [key bounds checker](scale/KEY_BOUNDS.md) checks recognized fixed key accesses and loops in standalone images. [Word logs](scale/WORD_LOGS.md) add a terminal effect for checked entries. [Devnet receipts](scale/collections/DEVNET.md) compare two fresh pools per implementation.
+* [Spill lifetimes](scale/CHECKED_SPILLS.md) and immutable carry facts reduce word traffic in checked arithmetic. [Shared regions](scale/CALL_STATUS.md) skip the return-status check only when the outlined region has no error edge. A one-trip native loop keeps its entry guards and drops the latch.
+
 * [Fixed public-key arrays](scale/KEY_ARRAYS.md) support bounded runtime selection and key copies. The [staking benchmark](scale/collections/README.md) compares the expanded and native programs with a separate Pinocchio build in signed Token-2022 tests.
 * [Scalar comparisons](scale/SCALAR_COMPARISONS.md) remove private order flags for direct word guards under typed ranges. The dispatcher supports a separate status for excess accounts when exact counts are required.
 
@@ -55,6 +58,6 @@ Local Windows run before publication: 343 unit tests passed, 53 binary fixture h
 
 ## External test and next decision
 
-The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) tests nine selectors in one binary. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
+The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) keeps a frozen Rust V16 benchmark and a separate Lean Core port. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict V16 comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
 
 Before proposing integration, close or specify the divergent outcomes, check the behavior of the remaining mixed paths, independently review the source and reproduced executables, and meet the contribution and signing requirements. This branch carries no merge or deployment approval.

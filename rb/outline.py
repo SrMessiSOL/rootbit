@@ -182,10 +182,10 @@ def procedure(body, start, end, spill, needed=-1):
     saves = {r: spill - r * 8 for r in sorted(outputs) if needed & (1 << r)}
     for reg, off in saves.items():
         f.store(1, off, reg)
-    return f.link()[0], saves
+    return f.link()[0], saves, bool(f.failures)
 
 
-def call(c, bias, saves, live=-1):
+def call(c, bias, saves, live=-1, *, check_status=True):
     a = Assembler()
     if live & 1:
         a.store(FP, -c.peak - 8, 0)
@@ -194,9 +194,10 @@ def call(c, bias, saves, live=-1):
     a.pointer(1, FP, bias)
     pc = len(a.insns)
     a.emit(0x85, src=1)
-    a.branch("==", 0, 0, "ok")
-    a.emit(0x95)
-    a.mark("ok")
+    if check_status:
+        a.branch("==", 0, 0, "ok")
+        a.emit(0x95)
+        a.mark("ok")
     for reg, off in saves.items():
         if live & (1 << reg):
             a.load(reg, FP, off + bias)
@@ -302,7 +303,7 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
         needed = 0
         for mask in masks:
             needed |= mask
-        fn, saves = procedure(a, x, y, spill, needed)
+        fn, saves, can_reject = procedure(a, x, y, spill, needed)
         calls = [(k, shift, *call(compiled[k], bias, saves, mask))
                  for (k, shift, bias), mask in zip(group, masks)]
         if len(fn) + sum(len(z[2]) for z in calls) >= (y - x) * 8 * len(group):
@@ -314,6 +315,13 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_co
             for k, shift, _, _ in calls:
                 sites[k][x+shift] = y+shift, None, None, None
             return
+        # Keep selection conservative: do not create extra calls to exploit
+        # the shorter stub. A closed call-free region without a failure edge
+        # has exactly one normal return, the assembler's success epilogue.
+        if not can_reject and all(getattr(compiled[k], "typed_ranges", False)
+                                  for k, _, _ in group):
+            calls = [(k, shift, *call(compiled[k], bias, saves, mask, check_status=False))
+                     for (k, shift, bias), mask in zip(group, masks)]
         for k, shift, stub, pc in calls:
             sites[k][x+shift] = y+shift, stub, pc, len(tail) // 8
         tail.extend(fn)

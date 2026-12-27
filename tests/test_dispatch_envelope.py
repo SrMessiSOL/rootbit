@@ -67,6 +67,17 @@ class DispatchEnvelope(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "decode_first"):
             bundle(ROUTES, errors={"alias.shop.tech": 71})
 
+    def test_trailing_policy_contract(self):
+        for options in (dict(trailing_inputs=FINISH), dict(trailing_inputs={FINISH}),
+                        dict(trailing_inputs={FINISH}, decode_first=True, wire_variants=True),
+                        dict(trailing_inputs={SET}, decode_first=True, allow_trailing_input=True),
+                        dict(trailing_inputs={"missing"}, decode_first=True),
+                        dict(errors={"target.shop": "IncorrectProgramId"})):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                bundle(ROUTES, **options)
+        with self.assertRaisesRegex(ValueError, "ambiguous trailing"):
+            bundle([(11, FINISH), (11, ACK)], decode_first=True, trailing_inputs={FINISH})
+
     def test_timestamp_types(self):
         for declaration in ("let when:u64 = clock_unix_timestamp()",
                             "let when:i64 = clock_unix_timestamp(0)"):
@@ -241,6 +252,13 @@ accept
             for role, account in before.items():
                 self.assertEqual(vm.get_account(keys[role]), account)
 
+    def test_separate_trailing_inputs(self):
+        code = bundle(ROUTES, decode_first=True, errors=ERR, trailing_inputs={FINISH})
+        self.check_call(code, JOB + b"extra", "TS")
+        self.check_call(code, JOB[:-1], "TS", "InvalidInstructionData")
+        self.check_call(code, pack("<BB", 12, 8) + b"x", "S", "InvalidInstructionData")
+        self.check_call(code, JOB + b"extra", "TS", "IncorrectProgramId", flags="foreign")
+
     def test_separate_excess_and_standard_statuses(self):
         rules = dict(ERR, extra_accounts="InvalidArgument")
         rules.update({"signer.tech": "MissingRequiredSignature",
@@ -251,6 +269,9 @@ accept
         self.check_call(code, JOB[:-1], "TSX", "InvalidInstructionData")
         self.check_call(code, JOB, "TS", "MissingRequiredSignature", flags="unsigned")
         self.check_call(code, pack("<BQ", 11, 8), "TS", "AccountAlreadyInitialized")
+        secondary = bundle(ROUTES, decode_first=True,
+                           errors=dict(rules, **{"custom.72": "AccountNotRentExempt"}))
+        self.check_call(secondary, pack("<BQ", 11, 8), "TS", "AccountNotRentExempt")
         self.check_call(code, JOB, "TS")
         for opt in ({}, {"decode_first": True, "allow_extra_accounts": True}):
             with self.assertRaisesRegex(ValueError, "extra_accounts"):

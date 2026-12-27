@@ -346,6 +346,18 @@ class Analyzer:
                     )
                     statements.append(Statement(line, action, base, arg))
                     writes.append(base)
+                elif re.match(r"log64\s*\(", s):
+                    node = parse(s)
+                    check(not signature and not scopes and not bounds and len(rows) >= 2
+                          and line == rows[-2][0] and rows[-1][1] == "accept",
+                          "log64 must immediately precede accept at entry")
+                    check(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                          and node.func.id == "log64" and not node.keywords and len(node.args) == 5,
+                          "expected log64 with five unsigned words")
+                    args = tuple(self.expr(arg) for arg in node.args)
+                    check(all(arg.kind in ("u8", "u16", "u32", "u64") for arg in args),
+                          "log64 requires unsigned words through u64")
+                    statements.append(Statement(line, "log64", value=Expr("effect", node, args)))
                 elif re.match(r"zero_tail\s*\(", s):
                     node = parse(s)
                     check(not signature and not bounds and isinstance(node, ast.Call)
@@ -780,7 +792,7 @@ def analyze(source, strict=True):
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while")
-                           or re.match(r"(?:(?:close_owned|zero_tail)\s*\(|store64\s*\(\s*tail\s*\()", s)
+                           or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
     check(rows and re.fullmatch(r"program \w+", rows[0][1]), "missing program")
@@ -1011,7 +1023,7 @@ def analyze(source, strict=True):
             set(d.prefix[2:]) <= PLAIN_DATA_FLAGS
             for d in declarations if d.prefix[0] == "account"
         ), "runtime_data requires plain checked accounts")
-        check(not any(re.search(r"\b(?:invoke|push|truncate|create_pda|close|close_pda|close_owned|move_lamports)\s*\(", s) for _, s in entry),
+        check(not any(re.search(r"\b(?:invoke|log64|push|truncate|create_pda|close|close_pda|close_owned|move_lamports)\s*\(", s) for _, s in entry),
               "runtime_data permits data-only effects")
     if not fallback:
         for root, role in roles.items():

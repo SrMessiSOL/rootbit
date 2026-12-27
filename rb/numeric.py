@@ -513,6 +513,24 @@ class Lower:
                 a, b = self.order(left, right), "1"
             self.out.extend([f"if {a} {inverse} {b}", "break", "end",
                              f"require {counter} < {stmt.limit}"])
+        elif op == "log64":
+            # After CPI only pre-captured, infallible words can be observed.
+            # Keep consecutive payments adjacent. Never hoist field reads,
+            # arithmetic, validation or calls across a CPI.
+            pos = len(self.out)
+            while pos and self.out[pos-1].startswith("invoke("):
+                pos -= 1
+            calls = self.out[pos:]
+            if calls:
+                check(all(isinstance(x.node, (ast.Name, ast.Constant)) for x in expr.children),
+                      "log64 after invoke needs scalar names or literals")
+                del self.out[pos:]
+            words = []
+            for child in expr.children:
+                word = value(child).lo
+                words.append(word if word.isdecimal() else self.bind(word))
+            self.out.extend(calls)
+            self.out.append("__rbi_log64(" + ", ".join(words) + ")")
         elif op == "zero_tail":
             self.out.append(f"__rbi_zero_tail {key}")
         elif op == "close_owned":

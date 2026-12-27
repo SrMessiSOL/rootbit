@@ -44,7 +44,7 @@ def effects(op, d, s, off):
     return ALL, 0
 
 
-def liveness(c):
+def liveness(c, outside_frame=()):
     """Before each instruction, including all branch targets and loop latches."""
     code = c.insns
     n = len(code)
@@ -60,7 +60,10 @@ def liveness(c):
         elif op & 7 == 5 and op not in (0x85, 0x95):
             return None
         edges.append(dst)
-        changes.append(effects(op, d, s, off))
+        uses, defs = effects(op, d, s, off)
+        if pc in outside_frame and op in READ and s != FP:
+            uses &= ~STACK
+        changes.append((uses, defs))
     # The normal and error epilogues set r0 and then exit. They do
     # not read a caller-local value. Bound compile time on deep loops.
     live = [0] * (n + 1)
@@ -86,6 +89,120 @@ def protected(c):
     for lo, hi in c.write_sections:
         blocked.update(range(c.sections[lo][1], c.sections[hi][1]))
     return blocked
+
+
+def input_reads(c):
+    """Prove that a load reads the input region, never a private spill.
+
+    Entry r1 points at the start of the serialized transaction in a
+    different VM region than r10. Track exact byte offsets from that
+    address in registers and aligned frame words. At each join intersect
+    facts. Forget every pointer at backedge targets.
+    """
+    facts = {1: 0}
+    incoming, result = {}, set()
+    failures = set(c.failures.values())
+    loops = {c.labels[off] for pc, (op, _, _, off, _, _) in enumerate(c.insns)
+             if op in BRANCH and off in c.labels and c.labels[off] <= pc}
+    for pc, (op, d, s, off, imm, _) in enumerate(c.insns):
+        if pc in incoming:
+            other = incoming.pop(pc)
+            if pc and c.insns[pc - 1][0] == 5:
+                facts = other
+            else:
+                facts = {k: v for k, v in facts.items() if other.get(k) == v}
+        if pc in loops:
+            facts.clear()
+        if op in BRANCH:
+            if off not in failures:
+                target = c.labels.get(off)
+                if target is None:
+                    return set()
+                if target > pc:
+                    other = incoming.get(target, facts)
+                    incoming[target] = {k: v for k, v in facts.items() if other.get(k) == v}
+            if op == 5:
+                facts.clear()
+        elif op in READ:
+            if s in facts and 0 <= facts[s] + off < (1 << 32) - 7:
+                result.add(pc)
+            if op == LOAD[8] and s == FP and word(off) and off in facts:
+                facts[d] = facts[off]
+            else:
+                facts.pop(d, None)
+        elif op in WRITE:
+            if d == FP and op == STORE[8] and word(off):
+                if s in facts:
+                    facts[off] = facts[s]
+                else:
+                    facts.pop(off, None)
+            elif d not in facts or not 0 <= facts[d] + off < (1 << 32) - 7:
+                # An indirect or partial write can change a saved pointer.
+                facts = {k: v for k, v in facts.items() if k >= 0}
+        elif op == 0xbf and s in facts:
+            facts[d] = facts[s]
+        elif op == ALU["+"] and d in facts and 0 <= imm < 1 << 31:
+            facts[d] += imm
+        elif op in ARITH or op in (0xb7, 0x18, 0xbf):
+            facts.pop(d, None)
+        elif op != 0:
+            # Calls, exits and unknown instructions end all facts.
+            facts.clear()
+    return result
+
+
+def short_operand(c, start, live, outside):
+    """Keep a left word live while computing a short right operand.
+
+    Match spill L, load a word, apply one immediate, spill R, reload L
+    and R into different registers. Both stack words must be dead there.
+    The caller disallows alternate entries and protected intervals.
+    """
+    code = c.insns
+    a, load, op, b, left, right = code[start:start + 6]
+    if (a[:2] != (STORE[8], FP) or b[:3] != a[:3] or not word(a[3])
+            or not word(b[3]) or a[3] == b[3]
+            or left[:4] != (LOAD[8], a[2], FP, a[3])
+            or right[0] != LOAD[8] or right[2:4] != (FP, b[3])
+            or op[0] not in ALU.values() or op[1] != a[2]
+            or load[0] not in READ or load[1] != a[2]):
+        return False
+    dst, src = right[1], a[2]
+    if (dst == src or FP in (dst, src)
+            or live[start + 6] & (word(a[3]) | word(b[3]))):
+        return False
+    if start + 1 not in outside and not (
+            load[0] == LOAD[8] and load[2] == FP and word(load[3]) and load[3] != a[3]):
+        return False
+    code[start + 1] = (load[0], dst, *load[2:5], load[5].replace(f" r{src},", f" r{dst},", 1))
+    code[start + 2] = (op[0], dst, *op[2:5], op[5].replace(f"r{src} ", f"r{dst} ", 1))
+    return True
+
+
+def retire_private(c):
+    """Shorten independent arithmetic and discard unobserved full spills."""
+    outside = input_reads(c)
+    if not outside:
+        return
+    live = liveness(c, outside)
+    if live is None:
+        return
+    barriers = protected(c)
+    joins = set(c.labels.values())
+    dead = {pc for pc, (op, d, _, off, _, _) in enumerate(c.insns)
+            if op == STORE[8] and d == FP and pc not in barriers
+            and word(off) and not live[pc + 1] & word(off)}
+    limit = 0
+    for start in range(len(c.insns) - 5):
+        if start < limit or c.insns[start][0] != STORE[8]:
+            continue
+        if (barriers.isdisjoint(range(start, start + 6))
+                and joins.isdisjoint(range(start + 1, start + 6))
+                and short_operand(c, start, live, outside)):
+            dead.update((start, start + 3, start + 4, start + 5))
+            limit = start + 6
+    if dead:
+        compact(c, dead)
 
 
 def reuse_words(c):
@@ -239,3 +356,5 @@ def allocate(c):
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
         reuse_predicates(c)
+        if getattr(c, "typed_integers", False):
+            retire_private(c)

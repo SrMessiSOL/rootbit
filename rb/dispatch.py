@@ -25,13 +25,14 @@ def _error_map(errors, decode_first):
             value in ("IllegalOwner", "InsufficientFunds", "InvalidAccountData",
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
                       "InvalidInstructionData", "NotEnoughAccountKeys",
-                      "MissingRequiredSignature", "AccountAlreadyInitialized")
+                      "MissingRequiredSignature", "AccountAlreadyInitialized", "ArithmeticOverflow",
+                      "AccountNotRentExempt")
             or (type(value) is int and 0 <= value < 2**31),
             "expected custom error number",
         )
         check(
             key in {"alias", "callee", "instruction", "accounts", "extra_accounts"} or key in alias_pairs
-            or key.startswith(("size.", "pda.", "owner.","signer.","mut."))
+            or key.startswith(("size.", "pda.", "owner.","signer.","mut.","target."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
         )
@@ -39,6 +40,8 @@ def _error_map(errors, decode_first):
             errors[key] = 10 << 32
         elif value == "MissingRequiredSignature":errors[key]=8<<32
         elif value == "AccountAlreadyInitialized":errors[key]=9<<32
+        elif value == "ArithmeticOverflow":errors[key]=24<<32
+        elif value == "AccountNotRentExempt":errors[key]=16<<32
         elif value == "InvalidInstructionData":errors[key]=3<<32
         elif value == "NotEnoughAccountKeys":errors[key]=11<<32
         elif value == "IncorrectProgramId":errors[key]=7<<32
@@ -94,7 +97,7 @@ def _counted(program, typed, policy):
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
-           register_alloc=False, typed_ranges=False, _trace=None, _layout=None):
+           register_alloc=False, typed_ranges=False, trailing_inputs=None, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -112,6 +115,11 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(type(long_dispatch) is bool, "expected explicit long dispatch policy")
     counted_inputs = dict(counted_inputs or {})
     check(not counted_inputs or wire_variants, "counted input requires exact wire variants")
+    check(trailing_inputs is None or isinstance(trailing_inputs, (set, frozenset)),
+          "expected a set of trailing input sources")
+    trailing_inputs = frozenset(trailing_inputs or ())
+    check(not trailing_inputs or (decode_first and not allow_trailing_input and not wire_variants),
+          "per-handler trailing inputs require decode_first without wire variants or global trailing input")
     errors, alias_pairs = _error_map(errors, decode_first)
     split_arity = "extra_accounts" in errors
     check(not split_arity or (decode_first and not allow_extra_accounts),
@@ -123,6 +131,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         local_errors[source] = mapping
     a = Assembler()
     unused_pairs = alias_pairs.copy()
+    unused_targets = {key for key in errors if key.startswith("target.")}
     groups = {}
     seen = set()
     choices={}
@@ -152,6 +161,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     sources = dict.fromkeys(s for items in groups.values() for s in items)
     check(local_errors.keys() <= sources.keys(), "unknown handler error source")
     check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
+    check(trailing_inputs <= sources.keys(), "unknown trailing input source")
+    check(all(len(variants) == 1 or trailing_inputs.isdisjoint(variants)
+              for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         blob, typed = ir.encode_typed(source)
         # Normalize comparisons only if the physical local count alone
@@ -161,6 +173,12 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             blob, typed = ir.encode_typed(source, compact_predicates=True)
         p = Program(blob)
+        if unused_targets:
+            seen_targets = set()
+            for role in p.accounts.values():
+                if role.target is not None and role.target not in seen_targets:
+                    unused_targets.discard("target." + role.name)
+                    seen_targets.add(role.target)
         check(
             p.input_size > 0 and next(iter(p.inputs.values()))[1] == "u8",
             "expected leading u8 selector",
@@ -180,7 +198,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.abi_errors = {**errors, **local_errors.get(source, {})}
         if alias_pairs:
             compiler.unused_alias_pairs = unused_pairs
-        compiler.allow_trailing_input = allow_trailing_input
+        compiler.allow_trailing_input = allow_trailing_input or source in trailing_inputs
         check(compiler.typed_integers, "expected checked handler")
         binary = compiler.build()[0]
         code = binary[120:]
@@ -210,6 +228,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         targets = [acc.target for acc in p.accounts.values() if acc.target is not None]
         repeated |= len(targets) != len(set(targets))
     check(not unused_pairs, "unknown or unused alias pair")
+    check(not unused_targets, "unknown or unused static target")
     if choices:a.const(5,0)
     a.mov(3, 1)
     a.load(2, 3)
@@ -306,7 +325,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 a.branch("!=", 5, width, following)
                 select_accounts(layouts_by_size[width])
                 a.mark(following)
-            a.branch("<" if allow_trailing_input else "!=", 5, sizes[-1], "bad")
+            extensible = allow_trailing_input or variants[0] in trailing_inputs
+            a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
             select_accounts(layouts_by_size[sizes[-1]])
             a.mark(skip)
         elif any((tag,s) in choices for s in variants):

@@ -235,9 +235,10 @@ class Compiler(Assembler):
                 self.check("!=",2,1,5)
                 dynamic.append((i,a))
             if a.target:
-                self.key_constant(1, 8, a.target, 5)
+                status = self.abi_errors.get("target." + a.name, 5)
+                self.key_constant(1, 8, a.target, status)
                 self.load(2, 1, 3, 1)
-                self.check("!=", 2, 1, 5)
+                self.check("!=", 2, 1, status)
             self.load(2, 1, 80)
             if "fresh" in a.flags:
                 check(self.typed_integers and a.flags=={"fresh","mut"} and a.size is not None,"fresh requires checked fixed mutable data")
@@ -1289,12 +1290,15 @@ class Compiler(Assembler):
         check(len(self.blocks) == depth, "branch crosses loop boundary")
         # The private immutable index starts at zero. Only this latch can
         # increment it. The positive static bound excludes wraparound.
-        self.load(2, FP, slot)
-        self.alu("+", 2, 1)
-        self.store(FP, slot, 2)
-        if bound is not None:self.load(3,FP,bound)
-        self.repeat_bounds[len(self.insns)] = count - 1
-        self.branch("<", 2, count if bound is None else 3, start, reg=bound is not None)
+        # The header has already rejected an excessive count and skipped
+        # zero. A one-trip loop has no live index at its exit.
+        if count > 1 or not self.optimize:
+            self.load(2, FP, slot)
+            self.alu("+", 2, 1)
+            self.store(FP, slot, 2)
+            if bound is not None:self.load(3,FP,bound)
+            self.repeat_bounds[len(self.insns)] = count - 1
+            self.branch("<", 2, count if bound is None else 3, start, reg=bound is not None)
         if end is not None:self.mark(end)
         if not self.loops:self.in_group=False
         self.frame, self.locals, self.p.names = saved
@@ -1358,7 +1362,9 @@ class Compiler(Assembler):
     def statement(self, words):
         head = words[0]
         # Never rely on a field layout or owner after a CPI can change them.
-        if head not in ("else", "end"):
+        after_invoke = (head == "__rbi_log64" and self.body_index > 0
+                        and self.p.body[self.body_index-1][1][0] == "invoke")
+        if head not in ("else", "end") and not after_invoke:
             check(not self.called, "invoke must be the final operation on a path")
         if self.loops:
             if head=="invoke" and getattr(self,"in_group",False):
@@ -1489,6 +1495,21 @@ class Compiler(Assembler):
         elif head == "__rbi_call":
             from .wide_calls import invoke
             invoke(self, words)
+        elif head == "__rbi_log64":
+            from .ir import valid_word_log
+            from .sbpf import LOG64
+            check(self.typed_integers and len(words) == 2 and valid_word_log(words[1])
+                  and not self.blocks and not self.loops and not self.p.group
+                  and self.body_index == len(self.p.body) - 2,
+                  "expected terminal checked log64")
+            for reg, arg in enumerate(words[1].args, 1):
+                if isinstance(arg, ast.Constant):
+                    self.const(reg, arg.value)
+                else:
+                    check(arg.id in self.locals and not self.locals[arg.id][1],
+                          "log64 requires immutable word snapshots")
+                    self.load(reg, FP, self.locals[arg.id][0])
+            self.syscall(LOG64)
         elif head == "__rbi_close_owned":
             self.close_owned(words)
         elif head == "__rbi_zero_tail":

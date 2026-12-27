@@ -269,6 +269,8 @@ def paths(program):
           "tail store verification is not supported")
     check(not any(row[0] == "__rbi_call" for _, row in program.body),
           "wide native verification is not supported")
+    check(not any(row[0] == "__rbi_log64" for _, row in program.body),
+          "log64 verification is not supported")
     check(not any(row[0] == "__rbi_zero_tail" for _, row in program.body),
           "zero_tail verification is not supported")
     check(not any(row[0] == "__rbi_close_owned" for _, row in program.body),

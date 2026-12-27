@@ -1,0 +1,477 @@
+{
+  "cluster": "devnet",
+  "deployment": {
+    "program": "49FMjtALn5L4twQgNoRgmd3NpEgkJrEEi4zrCvtu2qDr",
+    "sig": "37w24yBMY44FqVxivZLZ6verp54JQk9zCVocJzaXCKuqGJKid1hQt21tJVh31dnHff2vcixtu8TemKazzHSkbPkR"
+  },
+  "verified": {
+    "staking.so": {
+      "slot": 537549487,
+      "program": "49FMjtALn5L4twQgNoRgmd3NpEgkJrEEi4zrCvtu2qDr",
+      "dataAccount": "Csky72zMF2poeuDUqLGwJ86ZGWHDMrg65JnHyHvmCCWj",
+      "upgradeAuthority": "J5Eu6b5L8gUh19MTfaSRhoJgHGWGb93nEuY7E3HwKNc3",
+      "bytes": 7840,
+      "hash": "2b35744ba9ccee66be7ba603ee581bbb33d47c5f497d647c582b2e8e73bb3c32",
+      "lamports": 21055775
+    },
+    "stake_rs.so": {
+      "slot": 537549487,
+      "program": "BAzR4rwSL4Mz9roSzU5Qd4wZhUu7dfabP2WYP6k9qKN2",
+      "dataAccount": "EqjMTTYzFt3Ko4UKpc3mMCbAa2vfURkumXGMNzMVm32p",
+      "upgradeAuthority": "J5Eu6b5L8gUh19MTfaSRhoJgHGWGb93nEuY7E3HwKNc3",
+      "bytes": 11648,
+      "hash": "bcd89dcbaefa294495994d25c29129405eb38abdec11c3e62d76517ec82d6fb9",
+      "lamports": 30861375
+    }
+  },
+  "runs": {
+    "rootbit-alpha": {
+      "program": "49FMjtALn5L4twQgNoRgmd3NpEgkJrEEi4zrCvtu2qDr",
+      "phase": 0,
+      "steps": [
+        {
+          "name": "test mint",
+          "sig": "5BEeuZY5A9zC6u713TRpm1z4MpixAv7CjQzjSNyqU7rcN65QWKvT5ZJu6bWMHhezkcbkMwK5SV9nCMRiXuAc6X1y",
+          "cu": 9923,
+          "fee": 25000,
+          "slot": 537548999
+        },
+        {
+          "name": "init",
+          "sig": "3msQoRHU1ancdKTegQxq9Gc6SvMSRcV5izyx6Hvazi4ukj5Weadc56Z137vuQi5WYy7y39jh59DHobLcBsTW6cts",
+          "cu": 794,
+          "fee": 10000,
+          "slot": 537549006
+        },
+        {
+          "name": "above cap",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "stake",
+          "sig": "4cgggXx1kRfYfDsPGdHoZVwVKwbwa4kSGSLRSvGtj3Gh8QCQGq1D85xwCai7ue2u95qd75AhbCZT4jW59iCKdvSJ",
+          "cu": 3265,
+          "fee": 5000,
+          "slot": 537549016
+        },
+        {
+          "name": "duplicate position",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "overdraw",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "pause",
+          "sig": "5HyRocSBka3GzPvRuMEr7wppP76oNFLazdjQGrXeb7gS4yLL98KRDUFP8LoHGV4iVyGV4VZuv2qp8XTgC9wbrdDu",
+          "cu": 645,
+          "fee": 5000,
+          "slot": 537549027
+        },
+        {
+          "name": "unstake half while paused",
+          "sig": "51hXijZ2MBCtrYVMuUFqVT5HcX4GpPUbN6ia5aox3feDMqat3YTA9vxVs4YqYfxwK7tGcYGCgjutAziNXXLRGrby",
+          "cu": 3242,
+          "fee": 5000,
+          "slot": 537549034
+        },
+        {
+          "name": "paused stake",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "withdraw rest",
+          "sig": "38NUnzRTxe7o3voTvs66RdXT7uog3x6YXFBXGnvYQ5pdUqYY24vtFEgkaVYkArPA1XyQNKYP4pByTnEBczDfHNgQ",
+          "cu": 3242,
+          "fee": 5000,
+          "slot": 537549044
+        },
+        {
+          "name": "claim after exit",
+          "sig": "4iQFhXZ9EN52uBwbyKwX6wyBAzBFgRFo4RqZpWnMuTFY36scBTdEnqh2WoW9bXUWWPoAHeAQeEBYSqExrsdBF3iZ",
+          "cu": 3246,
+          "fee": 5000,
+          "slot": 537549052
+        },
+        {
+          "name": "repeat claim",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        }
+      ],
+      "mint": "Fa5qU6gNcfXNtoy23brh2eLE4eeSNxGTSussuFoP4Ec2",
+      "pool": "9SFZ9jYf94yfK4q8EmvShWxQysrmSy6jCzJbBrFxDQG2",
+      "principal": "E5Huw6CjJNYQ6UGKfQzTQEFMDzCPdtrTrZqFwjzUqBT2",
+      "rewards": "FHZAcpXYJ8ZWiDhKkiKqGECoe3ygmx78CgG8249EXTCV",
+      "bump": 255,
+      "earnedBaseUnits": 496,
+      "complete": true
+    },
+    "rootbit-beta": {
+      "program": "49FMjtALn5L4twQgNoRgmd3NpEgkJrEEi4zrCvtu2qDr",
+      "phase": 1,
+      "steps": [
+        {
+          "name": "test mint",
+          "sig": "3aaPqzFogPtXUm21K2AMC6oYiQCtvZXC9ixY5hGq8YwPJQz1ay9gBjZvZbhFKnEi2MGpPy8hepTjk3x6h3pY8JfV",
+          "cu": 9923,
+          "fee": 25000,
+          "slot": 537549115
+        },
+        {
+          "name": "init",
+          "sig": "3AVasXTqvrnyc6VdW4xxgMJT1NKT4gYnuRPKcmLoATu8PsJ26MBzGy7LM8gN6btzeLnUSZ29PG6gg1d4UZoTwrya",
+          "cu": 1118,
+          "fee": 10000,
+          "slot": 537549124
+        },
+        {
+          "name": "above cap",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "stake",
+          "sig": "228vUCtMHr5hZ57MS1FT6QrcEh42dexXHjWw1LMDtka1azd7Jr5VGA1CgrSwCDC6DyHFAj6YP1DdSS7tZCKkCYUm",
+          "cu": 3593,
+          "fee": 5000,
+          "slot": 537549133
+        },
+        {
+          "name": "duplicate position",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "overdraw",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "pause",
+          "sig": "3owaJqoxNqtFjxUkpTE6AHjGkQrQ1tdX6r5F3CJisDPs3DvgxJd2h8u4gPkyNE3ECBHQLodcTwg6r6hRjinrHnpZ",
+          "cu": 967,
+          "fee": 5000,
+          "slot": 537549144
+        },
+        {
+          "name": "unstake half while paused",
+          "sig": "4CyNMuWYgHBtv4hUUfyUxWDsTsrLuQAL7GCiUBXdzcGFU1zxSYjTHAykKbo2qpLJ5U53RmLtVBnEBdEr3X5KcAEu",
+          "cu": 3570,
+          "fee": 5000,
+          "slot": 537549152
+        },
+        {
+          "name": "paused stake",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "withdraw rest",
+          "sig": "StTKhfrp4TSASsCBW6R5ZZPHZf54vZvx5EvcYE1QwgDzFBMGEEAVWK9BW6cnDFS9ER5cB8vN8NVBR5XiMDeJzJo",
+          "cu": 3570,
+          "fee": 5000,
+          "slot": 537549161
+        },
+        {
+          "name": "claim after exit",
+          "sig": "4y2L3nPmyWaEgofJBPngfEER8x2hDVMjS4hEpPhKjK2W4bwGZqJFZZZQtjJCQNit2MtVY7c3BPyXi67UaEmXu9fA",
+          "cu": 3574,
+          "fee": 5000,
+          "slot": 537549169
+        },
+        {
+          "name": "repeat claim",
+          "rejected": {
+            "InstructionError": [
+              0,
+              {
+                "Custom": 1
+              }
+            ]
+          }
+        }
+      ],
+      "mint": "G96pUvPXoaPAo9eb8Ax1TLdYYCx839TkDsTGYwRBYKeh",
+      "pool": "BPZ4W9LAK6VrCDtcQXLE4aFuuqwW6L21nDyNXeuFPdCY",
+      "principal": "DNUzkncpch5gmG6W1QvByoshZ2e45MYtSb15HWU7vSQi",
+      "rewards": "9LAhYSG5HESb7CpZiAPKgmXhhoaRmEhaHRpRqa4gLUTk",
+      "bump": 254,
+      "earnedBaseUnits": 992,
+      "complete": true
+    },
+    "rust-alpha": {
+      "program": "BAzR4rwSL4Mz9roSzU5Qd4wZhUu7dfabP2WYP6k9qKN2",
+      "phase": 0,
+      "steps": [
+        {
+          "name": "test mint",
+          "sig": "5J2gvZR4bLJ3genCDysv49D1w5kBnoqQku15oGdPs67heptST4brWHn1N3AEWkfPvduWWrPwVqeeZhodubG5o14A",
+          "cu": 9923,
+          "fee": 25000,
+          "slot": 537549252
+        },
+        {
+          "name": "init",
+          "sig": "5W5bKFprE3BLCS9StEmMD5inhBkc7rnKP93UAVFTqUsVfweW3NRN5UNPGbR3GnCoCNjw4qNTr8y9jjoQFavggkzo",
+          "cu": 4068,
+          "fee": 10000,
+          "slot": 537549260
+        },
+        {
+          "name": "above cap",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "stake",
+          "sig": "5GXp9dFegd5ptCYdbByenUAuN975BgifjVHuPuBQ9qKWUqYHn2U9B4FRPpvtPg2GsxtA5yUcChnAExp5Jf8NFQXU",
+          "cu": 6947,
+          "fee": 5000,
+          "slot": 537549269
+        },
+        {
+          "name": "duplicate position",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "overdraw",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "pause",
+          "sig": "5yUk9j4fqF5zYUXQvdmr65Wbs15nLgshW5XzZQ7AK3ARaiNLFutfEeZXS4Ft71G21vUih1VEQJnNPsSky9idsMRJ",
+          "cu": 3803,
+          "fee": 5000,
+          "slot": 537549280
+        },
+        {
+          "name": "unstake half while paused",
+          "sig": "2FFhFLVqCws98Ey21X9oPE8HwnpRnLFdRsp7sWaazgiDJf5CRsGd3h3AVNwHShGGEStzeQifCig91iiQGk6eGxw1",
+          "cu": 6830,
+          "fee": 5000,
+          "slot": 537549288
+        },
+        {
+          "name": "paused stake",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "withdraw rest",
+          "sig": "4C4vhc44UvJ54b5mb24f6SB5kKqCXR6paeBif66gnkxJGu5wYkiT7fXo3JK62wt2NzuuAsiKmfrVKRssfvB3DKXy",
+          "cu": 6830,
+          "fee": 5000,
+          "slot": 537549298
+        },
+        {
+          "name": "claim after exit",
+          "sig": "4gFk1seAxGgt6DRjLX2B2ugbUM6S5ZruTQsc7CnsNCTi9B8VceAo9ZRbX6xnMRJeaBqao5QCYM7Rr5opVVkXn67s",
+          "cu": 6775,
+          "fee": 5000,
+          "slot": 537549309
+        },
+        {
+          "name": "repeat claim",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        }
+      ],
+      "mint": "Gn5ggpPGih3tRWfRy1HUM5NcRs2w3x5srgyfTy9Wb62a",
+      "pool": "C1srCKUVcMkMCw6cGdj1u7Xz2fvRR571Lqk8Mq5zhSMg",
+      "principal": "6qj9aiqGGgrr4GLTt2JhA1dy5THjneF2kJmNsdMDxFCo",
+      "rewards": "Ep8qf44QC6H1jNTFfYJChzsuRbZDb3k8iQp7Z5SU436n",
+      "bump": 255,
+      "earnedBaseUnits": 413,
+      "complete": true
+    },
+    "rust-beta": {
+      "program": "BAzR4rwSL4Mz9roSzU5Qd4wZhUu7dfabP2WYP6k9qKN2",
+      "phase": 1,
+      "steps": [
+        {
+          "name": "test mint",
+          "sig": "28jh435jiKfUUbjz1PzX431VMYoRHWLBmVEX94eJdmRKVcX93Pb7BizztWJwSApFUR9ZnRyLr2aYaDNbnpg5sixZ",
+          "cu": 9923,
+          "fee": 25000,
+          "slot": 537549384
+        },
+        {
+          "name": "init",
+          "sig": "5zjCZQiqNtFDfUqDTLbqRwsfiSu1ZmhZXvqF4GyETNDURzV3qgRVdtM9wJm4Bq24nJnK1q6UTKvDdS7vsoVjnsiC",
+          "cu": 5569,
+          "fee": 10000,
+          "slot": 537549392
+        },
+        {
+          "name": "above cap",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "stake",
+          "sig": "5JB3pW9nKNtyJ1H2xirJiPBmTkXuuuMeob4AQn2Xe32B5T9M81s5hRTD3ijULJzXZCA2rDe6hNHzXGuapeULvhda",
+          "cu": 8445,
+          "fee": 5000,
+          "slot": 537549402
+        },
+        {
+          "name": "duplicate position",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "overdraw",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "pause",
+          "sig": "3AV64EnS9UxFL5GEiJWTt4vhWfew5GmH4hvEUQz6TRPYCZer1HkpaHjwvvtueiW5LxkKYTLNt7zVVU9eUQ1JjE2Z",
+          "cu": 5303,
+          "fee": 5000,
+          "slot": 537549413
+        },
+        {
+          "name": "unstake half while paused",
+          "sig": "31xUxaNtrcpP8Wie3NV6hirJ1qpdFHxS6EznriUXrpJLpCfQxCNoW78qzFUmpW9XfCqdRmX6DYFKhmbDLEd5uBXp",
+          "cu": 8328,
+          "fee": 5000,
+          "slot": 537549421
+        },
+        {
+          "name": "paused stake",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        },
+        {
+          "name": "withdraw rest",
+          "sig": "tLrhux7W1g5RFpPScvyPFFyqAH3ZhxXkWkuZqNj8Ve3VDPHLE5Jbkk5VcCECKRtSBFpZgaG321g4eUnirpN79RT",
+          "cu": 8328,
+          "fee": 5000,
+          "slot": 537549430
+        },
+        {
+          "name": "claim after exit",
+          "sig": "2gvVC8tiAkQgvcqfDRTNRDnkTdFuUER61cBGyZgWVR2Z1FU4dSXaorCHTbsD97S8DK7psp27t65ST2xz3hCyMSzP",
+          "cu": 8273,
+          "fee": 5000,
+          "slot": 537549439
+        },
+        {
+          "name": "repeat claim",
+          "rejected": {
+            "InstructionError": [
+              0,
+              "InvalidArgument"
+            ]
+          }
+        }
+      ],
+      "mint": "E8QXnfQc56rPasnPiJppQyY2LZv5ihVW8nEEQzmumV2v",
+      "pool": "D2kgoJzDfqYBueQp8e771DGsXdS8XrhFCCqQ77rvbEDg",
+      "principal": "GCReowoCJbsVzEkgLm2ZLPc1Sy2wnFogPxY7hv46ktfx",
+      "rewards": "E9hTtZTNet6gWM3AncYrX3pkwg6b9v5GgLPXdBQNZS5G",
+      "bump": 254,
+      "earnedBaseUnits": 992,
+      "complete": true
+    }
+  }
+}
