@@ -6,6 +6,8 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Counted messages and compact arithmetic](scale/COMPACT_FAMILIES.md) let a checked body handle several exact wire lengths and reduce wide arithmetic with literal divisors. Optional content matching finds common regions across nonadjacent handlers.
+
 * [Repeated arithmetic](scale/REPEATED_REGIONS.md) can share checked code within a single handler on request, including signed and unsigned two-word calculations.
 * [Dynamic account closure](scale/DYNAMIC_CLOSE.md) ties a terminal clear and lamport transfer to a stored public key. Linked machine checks cover this operation. Whole-program proof mode rejects it.
 

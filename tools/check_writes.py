@@ -391,13 +391,15 @@ def word_site(code, account, pcs, protected):
     return end-1
 
 
-def check_writes(text, optimize=True):
+def check_writes(text, optimize=True, *, compact_math=False):
+    require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
     expected = [(idx, site) for idx, (_, row) in enumerate(program.body)
                 if (site := target(row)) is not None]
     require(expected, "no dynamic writes")
     compiler = TracedCompiler(program, optimize)
+    compiler.compact_math = compact_math
     compiler.ranges = []
     image, _ = compiler.build()
     code = decode(image)

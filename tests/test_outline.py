@@ -382,6 +382,39 @@ def calibration(kind):
 
 
 class RepeatedRegions(unittest.TestCase):
+    def test_similar_bodies_beyond_neighbor_search(self):
+        with self.assertRaisesRegex(ValueError, "requires outlining"):
+            bundle(ROUTES, match_by_content=True)
+        for mismatch in (False, True):
+            compiled, original = {}, {}
+            for i in range(8):
+                c = Assembler()
+                c.const(3, -sum(range(75)) if i == 7 else 0)
+                for j in range(150):
+                    if j == 75:
+                        c.check("==", 3, 0, 24 + int(i == 7 and mismatch))
+                    c.alu("+", 3, j if i in (0, 7) else 1000*i + j)
+                original[i] = c.link()[0]
+                compiled[i] = c
+            self.assertFalse(share_regions(compiled, original.copy()))
+            linked = original.copy()
+            tail = share_regions(compiled, linked, match_by_content=True)
+            self.assertEqual(bool(tail), not mismatch)
+            if mismatch:
+                self.assertEqual(linked, original)
+            elif LiteSVM is not None:
+                image = b"".join(linked.values()) + tail
+                for caller in (0, 7):
+                    # A relative jump keeps the linked call displacements intact.
+                    skip = sum(len(linked[i]) for i in range(caller)) // 8
+                    entry = pack("<BBhi", 0x05, 0, skip, 0)
+                    expected = run(elf(original[caller]))[0]
+                    if caller == 7:
+                        self.assertIn("Custom(24)", expected[0])
+                    else:
+                        self.assertIsNone(expected[0])
+                    self.assertEqual(expected, run(elf(entry + image))[0])
+
     def test_private_incompatible_windows(self):
         # Only the two marked 48-slot windows are eligible. Both addresses
         # must move by the same amount, even within the same handler.

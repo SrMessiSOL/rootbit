@@ -82,8 +82,27 @@ def anchors(body):
     return seen
 
 
-def runs(left, right):
-    a, b = anchors(left), anchors(right)
+def candidates(keys, info, rank):
+    """Use common unique windows as a scheduling hint, never as a proof."""
+    cache = {}
+    for index, left in enumerate(keys):
+        if not rank:
+            yield left, [(key, None) for key in keys[index + 1:index + 5]]
+            continue
+        # Bound both cache residency and pair scoring on large tables.
+        # No hash values participate in ordering or equality decisions.
+        group = keys[index:index + 65]
+        for key in group:
+            if key not in cache:
+                cache[key] = {s: pc for s, pc in anchors(info[key]).items() if pc is not None}
+        a = cache.pop(left)
+        scores = [(len(a.keys() & cache[key].keys()), i) for i, key in enumerate(group[1:], 1)]
+        yield left, [(group[i], (a, cache[group[i]]))
+                     for score, i in sorted(scores, reverse=True)[:10] if score >= 32]
+
+
+def runs(left, right, seeds=None):
+    a, b = seeds if seeds is not None else (anchors(left), anchors(right))
     shifts = defaultdict(int)
     for key, i in a.items():
         j = b.get(key)
@@ -244,7 +263,7 @@ def repeated(info, keys, sites, width):
             yield members
 
 
-def share_regions(compiled, bodies, *, retained=None, repeats=False):
+def share_regions(compiled, bodies, *, retained=None, repeats=False, match_by_content=False):
     """Share only closed regions at nonoverlapping sites. Nothing selects a particular source."""
     if len(compiled) < 2 and not repeats:
         return b""
@@ -269,12 +288,12 @@ def share_regions(compiled, bodies, *, retained=None, repeats=False):
 
     # Keep matching bounded on very large dispatch tables. For each anchor,
     # try common prefixes across several consumers before private pairs.
-    for index, left in enumerate(keys):
+    for left, partners in candidates(keys, info, match_by_content):
         a = info[left]
         regions = defaultdict(list)
-        for right in keys[index + 1:index + 5]:
+        for right, seeds in partners:
             b = info[right]
-            for lo, hi, shift, bias in runs(a, b):
+            for lo, hi, shift, bias in runs(a, b, seeds):
                 for x, y in closed(a, b, lo, hi, shift):
                     regions[x].append((y, right, shift, bias))
         for x, options in regions.items():

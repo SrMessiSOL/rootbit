@@ -350,9 +350,9 @@ def physical_field(body, definitions, mapping, bases, view, line, field, start, 
     return result
 
 
-def check_records(text, optimize=True):
+def check_records(text, optimize=True, *, compact_math=False):
     blob, model = ir.encode_typed(text)
-    return inspect_records(text, blob, model, check_writes(text, optimize))
+    return inspect_records(text, blob, model, check_writes(text, optimize, compact_math=compact_math))
 
 
 def inspect_records(text, blob, model, frames):

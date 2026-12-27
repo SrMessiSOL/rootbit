@@ -11,6 +11,20 @@ FALSE = {ast.Eq: "!=", ast.NotEq: "==", ast.Lt: ">=", ast.LtE: ">",
          ast.Gt: "<=", ast.GtE: "<"}
 
 
+def _word_bound(node):
+    """Upper bound conditional on the checked expression succeeding."""
+    if isinstance(node, ast.Constant) and type(node.value) is int and 0 <= node.value <= opt.MAX:
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.right, ast.Constant):
+        d = node.right.value
+        if type(d) is int and 1 <= d <= opt.MAX:
+            if isinstance(node.op, ast.Mod):
+                return d - 1
+            if isinstance(node.op, ast.Div):
+                return opt.MAX // d
+    return opt.MAX
+
+
 class Compiler(Assembler):
     def token_state(self,a):
         self.load(2,1,196,1)
@@ -44,6 +58,8 @@ class Compiler(Assembler):
         self.tuned = False
         self.precision = False
         self.compact_wide=False
+        self.compact_math = False
+        self.counted_input = None
         self.fused=False
         self.optimize = optimize
         self.late = optimize
@@ -279,10 +295,20 @@ class Compiler(Assembler):
         if self.dispatch_tail:
             self.load(1, FP, self.in_data)
         self.load(2, 1)
-        self.check("<" if self.allow_trailing_input else "!=", 2, self.p.input_size, self.abi_errors.get("instruction",8))
+        bad = self.abi_errors.get("instruction", 8)
+        if self.counted_input:
+            off, header, stride, minimum = self.counted_input
+            self.check("<", 2, header + stride * minimum, bad)
+            self.check(">", 2, self.p.input_size, bad)
+            self.load(3, 1, 8 + off, 1)
+            self.alu("*", 3, stride)
+            self.alu("+", 3, header)
+            self.check("!=", 2, 3, bad, reg=True)
+        else:
+            self.check("<" if self.allow_trailing_input else "!=", 2, self.p.input_size, bad)
         self.alu("+", 1, 8)
         self.store(FP, self.in_data, 1)
-        if self.allow_trailing_input:
+        if self.allow_trailing_input or self.counted_input:
             self.alu("+",1,2,reg=True)
         elif self.p.input_size:
             self.alu("+", 1, self.p.input_size)
@@ -511,6 +537,34 @@ class Compiler(Assembler):
                 return node.left
         return node
 
+    def literal_word(self, op, n):
+        """The left operand has already been evaluated into r2."""
+        check(type(n) is int and 0 <= n <= opt.MAX, "constant outside u64")
+        if (not n and op in ("+", "-")) or (n == 1 and op in ("*", "/")):
+            return True
+        if op == "*" and not n:
+            self.const(2, 0)
+            return True
+        if op in ("/", "%") and not n:
+            return False  # retain the original division-by-zero failure
+        if op == "*":
+            maximum = opt.MAX // n
+            if maximum < 1 << 31:
+                self.check(">", 2, maximum, 11)
+            else:
+                self.const(3, maximum)
+                self.check(">", 2, 3, 11, reg=True)
+        register = n >= 1 << 31
+        if register:
+            self.const(3, n)
+        arg = 3 if register else n
+        if op == "-":
+            self.check("<", 2, arg, 11, reg=register)
+        self.alu(op, 2, arg, reg=register)
+        if op == "+":
+            self.check("<", 2, arg, 11, reg=register)
+        return True
+
     def value(self, node, env=None, depth=0):
         """Evaluate an unsigned expression into r2. Temporaries are stack-local."""
         self.visits += 1
@@ -672,6 +726,9 @@ class Compiler(Assembler):
             op = OPS[type(node.op)]
             saved = self.frame
             self.value(node.left, env, depth+1)
+            compact = self.compact_math and self.typed_integers
+            if compact and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
+                return
             # Keep the left operand's evaluation and all of its checked failures.
             if ((self.modern or self.slot_reuse) and isinstance(node.right, ast.Constant)
                     and type(node.right.value) is int
@@ -683,6 +740,9 @@ class Compiler(Assembler):
                 self.alu(op, 2, node.right.value)
                 return
             safe = self.modern and not env and opt.bounds(node,self.facts) is not None
+            if compact and op in ("*", "+"):
+                left, right = _word_bound(node.left), _word_bound(node.right)
+                safe = (left * right if op == "*" else left + right) <= opt.MAX
             if safe and isinstance(node.right,ast.Constant) and 0<=node.right.value<2**31:
                 self.alu(op,2,node.right.value)
                 return
@@ -980,6 +1040,13 @@ class Compiler(Assembler):
             self.alu("*",2,width)
         if account is None:
             self.load(4,FP,self.in_data)
+            if self.counted_input and off + count * width > self.counted_input[1]:
+                check(off == self.counted_input[1] and width == 1, "unexpected counted array span")
+                # The prologue proved length >= header. Test the index
+                # before adding it to the actual instruction pointer.
+                self.load(3, 4, -8)
+                self.alu("-", 3, off)
+                self.check(">=", 2, 3, 13, reg=True)
         else:
             self.mov(4,self.base(account))
         self.alu("+",4,2,reg=True)
@@ -1457,7 +1524,7 @@ class Compiler(Assembler):
             and x.func.id in ("clock_slot", "clock_unix_timestamp")
             for _, row in self.p.body for t in row if isinstance(t, ast.expr) for x in ast.walk(t)
         )
-        if needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
+        if self.counted_input or needs_clock or self.dispatch_tail or self.allow_trailing_input or self.p.remaining or any(a.minimum or a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()) or not schedule.layout(self):self.parse_input()
         if needs_clock:
             self.clock=self.reserve(40)
             self.pointer(1,FP,self.clock)
@@ -1585,6 +1652,9 @@ class Compiler(Assembler):
         return elf(code), assembly
 
 
-def compile_program(blob, optimize=True):
-    return Compiler(Program(blob), optimize).build()
+def compile_program(blob, optimize=True, *, compact_math=False):
+    check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    compiler = Compiler(Program(blob), optimize)
+    compiler.compact_math = compact_math
+    return compiler.build()
 

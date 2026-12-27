@@ -1,6 +1,8 @@
 """Link checked Rootbit handlers with a leading byte selector. No specializations."""
 
+import ast
 import struct
+from .collections import AT
 from .sbpf import Assembler, elf
 from .compiler import Compiler
 from .language import Program, check
@@ -49,12 +51,53 @@ def _error_map(errors, decode_first):
     return errors, alias_pairs
 
 
+def _counted(program, typed, policy):
+    """Bind a wire count to a typed final byte array, never to arbitrary offsets."""
+    check(isinstance(policy, tuple) and len(policy) == 4, "expected counted input policy")
+    count, name, stride, minimum = policy
+    check(typed and typed.analysis.entry and not typed.analysis.fallback
+          and not program.functions and not program.pdas, "counted input requires a plain typed entry")
+    check(isinstance(name, str) and isinstance(count, str)
+          and type(stride) is int and stride > 0 and type(minimum) is int and minimum >= 0,
+          "invalid counted input fields")
+    fields = next(d.fields for d in typed.analysis.declarations if d.prefix[0] == "input")
+    offset, kind = program.inputs.get(count, (-1, None))
+    first = name + "__rbi_span__0"
+    header = program.inputs.get(first, (-1, None))[0]
+    capacity = program.input_size - header
+    check((count, "u8") in fields and kind == "u8" and 0 < offset < header
+          and fields[-1] == (name, f"u8[{capacity}]")
+          and 0 < capacity <= 1024 and capacity % stride == 0
+          and minimum <= capacity // stride <= 255,
+          "expected a prefix u8 count and a final byte array of complete records")
+    suffix = {k for k, (pos, _) in program.inputs.items() if pos >= header}
+    check(all(program.inputs.get(name + "__rbi_span__" + str(i)) == (header + i, "u8")
+              for i in range(capacity)), "invalid counted input span")
+    # All variable-byte references must go through the physical index
+    # operation, even when the source subscript is a constant.
+    for _, row in program.body:
+        for term in row:
+            if not isinstance(term, ast.expr):
+                check(term not in suffix, "unexpected counted input reference")
+                continue
+            indexed = {n.args[0] for n in ast.walk(term) if isinstance(n, ast.Call)
+                       and isinstance(n.func, ast.Name) and n.func.id == AT and len(n.args) == 3
+                       and isinstance(n.args[0], ast.Name) and n.args[0].id == first}
+            check(all(n.id not in suffix or n in indexed for n in ast.walk(term)
+                      if isinstance(n, ast.Name)), "unbounded counted input read")
+    return offset, header, stride, minimum
+
+
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
-           decode_first=False, allow_extra_accounts=False, wire_variants=False,
-           long_dispatch=False, handler_errors=None, _trace=None):
+           decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
+           long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
+           _trace=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
+    check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(match_by_content) is bool and (not match_by_content or outline),
+          "content matching requires outlining")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
     check(type(decode_first) is bool and type(allow_extra_accounts) is bool
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
@@ -62,6 +105,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           (not wire_variants or (decode_first and not allow_trailing_input)),
           "wire variants require decode_first with exact input sizes")
     check(type(long_dispatch) is bool, "expected explicit long dispatch policy")
+    counted_inputs = dict(counted_inputs or {})
+    check(not counted_inputs or wire_variants, "counted input requires exact wire variants")
     errors, alias_pairs = _error_map(errors, decode_first)
     local_errors = {}
     for source, overrides in dict(handler_errors or {}).items():
@@ -98,6 +143,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
     check(local_errors.keys() <= sources.keys(), "unknown handler error source")
+    check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
     for source in sources:
         blob, typed = ir.encode_typed(source)
         # Normalize comparisons only if the physical local count alone
@@ -116,6 +162,11 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
+        compiler.compact_math = compact_math
+        if source in counted_inputs:
+            compiler.counted_input = _counted(p, typed, counted_inputs[source])
+            _, header, stride, minimum = compiler.counted_input
+            widths[source] = range(header + minimum * stride, p.input_size + 1, stride)
         compiler.abi_errors = {**errors, **local_errors.get(source, {})}
         if alias_pairs:
             compiler.unused_alias_pairs = unused_pairs
@@ -222,7 +273,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if decode_first:
             layouts_by_size = {}
             for s in variants:
-                layouts_by_size.setdefault(widths[s], []).append(s)
+                for size in (widths[s] if s in counted_inputs else (widths[s],)):
+                    layouts_by_size.setdefault(size, []).append(s)
             check(wire_variants or len(layouts_by_size) == 1, "ambiguous selector wire size")
             skip = a.label()
             a.branch("!=", 4, tag, skip)
@@ -280,7 +332,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.finish(errors.get("alias", 2))
     from .outline import share_regions
     retained = {} if _trace is not None else None
-    shared = share_regions(checked, bodies, retained=retained, repeats=repeats)
+    shared = share_regions(checked, bodies, retained=retained, repeats=repeats,
+                           match_by_content=match_by_content)
     pc = len(a.insns)
     if long_dispatch:
         pc += 2 * len(bodies)
