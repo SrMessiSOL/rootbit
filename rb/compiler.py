@@ -73,6 +73,7 @@ class Compiler(Assembler):
         self.relative = {}
         self.ready_descriptors = set()
         self.reg_input = False
+        self.selection = None
         self.sections = []
         self.cached_key = None
         self.locals, self.signed = {}, {}
@@ -119,6 +120,8 @@ class Compiler(Assembler):
         super().store(base,off+(self.record_bias if base==1 else 0),src,size)
 
     def account(self, name):
+        if self.selection and self.selection[0].name == name:
+            return self.selection[0]
         if getattr(self,"in_group",False) and name in self.p.group:return self.p.group[name]
         check(name in self.p.accounts, f"unknown account '{name}'")
         check(not self.p.accounts[name].alias,"use the canonical account, not its alias")
@@ -298,6 +301,9 @@ class Compiler(Assembler):
                 self.mark(skip)
                 self.cached_key=None
         if self.p.group:groups.parse(self)
+        elif self.p.remaining and self.p.remaining[2] == "lookup":
+            from .lookup import parse_tail
+            parse_tail(self, self.p.remaining[1])
         elif self.p.remaining:interfaces.tail(self,self.p.remaining[1])
         for a in self.p.accounts.values():
             if a.interface:
@@ -1392,6 +1398,9 @@ class Compiler(Assembler):
 
     def statement(self, words):
         head = words[0]
+        if self.selection:
+            from .lookup import check_scope
+            check_scope(self, head)
         # Never rely on a field layout or owner after a CPI can change them.
         after_invoke = (head == "__rbi_log64" and self.body_index > 0
                         and self.p.body[self.body_index-1][1][0] == "invoke")
@@ -1407,7 +1416,13 @@ class Compiler(Assembler):
             check(head not in ("close","close_pda","move_lamports","invoke","prove","accept"), "unsupported native loop effect")
             if head in ("else","end"):
                 check(len(self.blocks) > self.loops[-1][-2], "branch crosses loop boundary")
-        if head == "validate_pda" and "=" not in words:
+        if head == "__rbi_lookup":
+            from .lookup import begin
+            begin(self, words)
+        elif head == "__rbi_endlookup":
+            check(self.selection and words == [head], "unexpected endlookup")
+            self.selection = None
+        elif head == "validate_pda" and "=" not in words:
             check(not self.blocks and not self.loops and not self.p.group,
                   "PDA validation must be unconditional")
             self.reg_input = False
@@ -1633,6 +1648,8 @@ class Compiler(Assembler):
 
     def build(self, verify_all=False):
         self.verification = None
+        self.lookup_accounts = {}
+        self.selection = None
         self.verify_all = verify_all or bool(self.p.contracts)
         if self.typed_integers:
             check(not self.verify_all, "typed integer verification is not supported")
@@ -1769,11 +1786,13 @@ class Compiler(Assembler):
                         facts.otherwise()
                     elif words[0] in ("end", "done"):
                         facts.leave()
-                if (line in writes or (line in key_lines and self.sections[section][1] < len(self.insns))
+                if (line in writes or words[0] == "__rbi_lookup"
+                        or (line in key_lines and self.sections[section][1] < len(self.insns))
                         or (self.register_alloc and words[0] in ("__rbi_zero_tail", "__rbi_close_owned"))):
                     self.write_sections.append((section, len(self.sections)))
             check(all("fresh" not in acc.flags or acc.name in self.created for acc in self.p.accounts.values()),"uninitialized fresh account")
             check(not self.loops, "missing done")
+            check(not self.selection, "missing endlookup")
             check(not self.blocks, "missing end")
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {line}: {exc}") from exc

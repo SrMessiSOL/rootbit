@@ -146,7 +146,12 @@ class Program:
         for a in self.accounts.values():
             if a.interface:
                 check(a.interface in self.accounts and "token_interface" in self.accounts[a.interface].flags,"expected token interface")
-        check(len(self.accounts) + (self.remaining[1] if self.remaining else 0) <= 32, "at most 32 accounts")
+        if self.remaining and self.remaining[2] == "lookup":
+            check(self.checked_integers and len(self.accounts) <= 32
+                  and len(self.accounts) + self.remaining[1] <= 255,
+                  "lookup requires at most 32 fixed and 255 total accounts")
+        else:
+            check(len(self.accounts) + (self.remaining[1] if self.remaining else 0) <= 32, "at most 32 accounts")
 
     def declare(self, word):
         check(ident(word) not in self.names, f"duplicate name '{word}'")
@@ -191,6 +196,10 @@ class Program:
                 declare(self,a.name,tail)
                 return
             if tail[:1]==["remaining"] and tail[1:2]!=[":"]:
+                if len(tail) == 3 and tail[1] == "lookup":
+                    check(tail[2].isdigit() and 1 <= int(tail[2]) <= 255, "invalid lookup capacity")
+                    self.remaining = (a.name, int(tail[2]), "lookup")
+                    return
                 check(len(tail)==3 and tail[1] in {"signers","readonly","writable"} and tail[2].isdigit() and 1<=int(tail[2])<=16,"expected signer limit 1..16")
                 self.remaining=(a.name,int(tail[2]),tail[1])
                 return

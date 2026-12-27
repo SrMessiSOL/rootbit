@@ -43,6 +43,12 @@ jobs:
       - name: Verify linked key operations and replay signed first-error and rollback cases
         working-directory: rootbit
         run: python -B -m scale.collections.linked > ../report/linked-keys.json
+      - name: Compare measured inline and shared images on signed workloads
+        working-directory: rootbit
+        run: PYTHONPATH=tests python -B -m test_layout_choice > ../report/layouts.json
+      - name: Replay certificate renewal and booking across dependent transactions
+        working-directory: rootbit
+        run: python -B -m scale.collections.workshop > ../report/workshop.json
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

@@ -497,7 +497,24 @@ class Lower:
             key = self.receiver + key[4:]
         def enter(tag):
             self.scopes.append((tag,self.types.copy(),self.locals.copy(),self.mutable.copy(),self.views.copy()))
-        if op == "while":
+        if op == "lookup":
+            enter(op)
+            probe = expr.node.slice
+            if stmt.index is not None:
+                source = probe.args[0].id
+                operand = "offset " + self.bind(value(stmt.index).lo)
+            else:
+                source = probe.value.id
+                operand = "field " + probe.attr
+            layout = " ".join(n + ":" + t for n, t in self.records.get(expr.kind, {}).items())
+            self.declare(f"account {key} owned {layout}")
+            physical = " ".join(self.out.pop().split()[3:])
+            self.out.append(f"__rbi_lookup {key} {expr.node.value.id} {source} {operand} "
+                            f"{stmt.limit} {stmt.error} {physical}".strip())
+        elif op == "endlookup":
+            _,self.types,self.locals,self.mutable,self.views = self.scopes.pop()
+            self.out.append("__rbi_endlookup")
+        elif op == "while":
             # The last trip is predicate-only. Re-evaluate the full typed
             # expression inside the loop, including any checked arithmetic.
             enter(op)

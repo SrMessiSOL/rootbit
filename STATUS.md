@@ -6,6 +6,9 @@ This snapshot ports the general v4-scale work onto SrMessiSOL/rootbit at edb5bdb
 
 ## What changed
 
+* [Account lookup](scale/ACCOUNT_LOOKUP.md) selects a scoped record by full key. The [numeric checker](scale/NUMERIC_BOUNDS.md) validates recognized u8 and u64 array operations in linked images. Each checker documents the boundary of its proof.
+* [Word ratios](scale/WORD_RATIOS.md) reduce checked wide arithmetic costs in the typed range profile. [Measured layout selection](scale/LAYOUT_CHOICE.md) compares inline and shared images with a per-case compute budget.
+
 * The [key bounds checker](scale/KEY_BOUNDS.md) checks recognized fixed key accesses and loops in standalone images. [Word logs](scale/WORD_LOGS.md) add a terminal effect for checked entries. [Devnet receipts](scale/collections/DEVNET.md) compare two fresh pools per implementation.
 * [Spill lifetimes](scale/CHECKED_SPILLS.md) and immutable carry facts reduce word traffic in checked arithmetic. [Shared regions](scale/CALL_STATUS.md) skip the return-status check only when the outlined region has no error edge. A one-trip native loop keeps its entry guards and drops the latch.
 

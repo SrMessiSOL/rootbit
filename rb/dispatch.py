@@ -32,7 +32,7 @@ def _error_map(errors, decode_first):
         )
         check(
             key in {"alias", "callee", "instruction", "accounts", "extra_accounts"} or key in alias_pairs
-            or key.startswith(("size.", "pda.", "owner.","signer.","mut.","target."))
+            or key.startswith(("size.", "pda.", "owner.","signer.","mut.","target.","duplicate."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
         )
@@ -154,6 +154,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     counts = set()
     repeated = False
     arity = {}
+    lookup_caps = {}
     widths = {}
     if decode_first:
         check(not choices, "decode_first requires one-byte selectors")
@@ -183,8 +184,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             p.input_size > 0 and next(iter(p.inputs.values()))[1] == "u8",
             "expected leading u8 selector",
         )
+        if p.remaining and p.remaining[2] == "lookup":
+            check(decode_first and not allow_extra_accounts and not choices
+                  and all(len(v) == 1 for v in groups.values() if source in v),
+                  "lookup requires unambiguous decode_first dispatch")
+            lookup_caps[source] = p.remaining[1]
         if decode_first:
-            check(not p.remaining, "decode_first requires fixed declared accounts")
+            check(not p.remaining or source in lookup_caps, "decode_first requires fixed declared accounts")
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
         compiler.dispatch_tail = allow_extra_accounts
@@ -221,7 +227,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             mask=sum(1<<i for i,a in enumerate(p.accounts.values()) if a.alias)
             layouts[source]=(mask,range(len(p.accounts),len(p.accounts)+(p.remaining[1] if p.remaining else 0)+1,len(p.group) or 1))
         if p.remaining:
-            check(source in layouts or all(len(v) == 1 for v in groups.values()), "ambiguous variadic routes")
+            check(source in layouts or source in lookup_caps or all(len(v) == 1 for v in groups.values()), "ambiguous variadic routes")
             counts.update(range(len(p.accounts), len(p.accounts) + p.remaining[1] + 1))
         else:
             counts.add(len(p.accounts))
@@ -295,6 +301,12 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     def select_accounts(candidates):
         check(len({arity[s] for s in candidates}) == len(candidates),
               "ambiguous selector and arity")
+        if len(candidates) == 1 and candidates[0] in lookup_caps:
+            handler = candidates[0]
+            a.branch("<", 2, arity[handler], "arity")
+            a.branch(">", 2, arity[handler]+lookup_caps[handler], "excess" if split_arity else "arity")
+            a.jump(labels[handler])
+            return
         if split_arity:
             # A gap between two legal arities is still missing accounts
             # for the next layout. Excess begins strictly above the largest.

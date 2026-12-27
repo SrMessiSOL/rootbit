@@ -16,6 +16,7 @@ WIDE_CALLS = 64
 ZERO_TAIL = 128
 CLOSE_OWNED = 256
 WORD_LOG = 512
+LOOKUP = 1024
 FAMILIES = (b"RB\x06", b"RB\x07")
 
 
@@ -30,9 +31,9 @@ def header(blob):
         if len(blob) < size:
             raise ValueError("truncated IR header")
         flags = int.from_bytes(blob[4:size], "little")
-        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG))
+        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG | LOOKUP))
                 or flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK
-                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG)
+                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG | LOOKUP)
                 or flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
@@ -44,6 +45,7 @@ def header(blob):
 
 
 HEADS = "program input account callee pda fn require if else end let var invoke accept STORE close prove invariant ensures for done move_lamports close_pda create_pda validate_pda break while __rbi_zero_tail __rbi_call __rbi_close_owned __rbi_log64".split()
+HEADS.extend(("__rbi_lookup", "__rbi_endlookup"))
 LEGACY_COUNT = HEADS.index('for')
 OPS = [ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Mod,ast.BitAnd,ast.BitOr,ast.BitXor,
        ast.Eq,ast.NotEq,ast.Lt,ast.LtE,ast.Gt,ast.GtE]
@@ -125,6 +127,11 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         if not row:continue
         head=row[0] if row[0] in (HEADS[:14]+["close","prove","invariant","ensures","move_lamports","close_pda","create_pda"]) else "STORE"
         if row[0]=="for" or row==["done"]:head=row[0]
+        if row[0] in ("__rbi_lookup", "__rbi_endlookup"):
+            if not flags & CHECKED:
+                raise ValueError("lookup requires checked integers")
+            head = row[0]
+            flags |= LOOKUP
         if row[0] == "while":
             if not flags & CHECKED:
                 raise ValueError("while requires checked integers")
@@ -186,7 +193,7 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         records.extend(pack("<BIHHB",HEADS.index(head),line,len(pre),len(post),bool(expr)))
         records.extend(b''.join(map(sym,pre+post)))
         if expr:records.extend(tree(expression(expr)))
-    if flags & (CLOSE_OWNED | WORD_LOG):
+    if flags & (CLOSE_OWNED | WORD_LOG | LOOKUP):
         prefix = EXTENDED_71 + pack("<H", flags)
     else:
         prefix = EXTENDED + bytes([flags]) if extended else MAGIC
@@ -284,6 +291,14 @@ def decode(blob):
         ):
             raise ValueError("invalid PDA validation operands")
         if head in ("done", "break") and pre:raise ValueError("invalid loop terminator")
+        if head == "__rbi_lookup" and not (
+            len(pre) >= 7 and all(k.isidentifier() for k in pre[:5])
+            and pre[3] in ("offset", "field") and pre[5].isdigit() and pre[6].isdigit()
+            and (len(pre)-7) % 3 == 0
+        ):
+            raise ValueError("invalid lookup operands")
+        if head == "__rbi_endlookup" and pre:
+            raise ValueError("invalid lookup terminator")
         if head == "while" and not (
             len(pre) == 6 and pre[0].isidentifier() and pre[1:5] == ["in","0",".","."]
             and pre[5].isascii() and pre[5].isdigit() and 2 <= int(pre[5]) < 2**31
@@ -321,6 +336,8 @@ def decode(blob):
         raise ValueError("inconsistent close_owned capability")
     if any(row and row[0] == "__rbi_log64" for row in rows) != bool(flags & WORD_LOG):
         raise ValueError("inconsistent log64 capability")
+    if any(row and row[0] in ("__rbi_lookup", "__rbi_endlookup") for row in rows) != bool(flags & LOOKUP):
+        raise ValueError("inconsistent lookup capability")
     if has_tail_store != bool(flags & TAIL_STORE):
         raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED

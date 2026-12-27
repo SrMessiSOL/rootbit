@@ -261,6 +261,8 @@ class Analyzer:
             mutable.add("self")
         scopes = []
         group_used = False
+        selected = None
+        lookup_names = set()
         loan_target = {}
         self.loan_account = None
         bounds = []
@@ -297,7 +299,30 @@ class Analyzer:
                 view = re.fullmatch(r"slice (\w+) = ([\w.]+)\[(.+?)\.\.(.+)\]", s)
                 store = re.fullmatch(r"([\w.]+)\[(.+?)\]\s*=\s*(.+)", s)
                 change = re.fullmatch(r"(push|truncate)\(([\w.]+),\s*(.+)\)", s)
-                if op == "with":
+                if selected:
+                    check(not re.search(r"\b(?:invoke|create_pda|move_lamports|close|close_pda|close_owned)\s*\(", s),
+                          "effect during account lookup")
+                if op == "lookup":
+                    from .lookup import analyze_lookup
+                    check(not signature and not selected and not self.loan_account,
+                          "lookup requires an independent entry scope")
+                    stmt, schema = analyze_lookup(self, line, s, parse)
+                    selected = stmt.target
+                    check(selected not in lookup_names, "use a fresh lookup name")
+                    lookup_names.add(selected)
+                    scopes.append((op, self.env.copy(), mutable.copy()))
+                    roles[selected] = AccountRole(selected, False, False, True, False, layout="lookup")
+                    self.records["@" + selected] = schema
+                    self.env[selected] = "@" + selected
+                    statements.append(stmt)
+                elif op == "endlookup":
+                    check(s == op and selected and scopes and scopes[-1][0] == "lookup",
+                          "unexpected endlookup")
+                    _, self.env, mutable = scopes.pop()
+                    del roles[selected], self.records["@" + selected]
+                    selected = None
+                    statements.append(Statement(line, op))
+                elif op == "with":
                     loan = re.fullmatch(r"with mut (\w+\.\w+)\[(.+)\] as (\w+)", s)
                     check(not signature and loan and ident(loan[3]) not in self.env and loan[3] not in self.group,
                           "expected fresh borrow alias")
@@ -738,12 +763,13 @@ def account_role(root, flags, declared, roles):
         attrs = set()
     elif flags[:1] == ("remaining",):
         check(not declared and len(flags) >= 3 and flags[2].isdecimal()
-              and 1 <= int(flags[2]) <= 16, "invalid remaining account count")
+              and 1 <= int(flags[2]) <= (255 if flags[1] == "lookup" else 16),
+              "invalid remaining account count")
         remaining, capacity = flags[1], int(flags[2])
         if remaining == "group":
             check(len(flags) >= 5 and len(flags) % 2 == 1, "invalid account group")
         else:
-            check(len(flags) == 3 and remaining in {"signers", "readonly", "writable"},
+            check(len(flags) == 3 and remaining in {"signers", "readonly", "writable", "lookup"},
                   "invalid remaining account permissions")
         attrs = set()
     elif len(flags) >= 2 and flags[-2] in {"token_any", "mint_any"}:
@@ -791,7 +817,7 @@ def analyze(source, strict=True):
     rows = [(i, s.partition("#")[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
-    strict = strict or any(s.split()[0] in ("break", "while")
+    strict = strict or any(s.split()[0] in ("break", "while", "lookup", "endlookup")
                            or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
                            or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
@@ -846,8 +872,16 @@ def analyze(source, strict=True):
                     "invalid record field",
                 )
             records[words[1]] = fields
+            # A lookup layout is decoded directly into a read-only account.
+            # It never passes through the by-value record ABI.
+            layout_only = False
+            if "pubkey" in fields.values():
+                uses = [row for n, row in rows if n != line and re.search(rf"\b{words[1]}\b", row)]
+                layout_only = bool(uses) and all(
+                    re.fullmatch(rf"lookup \w+ = \w+\[.+\] as {words[1]} else \d+", row)
+                    for row in uses)
             if any(
-                "256" in t or t == "pubkey" or "[" in t and t.split("[")[0] not in INTS
+                "256" in t or t == "pubkey" and not layout_only or "[" in t and t.split("[")[0] not in INTS
                 for t in fields.values()
             ):
                 fallback.add("extended record")

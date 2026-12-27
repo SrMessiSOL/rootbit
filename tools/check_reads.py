@@ -68,6 +68,26 @@ def declared(program):
         yield i, calls[0]
 
 
+def retained_base(code, incoming, start, use, slot):
+    """Find a dominating reload of the same frame word on a single entry path."""
+    from tools.check_writes import BRANCHES
+
+    for pc in range(use-1, max(start-1, use-129), -1):
+        require(not incoming.get(pc+1), "alternate entry after pointer reload")
+        op, dst, src, off, imm = code[pc]
+        if (op, dst, src, off, imm) == (0x79, 5, 10, slot, 0):
+            return pc
+        if op in BRANCHES and op != 0x05:
+            continue
+        if op in (0x7b, 0x73, 0x6b, 0x63) and dst == 10:
+            width = {0x7b: 8, 0x73: 1, 0x6b: 2, 0x63: 4}[op]
+            require(off+width <= slot or off >= slot+8, "overwritten pointer slot")
+            continue
+        require(dst != 5 and (op in LOAD.values() or op & 7 in (4, 7)),
+                "unproved scalar account base")
+    raise ValueError("missing pointer reload")
+
+
 def inspect_reads(compiler, code, incoming, *, start, size, retained):
     program = compiler.p
     reads = list(declared(program))
@@ -77,18 +97,24 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained):
     previous, limit = start, start + size
     for (idx, node), (_, _, section) in zip(reads, compiler.reads):
         base, offset = node.args
-        account = program.accounts[base.id]
+        account = program.accounts.get(base.id) or compiler.lookup_accounts.get(base.id)
+        require(account is not None, "unresolved scalar load account")
         require(not account.alias, "unsupported scalar alias")
         width = WIDTHS[node.func.id]
         direct = (account.minimum and isinstance(offset, ast.Constant)
                   and type(offset.value) is int and 0 <= offset.value <= account.minimum - width
                   and offset.value + 88 <= 32767)
-        span = (1 if direct else 7) + int(account.reg is None)
+        scoped = base.id in compiler.lookup_accounts
+        span = (1 if direct else 7) + int(account.reg is None and not scoped)
         name, stop = compiler.sections[section]
         require(name == "scalar read end", "missing read boundary")
         lo, end = relocate_site([stop-span, stop], start, retained, previous, limit,
                                 incoming, "scalar read")
-        reg, pc = account_base(code, lo, account)
+        if scoped:
+            reload = retained_base(code, incoming, start, lo, account.slot)
+            reg, pc = 5, lo
+        else:
+            reg, pc = account_base(code, lo, account)
         if direct:
             instruction(code, pc, LOAD[width], 2, reg, 88+offset.value)
         else:
@@ -107,5 +133,7 @@ def inspect_reads(compiler, code, incoming, *, start, size, retained):
             prove_read(width)
         result.append(dict(account=base.id, width=width, ir_line=program.body[idx][0],
                            pc=end-1, start=lo, kind="prefix" if direct else "guarded"))
+        if scoped:
+            result[-1]["base_pc"] = reload
         previous = end
     return result

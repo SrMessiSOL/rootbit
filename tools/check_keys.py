@@ -147,7 +147,7 @@ class Window:
         self.stores = []
 
     def take(self, *args, **kwargs):
-        require(self.pc < self.stop, "truncated key site")
+        require(self.pc < self.stop, "truncated guarded site")
         self.pc += 1
         return instruction(self.code, self.pc-1, *args, **kwargs)
 

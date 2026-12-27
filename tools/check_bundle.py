@@ -4,6 +4,8 @@ from bisect import bisect_right
 from hashlib import sha256
 from rb.dispatch import bundle
 from tools.check_keys import inspect_keys
+from tools.check_lookup import inspect_lookups
+from tools.check_numeric import inspect_numeric
 from tools.check_reads import ReadCompiler, inspect_reads
 from tools.check_writes import TracedCompiler, check_close_binding, decode, entrances, inspect_sites, require, target
 
@@ -78,7 +80,7 @@ def check_flow(trace, code, incoming):
                 shared_entries=sorted(shared), calls=sorted(calls))
 
 
-def check_bundle(routes, image, *, records=False, reads=False, **options):
+def check_bundle(routes, image, *, records=False, reads=False, numeric=False, **options):
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
@@ -99,7 +101,15 @@ def check_bundle(routes, image, *, records=False, reads=False, **options):
         last = start + size
         sites = inspect_sites(compiler, expected, code, incoming, **placement)
         keys = inspect_keys(compiler, code, incoming, **placement)
+        lookups = inspect_lookups(compiler, code, incoming, **placement)
         loads = inspect_reads(compiler, code, incoming, **placement) if reads else None
+        bindings = {site["account"]: site for site in lookups}
+        for read in loads or ():
+            if read["account"] in bindings:
+                scope = bindings[read["account"]]
+                require(scope["end"] <= read["base_pc"] < read["pc"] < scope["scope_end"],
+                        "scalar read outside lookup binding")
+        arrays = inspect_numeric(compiler, code, incoming, **placement) if numeric else None
         check_close_binding(source, compiler.p, sites)
         assignments = None
         if records:
@@ -112,15 +122,18 @@ def check_bundle(routes, image, *, records=False, reads=False, **options):
         handlers.append(dict(selectors=[tag for tag, s in routes if s == source],
                              start=start, size=size, outlined=placement["retained"] is not None,
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,
-                             assignments=assignments))
+                             lookups=lookups, numeric_sites=arrays, assignments=assignments))
     has_keys = any(h["key_sites"] for h in handlers)
     has_writes = any(h["sites"] for h in handlers)
     has_reads = any(h["scalar_reads"] for h in handlers)
-    require(has_keys or has_writes or has_reads, "no dynamic sites in bundle")
+    has_arrays = any(h["numeric_sites"] for h in handlers)
+    has_lookups = any(h["lookups"] for h in handlers)
+    require(has_keys or has_writes or has_reads or has_arrays or has_lookups, "no dynamic sites in bundle")
     flow = check_flow(trace, code, incoming)
     require(rebuilt == image, "image differs from link recipe")
     scope = "linked " + " and ".join(name for name, present in (
         ("dynamic write frames", has_writes), ("fixed key bounds", has_keys),
-        ("scalar read bounds", has_reads)) if present)
+        ("bounded account lookup", has_lookups),
+        ("scalar read bounds", has_reads), ("numeric array bounds and bases", has_arrays)) if present)
     return dict(scope=scope, elf_sha256=elf_digest,
                 handlers=handlers, flow=flow)

@@ -296,3 +296,65 @@ def inline_ratio(c, node):
     elif node.func.id == "muldiv_strict":
         product = ast.BinOp(product, ast.Sub(), ast.Constant(1))
     return ast.BinOp(product, ast.Div(), d)
+
+
+def scalar_arguments(c, node):
+    """Only leaves loaded independently from the frame, input or a literal."""
+    if (c.intervals is None or c.fixed or c.pinned or c.p.group
+            or c.native_env is not None or not hasattr(c, "body_index")):
+        return False
+    row = c.p.body[c.body_index][1]
+    if row[0] != "let" or row[-1] is not node:
+        return False
+    for arg in node.args:
+        if isinstance(arg, ast.Constant) and type(arg.value) is int and 0 <= arg.value <= opt.MAX:
+            continue
+        if not isinstance(arg, ast.Name):
+            return False
+        if arg.id not in c.locals and not (c.reg_input and arg.id in c.p.inputs
+                                           and c.p.inputs[arg.id][1] in ("u8", "u64")):
+            return False
+    return True
+
+
+def stage_word(c, arg, reg):
+    """Keep normal expression validation and change only the leaf destination."""
+    from .language import check
+
+    pc = len(c.insns)
+    c.value(arg, depth=1)
+    op, dst, src, off, imm, text = c.insns[pc]
+    check(dst == 2 and ((op in (0x71, 0x79, 0xb7) and src in (0, 10) and len(c.insns) == pc+1)
+                        or (op == 0x18 and len(c.insns) == pc+2 and c.insns[pc+1][0] == 0)),
+          "unexpected ratio argument load")
+    c.insns[pc] = (op, reg, src, off, imm, text.replace(" r2,", f" r{reg},"))
+
+
+def split_ratio(c, node):
+    """For x = q*d + r and y <= d, only r*y needs rounding."""
+    x, y, d = node.args
+    if node.func.id not in ("muldiv", "muldiv_up") or not isinstance(d, ast.Constant):
+        return False
+    divisor = d.value
+    if not 0 < divisor < 1 << 31:
+        return False
+    # Nonnegative y <= d implies q*y <= x and ceil(r*y/d) <= r.
+    # Even r*y + d - 1 is strictly below d*d, so no limb wraps.
+    for factor, source in ((y, x), (x, y)):
+        bounds = opt.bounds(factor, c.intervals.ranges)
+        if bounds and bounds[1] <= divisor:
+            break
+    else:
+        return False
+    stage_word(c, source, 2)
+    stage_word(c, factor, 3)
+    c.mov(4, 2)
+    c.alu("/", 2, divisor)
+    c.alu("%", 4, divisor)
+    c.alu("*", 2, 3, reg=True)
+    c.alu("*", 4, 3, reg=True)
+    if node.func.id == "muldiv_up":
+        c.alu("+", 4, divisor-1)
+    c.alu("/", 4, divisor)
+    c.alu("+", 2, 4, reg=True)
+    return True

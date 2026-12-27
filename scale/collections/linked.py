@@ -34,7 +34,8 @@ CASES = [(n, n, 8*n, None, None) for n in range(8)] + [
 ]
 
 
-def replay(image):
+def replay(image, *, receipts=None):
+    """Check the model and optionally retain the observed VM effects per case."""
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
@@ -70,9 +71,14 @@ def replay(image):
             keys[slot] = bytes(who)
             journal = journal[:at] + pack("<Q", slot) + journal[at+8:]
             expected = pack("<Q", n+1) + b"".join(keys) + journal
-        if vm.get_account(shelf).data != expected:
+        account = vm.get_account(shelf)
+        if account.data != expected:
             raise AssertionError(("account or rollback mismatch", case))
-        units.append((result.meta() if failed else result).compute_units_consumed())
+        meta = result.meta() if failed else result
+        if receipts is not None:
+            receipts.append((str(result.err()) if failed else None, account, vm.get_account(who),
+                             meta.fee(), meta.inner_instructions(), meta.return_data()))
+        units.append(meta.compute_units_consumed())
     return units
 
 
