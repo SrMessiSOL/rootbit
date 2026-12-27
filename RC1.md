@@ -36,10 +36,11 @@ the import with `git diff --exit-code 1239d2dd 756751e`. Inspect
   [replay the tail cases](tests/test_tlv_compat.py). Treat this difference
   as a migration decision before a stable release.
 * Regenerate token clients and review delegate fields. Fixed opaque account
-  fields decode as byte copies in TypeScript. Pinned addresses are fixed in
-  generated clients. ABI 1 cannot represent required duplicates or variable
-  account lists. IDL, JS, TS and Rust export now fail explicitly on aliases
-  and remaining accounts. The compiler still builds these programs.
+  fields decode as byte copies in TypeScript. Pinned addresses and the Rent
+  and Clock sysvars are fixed in generated clients. ABI 1 cannot represent
+  required duplicates or variable account lists. IDL, JS, TS and Rust
+  export fail explicitly on aliases, repeated fixed addresses and remaining
+  accounts. This restriction applies only to export.
 * The [typed analysis](scale/P0.md) reports incomplete coverage where a
   legacy path remains. Strict analysis rejects unsupported bodies. Linked
   memory checks establish only the documented properties at recognized sites.

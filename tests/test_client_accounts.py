@@ -20,6 +20,13 @@ account payer signer
 account same alias payer
 accept
 """
+REPEATED = """program relay
+checked integers
+callee source "11111111111111111111111111111111"
+callee destination "11111111111111111111111111111111"
+accept
+"""
+RENT = "SysvarRent111111111111111111111111111111111"
 LOOKUP = """program weather
 checked integers
 struct Sensor value:u64
@@ -37,7 +44,7 @@ class ClientAccounts(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             src, out = Path(tmp) / "input.root", Path(tmp) / "result"
             cli = [sys.executable, "-B", str(ROOT / "rootbit.py"), str(src), "-o", str(out)]
-            for source, reason in ((ALIAS, "alias"), (LOOKUP, "remaining")):
+            for source, reason in ((ALIAS, "alias"), (LOOKUP, "remaining"), (REPEATED, "duplicate")):
                 src.write_text(source, encoding="utf-8")
                 subprocess.run(cli, capture_output=True, check=True)
                 elf = out.read_bytes()
@@ -48,6 +55,14 @@ class ClientAccounts(unittest.TestCase):
                         self.assertNotEqual(result.returncode, 0)
                         self.assertIn("rootbit-abi-1 cannot represent " + reason, result.stderr)
                         self.assertEqual(out.read_bytes(), elf)
+
+    def test_sysvar_identity_is_checked_across_roles(self):
+        text = "program billing\nchecked integers\naccount rent rentvar\naccept\n"
+        abi = client.interface(Program(ir.encode(text)))
+        self.assertEqual(abi["accounts"][0]["address"], RENT)
+        other = text.replace("accept", f'account config pinned "{RENT}"\naccept')
+        with self.assertRaisesRegex(ValueError, "cannot represent duplicate"):
+            client.interface(Program(ir.encode(other)))
 
     def test_pinned_keys_are_fixed_in_every_client(self):
         for key in ("11111111111111111111111111111111", "SysvarC1ock11111111111111111111111111111111"):

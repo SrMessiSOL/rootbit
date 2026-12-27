@@ -21,11 +21,19 @@ def interface(program,metadata=None):
     def layout(fields, base=0):
         return [dict(name=k, offset=offset-base, type=t) for k,(offset,t) in fields.items()]
     accounts = []
+    fixed_keys = set()
     for a in program.accounts.values():
         fixed = a.target if a.target is not None else a.pinned
         address = base58(fixed) if fixed is not None else None
         if 'clockvar' in a.flags:
             address = 'SysvarC1ock11111111111111111111111111111111'
+        if 'rentvar' in a.flags:
+            address = 'SysvarRent111111111111111111111111111111111'
+        if address is not None:
+            # Repeated checked callees use the VM's short duplicate record.
+            if address in fixed_keys:
+                raise ValueError("rootbit-abi-1 cannot represent duplicate fixed accounts")
+            fixed_keys.add(address)
         # The handler's runtime_data policy does not change requested privileges.
         accounts.append(dict(name=a.name, signer='signer' in a.flags,
                              writable='mut' in a.flags, flags=sorted(a.flags - {'runtime_data'}),
