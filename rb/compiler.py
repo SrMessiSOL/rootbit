@@ -1158,6 +1158,7 @@ class Compiler(Assembler):
         if isinstance(target,ast.Call) and ast.unparse(target.func)=="__rbi_store64":
             check(self.typed_integers and len(target.args)==2 and not target.keywords,"invalid region store")
             region = target.args[0]
+            fixed_guard = None
             if isinstance(region, ast.Call):
                 check(isinstance(region.func, ast.Name) and region.func.id == "tail"
                       and not region.keywords and len(region.args) == 1
@@ -1179,8 +1180,7 @@ class Compiler(Assembler):
                 self.check(">",2,int(kind[6:])-8,13)
                 if (self.store_bounds and not a.alias and a.size is not None
                         and a.flags <= {"mut", "owned", "signer"}):
-                    # Retain the exact instruction. A rewritten check loses eligibility.
-                    self.fixed_store_checks.append(self.insns[-1])
+                    fixed_guard = self.insns[-1]
             saved=self.frame
             ptr=self.reserve(8)
             self.mov(4,self.base(a))
@@ -1189,6 +1189,9 @@ class Compiler(Assembler):
             self.value(expr)
             self.load(4,FP,ptr)
             self.store(4,off,2)
+            if fixed_guard is not None:
+                # Preserve both instruction identities through allocation.
+                self.fixed_store_checks.append((fixed_guard, self.insns[-1]))
             self.frame=saved
             return
         if self.indexed_key(target):

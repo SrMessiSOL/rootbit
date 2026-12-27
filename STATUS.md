@@ -6,6 +6,8 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
+* [Consecutive fixed writes](scale/CONSECUTIVE_STORES.md) reuse proven private offsets across checked account stores. The [matrix](scale/matrix/README.md) distinguishes test coverage from protocol coverage. It adds separate signed replays for packed transfers and fees, four-account TransferChecked against SPL Token, and the pinned Lean Core port. The historical Rust V16 control stays frozen.
+
 * [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The default build remains unchanged. [Store bounds](scale/STORE_BOUNDS.md) optionally remove a repeated window check after register allocation and validate the remaining instructions in the linked image.
 
 * [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
@@ -75,6 +77,6 @@ Local Windows run before publication: 343 unit tests passed, 53 binary fixture h
 
 ## External test and next decision
 
-The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) keeps a frozen Rust V16 benchmark and a separate Lean Core port. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict V16 comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
+The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) maintains the frozen Rust V16 benchmark and the Lean Core port. Its pinned tests provide independent references for the Rootbit matrix. The reports separate selector support, matching transactions and known differences. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
 
 The [candidate review](RC1.md) specifies known differences, mixed paths, independent checks and release boundaries. Check the exact PR revision, signatures and CI before integration. A source merge grants no deployment approval.

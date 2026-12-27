@@ -1,0 +1,24 @@
+program token_transfer
+checked integers
+input tag:u8 amount:u64 decimals:u8
+account source mut owned mintKey:pubkey holder:pubkey balance:u64 delegate:u32 delegateKey:pubkey status:u8 nativeFlag:u32 reserve:u64 delegated:u64 closeAuthority:opaque36
+account mint owned issuer:opaque36 supply:u64 precision:u8 initialized:u8 freeze:opaque36
+account destination mut owned mintKey:pubkey holder:pubkey balance:u64 delegate:u32 delegateKey:pubkey status:u8 nativeFlag:u32 reserve:u64 delegated:u64 closeAuthority:opaque36
+account authority
+require source.status == 1 else 20
+require destination.status == 1 else 20
+require mint.initialized == 1 else 20
+require source.delegate == 0 else 20
+require destination.delegate == 0 else 20
+require source.nativeFlag == 0 else 20
+require destination.nativeFlag == 0 else 20
+require amount <= source.balance else 21
+require source.mintKey == destination.mintKey else 22
+require source.mintKey == mint.key else 22
+require decimals == mint.precision else 23
+require source.holder == authority.key else 24
+require authority.is_signer == 1 else 25
+require amount <= 18446744073709551615 - destination.balance else 26
+source.balance = source.balance - amount
+destination.balance = destination.balance + amount
+accept

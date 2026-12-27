@@ -22,6 +22,12 @@ jobs:
           ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
           path: port
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
+          path: lean
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -46,6 +52,21 @@ jobs:
           if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
           if test -f ../previous.json; then args+=(--previous ../previous.json); fi
           python -B -m scale.matrix.run --port ../port --out ../report "${args[@]}"
+      - name: Replay the pinned Lean Core port separately from the frozen V16 control
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean --port ../lean --out ../report
+          cat ../report/lean.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Reuse the transfer and fee oracles on packed account records
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.packed --out ../report
+          cat ../report/packed.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare the four-account TransferChecked subset with the pinned SPL Token program
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.token_transfer --out ../report
+          cat ../report/token-transfer.md >> "$GITHUB_STEP_SUMMARY"
       - name: Verify linked key operations and replay signed first-error and rollback cases
         working-directory: rootbit
         run: python -B -m scale.collections.linked > ../report/linked-keys.json

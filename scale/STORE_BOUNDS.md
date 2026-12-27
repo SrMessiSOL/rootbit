@@ -75,7 +75,9 @@ and the largest possible offset. A retained test still has its guard PC.
 2. Track r2, aligned full-word spills and reloads. Bound each nonnegative
    immediate addition and multiplication in unsigned 64 bits. Require
    the upper bound to fit the entire eight-byte window. A partial write,
-   account write, unknown operation, call or join discards the facts.
+   unrecognized account write, unknown operation, call or join discards
+   the facts. A [previously proved fixed write](CONSECUTIVE_STORES.md)
+   can preserve a private offset copy.
    An intervening branch can only continue through the fallthrough of a
    recognized error exit. Compaction remaps labels, sections and loop
    latches. The original index comparison stays in the loop.

@@ -1,0 +1,13 @@
+program packed_transfer
+checked integers
+record Pair source:u64 destination:u64
+input tag:u8 slot:u64 qty:u64 decimals:u8
+account state signer mut owned srcMint:u64 dstMint:u64 precision:u8 pairs:opaque32
+require state.srcMint == state.dstMint else 6201
+require decimals == state.precision else 6202
+view mut pair = state.pairs[slot] as Pair
+    require qty <= pair.source else 6203
+    pair.source = pair.source - qty
+    pair.destination = pair.destination + qty
+endview
+accept

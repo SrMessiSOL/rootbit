@@ -434,10 +434,11 @@ def prove_offset(capacity, steps, width):
     return maximum
 
 
-def store_proof(code, start, address, incoming, width):
+def store_proof(code, start, address, incoming, width, prior_stores=()):
     """Slice r2 backwards from the pointer addition, using only linked instructions."""
     need = 2  # register 2 or a negative, aligned private spill offset
     steps = []
+    crossed = []
     for pc in range(address-1, start-1, -1):
         require(not incoming.get(pc+1), "alternate entry in store proof")
         op, dst, src, off, imm = code[pc]
@@ -453,7 +454,14 @@ def store_proof(code, start, address, incoming, width):
                     instruction(code, pc-1, 0x79, 2, 10, need)
                 steps.reverse()
                 maximum = prove_offset(imm, tuple(steps), width)
-                return dict(index_guard=pc, capacity=imm, max_offset=maximum, arithmetic=steps)
+                proof = dict(index_guard=pc, capacity=imm, max_offset=maximum, arithmetic=steps)
+                if crossed:
+                    proof["prior_stores"] = crossed[::-1]
+                return proof
+        elif op == 0x7b and pc in prior_stores:
+            # An earlier verified fixed write is disjoint from private spills.
+            require(need < 0 and (dst, src) == (4, 2), "expected a saved offset across a fixed store")
+            crossed.append(pc)
         elif op == 0x7b:
             require(dst == 10 and -4096 <= off <= -8 and off % 8 == 0,
                     "interfering store in offset proof")
@@ -477,7 +485,7 @@ def store_proof(code, start, address, incoming, width):
     raise ValueError("missing prior index guard")
 
 
-def region_site(code, account, pcs, protected, row, handler_start, incoming, store_bounds):
+def region_site(code, account, pcs, protected, row, handler_start, incoming, store_bounds, prior_stores):
     start, arg, guard, rhs, reload_pc, end = pcs
     field = expression(row[:row.index("=")]).args[0].attr
     off, kind = account.fields[field]
@@ -490,7 +498,7 @@ def region_site(code, account, pcs, protected, row, handler_start, incoming, sto
     if store_bounds and code[guard][0] != 0x25:
         # Prove that the original branch is unreachable at this PC. Reuse
         # the existing frame theorem with the original acceptance threshold.
-        proof = store_proof(code, handler_start, guard, incoming, width)
+        proof = store_proof(code, handler_start, guard, incoming, width, prior_stores)
         result.update(guard=None, address_pc=guard, proof=proof)
         threshold, address = width - 8, guard
     else:
@@ -584,6 +592,7 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
     protected = {a.slot for a in program.accounts.values() if a.slot is not None}
     protected.update((compiler.in_data, compiler.pid))
     sites = []
+    proven_stores = set()
     previous = start
     for index, (kind, name), marker in compiler.ranges:
         account = program.accounts[name]
@@ -607,7 +616,9 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
             result = dict(pc=word_site(code, account, pcs, protected))
         elif kind == "region":
             result = region_site(code, account, pcs, protected, row, start, incoming,
-                                 compiler.store_bounds and not compiler.outlining)
+                                 compiler.store_bounds and not compiler.outlining, proven_stores)
+            if "proof" in result:
+                proven_stores.add(result["pc"])
         else:
             require(kind == "clear", "unknown dynamic effect")
             result = dict(pc=clear_site(code, account, pcs, compiler))

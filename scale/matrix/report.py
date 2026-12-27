@@ -1,5 +1,6 @@
 """Portable evidence. Keep success costs, rejection costs and old runs distinct."""
 import csv
+from collections import Counter
 from html import escape
 import json
 from pathlib import Path
@@ -12,6 +13,32 @@ def delta(a, b):
 
 def totals(rows, key):
     return sum(r[key] for r in rows)
+
+
+def coverage(row):
+    """Describe the benchmark contract after fixture identity has been computed."""
+    count = len(row["cases"])
+    if row["number"] == 50:
+        return dict(kind="Frozen Rust V16", case_count=count, evidence="Pinned Rust receipt digests",
+                    limits="19 missing tags and known receipt differences",
+                    dispatch_tags=dict(covered=31, total=50, missing=19))
+    if row["source"]:
+        limits = {
+            21: "Delegation, frozen accounts and extensions",
+            22: "Delegation, frozen accounts and extensions",
+            41: "Token account layout and transfer CPI",
+            42: "Voter records, veto and execution",
+            43: "Validator and referral operations",
+            44: "Rate derivation and liquidity state",
+            45: "Interest accrual, freshness and transfers",
+            46: "Vaults and token transfers",
+            47: "Tick traversal and full swaps",
+            48: "Order tree, fees and event queue",
+        }
+        return dict(kind="Protocol model", case_count=count, evidence="Local state and error model",
+                    limits=limits.get(row["number"], "Upstream ABI and full protocol replay"))
+    return dict(kind="Local contract", case_count=count, evidence="Local state and error model",
+                limits="Multi-account flows and CPI")
 
 
 def groups(rows):
@@ -46,6 +73,13 @@ def sections(data):
     yield "Control → typed ranges", ["ID", "Program", "OK / rejected", "ELF bytes", "Success CU",
                                       "Rejection CU", "Decision", "Slower calls", "Prior Δ B / OK / reject",
                                       "Slower vs prior", "Worst prior increase (CU)"], values
+    inventory = []
+    for row in rows:
+        info = coverage(row)
+        inventory.append([row["number"], row["name"], row["scope"], info["case_count"],
+                          info["kind"], info["evidence"], info["limits"]])
+    yield "Implementation scope", ["ID", "Program", "Tested operation", "Cases", "Kind",
+                                    "Evidence", "Outside coverage"], inventory
     if rows and "rust_archive" in rows[-1]:
         port = rows[-1]
         keys = ("bytes", "transactions", "rent", "fees", "debit")
@@ -83,7 +117,7 @@ def sections(data):
 
 def intro(data):
     rows = data["rows"]
-    yield f'Rootbit v4 · {len(rows)} / 50 programs · {data["revision"]}'
+    yield f'Rootbit v4 · {len(rows)} / 50 workloads · {data["revision"]}'
     if data["errors"]:
         yield "INCOMPLETE · Failed checks " + ", ".join(data["errors"]) + ". See matrix.json and job log."
     yield (f'{sum(r["decision"] == "improved" for r in rows)} improved · '
@@ -100,10 +134,19 @@ def intro(data):
     yield ("Each row compares the same cases in two builds. A gain requires a smaller ELF or a faster call, "
            "with no larger ELF or slower sampled call. Decisions describe this sample only. "
            "The tables show raw measurements, including regressions. CU columns sum the included transactions.")
-    yield ("Programs 1–49 are local workloads and selected protocol operations. Percolator covers 31 of 50 tags. "
-           "Its public rows use pinned Rust receipt digests. Extra probes and known port differences stay separate. "
-           "The local deployment simulation does not predict mainnet results. Rust values are archived.")
+    counts = Counter(coverage(r)["kind"] for r in rows)
+    if counts:
+        yield ("Workloads measured in this run · "
+               + " · ".join(f"{kind} {count}" for kind, count in counts.items())
+               + ". Counts describe benchmark coverage. Full protocol parity remains unverified.")
+    if counts["Protocol model"]:
+        yield ("Protocol models test selected rules in a local account layout. "
+               "Source links identify those rules. The upstream programs are not replayed here.")
     if rows and rows[-1]["number"] == 50:
+        yield ("Percolator covers 31 of 50 frozen Rust V16 dispatch tags. "
+               "Lean Core has a separate reference and selector count. "
+               "Extra probes and known differences stay outside the public case count. "
+               "The local deployment simulation does not predict mainnet results. Rust values are archived.")
         v = rows[-1]["verification"]
         yield ("Percolator verification · " + json.dumps(v, sort_keys=True, ensure_ascii=False))
     yield ("The auxiliary comparison replays checked-in kernels independently of the 50. "
@@ -159,7 +202,8 @@ def html(data):
 def save(out, data):
     def write(name, text):
         (out / name).write_text(text + "\n", encoding="utf8")
-    write("matrix.json", json.dumps(data, indent=2))
+    detailed = [dict(row, **coverage(row)) for row in data["rows"]]
+    write("matrix.json", json.dumps(dict(data, rows=detailed), indent=2))
     snapshot = dict(revision=data["revision"], rows=[])
     for row in data["rows"]:
         brief = {k: row[k] for k in ("number", "fixture", "test_bytes", "test_ok", "test_fail")}
@@ -170,10 +214,10 @@ def save(out, data):
         fields = ["number", "name", "scope", "path", "source", "success", "rejected",
                   "base_bytes", "test_bytes", "base_ok", "test_ok", "base_fail", "test_fail",
                   "slower", "max_increase", "decision", "prior_slower", "prior_max_increase",
-                  "base_sha256", "test_sha256"]
+                  "base_sha256", "test_sha256", "case_count", "kind", "evidence", "limits"]
         writer = csv.DictWriter(handle, fields, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(data["rows"])
+        writer.writerows(detailed)
     lines = list(intro(data))
     lines[0] = "# " + lines[0]
     for title, headers, entries in sections(data):

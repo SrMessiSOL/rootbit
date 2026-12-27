@@ -15,7 +15,7 @@ def elide(c):
     if c.outlining or getattr(c, "leaves", None) or c.verify_all:
         return
     code = c.insns
-    candidates = {id(insn) for insn in c.fixed_store_checks}
+    candidates = {id(guard): store for guard, store in c.fixed_store_checks}
     joins = set(c.labels.values())
     # Only the simple nonzero status + exit form is recognized after linking.
     failures = {label for status, label in c.failures.items() if 0 < status < 1 << 31}
@@ -26,14 +26,16 @@ def elide(c):
     skip = set()
     slots = {}
     upper = None
+    pending = None
     for pc, insn in enumerate(code):
         op, dst, src, off, imm, _ = insn
         if pc in joins:
             slots.clear()
-            upper = None
+            upper = pending = None
         if (op == 0x35 and dst == 2 and off == bounds and 0 < imm < 1 << 31):
             # Fallthrough from "if r2 >= count goto error 13".
             upper = imm - 1
+            pending = None
             slots.clear()
             if pc and pc not in joins and code[pc-1][:3] == (0x79, 2, FP):
                 slot = code[pc-1][3]
@@ -43,8 +45,15 @@ def elide(c):
             if (op == 0x25 and dst == 2 and off == bounds and upper is not None
                     and upper <= imm < 1 << 31):
                 skip.add(pc)
-            slots.clear()
+                pending = candidates[id(insn)]
+            else:
+                slots.clear()
+                pending = None
             upper = None
+        elif insn is pending and (op, dst, src) == (0x7b, 4, 2):
+            # An account write cannot change private stack words. Do not
+            # carry the RHS register or assumptions about account contents.
+            upper = pending = None
         elif op == 0x7b and dst == FP and word(off):
             if src == 2 and upper is not None:
                 slots[off] = upper
@@ -63,8 +72,8 @@ def elide(c):
         elif op in BRANCH and op != 5 and off in failures:
             continue
         else:
-            # Includes calls, account stores, partial writes and control transfers.
+            # Includes calls, other account stores, partial writes and jumps.
             slots.clear()
-            upper = None
+            upper = pending = None
     if skip:
         compact(c, skip)

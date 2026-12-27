@@ -30,6 +30,42 @@ before generalizing.
 | [41–49](ADVANCED.md) | Selected fees, governance, staking, lending, liquidity, order matching and portfolio operations |
 | [50](https://github.com/SrMessiSOL/percolator-rootbit/blob/2f77744dd54f8b11ef3b79c36e434d5adb8b5179/reports/ECONOMIC_CYCLE.md) | Frozen Percolator V16 port, 31 of 50 dispatch tags, multiple accounts, CPI and recovery |
 
+## Implementation coverage
+
+The scope table in the reports lists the operation, case count, evidence
+and exclusions for every measured workload. The current small and medium
+contracts and protocol models comprise 39 local programs and 10 models
+of externally specified operations. Each of those 49 fixtures has one
+account. They exercise 278 signed cases per profile. The fiftieth row is
+the frozen V16 economic replay. A green matrix does not establish that
+50 protocols were fully implemented.
+
+The workflow adds three comparisons outside the original fixture set.
+These reports have their own denominators and content hashes.
+
+| Report | What it tests | What remains open |
+| --- | --- | --- |
+| `packed.md` | [Rows 21 and 41](../CONSECUTIVE_STORES.md) over 2 and 4,096 records, with a separate dispatch byte and slot | Other layouts, runtime-sized suffixes and joins |
+| `token-transfer.md` | [TransferChecked](token_transfer.root) with source, mint, destination and authority, compared to the classic SPL Token program in LiteSVM | Delegates, repeated roles, frozen or native accounts, extensions, multisig and other instructions |
+| `lean.md` | [Percolator Lean Core](https://github.com/SrMessiSOL/percolator-rootbit/tree/16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c/lean_core) against its pinned [Lean reference](https://github.com/aeyakovenko/percolator-lean/tree/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd) | Partial direct trade, five missing selectors, 36 differences in error codes and three additional trades rejected by Rootbit |
+
+The Lean check runs the pinned port's original test suite using the
+current compiler and a local reference ELF. It requires 386 successful
+and 444 rejected histories with strict agreement as well as all 39
+documented differences. A changed image or transcript requires reviewing
+the pin. 17 of 23 selectors have support within the tested domain. One
+more has a partial successful replay. These counts apply to the pinned
+Core only. Changes to the upstream program require separate validation.
+
+The four-account comparison checks the same instruction data and account
+keys in separate banks. Each program owns its own copy of the data accounts.
+It checks exact bytes, roles, fees, instruction error and rollback. It
+reports all three build recipes, including the slower results. The
+declarations-only control measures dispatch and account checks together
+for a no-op. The transfer has additional validation and arithmetic.
+Different dispatch orders can change which error comes first for malformed
+messages outside this corpus.
+
 ## Reproduce
 
 Start in a Rootbit checkout using Python 3.13 on Linux. Use a fresh
@@ -41,6 +77,11 @@ python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/se
 git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../port
 git -C ../port checkout --detach 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
 python -B -m scale.matrix.run --port ../port --out ../report
+git clone https://github.com/SrMessiSOL/percolator-rootbit.git ../lean
+git -C ../lean checkout --detach 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
+python -B -m scale.matrix.lean --port ../lean --out ../report
+python -B -m scale.matrix.packed --out ../report
+python -B -m scale.matrix.token_transfer --out ../report
 ~~~
 
 Use `--only 1-20,38,47` to diagnose a subset. A partial report labels
@@ -89,7 +130,7 @@ the control together if a future compiler changes the default bytes.
 ## Reports on GitHub
 
 [The workflow](../../.github/workflows/program-matrix.yml) runs on each
-push, a pull request targeting develop or a manual dispatch once installed.
+push, a pull request targeting develop or main, or a manual dispatch.
 Find the program and language tables in the job summary. Download
 `rootbit-50-<SHA>` for HTML, CSV, Markdown and detailed JSON. A successful
 push also records a small snapshot. The next push compares with the exact
