@@ -20,6 +20,34 @@ class CheckedU64:
     total: bool = False
 
 
+def expression_slots(node):
+    """Estimate direct slots for a total expression, including wide literals.
+
+    A complex right operand spills the left, then moves the result and
+    reloads the spill. Treat a variable as one frame load and ignore
+    possible later coalescing in both alternatives.
+    """
+    if isinstance(node, ast.Name):
+        return 1
+    if isinstance(node, ast.Constant):
+        return 1 + int(node.value >= 1 << 31)
+    if not isinstance(node, ast.BinOp):
+        return 1 << 30
+    right = node.right
+    result = expression_slots(node.left) + 1
+    if isinstance(right, ast.Constant) and 0 <= right.value < 1 << 31:
+        return result
+    return result + expression_slots(right) + (3 if isinstance(right, ast.BinOp) else 0)
+
+
+def inline_budget(args, shared):
+    # Evaluate, spill and reload arguments, then call. A unique site can
+    # also reclaim the callee's parameter stores and two return slots.
+    # Require two slots of headroom when duplicating a shared expression.
+    call = sum(expression_slots(a) + 2 for a in args) + 1
+    return call - 2 if shared else call + len(args) + 2
+
+
 class NativeFacts:
     def __init__(self, program):
         self.functions = {k: v for k, v in getattr(program, "functions", {}).items()
@@ -84,18 +112,9 @@ class NativeFacts:
         if not all(isinstance(arg, (ast.Name, ast.Constant)) and
                    opt.bounds(arg, scope) is not None for arg in call.args):
             return None
-        # A single use can afford more work. Shared bodies stay out of
-        # line except for a single operation. Never reorder arguments.
-        limit = 3 if self.uses[name] == 1 else 1
-        order = []
-        operators = 0
-        for node in ast.walk(body):
-            if isinstance(node, ast.Call):
-                return None
-            if isinstance(node, ast.BinOp):
-                operators += 1
-        if operators > limit:
+        if not self.infer(call, scope).total or any(isinstance(n, ast.Call) for n in ast.walk(body)):
             return None
+        order = []
         arguments = dict(zip(params, call.args, strict=True))
 
         def substitute(node):
@@ -107,6 +126,7 @@ class NativeFacts:
             return node
 
         replacement = substitute(body)
-        if order == list(params) and self.infer(call, scope).total:
+        if (order == list(params)
+                and expression_slots(replacement) <= inline_budget(call.args, self.uses[name] != 1)):
             return replacement
         return None

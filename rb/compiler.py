@@ -1,5 +1,6 @@
 """Lower Rootbit's checked, bounded statements to direct Solana sBPF."""
 import ast
+from .checked_wide import ProductWord, emit_product, product_value, specialize
 from . import groups, interfaces, opt, schedule, tlv, terminal
 from .collections import AT as INDEXED_ACCESS
 from .language import Program, SPL, SPL22, SIZES, address, check, expression
@@ -576,6 +577,9 @@ class Compiler(Assembler):
         env = env or {}
         if not env:
             node = self.reduce_remainder(node)
+        if isinstance(node, ProductWord):
+            emit_product(self, node)
+            return
         if not env and schedule.schedulable(self,node):
             schedule.schedule(self,node,[2,3,4],OPS)
             return
@@ -1326,6 +1330,8 @@ class Compiler(Assembler):
             check(len(words) >= 4 and words[2] == "=", "expected var/let NAME = expression")
             name = self.p.declare(words[1])
             expr = expression(words[3:])
+            if isinstance(expr, ProductWord):
+                expr = product_value(self, expr)
             start=len(self.insns)
             key = None
             if self.intervals is not None and head == "let" and not self.slot_reuse:
@@ -1592,6 +1598,10 @@ class Compiler(Assembler):
             # Keep existing binaries stable when even the sum of declared
             # locals fits the remaining frame. Typed locals are stack-only.
             self.slot_reuse = {}
+            skipped = set()
+            if (self.typed_ranges and self.optimize and self.typed_integers and not self.p.group
+                    and self.abi_errors.get("custom.11", 11) == 11):
+                self.p.body, skipped = specialize(self.p, writes)
             if self.typed_integers and not self.modern:
                 declared = sum(row[0] in ("let", "var") for _, row in self.p.body)
                 if self.frame + 8 * declared > 4096:
@@ -1602,6 +1612,8 @@ class Compiler(Assembler):
                 facts = Facts(self.p)
                 self.native_facts = facts.native
             for idx,(line, words) in enumerate(self.p.body[:-1]):
+                if idx in skipped:
+                    continue
                 self.body_index=idx
                 self.next_transfer=self.p.body[idx+1][1][0]=="invoke"
                 if self.fixed and words[0] in ("else","end") and scopes:

@@ -135,7 +135,11 @@ def reuse_words(c):
 
 def allocate(c):
     """Keep private values in the reload register where its interval is free."""
-    if c.ratios or getattr(c, "leaves", None) or c.verify_all:
+    # Checked ratio calls are still symbolic here. They observe all registers
+    # and the frame in effects(), and link() computes their PCs after compaction.
+    if c.ratios and not (c.typed_integers and c.typed_ranges):
+        return
+    if getattr(c, "leaves", None) or c.verify_all:
         return
     live = liveness(c)
     if live is None:

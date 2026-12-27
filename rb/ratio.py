@@ -14,6 +14,12 @@ def invoke(c, node, env, depth):
     name=node.func.id
     power=name=='pow_scaled'
     check(not node.keywords and len(node.args)==(2 if power else 3),'wrong ratio argument count')
+    if not env and c.typed_ranges and not power:
+        from .checked_wide import inline_ratio
+        expr = inline_ratio(c, node)
+        if expr is not None:
+            c.value(expr, env, depth+1)
+            return
     from .scale40 import constant_ratio
     if getattr(c,"ratio40",False) and constant_ratio(c,node,env,depth):return
     if c.fixed and c.specialize and not env and name=="muldiv_strict" and getattr(c,"bounded_ratios",False):
@@ -365,5 +371,6 @@ def append(c):
     c.const(5,1)
     c.emit(0x95,text='exit')
     for i,(op,d,s,off,imm,text) in enumerate(c.insns):
-        if op==0x85 and s==1:
+        # Native leaf and wide call offsets are resolved later by leaf.append.
+        if op==0x85 and s==1 and not text.startswith("local __rbi_"):
             c.insns[i]=(op,d,s,off,c.labels[text.split()[1]]-i-1,text)

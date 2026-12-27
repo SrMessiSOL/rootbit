@@ -55,7 +55,7 @@ def invoke_source(lower, kind, name, operands):
     return lower.unpack(kind, (lo, hi))
 
 
-def invoke(c, words):
+def invoke(c, words, *, nested=None):
     check(c.typed_integers and len(words) == 5 and words[3] == "=", "malformed wide call")
     _, lo, hi, _, call = words
     check(lo != hi and all(k in c.locals and c.locals[k][1] for k in (lo, hi)),
@@ -65,6 +65,10 @@ def invoke(c, words):
           and not call.keywords and len(call.args) in (2, 4)
           and len(call.args) == 2 * len(c.p.functions[call.func.id][0]), "wide call arity")
     name = call.func.id
+    proved = False
+    if c.native_facts is not None:
+        from .wide_facts import record
+        proved = record(c, call, nested)
     saved = c.frame
     keep = c.reserve(8) if c.reg_input else None
     if keep is not None:
@@ -81,7 +85,8 @@ def invoke(c, words):
         c.leaves = {}
     c.leaves.setdefault(name, []).append(len(c.insns))
     c.emit(0x85, src=1, text="local " + name)
-    c.check("!=", 0, 0, 11)
+    if not proved:
+        c.check("!=", 0, 0, 11)
     c.store(FP, c.locals[lo][0], 2)
     c.store(FP, c.locals[hi][0], 3)
     if keep is not None:
@@ -92,13 +97,24 @@ def emit(c, name, params, body):
     """Reuse the normal integer rules inside a pure, isolated local frame."""
     kind = name[len(PREFIX):].partition("_")[0]
     check(kind in ("u128", "i128") and len(params) in (1, 2), "invalid wide declaration")
+    inputs = getattr(c, "wide_inputs", {}).get(name)
+    scope = None if inputs is None else dict(zip(params, inputs, strict=True))
+    narrow = False
+    if scope is not None:
+        from .wide_facts import total
+        narrow = total(c, body, scope)
     lower = Lower()
-    local = {}
+    local, slots, children = {}, {}, []
     for i, param in enumerate(params):
         limbs = []
         for j in range(2):
+            if narrow and j == 1:
+                limbs.append("0")
+                continue
             key = f"__rbi_arg{i}_{j}"
             slot = c.reserve(8)
+            if j == 0:
+                slots[param] = slot
             c.store(FP, slot, 2 + 2 * i + j)
             local[key] = slot, False
             limbs.append(key)
@@ -110,8 +126,10 @@ def emit(c, name, params, body):
         if isinstance(n, ast.Call):
             check(isinstance(n.func, ast.Name) and n.func.id.startswith(PREFIX + kind + "_")
                   and not n.keywords, "invalid wide dependency")
-            return invoke_source(lower, kind, n.func.id[len(PREFIX + kind + "_"):],
-                                 [compute(arg) for arg in n.args])
+            values = [compute(arg) for arg in n.args]
+            if scope is not None:
+                children.append((n, scope))
+            return invoke_source(lower, kind, n.func.id[len(PREFIX + kind + "_"):], values)
         check(isinstance(n, (ast.Name, ast.Constant)), "expected scalar operand")
         return lower.expr(n, kind)
 
@@ -122,10 +140,29 @@ def emit(c, name, params, body):
     c.called, c.slot_reuse, c.proof_facts = False, {}, {}
     c.failures[13] = c.label()
     try:
+        if narrow:
+            # The normal lowering above still validates operands and operators.
+            # Only the isolated native frame can supply these parameter facts.
+            saved_env = c.native_env
+            c.native_env = slots, scope
+            try:
+                c.value(body, slots)
+                c.const(3, 0)
+                c.finish(0)
+            finally:
+                c.native_env = saved_env
+            return
+        pending = iter(children)
         for row in codec.decode(codec.encode("\n".join(lower.out))):
             if row[0] == "__rbi_call":
                 row = row[:4] + [expression(row[4:])]
+                if scope is not None:
+                    child = next(pending, None)
+                    check(child is not None, "unexpected wide call")
+                    invoke(c, row, nested=child)
+                    continue
             c.statement(row)
+        check(next(pending, None) is None, "missing wide call")
         check(not c.blocks, "unclosed wide expression")
         c.load(2, FP, c.locals[lo][0])
         c.load(3, FP, c.locals[hi][0])

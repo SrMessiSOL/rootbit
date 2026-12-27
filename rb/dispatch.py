@@ -179,7 +179,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         binary = compiler.build()[0]
         code = binary[120:]
         check(elf(code) == binary and len(code) % 8 == 0, "unexpected handler ELF layout")
-        starts = [pc for name, pc in compiler.sections if name.startswith("native ")]
+        starts = [pc for name, pc in compiler.sections
+                  if name.startswith("native ") or name == "shared wide arithmetic"]
         if share and starts:
             first = min(starts)
             check(code[first * 8 - 8] == 0x95, "native section requires an explicit exit")

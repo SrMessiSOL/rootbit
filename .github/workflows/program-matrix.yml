@@ -42,17 +42,7 @@ jobs:
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |
-          mkdir -p ../rattle/vectors
-          for file in generate.py oracle.py; do
-            curl --fail --silent --show-error --retry 3 \
-              "https://raw.githubusercontent.com/Lean-Client/lean-rattle/d9db05979dbe443e50ad96aaa45c0f5a1b36365a/vectors/$file" \
-              -o "../rattle/vectors/$file"
-          done
-          sha256sum --check <<'HASHES'
-          c2fa6af27d947bc524e0a18ccce7afd583048028a0a0a4462b40ca1e7c32c78d  ../rattle/vectors/generate.py
-          524bca2514b6cd04b568a89129eb250cd6cb11e49e300b89b37034830302b261  ../rattle/vectors/oracle.py
-          HASHES
-          python -ISB compare/full.py ../rattle --v34 > ../full.csv
+          bash scale/matrix/generate-finance.sh
           python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
           head -n 32 ../report/equivalence.md
       - name: Show program and language tables
@@ -76,4 +66,32 @@ jobs:
         with:
           name: matrix-snapshot-${{ github.sha }}
           path: report/snapshot.json
+          if-no-files-found: error
+  peers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        working-directory: rootbit
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Rebuild pinned Rust, C, Crust, Pinocchio and assembly implementations
+        working-directory: rootbit
+        run: bash scale/matrix/rebuild-peers.sh ../peer-build
+      - name: Replay each rebuilt peer and checked Rootbit
+        working-directory: rootbit
+        run: |
+          bash scale/matrix/generate-finance.sh
+          python -B -m scale.matrix.peers --artifacts ../peer-build --vectors ../full.csv --out ../report
+          cat ../report/peers.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rootbit-peers-${{ github.sha }}
+          path: report/
           if-no-files-found: error
