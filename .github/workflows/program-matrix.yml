@@ -85,6 +85,20 @@ jobs:
             echo '| ---: | :--- | ---: | ---: | ---: | ---: |'
             jq -r '"| \(.rows) | \(.register_alloc) | \(.elf_bytes) | \(.cu.success.fleet_last) | \(.cu.success.weather_last) | \(.cu.rejected.undo_both) |"' ../report/fixed-records.jsonl
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Measure proven store bounds on signed updates and full batches
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_proven_store_vm > ../report/store-bounds.jsonl
+          PYTHONPATH=tests python -B -m test_store_batch > ../report/store-batch.jsonl
+          jq -es 'length == 12 and all(.proofs > 0 and .candidate.elf_bytes < .baseline.elf_bytes)' ../report/store-bounds.jsonl
+          jq -es 'length == 2 and all(.baseline.cu["1000"] - .candidate.cu["1000"] == 1000)' ../report/store-batch.jsonl
+          {
+            echo '### Fixed stores with a prior bound'
+            echo
+            echo '| Capacity | ELF before | ELF after | CU before, 1000 updates | CU after, 1000 updates | CU after, late rollback |'
+            echo '| ---: | ---: | ---: | ---: | ---: | ---: |'
+            jq -r '"| \(.rows) | \(.baseline.elf_bytes) | \(.candidate.elf_bytes) | \(.baseline.cu["1000"]) | \(.candidate.cu["1000"]) | \(.candidate.cu.late) |"' ../report/store-batch.jsonl
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |

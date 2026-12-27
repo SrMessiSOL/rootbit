@@ -98,7 +98,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           nested=False, _trace=None, _layout=None):
+           nested=False, store_bounds=False, _trace=None, _layout=None):
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
@@ -109,6 +109,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "nested regions require outlining and typed ranges")
     check(type(record_bounds) is bool and (not record_bounds or typed_ranges),
           "record bounds require typed ranges")
+    check(type(store_bounds) is bool and (not store_bounds or typed_ranges),
+          "store bounds require typed ranges")
     check(type(match_by_content) is bool and (not match_by_content or outline),
           "content matching requires outlining")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
@@ -205,6 +207,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.register_alloc = register_alloc
         compiler.typed_ranges = typed_ranges
         compiler.record_bounds = record_bounds
+        compiler.store_bounds = store_bounds
         if source in counted_inputs:
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input

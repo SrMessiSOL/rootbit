@@ -6,7 +6,7 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
-* [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The experiment checks linked write sites, narrow reads and both halves of wide updates. It keeps the runtime guards and compiler output unchanged.
+* [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The default build remains unchanged. [Store bounds](scale/STORE_BOUNDS.md) optionally remove a repeated window check after register allocation and validate the remaining instructions in the linked image.
 
 * [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
 

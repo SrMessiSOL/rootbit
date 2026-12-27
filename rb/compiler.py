@@ -66,6 +66,8 @@ class Compiler(Assembler):
         self.register_alloc = False
         self.typed_ranges = False
         self.record_bounds = False
+        self.store_bounds = False
+        self.fixed_store_checks = []
         self.native_facts = self.native_env = None
         self.intervals = None
         self.counted_input = None
@@ -1175,6 +1177,10 @@ class Compiler(Assembler):
                 check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
                 self.value(target.args[1])
                 self.check(">",2,int(kind[6:])-8,13)
+                if (self.store_bounds and not a.alias and a.size is not None
+                        and a.flags <= {"mut", "owned", "signer"}):
+                    # Retain the exact instruction. A rewritten check loses eligibility.
+                    self.fixed_store_checks.append(self.insns[-1])
             saved=self.frame
             ptr=self.reserve(8)
             self.mov(4,self.base(a))
@@ -1903,6 +1909,9 @@ class Compiler(Assembler):
         if self.register_alloc and self.typed_integers and self.optimize:
             from .registers import allocate
             allocate(self)
+        if self.fixed_store_checks and self.optimize and self.typed_ranges and self.typed_integers:
+            from .store_bounds import elide
+            elide(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:

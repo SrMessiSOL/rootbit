@@ -447,7 +447,8 @@ def physical_field(program, definitions, mapping, bases, view, line, field, star
             if view.region:
                 read = reads.get(body[at-2][0])
                 require(read and read["account"] == view.account and read["width"] == 8
-                        and previous_pc < read["pc"] < site["guard"], "missing fixed record read")
+                        and previous_pc < read["pc"] < site.get("address_pc", site["guard"]),
+                        "missing fixed record read")
                 read_pc = read["pc"]
             tmp = f"rbpackedtmp{line}"
 

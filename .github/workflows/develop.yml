@@ -120,7 +120,7 @@ jobs:
             scale/matrix/comparison.py compare/full.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
           git show "$HEAD_SHA:scale/treasury.root" > "$RUNNER_TEMP/head/scale/treasury.root"
-          for suite in fixed_record_vm fixed_wide_vm fixed_record_frames \
+          for suite in fixed_record_vm fixed_wide_vm fixed_record_frames proven_store_vm store_batch store_fallback store_proof \
                        register_vm registers scalar_comparisons scalar_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
                        proven_division wide_intervals range_order native_boundaries native_facts register_reuse \
                        checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key large_records nested_calls fixed_powers; do

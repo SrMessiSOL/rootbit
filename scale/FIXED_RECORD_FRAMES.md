@@ -70,7 +70,9 @@ value. They assume that scalar evaluation, control flow and account
 binding deliver the checked operands. See the [inherited limits](RECORD_FRAMES.md#limits).
 The checker does not establish dominance of the guard on every machine
 path, correctness of arbitrary index expressions or equivalence of the
-whole program. Keep every runtime guard. The signed rollback cases below
+whole program. This verifier alone leaves runtime guards intact. The
+separate [store bounds pass](STORE_BOUNDS.md) needs additional evidence
+from the selected machine path. The signed rollback cases below
 are observations on LiteSVM. A fixed field on a prefix or grow account
 falls outside the underlying fixed word checker. Indices rewritten from
 an enclosing view's member can fail the structural check. The checker

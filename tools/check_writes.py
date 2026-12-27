@@ -412,7 +412,72 @@ def finish_store(code, save, rhs, reload_pc, end, protected):
     return instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
 
 
-def region_site(code, account, pcs, protected, row):
+@lru_cache(maxsize=256)
+def prove_offset(capacity, steps, width):
+    """Check actual unsigned arithmetic against the region, including intermediates."""
+    import z3 as z
+
+    require(0 < capacity < 1 << 31 and 8 <= width < 1 << 31, "invalid store domain")
+    index = z.Int("index")
+    current, maximum = index, capacity - 1
+    obligations = []
+    for op, immediate in steps:
+        require(op in (0x07, 0x27) and 0 <= immediate < 1 << 31, "unsupported store arithmetic")
+        current = current + immediate if op == 0x07 else current * immediate
+        maximum = maximum + immediate if op == 0x07 else maximum * immediate
+        obligations.append(current < 1 << 64)
+    obligations.append(current + 8 <= width)
+    solver = z.Solver()
+    solver.set(timeout=5000)
+    solver.add(0 <= index, index < capacity, z.Not(z.And(*obligations)))
+    require(solver.check() == z.unsat, "unproved store offset")
+    return maximum
+
+
+def store_proof(code, start, address, incoming, width):
+    """Slice r2 backwards from the pointer addition, using only linked instructions."""
+    need = 2  # register 2 or a negative, aligned private spill offset
+    steps = []
+    for pc in range(address-1, start-1, -1):
+        require(not incoming.get(pc+1), "alternate entry in store proof")
+        op, dst, src, off, imm = code[pc]
+        if op in BRANCHES:
+            require(op != 5, "jump in store proof")
+            failure = pc + 1 + off
+            status = instruction(code, failure, 0xb7, imm=None)[4]
+            require(0 < status < 1 << 31, "non-error branch in store proof")
+            instruction(code, failure+1, 0x95)
+            if op == 0x35 and dst == 2 and status == 13 and 0 < imm < 1 << 31:
+                if need != 2:
+                    require(pc > start and not incoming.get(pc), "unbound index spill")
+                    instruction(code, pc-1, 0x79, 2, 10, need)
+                steps.reverse()
+                maximum = prove_offset(imm, tuple(steps), width)
+                return dict(index_guard=pc, capacity=imm, max_offset=maximum, arithmetic=steps)
+        elif op == 0x7b:
+            require(dst == 10 and -4096 <= off <= -8 and off % 8 == 0,
+                    "interfering store in offset proof")
+            if off == need:
+                require(src == 2, "unbound store spill")
+                need = 2
+        elif op == 0:
+            require(pc > start and code[pc-1][0] == 0x18, "unexpected store immediate")
+        else:
+            require(dst < 10 and (op in (0x79, 0x71, 0x69, 0x61, 0xb7, 0xbf, 0x18)
+                    or op & 0xf7 in (0x07, 0x17, 0x27, 0x37, 0x47, 0x57, 0x97, 0xa7)),
+                    "unsupported instruction in store proof")
+            if dst != need:
+                continue
+            if op == 0x79 and src == 10:
+                require(-4096 <= off <= -8 and off % 8 == 0, "invalid store reload")
+                need = off
+            else:
+                require(op in (0x07, 0x27), "unbound store offset")
+                steps.append((op, imm))
+    raise ValueError("missing prior index guard")
+
+
+def region_site(code, account, pcs, protected, row, handler_start, incoming, store_bounds):
     start, arg, guard, rhs, reload_pc, end = pcs
     field = expression(row[:row.index("=")]).args[0].attr
     off, kind = account.fields[field]
@@ -421,14 +486,23 @@ def region_site(code, account, pcs, protected, row):
     require(start == arg and 8 <= width and 88 <= off <= off + width <= 88 + account.size,
             "invalid region span")
     scalar(code, arg, guard, protected)
-    threshold = instruction(code, guard, 0x25, 2, off=None, imm=None)[4]
-    bounds_exit(code, guard)
-    reg, i = account_base(code, guard+1, account)
+    result = dict(guard=guard, field=field, width=width, header=off-88)
+    if store_bounds and code[guard][0] != 0x25:
+        # Prove that the original branch is unreachable at this PC. Reuse
+        # the existing frame theorem with the original acceptance threshold.
+        proof = store_proof(code, handler_start, guard, incoming, width)
+        result.update(guard=None, address_pc=guard, proof=proof)
+        threshold, address = width - 8, guard
+    else:
+        threshold = instruction(code, guard, 0x25, 2, off=None, imm=None)[4]
+        bounds_exit(code, guard)
+        address = guard + 1
+    reg, i = account_base(code, address, account)
     instruction(code, i, 0xbf, 4, reg)
     instruction(code, i+1, 0x0f, 4, 2)
     displacement = finish_store(code, i+2, rhs, reload_pc, end, protected)
     prove_frame("region", off-88, threshold, width, displacement)
-    return dict(pc=end-1, guard=guard, field=field, width=width, header=off-88)
+    return dict(pc=end-1, **result)
 
 
 def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False,
@@ -532,7 +606,8 @@ def inspect_sites(compiler, expected, code, incoming, *, start=0, size=None, ret
         elif kind == "word":
             result = dict(pc=word_site(code, account, pcs, protected))
         elif kind == "region":
-            result = region_site(code, account, pcs, protected, row)
+            result = region_site(code, account, pcs, protected, row, start, incoming,
+                                 compiler.store_bounds and not compiler.outlining)
         else:
             require(kind == "clear", "unknown dynamic effect")
             result = dict(pc=clear_site(code, account, pcs, compiler))

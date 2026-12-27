@@ -91,6 +91,7 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
     require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
+    require(fixed_regions or not options.get("store_bounds"), "store bounds require fixed region checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
     trace = _Layout(reads, fixed_regions, records and fixed_regions)
     rebuilt = bundle(routes, _trace=trace, **options)
