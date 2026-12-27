@@ -13,11 +13,13 @@ size or case CU fails this comparison. Of 49 local images on the
 initial run, 20 shrink and 29 retain their hashes. Among 278 cases,
 55 successes and 31 rejections use less compute.
 
-The matrix workflow also replays [the 23-selector integrated Core](https://github.com/SrMessiSOL/percolator-rootbit/blob/9dff28cdfe5b90ac1ed7430802846ff4d1bd18cf/lean_core/INTEGRATED.md)
+The matrix workflow also replays [the 23-selector integrated Core](https://github.com/SrMessiSOL/percolator-rootbit/blob/f751be7944f89d2f388af8ffc865ff0a96c91820/lean_core/INTEGRATED.md)
 using this checkout of Rootbit. It keeps the historical subset in the
 original ranking to preserve comparisons. The separate `integrated-core`
 job checks the pinned ELF digests, 927 matcher cases and 84 consecutive
-transactions. Its artifact separates oversized VM fixtures and includes
+transactions. Ten separate transactions compare sparse slot placement,
+credit on inactive legs and error precedence against Lean. Its artifact
+separates oversized VM fixtures and includes
 the linked binary and per-case CU. A change to either pinned image requires
 reviewing the changed build and updating the corresponding fixture.
 The coverage here concerns one Core revision and its test responders.

@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/percolator-rootbit
-          ref: 9dff28cdfe5b90ac1ed7430802846ff4d1bd18cf
+          ref: f751be7944f89d2f388af8ffc865ff0a96c91820
           path: core
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
