@@ -46,9 +46,12 @@ def zero_key_literal(node):
             and node.func.id == "zero_key" and not node.args and not node.keywords)
 
 
-def rent_query(name, records, functions):
-    """An existing function or record constructor keeps its meaning."""
-    return name == "rent_minimum" and name not in records and (None, name) not in functions
+def entry_query(name, records, functions):
+    """Resolve an entry read only in the absence of a source declaration."""
+    if (name in ("rent_minimum", "wire8", "wire64", "wire_len", "key_word")
+            and name not in records and (None, name) not in functions):
+        return name
+    return None
 
 
 class Analyzer:
@@ -141,7 +144,7 @@ class Analyzer:
             return self.infer(n.operand)
         if isinstance(n, ast.Call):
             name = ast.unparse(n.func)
-            if name in ("key_at", "key_matches", "owned_by_key", "wire8", "wire64", "wire_len", "key_word"):
+            if name in ("key_at", "key_matches", "owned_by_key"):
                 return "u64"
             if name == "bump_of":
                 return "u8"
@@ -149,7 +152,7 @@ class Analyzer:
                 return "i64"
             if name in INTS or name in self.records:
                 return name
-            if rent_query(name, self.records, self.signatures):
+            if entry_query(name, self.records, self.signatures):
                 return "u64"
             if name in ("load8", "load16", "load32", "load64", "is_zero", "clock_slot", "data_len"):
                 return "u64"
@@ -189,11 +192,12 @@ class Analyzer:
         elif isinstance(n, ast.Call):
             name = ast.unparse(n.func)
             check(not n.keywords, "expected positional arguments")
-            if name in ("wire_len", "wire8", "wire64"):
+            query = entry_query(name, self.records, self.signatures)
+            if query in ("wire_len", "wire8", "wire64"):
                 check(self.key is None and t == "u64" and len(n.args) == int(name != "wire_len"),
                       "invalid instruction read")
                 children = tuple(self.expr(arg, "u64") for arg in n.args)
-            elif name == "key_word":
+            elif query == "key_word":
                 check(self.key is None and t == "u64" and len(n.args) == 2
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[0]
                       and self.env.get(n.args[0].id) == "@" + n.args[0].id
@@ -216,7 +220,7 @@ class Analyzer:
                 check(self.key is None and t == "u8" and len(n.args) == 1
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[2]
                       and not self.context[2][n.args[0].id].external, "expected local PDA")
-            elif rent_query(name, self.records, self.signatures):
+            elif query == "rent_minimum":
                 check(self.key is None and t == "u64" and len(n.args) == 1,
                       "expected entry rent_minimum(space:u64)")
                 children = (self.expr(n.args[0], "u64"),)

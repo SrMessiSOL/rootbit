@@ -12,6 +12,24 @@
   instruction error, before dereferencing a computed address. Arithmetic
   producing an offset can fail earlier under the usual checked rules.
 
+## Existing declarations
+
+An unqualified call resolves to a declared function, native function or
+record constructor first. This rule applies to `wire8`, `wire64`,
+`wire_len` and `key_word`, as it already does to `rent_minimum`. Given
+`fn wire8(k:u64) -> u64 = k + 1`, `wire8(7)` must yield 8 even if the
+instruction has fewer than eight bytes. A bad argument to that function
+is a type error. Only an undeclared name selects the entry read above.
+
+The RC1 comparison exposed a change in the result of a local `wire8`
+call and rejected valid calls to `wire_len` and `key_word`. Matching the
+spelling alone discarded the source declaration. The compiler must use
+the same resolution for type inference, checking and lowering. The
+[regression cases](../tests/test_entry_names.py) cover successful calls,
+rejection order and unchanged state on failure in two checked programs.
+This is a source compatibility rule for these five names. It does not
+change older reserved names, qualified methods or instruction bounds.
+
 With explicit `group_fallback=True`, a selector with trailing input may
 have one bounded owned group and fixed alternatives. Exact counts win.
 The group covers only higher counts after a contiguous fixed prefix
