@@ -1,4 +1,5 @@
 """Read only a bounded JSON member from a successful run for the previous SHA."""
+from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
@@ -8,6 +9,10 @@ import sys
 from zipfile import ZipFile, BadZipFile
 
 LIMIT = 131072
+# First reviewed Lean Core baseline on the consolidated line. Keep the exact
+# snapshot from push run 52217890917 even after its Actions artifact expires.
+LEAN_BASE = "91d1ab4a3323453bd887d97bff4ce52947aa7fe2"
+SNAPSHOT_SHA256 = "7f712536870e49dfe657ebcfdfd5939bf07e822e32e8d402dfe72e6b83f0343b"
 
 
 def api(url):
@@ -20,17 +25,35 @@ def snapshot(archive, sha):
         if info.file_size > LIMIT:
             raise ValueError("snapshot too large")
         data = json.loads(z.read(info))
+    return validate(data, sha)
+
+
+def validate(data, sha, *, strict=False):
     rows = data["rows"]
-    if data["revision"] != sha or [r["number"] for r in rows] != list(range(1, 51)):
+    if (not re.fullmatch("[a-f0-9]{40}", sha) or sha == "0" * 40
+            or data["revision"] != sha or [r["number"] for r in rows] != list(range(1, 51))):
         raise ValueError("incorrect revision or coverage")
     for row in rows:
-        if (not re.fullmatch("[0-9a-f]{64}", row["fixture"])
+        if (type(row["number"]) is not int or not re.fullmatch("[0-9a-f]{64}", row["fixture"])
                 or any(type(row[k]) is not int or not 0 <= row[k] < 2**63
                        for k in ("test_bytes", "test_ok", "test_fail"))):
             raise ValueError("invalid previous run")
         if "costs" in row:
             check_costs(row, row["costs"])
+        elif strict:
+            raise ValueError(f"missing per-case costs for workload {row['number']}")
+    if strict and (sum(len(r["costs"]) for r in rows[:-1]) != 278 or len(rows[-1]["costs"]) != 830):
+        raise ValueError("expected 278 local and 830 Lean Core case costs")
+    if strict and sha == LEAN_BASE and data != pinned():
+        raise ValueError("report differs from pinned matrix snapshot")
     return data
+
+
+def pinned():
+    raw = Path(__file__).with_name("baseline.json").read_text(encoding="utf8")
+    if sha256(raw.encode()).hexdigest() != SNAPSHOT_SHA256:
+        raise ValueError("changed pinned matrix snapshot")
+    return json.loads(raw)
 
 
 def check_costs(row, costs):
@@ -62,6 +85,8 @@ def previous(repo, sha):
         return
     if sha == "0" * 40:
         return
+    if sha == LEAN_BASE:
+        return pinned()
     base = f"repos/{repo}/actions"
     runs = json.loads(api(f"{base}/workflows/program-matrix.yml/runs?event=push&head_sha={sha}&status=success"))
     for run in runs["workflow_runs"][:5]:
@@ -90,6 +115,6 @@ if __name__ == "__main__":
         if prior:
             Path(sys.argv[3]).write_text(json.dumps(prior))
         else:
-            print("No successful snapshot for prior SHA. Comparing both profiles locally.")
+            print("No successful snapshot for prior SHA.")
     except (OSError, LookupError, ValueError, TypeError, subprocess.SubprocessError, BadZipFile):
-        print("::warning::Previous report unavailable. Both profiles still run.")
+        print("::warning::Previous report unavailable.")

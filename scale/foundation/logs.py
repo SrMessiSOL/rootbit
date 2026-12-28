@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+from struct import pack
 
 from solders.pubkey import Pubkey
 
@@ -14,6 +15,7 @@ from .run import park_input, repeat
 
 HERE = Path(__file__).resolve().parent
 HELLO, PARK = "hello-solana", "processing-instructions"
+CARNIVAL = "repository-layout"
 ANCHOR_IDS = {HELLO: "2phbC62wekpw95XuBk4i1KX4uA8zBUWmYbiTMhicSuBV",
               PARK: "DgoL5J44aspizyUs9fcnpGEUJjWTLJRCfx8eYtUMYczf"}
 DEFAULT_ID = str(Pubkey.from_bytes(bytes([91])*32))
@@ -25,6 +27,8 @@ HEIGHTS = (0, 5, 6, 2**32-1)
 def build(topic, framework):
     if topic == HELLO:
         name = "greeting_anchor" if framework == "anchor" else "greeting"
+    elif topic == CARNIVAL:
+        name = "carnival"
     else:
         name = "park" if framework == "pinocchio" else f"park_{framework}"
     source = (HERE / f"{name}.root").read_text(encoding="utf8")
@@ -73,18 +77,37 @@ def check(receipt, address, data, expected):
         raise ValueError(("unexpected signed log trace", receipt, trace))
 
 
+def fixtures(topic, framework):
+    if topic == CARNIVAL:
+        for visitor in NAMES:
+            name = visitor.decode("ascii")
+            for height, tickets in ((0, 0), (1, 2), (0, 3), (2**32-1, 2**32-1)):
+                data = pack("<I8sIII4sI9s", 8, visitor, height, tickets, 4, b"game", 9, b"Ring Toss")
+                lines = [f"Welcome to the carnival, {name}!", "You're about to play Ring Toss!"]
+                if tickets < 3:
+                    lines.append(f"  Sorry {name}, you need 3 tickets to play Ring Toss!")
+                else:
+                    lines.extend(["  Let's see what you got!", "  You get 5 attempts and the prize is a teddy bear!"])
+                yield DEFAULT_ID, data, dict(visitor=name, height=height, tickets=tickets), lines, lines
+        return
+    for address, data, name, height in cases(topic, framework):
+        yield (address, data, dict(visitor=name, height=height),
+               messages(framework, address, name, height, False),
+               messages(framework, address, name, height, True))
+
+
 def compare(topic, framework, path, peer):
     image = build(topic, framework)
     records = []
-    for address, data, name, height in cases(topic, framework):
+    for address, data, params, expected, upstream in fixtures(topic, framework):
         left = repeat(image, address, data)
         right = repeat(peer, address, data)
-        check(left, address, data, messages(framework, address, name, height, False))
-        check(right, address, data, messages(framework, address, name, height, True))
+        check(left, address, data, expected)
+        check(right, address, data, upstream)
         if left["tx_sha256"] != right["tx_sha256"]:
             raise ValueError(("signed inputs differ", path))
-        records.append(dict(visitor=name, height=height, rootbit=left, upstream=right))
-    return dict(path=path, comparison="exact" if topic == PARK else "normalized ID",
+        records.append(dict(**params, rootbit=left, upstream=right))
+    return dict(path=path, comparison="normalized ID" if topic == HELLO else "exact",
                 rootbit_bytes=len(image), rootbit_sha256=sha256(image).hexdigest(),
                 upstream_bytes=len(peer), upstream_sha256=sha256(peer).hexdigest(), cases=records)
 
@@ -95,7 +118,7 @@ def run(group, inventory, elf_dir):
     if data["commit"] != COMMIT or len(probes) != len(data["rows"]):
         raise ValueError("unexpected upstream inventory")
     rows = []
-    for topic in (HELLO, PARK):
+    for topic in ((HELLO, PARK, CARNIVAL) if group == "core" else (HELLO, PARK)):
         for framework in FRAMEWORKS[group]:
             suffix = f"programs/{topic}" if framework == "anchor" else "program"
             path = f"basics/{topic}/{framework}/{suffix}"
@@ -116,10 +139,12 @@ def save(group, rows, out):
     unique = {c["rootbit"]["tx_sha256"] for r in rows for c in r["cases"]}
     body = dict(commit=COMMIT, group=group, counts=counts, distinct_transactions=len(unique), rows=rows)
     lines = ["### Foundation log comparisons", "",
-             f"{counts['exact']} exact Park message sequences and {counts['normalized ID']} greetings "
+             f"{counts['exact']} exact message sequences and {counts['normalized ID']} greetings "
              f"with normalized program IDs. {len(unique)} distinct signed transactions. "
              "Each executable ran twice in fresh LiteSVM banks. CU totals use one run per pair.", "",
              "Park covers three printable eight-byte names at heights 0, 5, 6 and 4,294,967,295. "
+             + ("Carnival covers Ring Toss at four ticket counts under Native and Pinocchio. "
+                if group == "core" else "") +
              "Greetings require the same program ID with each implementation's own rendering. "
              "Anchor banners are checked literally. No application accounts or malformed inputs are included.", "",
              "| Upstream path | Comparison | Cases | ELF bytes Rootbit / upstream | CU Rootbit / upstream |",

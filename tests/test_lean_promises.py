@@ -14,7 +14,7 @@ def boundary():
 class TradePromises(unittest.TestCase):
     def test_each_optimization_is_measured_on_identical_calls(self):
         stages = [dict(name=name, size=100, sha256="hash", trade_lifecycle=list(boundary()))
-                  for name in ("packed", "wide", "clear")]
+                  for name in ("packed", "wide", "clear", "ratios")]
         stages[-1]["trading"] = dict(lifecycle=stages[-1].pop("trade_lifecycle"))
         cases = stages[-1]["trading"]["lifecycle"]
         cases[0]["rootbit_cu"] -= 2

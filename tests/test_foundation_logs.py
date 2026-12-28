@@ -9,6 +9,34 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders"), "solders required")
 class FoundationLogs(unittest.TestCase):
+    def test_carnival_game_uses_same_signed_wire_and_preserves_spaces(self):
+        from scale.foundation import logs
+        image = logs.build(logs.CARNIVAL, "native")
+        cases = list(logs.fixtures(logs.CARNIVAL, "native"))
+        self.assertEqual(cases, list(logs.fixtures(logs.CARNIVAL, "pinocchio")))
+        self.assertEqual(len(cases), 12)
+        self.assertEqual({c[2]["tickets"] for c in cases}, {0, 2, 3, 4294967295})
+        for address, data, params, expected, peer in cases:
+            self.assertEqual(expected, peer)
+            name = params["visitor"]
+            def string(s):
+                return pack("<I", len(s)) + s.encode("ascii")
+            args = pack("<II", params["height"], params["tickets"])
+            self.assertEqual(data, string(name) + args + string("game") + string("Ring Toss"))
+            self.assertEqual("teddy bear!" in expected[-1], params["tickets"] >= 3)
+            self.assertTrue(expected[-1].startswith("  "))
+            logs.check(logs.repeat(image, address, data), address, data, expected)
+
+    def test_carnival_rejects_unknown_lengths_category_or_game(self):
+        from scale.foundation import logs
+        image = logs.build(logs.CARNIVAL, "pinocchio")
+        address, data, *_ = next(logs.fixtures(logs.CARNIVAL, "pinocchio"))
+        for at in (0, 20, 24, 28, 32, 40):
+            with self.subTest(offset=at):
+                bad = bytearray(data)
+                bad[at] ^= 1
+                self.assertEqual(logs.repeat(image, address, bytes(bad))["outcome"], "rejected")
+
     def test_park_wire_shape_and_message_boundary(self):
         from scale.foundation import logs
         for framework, prefix in (("native", pack("<I", 8)), ("pinocchio", b""),

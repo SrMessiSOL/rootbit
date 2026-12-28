@@ -105,7 +105,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
            private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
-           writable_after_guards=False, _trace=None, _layout=None):
+           writable_after_guards=False, compact_ratios=False, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -130,6 +130,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "prefix loops require typed ranges")
     check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
           "packed loads require typed ranges")
+    check(type(compact_ratios) is bool and (not compact_ratios or typed_ranges),
+          "compact ratios require typed ranges")
     check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
           "wide ratio requires typed ranges")
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
@@ -288,6 +290,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             from .header_guards import writable_boundary
             compiler.writable_guard = writable_boundary(p, typed)
         compiler.wide_ratio = wide_ratio
+        compiler.compact_ratios = compact_ratios
         compiler.tail_zero = tail_zero
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds

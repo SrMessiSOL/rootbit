@@ -192,9 +192,16 @@ def ratio(c):
     if fused:
         c.mov(0,2)
         op('*',0,3)
+    def low_word(dst, src):
+        # A register MOV32 zero-extends the low digit. This leaf is linked
+        # after allocation, so the caller's liveness model stays unchanged.
+        if reuse and c.compact_ratios:
+            c.emit(0xbc, dst, src, text=f'mov32 r{dst}, r{src}')
+        else:
+            c.mov(dst,src)
+            op('%',dst,9)
     for low,high in ((6,2),(7,3)):
-        c.mov(low,high)
-        op('%',low,9)
+        low_word(low,high)
         op('/',high,9)
     if fused:
         # The low word already wrapped correctly. Accumulate the two
@@ -304,8 +311,7 @@ def ratio(c):
         c.mov(3,0)
         op('/',3,9)
         op('*',3,6)
-        c.mov(7,0)
-        op('%',7,9)
+        low_word(7,0)
         op('*',7,6)
         op('/',7,9)
         op('+',3,7)

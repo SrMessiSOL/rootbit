@@ -3,6 +3,8 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 from . import paired
 from .catalog import COMMIT
@@ -101,17 +103,38 @@ def verify_baseline(observed, recorded):
             raise ValueError(("unreproduced paired baseline", key))
 
 
+def trial_digest(flags, observed):
+    """Include both ELFs, linked stores, matched cases and excluded probes."""
+    payload = dict(commit=COMMIT, flags=flags, observed=observed)
+    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def reproduce_candidates(elf_dir, inventory):
+    # Start with fresh imports and caches. Use reverse trial order to
+    # expose any state accidentally shared across profile selections.
+    data = subprocess.check_output(
+        [sys.executable, "-B", "-m", "scale.foundation.profiles", "--trial-digests",
+         "--elf-dir", str(elf_dir.resolve()), "--inventory", str(inventory.resolve())],
+        cwd=Path(__file__).resolve().parents[2], text=True)
+    digests = json.loads(data)
+    if not isinstance(digests, dict) or set(digests) != {" + ".join(flags) for flags in TRIALS}:
+        raise ValueError("incomplete candidate replay")
+    return digests
+
+
 def run(elf_dir, inventory, out, reference=None):
     baseline = observe(elf_dir, inventory)
     reference_hash = None
+    digests = None
     if reference is not None:
         prior = reference.read_bytes()
         verify_baseline(baseline, json.loads(prior))
         reference_hash = sha256(prior).hexdigest()
         print("Reproduced paired baseline", reference_hash)
+        digests = reproduce_candidates(elf_dir, inventory)
     results = {}
     lines = ["### Bundle options relative to the paired Rootbit build", "",
-             ("Reproduced the preceding paired report, excluding separate sweeps."
+             ("Reproduced the preceding paired report and all candidate profiles, excluding separate sweeps."
               if reference_hash else "Standalone run without an earlier paired report."), "",
              "Negative deltas indicate savings. ELF totals count paths, including shared images. "
              "Selector-free controls stay fixed. Excluded probes must retain their outcomes.", "",
@@ -122,7 +145,11 @@ def run(elf_dir, inventory, out, reference=None):
         name = " + ".join(flags)
         trial = observe(elf_dir, inventory, flags)
         result = compare(baseline, trial)
-        result["review"] = review(result, reference_hash is not None)
+        digest = trial_digest(flags, trial)
+        if digests is not None and digests[name] != digest:
+            raise ValueError(("unreproduced candidate", name))
+        result["reproduced_sha256"] = digest if digests is not None else None
+        result["review"] = review(result, digests is not None)
         stats = paired.totals(trial[0])
         result["vs_upstream"] = {k: stats[k] for k in ("less_cu", "equal_cu", "more_cu")}
         results[name] = result
@@ -150,7 +177,14 @@ def run(elf_dir, inventory, out, reference=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="require reproduction of an earlier foundation-pairs.json")
-    for arg in ("elf-dir", "inventory", "out"):
+    for arg in ("elf-dir", "inventory"):
         parser.add_argument("--" + arg, type=Path, required=True)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--out", type=Path)
+    output.add_argument("--trial-digests", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    run(args.elf_dir, args.inventory, args.out, args.baseline)
+    if args.trial_digests:
+        print(json.dumps({" + ".join(flags): trial_digest(flags, observe(args.elf_dir, args.inventory, flags))
+                          for flags in reversed(TRIALS)}))
+    else:
+        run(args.elf_dir, args.inventory, args.out, args.baseline)

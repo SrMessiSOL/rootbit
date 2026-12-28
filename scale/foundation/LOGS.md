@@ -1,7 +1,7 @@
 # Signed log comparisons
 
 The [runner](logs.py) isolates logging from the account-state matrix.
-It compares two [Foundation examples](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics)
+It compares [Foundation examples](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics)
 under Native, Pinocchio and Anchor. All inputs have a signed fee payer
 and zero application accounts. Each pair uses identical signed transaction
 bytes, program ID, data and fee. Each side must reproduce the full receipt
@@ -33,7 +33,25 @@ Rootbit logs the bare base58 ID. Native and Anchor add a label, while
 Pinocchio prints the 32 decimal bytes. Each representation is checked
 against the actual program address. The two non-Anchor programs run
 under two different addresses each. The results include 39 distinct
-signed transactions because Native and Pinocchio share the Hello inputs.
+signed transactions across Hello and Park because Native and Pinocchio
+share the Hello inputs.
+
+## Repository layout, Carnival
+
+Native and Pinocchio use the same length-prefixed wire format for
+`Ring Toss`. The Rootbit subset requires an eight-byte visitor name,
+the four-byte category `game` and this nine-byte attraction. Two u32
+fields encode height and tickets. Check all three string lengths and
+the category and attraction bytes. The three Park names each visit
+with zero, two, three and 4,294,967,295 tickets. At least three tickets
+earn five attempts and a teddy bear. Fewer tickets must still succeed
+with the exact apology, including spaces. Height has no effect.
+
+The 24 comparisons add 12 distinct signed inputs. Compare all messages
+including the welcome and title without normalization. This subset
+excludes the other attractions and the Anchor payer-account ABI. The
+earlier adapted menu experiment uses different instruction bytes and
+is kept separate from these signed comparisons.
 
 These are scoped successful cases. Variable-length and non-ASCII names,
 general Anchor instruction handling, account lists and compute exhaustion

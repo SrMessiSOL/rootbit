@@ -98,9 +98,9 @@ def profile_costs(profiles):
     """Require the same participants, state, signed message and oracle at every step."""
     stages = []
     previous = None
-    require([p["name"] for p in profiles] == ["packed", "wide", "clear"], "missing trade stage")
+    require([p["name"] for p in profiles] == ["packed", "wide", "clear", "ratios"], "missing trade stage")
     for p in profiles:
-        rows = p["trading"]["lifecycle"] if p["name"] == "clear" else p["trade_lifecycle"]
+        rows = p["trading"]["lifecycle"] if p["name"] == "ratios" else p["trade_lifecycle"]
         measured = lifecycle(rows)
         lower = 0
         if previous is not None:
@@ -145,7 +145,7 @@ def report(data):
                 readonly=len(rows)-exact, unsupported=data["unsupported_trades_unscored"],
                 evidence="sampled in LiteSVM, no universal ELF promise",
                 promises=claims, only_if_signature_rejections=missing, paired=paired,
-                trade_stages=profile_costs(data["linked_profiles"][-3:]),
+                trade_stages=profile_costs(data["linked_profiles"][-4:]),
                 wider_works=wider_works, balance=prove_balance())
 
 

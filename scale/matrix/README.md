@@ -46,11 +46,12 @@ The [arithmetic replay](EQUIVALENCE.md) is a separate comparison of
 compares archived per-case CU for the other implementations. The workflow
 publishes `equivalence.json` and `equivalence.md` with the matrix.
 
-Pull requests fail after publishing the comparison data locally if a
-matched public case consumes more CU than its previous candidate.
-Only identical fixtures with archived per-case costs participate.
-New or changed inputs and unavailable snapshots remain unscored.
-The workflow uploads the report on failure for diagnosis.
+A pull request requires the historical candidate for every row. Require
+identical fixture identities, 278 local calls and 830 Lean Core histories,
+with costs for each transaction and matching success and rejection totals.
+Fail if any individual transaction uses more CU or any ELF grows. The job
+uploads available reports on failure. An unavailable history or a change
+to the measured inputs requires review before this check can pass.
 
 The matrix contains exactly 50 distinct Rootbit workloads ordered by a
 rough increase in source and state complexity. This order is a sampling
@@ -270,11 +271,37 @@ the control together if a future compiler changes the default bytes.
 push, a pull request targeting develop or main, or a manual dispatch.
 Find the program and language tables in the job summary. Download
 `rootbit-50-<SHA>` for HTML, CSV, Markdown and detailed JSON. A successful
-push also records a small snapshot. The next push compares with the exact
-pre-push SHA, or with the base SHA for a PR. First runs, expired artifacts,
-missing permissions and changed fixtures display a dash. The fresh
-control-versus-candidate comparison is always independent of that lookup.
-Retention follows the repository settings. Reports never push commits.
+push also records a small snapshot. Pushes compare with the exact
+pre-push SHA when available. Missing or changed data can display a dash
+on these diagnostic runs. PRs require the exact base SHA, subject to the
+explicit migration below. Restore missing evidence from a successful
+push of that revision or review a newly pinned snapshot. The fresh
+control-versus-candidate comparison remains independent of this lookup.
+Reports never push commits.
+
+### Historical baseline for the Lean migration
+
+For a PR based on `49716e2324cba6de6d7d4d36b0e456d018923550`, row 50
+changed from V16 to Lean Core. Use the full [consolidated snapshot](baseline.json)
+from [push 52217890917](https://github.com/SrMessiSOL/rootbit/actions/runs/52217890917/artifacts/18017469956)
+instead. The committed file preserves the 50 rows after artifact expiry.
+[previous.py](previous.py) checks its SHA-256 and revision. Comparing it
+with the [main snapshot](https://github.com/SrMessiSOL/rootbit/actions/runs/52118123572/artifacts/17978869691)
+showed the same 49 local fixtures and 278 calls. Row 46 used 200 fewer
+bytes and 52 fewer CU in total. All other local costs and sizes matched.
+The full Lean row must also match the new baseline. No comparison uses
+the CU of V16 as a target for Lean.
+
+Reproduce the strict comparison from the repository root with the pinned
+Lean port in `../lean` and a new output directory.
+
+```sh
+python -B -m scale.matrix.run --lean ../lean --out ../report \
+  --previous scale/matrix/baseline.json \
+  --previous-sha 91d1ab4a3323453bd887d97bff4ce52947aa7fe2 --fail-on-slower
+```
+
+### Reading the report
 
 The two final columns compare each candidate transaction with its own
 previous CU measurement. A positive count calls for review even when
