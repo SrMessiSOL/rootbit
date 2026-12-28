@@ -35,9 +35,11 @@ def invoke(c, node, env, depth):
             return
     from .scale40 import constant_ratio
     if getattr(c,"ratio40",False) and constant_ratio(c,node,env,depth):return
-    if c.fixed and c.specialize and not env and name=="muldiv_strict" and getattr(c,"bounded_ratios",False):
+    if c.specialize and not env and name=="muldiv_strict" and c.bounded_ratios:
         from .bounded import lower
-        if lower(c,node.args,depth):return
+        if lower(c,node.args,depth):
+            c.lowered_ratio = True
+            return
     if c.fixed and c.specialize and not env and name=='muldiv':
         import ast
         x,y,den=node.args

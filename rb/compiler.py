@@ -68,6 +68,9 @@ class Compiler(Assembler):
         self.precision = False
         self.compact_wide=False
         self.compact_ratios = False
+        self.path_bounds = self.bounded_ratios = False
+        self.lowered_ratio = False
+        self.path = None
         self.compact_math = False
         self.register_alloc = False
         self.private_spills = False
@@ -667,13 +670,15 @@ class Compiler(Assembler):
             slot=self.reserve(24)
             for j in range(0,len(marker),8):
                 self.frame_const(slot+j,int.from_bytes(marker[j:j+8],"little"))
-            self.frame_ptr(tail,FP,bump)
+            if not inline:
+                self.frame_ptr(tail,FP,bump)
             self.frame_const(tail+8,1)
             self.ready_descriptors.add(descriptors)
             self.load(2,FP,self.pid)
             self.store(FP,tail+16,2)
             self.frame_const(tail+24,32)
-            self.frame_ptr(tail+32,FP,slot)
+            if not inline:
+                self.frame_ptr(tail+32,FP,slot)
             self.frame_const(tail+40,len(marker))
         if fast:
             # Try high bumps in descending order, then canonical search.
@@ -710,7 +715,17 @@ class Compiler(Assembler):
             # already points at the checked snapshot, even after data writes.
             if other is None and not member and not signing_only:
                 self.ready_descriptors.add(descriptors)
-        self.pointer(1, FP, descriptors)
+        if inline:
+            # All three addresses are in this frame. Materialize them after
+            # evaluating the bump, with no intervening expression or call.
+            # Each store snapshots the current address before r1 advances.
+            self.pointer(1, FP, bump)
+            self.store(FP, tail, 1)
+            self.alu("+", 1, slot - bump)
+            self.store(FP, tail + 32, 1)
+            self.alu("+", 1, descriptors - slot)
+        else:
+            self.pointer(1, FP, descriptors)
         seed_error = self.abi_errors.get("seeds." + name, 10)
         if inline:
             # Require a successful digest and exactly the runtime's off-curve
@@ -990,6 +1005,8 @@ class Compiler(Assembler):
             self.value(node.left, env, depth+1)
             compact = self.compact_math and self.typed_integers
             proved = self.intervals is not None and not env and self.intervals.safe(node)
+            if self.path is not None and not env and node in self.path.safe:
+                proved = True
             if not proved and self.field_facts is not None and self.intervals is not None and not env:
                 proved = self.field_facts.bounds(node, self.intervals.ranges) is not None
             if env and self.native_env is not None and env is self.native_env[0]:
@@ -2275,6 +2292,12 @@ class Compiler(Assembler):
                 if self.field_ranges:
                     from .field_ranges import FieldRanges
                     self.field_facts = FieldRanges(self.p, facts.native)
+            self.path = None
+            if (self.path_bounds and self.optimize and (self.modern or local_ranges)
+                    and not self.native_loops and not self.outlining and not self.slot_reuse
+                    and not self.indexed and not self.header_rows and not self.p.group):
+                from .path_bounds import PathBounds
+                self.path = PathBounds(self.p)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2317,7 +2340,11 @@ class Compiler(Assembler):
                                   ("__rbi_zero_tail", "__rbi_close_owned") else facts)
                 if self.field_facts is not None:
                     self.field_facts.before(words)
+                if self.path is not None and (not local_ranges or self.intervals is not None):
+                    self.path.before(words)
                 self.statement(words)
+                if self.path is not None:
+                    self.path.after(words)
                 if self.writable_guard == idx:
                     for a in self.p.accounts.values():
                         if "mut" in a.flags:
@@ -2363,9 +2390,12 @@ class Compiler(Assembler):
         finally:
             # Native bodies emitted by link() have independent temporaries.
             self.intervals = None
+            self.path = None
             self.field_facts = None
             self.p.body=saved_body
-        if self.ratios:
+        # Inlining the last ratio must not disable the live-range allocator
+        # on the surrounding function, including its early rejection paths.
+        if self.ratios or (self.lowered_ratio and self.modern and self.fixed and self.late):
             from .localopt import optimize
             if self.modern and self.late:
                 optimize(self)
@@ -2428,7 +2458,8 @@ class Compiler(Assembler):
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
-                    field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False):
+                    field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
+                    path_bounds=False, bounded_ratios=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2462,6 +2493,12 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and typed_ranges and compiler.typed_integers),
           "compact ratios require optimized checked integers with typed ranges")
     compiler.compact_ratios = compact_ratios
+    check(type(path_bounds) is bool and (not path_bounds or optimize and typed_ranges and compiler.typed_integers),
+          "path bounds require optimized checked integers with typed ranges")
+    check(type(bounded_ratios) is bool and (not bounded_ratios or path_bounds),
+          "bounded ratios require path bounds")
+    compiler.path_bounds = path_bounds
+    compiler.bounded_ratios = bounded_ratios
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
           "tail zero requires typed ranges")
     compiler.tail_zero = tail_zero

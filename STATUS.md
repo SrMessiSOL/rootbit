@@ -10,6 +10,8 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
+* [Scalar path bounds](scale/PATH_BOUNDS.md) and [PDA frame addresses](scale/PDA_ADDRESSES.md) remain experimental. Independent model results and the historical finance sample are separate controls.
+
 * [Compact ratios](scale/COMPACT_RATIOS.md) measures a general low-word optimization on the financial control, independent models and linked programs. It remains opt-in.
 
 * [Promise driven development](scale/PROMISES.md) separates admission, availability and effects. The experimental `certify` command checks full declarations or explicitly conditional effects against one fixed-account ELF. [Human review size and coverage](scale/matrix/PROMISES.md) distinguish measured programs from companions. [Trade promises](scale/matrix/LEAN_PROMISES.md) keep a mathematical balance model separate from the observed behavior of the pinned Core programs.

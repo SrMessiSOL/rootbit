@@ -333,6 +333,10 @@ jobs:
         working-directory: rootbit
         run: |
           bash scale/matrix/generate-finance.sh
+          python -I -B compare/replay_ratios.py ../rattle ../report/path-finance | tee ../report/path-finance.json
+          python -I -B compare/path_controls.py > ../report/path-controls.jsonl
+          PYTHONPATH=tests python -B -m test_path_bounds > ../report/path-models.txt
+          PYTHONPATH=tests python -B -m unittest test_path_bounds test_pda_addresses
           python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
           head -n 32 ../report/equivalence.md
       - name: Show program and language tables

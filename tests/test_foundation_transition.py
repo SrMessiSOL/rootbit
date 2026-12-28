@@ -13,6 +13,7 @@ class TransitionTests(unittest.TestCase):
         from scale.foundation import transition as t
         from scale.foundation.extra import replay, signed
         for example, expected in (("native", (2, 6, 0)), ("pinocchio", (6, 9, 0)), ("anchor", (2, 10, 0)),
+                                  ("favorites_native", (3, 3, 4)), ("favorites_pinocchio", (3, 3, 4)),
                                   ("transfer", (6, 16, 9)), ("token", (5, 8, 12))):
             cases = list(t.cases(example))
             self.assertEqual(len(cases), len({c.name for c in cases}))
@@ -28,6 +29,41 @@ class TransitionTests(unittest.TestCase):
                     tx = signed(case)
                     base = replay(normal, case, tx, case.error)
                     self.assertLess(replay(compact, case, tx, case.error), base)
+
+    def test_favorite_wire_and_rollback_cpi(self):
+        from scale.foundation import transition as t
+        from scale.foundation.extra import replay, signed
+        from struct import pack
+        for framework, size in (("native", 16), ("pinocchio", 80)):
+            example = "favorites_" + framework
+            program = t.target(example)[2]
+            key, bump = t.Pubkey.find_program_address([b"favorite", bytes(t.FUND)], program)
+            cases = {c.name: c for c in t.cases(example)}
+            created = cases["maximum"].changes[key]
+            prefix = bytes([1, bump]) if framework == "pinocchio" else bytes([0])
+            self.assertEqual(cases["maximum"].calls[0].data, prefix + created.data)
+            self.assertEqual(created.data[:8], bytes([255])*8)
+            self.assertEqual(len(created.data), size)
+            rollback = cases["rollback after creation"]
+            self.assertEqual(rollback.inner, ((0, 2, t.SYSTEM, (t.FUND, key),
+                                              pack("<IQQ", 0, created.lamports, size) + bytes(program)),))
+            with self.assertRaisesRegex(ValueError, "transfer trace"):
+                replay(t.build(example), replace(rollback, inner=()), signed(rollback), rollback.error)
+
+    def test_explicit_bump_costs_on_favorites(self):
+        from scale.foundation import transition as t
+        from scale.foundation.extra import replay, signed
+        example = "favorites_pinocchio"
+        compact = t.build(example, compact_scan=True)
+        inline = t.build(example, compact_scan=True, inline_bump=True)
+        gains = 0
+        for trial in t.cases(example):
+            tx = signed(trial)
+            base = replay(compact, trial, tx, trial.error)
+            candidate = replay(inline, trial, tx, trial.error)
+            self.assertLessEqual(candidate, base)
+            gains += candidate < base
+        self.assertGreaterEqual(gains, 3)
 
     def test_reject_omitted_refund_and_damaged_region(self):
         from scale.foundation import transition as t

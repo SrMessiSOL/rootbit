@@ -607,7 +607,7 @@ def region_site(code, account, pcs, protected, row, handler_start, incoming, sto
 
 
 def check_writes(text, optimize=True, *, compact_math=False, register_alloc=False, typed_ranges=False,
-                 fixed_regions=False, reads=False):
+                 fixed_regions=False, reads=False, path_bounds=False, bounded_ratios=False):
     require(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     blob = ir.encode(text)
     program = Program(blob)
@@ -625,6 +625,12 @@ def check_writes(text, optimize=True, *, compact_math=False, register_alloc=Fals
     compiler.register_alloc = register_alloc
     require(type(typed_ranges) is bool, "expected explicit typed range policy")
     compiler.typed_ranges = typed_ranges
+    require(type(path_bounds) is bool and (not path_bounds or optimize and typed_ranges and program.checked_integers),
+            "path bounds require optimized checked integers with typed ranges")
+    require(type(bounded_ratios) is bool and (not bounded_ratios or path_bounds),
+            "bounded ratios require path bounds")
+    compiler.path_bounds = path_bounds
+    compiler.bounded_ratios = bounded_ratios
     compiler.ranges = []
     image, _ = compiler.build()
     code = decode(image)

@@ -62,7 +62,7 @@ class CompactRatios(unittest.TestCase):
 
     @unittest.skipUnless(find_spec("solders"), "signed LiteSVM required")
     def test_rounding_overflow_and_rollback(self):
-        from test_compact_families import execute
+        from tests.test_compact_families import execute
         rng = random.Random(4817)
         edges = [0, 1, (1 << 31) - 1, 1 << 31, (1 << 32) - 1, 1 << 32,
                  (1 << 32) + 1, (1 << 63) - 1, 1 << 63, M-1, M]

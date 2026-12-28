@@ -17,10 +17,13 @@ from .paired import HERE, OPTIONS, OTHER, STATE, SYSTEM
 from .token import ATA, MINT, RECIPIENT
 
 
-GROUPS = {"core": ("native", "pinocchio"), "anchor": ("anchor", "transfer", "token")}
+GROUPS = {"core": ("native", "pinocchio", "favorites_native", "favorites_pinocchio"), "anchor": ("anchor", "transfer", "token")}
 
 
 def target(example):
+    if example.startswith("favorites_"):
+        framework = example.removeprefix("favorites_")
+        return f"basics/favorites/{framework}/program", framework, CORE_ID
     if example == "token":
         return ("tokens/transfer-tokens/anchor/programs/transfer-tokens", "anchor",
                 Pubkey.from_string("nHi9DdNjuupjQ3c8AJU9sChB5gLbZvTLsJQouY4hU67"))
@@ -33,10 +36,17 @@ def target(example):
     return f"basics/account-lifecycle/{example}/program", example, CORE_ID
 
 
-def build(example, *, compact_scan=False):
+def build(example, *, compact_scan=False, inline_bump=False):
     def source(name):
         return (HERE / f"transition_{name}.root").read_text(encoding="utf8")
 
+    if inline_bump and example != "favorites_pinocchio":
+        raise ValueError("explicit bump requires the fixed Favorites payload")
+    if example.startswith("favorites_"):
+        tag = int(example == "favorites_pinocchio")
+        errors = {"accounts": "NotEnoughAccountKeys", "pda.favorite": "IncorrectProgramId"}
+        return bundle([(tag, source(example))], errors=errors, compact_scan=compact_scan,
+                      inline_bump=inline_bump, **OPTIONS)
     if example == "token":
         errors = {"accounts": 3005, "instruction": 101, "signer.sender": 3010, "mut.sender": 2000,
                   "pda.source": 2009, "pda.destination": 3014}
@@ -215,8 +225,40 @@ def token_cases(program):
     yield trial("rollback transfer missing account", [(send, 5), (issue, 1)], 3005, missing=True)
 
 
+def favorite_cases(example, program):
+    """Only signed, correctly sized creates with empty Borsh strings or fixed fields."""
+    pin = example == "favorites_pinocchio"
+    address, bump = Pubkey.find_program_address([b"favorite", bytes(FUND)], program)
+    rent = extra.LiteSVM().minimum_balance_for_rent_exemption(80 if pin else 16)
+    create = pack("<IQQ", 0, rent, 80 if pin else 16) + bytes(program)
+    trace = ((0, 2, SYSTEM, (FUND, address), create),)
+
+    def trial(name, number=17, *, missing=False, wrong=False, rollback=False):
+        suffix = b"blue    " + b"rock climbing   " * 4 if pin else bytes(8)
+        state = pack("<Q", number) + suffix
+        data = (bytes((1, bump)) if pin else b"\0") + state
+        key = STATE if wrong else address
+        metas = [AccountMeta(FUND, True, True), AccountMeta(key, False, True), AccountMeta(SYSTEM, False, False)]
+        full = Instruction(program, data, metas)
+        short = Instruction(program, data, metas[:-1])
+        calls = [full, short] if rollback else [short if missing else full]
+        error = "NotEnoughAccountKeys" if missing or rollback else "IncorrectProgramId" if wrong else None
+        changes = {} if error else {FUND: Account(CASH-rent, b"", SYSTEM), key: Account(rent, state, program)}
+        return Case(name, {FUND: Account(CASH, b"", SYSTEM)}, calls, changes, error,
+                    inner=trace if rollback or not error else ())
+
+    yield trial("zero", 0)
+    yield trial("nonzero")
+    yield trial("maximum", 2**64-1)
+    yield trial("missing System", missing=True)
+    yield trial("wrong PDA", wrong=True)
+    yield trial("rollback after creation", rollback=True)
+
+
 def cases(example):
     program = target(example)[2]
+    if example.startswith("favorites_"):
+        return favorite_cases(example, program)
     if example == "token":
         return token_cases(program)
     return transfer_cases(program) if example == "transfer" else profile_cases(example, program)
@@ -233,7 +275,7 @@ def run(group, inventory, elf_dir):
 
 
 def save(group, rows, out):
-    scope = ("Fixed-layout profile close and Pinocchio address updates. Native and Pinocchio share a program ID."
+    scope = ("Favorites PDA creation, fixed-layout profile close and Pinocchio address updates. Native and Pinocchio share a program ID."
              if group == "core" else "Anchor profile close, SOL transfers and classic SPL minting and transfers. "
              "SPL trials require two decimals and existing associated token accounts.")
     extra.save(group, rows, out, report="transition", description=scope)

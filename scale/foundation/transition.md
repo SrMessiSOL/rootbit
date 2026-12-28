@@ -29,6 +29,27 @@ and increases supply equally. The classic Token program enforces balance
 and mint authority. A late rejection rolls back both balances and supply.
 Each reached token CPI must have the prescribed keys, payload and depth.
 
+## Creating a Favorites PDA
+
+The signed user funds a fresh, writable PDA derived from the literal
+`favorite` and their public key. Native uses the canonical bump. The
+Pinocchio payload supplies the bump explicitly. The cases use the canonical
+bump for both. Given sufficient balance and compute, a successful call must
+fund precisely the VM rent minimum, assign the PDA to the tested program
+and preserve the exact payload after its selector and optional bump.
+The expected System CreateAccount invocation checks both keys, amount,
+space, owner, depth and position. A missing System account aborts the
+transaction, including after a successful creation. A wrong PDA rejects
+without issuing a CPI.
+
+The Native subset encodes a u64 with an empty Borsh color and no hobbies
+(16 bytes). Pinocchio uses the raw 80-byte layout. Each runs zero, 17 and
+the maximum u64, two individual failures and one late rollback. Excluded
+cases include arbitrary strings, other bumps, existing accounts, insufficient
+funds, unsigned users and retrieval. A separate test compares the explicit
+bump option with compact scanning on Pinocchio. Its compute gain comes with
+a larger image and remains outside the paired totals.
+
 ## Scope and observations
 
 Use the [pinned Foundation tree](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4).
@@ -45,6 +66,8 @@ calls including account order, and repeatable CU. Any difference fails.
 
 | Original and covered operations | Success | Rejection | Inner calls | CU saved by compact scan |
 | --- | ---: | ---: | ---: | ---: |
+| Native Favorites creation | 3 | 3 | 4 | 38 |
+| Pinocchio Favorites creation | 3 | 3 | 4 | 38 |
 | Native profile close | 2 | 6 | 0 | 50 |
 | Pinocchio profile update and close | 6 | 9 | 0 | 114 |
 | Anchor profile close | 2 | 10 | 0 | 48 |
@@ -52,7 +75,7 @@ calls including account order, and repeatable CU. Any difference fails.
 | Anchor SPL mint and transfer | 5 | 8 | 12 | 260 |
 
 The last column isolates `compact_scan` on the same Rootbit sources.
-All 70 selected cases consumed fewer CU and each of five Rootbit images
+All 82 selected cases consumed fewer CU and each of seven Rootbit images
 shrank by 16 bytes in local tests. Counts include rejections and repeated
 messages across banks. Original image sizes may include other operations.
 The comparison against original programs uses the ordinary scan. Log

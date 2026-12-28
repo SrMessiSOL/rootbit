@@ -49,27 +49,26 @@ def certificate(lo,hi,scale,offset):
 
 
 def lower(c,args,depth):
+    """The denominator is either a pure sum or its unchanged scalar copy."""
+    from .path_bounds import offset
     x,y,den=args
-    if not (isinstance(x,ast.Name) and x.id in c.p.inputs and
-            isinstance(y,ast.Constant) and type(y.value) is int and
-            isinstance(den,ast.BinOp) and isinstance(den.op,ast.Add)):
+    if not (c.path is not None and (not c.typed_integers or c.intervals is not None)
+            and isinstance(x,ast.Name) and
+            isinstance(y,ast.Constant) and type(y.value) is int):
         return False
-    a,b=den.left,den.right
-    if isinstance(a,ast.Constant):a,b=b,a
-    if not (isinstance(a,ast.Name) and a.id==x.id and
-            isinstance(b,ast.Constant) and type(b.value) is int):
+    link = c.path.offsets.get(den.id) if isinstance(den,ast.Name) else offset(den)
+    if not link or link[0] != x.id:
         return False
-    limits=c.facts.get(x.id)
+    limits=c.path.words.get(x.id)
     if not limits:return False
-    digits=certificate(*limits,y.value,b.value)
+    digits=certificate(*limits,y.value,link[1])
     if not digits:return False
     radix,high,low=digits
-    c.value(x,None,depth+1)
+    # The proof makes the sum total. Its prior evaluation is never moved.
+    c.value(den,None,depth+1)
     frame=c.frame
     slot=c.reserve(8)
     c.store(10,slot,4)
-    c.const(3,b.value)
-    c.alu('+',2,3,reg=True)
     c.const(3,high)
     c.mov(4,3)
     c.alu('/',3,2,reg=True)
