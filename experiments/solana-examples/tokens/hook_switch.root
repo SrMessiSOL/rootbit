@@ -1,0 +1,24 @@
+program hook_switch
+checked integers
+input discriminator:u64 amount:u64
+account source token2022
+account mint mint2022
+account destination token2022
+account owner
+account metadata
+account gate owned kind:u64 wallet:pubkey enabled:u8
+pda gate = [owner.key]
+
+pda metadata = ["extra-account-metas",mint.key]
+
+require discriminator == 1902484195463472489
+require source.mint == mint.key
+require destination.mint == mint.key
+require source.authority == owner.key
+require source.size == 171
+require load16(source,166) == 15
+require load16(source,168) == 1
+require load8(source,170) == 1
+require gate.kind == 10483559795376586717
+require gate.enabled == 1
+accept

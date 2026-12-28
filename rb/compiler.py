@@ -1260,9 +1260,46 @@ class Compiler(Assembler):
                 self.check(">", 2, 255, 11)
             self.store(self.base(a), off, 2, SIZES[kind])
 
+    @staticmethod
+    def fixed_token_setup(metas, data):
+        """Pinned Token-2022 setup operations on preallocated storage only.
+
+        These instructions neither resize nor transfer ownership, nor invoke
+        extension hooks. Match literal discriminants and exact wire widths.
+        """
+        if not all(isinstance(x, ast.Call) and isinstance(x.func, ast.Name)
+                   and len(x.args) == 1 and not x.keywords for x in metas + data):
+            return False
+        roles = tuple(x.func.id for x in metas)
+        if roles == ("write",):
+            layouts = (
+                (39, 0, "pubkey", "pubkey"),        # metadata pointer
+                (20, "u8", "pubkey", 0),           # no freeze authority
+                (22,),                              # immutable owner
+                (20, "u8", "pubkey", 1, "pubkey"),  # InitializeMint2
+                (25, 1, "pubkey"),                  # close authority
+                (26, 0, 1, "pubkey", 1, "pubkey", "u8", "u8", "u64"),
+                (28, 0, "u8"),                      # default account state
+                (32,),                              # non-transferable
+                (33, 0, "pubkey", "u8", "u8"),      # interest bearing
+                (35, "pubkey"),                     # permanent delegate
+            )
+        elif roles == ("write", "sign"):
+            layouts = ((30, 0), (26, 5, "u8", "u8", "u64"), (28, 1, "u8"), (33, 1, "u8", "u8"))
+        elif roles == ("write", "write", "sign"):
+            layouts = ((14, "u64", "u8"),)          # MintToChecked
+        elif roles == ("write", "read"):
+            layouts = ((18, "pubkey"),)            # InitializeAccount3
+        else:
+            return False
+        return any(len(data) == len(layout) and all(
+            ast.unparse(x) == f"u8({field})" if isinstance(field, int)
+            else x.func.id == field for x, field in zip(data, layout))
+            for layout in layouts)
+
     def fixed_token_call(self,node):
         # Successful classic SPL Transfer, MintTo and Burn preserve data lengths
-        # and account owners. Never chain an unknown program or closure here.
+        # and account owners. Only allow layout-changing closure as the terminal leg.
         if self.classic_payment(node):return True
         if not isinstance(node,ast.Call) or len(node.args)!=3:return False
         prog,metas,data=node.args
@@ -1273,6 +1310,19 @@ class Compiler(Assembler):
         target=address(SPL22) if "token_interface" in account.flags else account.target
         if target not in (address(SPL),address(SPL22)):return False
         if not isinstance(metas,ast.List) or not isinstance(data,ast.List):return False
+        if account.target == address(SPL22) and self.fixed_token_setup(metas.elts, data.elts):
+            return True
+        if (account.target == address(SPL22) and not self.next_transfer
+                and ast.unparse(data) == "[u8(6), u8(0), u8(0)]"
+                and len(metas.elts) == 2 and all(isinstance(x, ast.Call)
+                    and ast.unparse(x.func) == role for x, role in zip(metas.elts, ("write","sign")))):
+            return True
+        # CloseAccount changes layout. Only permit the last leg of a chain.
+        if (account.target == address(SPL) and not self.next_transfer
+                and ast.unparse(data) == "[u8(9)]" and len(metas.elts) == 3
+                and all(isinstance(x, ast.Call) and ast.unparse(x.func) == role
+                        for x, role in zip(metas.elts, ("write","write","sign")))):
+            return True
         if len(data.elts)==3:
             tag,amount,decimals=data.elts
             if ast.unparse(tag)=="u8(15)" and 3<=len(metas.elts)<=14:

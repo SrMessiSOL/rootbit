@@ -13,7 +13,7 @@ for snapshot in Path('.').glob('*.Cargo.lock'):
  folder=name[6:] if domain=='tokens' else {'checking':'checking-accounts','lifecycle':'account-lifecycle','cpi-native':'cross-program-invocation'}.get(name,name)
  if name.startswith('token-2022-'):
   folder='token-2022/'+name.removeprefix('token-2022-').replace('__','/')
- flavor='native' if name=='cpi-native' else 'anchor'
+ flavor='native' if name=='cpi-native' else 'pinocchio' if folder=='token-2022/transfer-hook/block-list' else 'anchor'
  if not any((domain+'/'+folder+'/'+flavor).startswith(prefix) for prefix in sys.argv[1:]):continue
  lock=base/domain/folder/flavor/'Cargo.lock'
  if lock.exists() and lock.read_text()!=snapshot.read_text():sys.exit('Unexpected local lock file '+str(lock))

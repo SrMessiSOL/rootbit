@@ -22,6 +22,17 @@ def expected(tag,payer,clock,decimals):
         tlv(12,key),tlv(1,key*2+u(0)+schedule(clock.epoch,100)+schedule(clock.epoch+2,1000))]
     return mint_data(payer,0,decimals)+bytes(83)+b'\1'+fields[tag]
 
+def chained_program():
+    sources=[p.read_text() for p in sorted(Path('extensions').glob('*.root'))]
+    routes=[(10,sources[10])]
+    for tag,ops in enumerate(ROUTES):
+        fields=' role:pubkey' if tag in (2,3,5) else ' cap:u64' if tag==6 else ''
+        head=sources[6].split('invoke(')[0].replace('program initialize','program mint_'+str(tag))
+        head=head.replace('decimals:u8','decimals:u8'+fields).replace('tag == 6','tag == '+str(tag))
+        calls=[line for op in ops for line in sources[op].splitlines() if line.startswith('invoke(')]
+        routes.append((tag,head+'\n'.join(calls+['accept',''])))
+    return bundle(routes,decode_first=True,register_alloc=True,typed_ranges=True,compact_math=True)
+
 def trial(tag,k,case,blob):
     vm=LiteSVM()
     vm.add_program(PID,blob)
@@ -40,7 +51,11 @@ def trial(tag,k,case,blob):
     token=ro(TOKEN)
     ix=[]
     def add(metas,args):ix.append(Instruction(PID,args,metas))
-    if k=='rootbit':
+    if k=='chained':
+        add([actor,fresh,ro(SYSTEM),token,ro(RENT)],bytes([10])+u(len(data)))
+        extra=bytes(payer) if tag in (2,3,5) else u(5*10**decimals) if tag==6 else b''
+        add([fresh,actor,token],b'' if case=='rollback' else bytes([tag,decimals])+extra)
+    elif k=='rootbit':
         add([actor,fresh,ro(SYSTEM),token,ro(RENT)],bytes([10])+u(len(data)))
         for op in ROUTES[tag]:
             args={6:bytes([decimals]),5:u(5*10**decimals),9:u(5*10**decimals)}.get(op,b'')
