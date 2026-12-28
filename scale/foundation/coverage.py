@@ -44,6 +44,11 @@ def inventory(group, probes, reports):
             if (not peer.get("elf_sha256") or row["upstream_sha256"] != peer["elf_sha256"]
                     or row["upstream_bytes"] != peer["elf_bytes"]):
                 raise ValueError(("image mismatch", path))
+            if path == "basics/cross-program-invocation/anchor/programs/hand":
+                lever = paths.get(path.removesuffix("hand") + "lever")
+                keys = ("path", "program_id", "elf_bytes", "elf_sha256")
+                if not lever or row.get("dependency") != {k: lever[k] for k in keys}:
+                    raise ValueError(("Lever dependency mismatch", path))
             measured[path] = classify(name, row)
     return {p: measured.get(p, "reference only") for p in sorted(paths)}
 

@@ -1,0 +1,15 @@
+program replace_preferences
+checked integers
+input selector:u8 rest:u8[7] number:u64 length:u32 count:u32
+account user signer mut
+account prefs mut owned discriminator:u64 value:u64 color_length:u32 hobbies:u32 padding:u8[320]
+callee system "11111111111111111111111111111111"
+pda prefs = ["favorites", user.key]
+require wire64(0) == 8699794089561262547 else 101
+require prefs.discriminator == 1959172130179435820 else 3002
+require length == 0 else 102
+require count == 0 else 102
+require prefs.color_length == 0 else 3003
+require prefs.hobbies == 0 else 3003
+prefs.value = number
+accept

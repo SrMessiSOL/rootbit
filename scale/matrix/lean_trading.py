@@ -70,7 +70,7 @@ def paired(args, replay, image, reference):
     return rows
 
 
-def opening(initial, portfolios, markets, active, prior):
+def opening(initial, portfolios, markets, active, prior, *, units_each=125, market_ids=None):
     """Independent final bytes for the fixed mark, no fees, two opposing owners."""
     require(2 <= active <= min(len(markets), 8), "unsupported number of positions")
     state = dict(initial)
@@ -79,14 +79,15 @@ def opening(initial, portfolios, markets, active, prior):
     for i, key in enumerate(markets[:active]):
         acc = initial[key]
         data = bytearray(acc.data)
-        units = 125 + (1000 if prior and i < 2 else 0)
+        units = units_each + (1000 if prior and i < 2 else 0)
         maintenance, margin = margins(units)
         upkeep += maintenance
         required += margin
         pack_into("<5Q", data, 320, units, units, units, units, 2)
         state[key] = contents(acc, data)
         for side, row in enumerate(legs, 1):
-            pack_into("<BB6xQ32s6Q", row, i*96, 1, side, i+1, bytes(key), units, 1 << 62,
+            number = i+1 if market_ids is None else market_ids[i]
+            pack_into("<BB6xQ32s6Q", row, i*96, 1, side, number, bytes(key), units, 1 << 62,
                       0, maintenance, margin, maintenance)
     for key, records in zip(portfolios, legs, strict=True):
         data = bytearray(initial[key].data)
@@ -98,7 +99,7 @@ def opening(initial, portfolios, markets, active, prior):
     return state
 
 
-def outcome(image, pid, payer, initial, tx, expected, failure):
+def outcome(image, pid, payer, initial, tx, expected, failure, *, error='InvalidArgument'):
     from solders.litesvm import LiteSVM
     from solders.transaction_metadata import FailedTransactionMetadata
     from solders.transaction_status import InstructionErrorFieldless, TransactionErrorInstructionError
@@ -113,7 +114,7 @@ def outcome(image, pid, payer, initial, tx, expected, failure):
     failed = isinstance(result, FailedTransactionMetadata)
     err = result.err() if failed else None
     wanted = None if failure is None else TransactionErrorInstructionError(
-        failure, InstructionErrorFieldless.InvalidArgument)
+        failure, getattr(InstructionErrorFieldless, error))
     require(err == wanted, ("unexpected order outcome", err, wanted))
     meta = result.meta() if failed else result
     require(not any(meta.inner_instructions()) and not meta.return_data().data

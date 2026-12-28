@@ -50,6 +50,47 @@ funds, unsigned users and retrieval. A separate test compares the explicit
 bump option with compact scanning on Pinocchio. Its compute gain comes with
 a larger image and remains outside the paired totals.
 
+## Four additional Anchor instructions
+
+The [independent fixtures](anchor_basics.py) derive Anchor selectors from
+the published handler names. The following are restricted scopes. All
+require the declared account roles, valid instruction discriminator and
+sufficient compute and funds. Each rollback fixture succeeds once and
+then rejects a missing account or changed discriminator at instruction 1.
+An observed System CPI remains in the trace even when its effects revert.
+
+| Route | Admission and supported inputs | Exact successful effect |
+| --- | --- | --- |
+| Create system account | Writable payer and fresh destination both sign. Borsh name and address are empty. | One System CreateAccount CPI charges the 8-byte rent minimum and creates eight zero bytes owned by System. |
+| Initialize rent vault | Writable signer and an existing system-owned rent vault at the canonical PDA. | One System transfer of the supplied lamports per call, including zero. |
+| Increment visits | System user, program-owned writable PageVisits with a valid stored bump and count below u32 maximum. The user need not sign. | Increase the count once per call, preserving the discriminator and bump. |
+| Set favorites | Signed writable user and an existing valid 344-byte Favorites PDA. Current and new color and hobbies are empty. | Replace only the number. Preserve all 320 padding bytes. |
+
+The tests omit arbitrary string lengths, overflow, initial creation of the
+Favorites or visits PDA, rent vault spending and simultaneous independent
+faults. Extra calls, altered CPI bytes, account changes outside the model,
+a different first error or a different fee fail the comparison.
+
+## Calling Lever and configuring a transfer switch
+
+For [Anchor Hand](transition_hand.root), a writable 16-byte PowerStatus
+account owned by the original Lever must have a valid discriminator and
+boolean. Each valid one-byte ASCII name causes exactly one SwitchPower
+CPI to the same upstream Lever in both runs. The original ELF is loaded
+by path and checked against the inventory. The expected state flips the
+boolean once per invocation and preserves seven padding bytes. Invalid
+input, a missing account or the wrong owner rejects. Late failures must
+revert the earlier toggle and preserve the observed CPI trace.
+
+For [Switch](transition_switch.root), a signing admin must match the
+configuration PDA. The switch PDA must derive from the writable wallet.
+The supported account already exists. Each success replaces its stored
+wallet and boolean, leaving the configuration and wallet untouched.
+Invalid flags, wrong addresses or authorities reject. A late bad flag,
+missing System account or unknown selector must revert the prior update.
+This covers configuration only. Initial allocation, actual hook execution
+and Token-2022 transfers are outside the comparison.
+
 ## Scope and observations
 
 Use the [pinned Foundation tree](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4).
@@ -70,12 +111,19 @@ calls including account order, and repeatable CU. Any difference fails.
 | Pinocchio Favorites creation | 3 | 3 | 4 | 38 |
 | Native profile close | 2 | 6 | 0 | 50 |
 | Pinocchio profile update and close | 6 | 9 | 0 | 114 |
+| Anchor Hand with original Lever | 3 | 11 | 7 | 64 |
+| Anchor transfer switch configuration | 3 | 9 | 0 | 158 |
+| Anchor CreateAccount | 1 | 7 | 3 | 56 |
+| Anchor fund rent vault | 3 | 7 | 6 | 74 |
+| Anchor increment visits | 3 | 7 | 0 | 48 |
+| Anchor set favorites | 3 | 8 | 0 | 80 |
 | Anchor profile close | 2 | 10 | 0 | 48 |
 | Anchor SOL by System CPI and direct transfer | 6 | 16 | 9 | 140 |
 | Anchor SPL mint and transfer | 5 | 8 | 12 | 260 |
 
 The last column isolates `compact_scan` on the same Rootbit sources.
-All 82 selected cases consumed fewer CU and each of seven Rootbit images
+Of 147 selected cases, 146 consumed fewer CU. Hand with a missing state
+tied because it failed before scanning. Each of thirteen Rootbit images
 shrank by 16 bytes in local tests. Counts include rejections and repeated
 messages across banks. Original image sizes may include other operations.
 The comparison against original programs uses the ordinary scan. Log

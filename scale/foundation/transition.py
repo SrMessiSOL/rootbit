@@ -11,16 +11,18 @@ from solders.token.associated import get_associated_token_address
 from solders.token.state import Mint, TokenAccount, TokenAccountState
 
 from rb.dispatch import bundle
-from . import extra
+from . import anchor_basics, anchor_callbacks, extra
 from .extra import CASH, CORE_ID, Case, FUND, discriminator
 from .paired import HERE, OPTIONS, OTHER, STATE, SYSTEM
 from .token import ATA, MINT, RECIPIENT
 
 
-GROUPS = {"core": ("native", "pinocchio", "favorites_native", "favorites_pinocchio"), "anchor": ("anchor", "transfer", "token")}
+GROUPS = {"core": ("native", "pinocchio", "favorites_native", "favorites_pinocchio"), "anchor": ("anchor", "transfer", "token", *anchor_basics.ROUTES)}
 
 
 def target(example):
+    if example in anchor_basics.ROUTES:
+        return anchor_basics.target(example)
     if example.startswith("favorites_"):
         framework = example.removeprefix("favorites_")
         return f"basics/favorites/{framework}/program", framework, CORE_ID
@@ -42,6 +44,8 @@ def build(example, *, compact_scan=False, inline_bump=False):
 
     if inline_bump and example != "favorites_pinocchio":
         raise ValueError("explicit bump requires the fixed Favorites payload")
+    if example in anchor_basics.ROUTES:
+        return anchor_basics.build(example, compact_scan=compact_scan)
     if example.startswith("favorites_"):
         tag = int(example == "favorites_pinocchio")
         errors = {"accounts": "NotEnoughAccountKeys", "pda.favorite": "IncorrectProgramId"}
@@ -256,6 +260,8 @@ def favorite_cases(example, program):
 
 
 def cases(example):
+    if example in anchor_basics.ROUTES:
+        return anchor_basics.cases(example)
     program = target(example)[2]
     if example.startswith("favorites_"):
         return favorite_cases(example, program)
@@ -271,12 +277,20 @@ def compare(example, peer):
 
 
 def run(group, inventory, elf_dir):
-    return extra.run_examples(GROUPS[group], target, compare, inventory, elf_dir)
+    load = extra.inventory_loader(inventory, elf_dir)
+    rows = [compare(example, load(*target(example))) for example in GROUPS[group]]
+    if group == "anchor":
+        lever = load(*extra.target("lever"))
+        for name in ("hand", "switch"):
+            peer = load(*anchor_callbacks.target(name))
+            rows.append(anchor_callbacks.compare(name, peer, lever=lever))
+    return rows
 
 
 def save(group, rows, out):
     scope = ("Favorites PDA creation, fixed-layout profile close and Pinocchio address updates. Native and Pinocchio share a program ID."
-             if group == "core" else "Anchor profile close, SOL transfers and classic SPL minting and transfers. "
+             if group == "core" else "Anchor account creation, vault funding, PDA updates, profile close, "
+             "SOL and SPL operations, Hand CPI and transfer-switch configuration. "
              "SPL trials require two decimals and existing associated token accounts.")
     extra.save(group, rows, out, report="transition", description=scope)
 

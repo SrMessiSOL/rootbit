@@ -1,4 +1,4 @@
-"""Signed, no-application-account log comparisons with pinned Foundation programs."""
+"""Signed log comparisons with pinned Foundation programs."""
 import argparse
 from hashlib import sha256
 import json
@@ -17,7 +17,8 @@ HERE = Path(__file__).resolve().parent
 HELLO, PARK = "hello-solana", "processing-instructions"
 CARNIVAL = "repository-layout"
 ANCHOR_IDS = {HELLO: "2phbC62wekpw95XuBk4i1KX4uA8zBUWmYbiTMhicSuBV",
-              PARK: "DgoL5J44aspizyUs9fcnpGEUJjWTLJRCfx8eYtUMYczf"}
+              PARK: "DgoL5J44aspizyUs9fcnpGEUJjWTLJRCfx8eYtUMYczf",
+              CARNIVAL: "8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP"}
 DEFAULT_ID = str(Pubkey.from_bytes(bytes([91])*32))
 FRAMEWORKS = {"core": ("native", "pinocchio"), "anchor": ("anchor",)}
 NAMES = (b"Rootbit!", b" Ada~42!", b"T9-A_B7?")
@@ -28,7 +29,7 @@ def build(topic, framework):
     if topic == HELLO:
         name = "greeting_anchor" if framework == "anchor" else "greeting"
     elif topic == CARNIVAL:
-        name = "carnival"
+        name = "carnival_anchor" if framework == "anchor" else "carnival"
     else:
         name = "park" if framework == "pinocchio" else f"park_{framework}"
     source = (HERE / f"{name}.root").read_text(encoding="utf8")
@@ -84,11 +85,17 @@ def fixtures(topic, framework):
             for height, tickets in ((0, 0), (1, 2), (0, 3), (2**32-1, 2**32-1)):
                 data = pack("<I8sIII4sI9s", 8, visitor, height, tickets, 4, b"game", 9, b"Ring Toss")
                 lines = [f"Welcome to the carnival, {name}!", "You're about to play Ring Toss!"]
+                if framework == "anchor":
+                    data = sha256(b"global:play_game").digest()[:8] + pack("<I8sII9s", 8, visitor, tickets, 9, b"Ring Toss")
+                    lines[0] = "Instruction: PlayGame"
                 if tickets < 3:
                     lines.append(f"  Sorry {name}, you need 3 tickets to play Ring Toss!")
                 else:
                     lines.extend(["  Let's see what you got!", "  You get 5 attempts and the prize is a teddy bear!"])
-                yield DEFAULT_ID, data, dict(visitor=name, height=height, tickets=tickets), lines, lines
+                if framework == "anchor":
+                    yield ANCHOR_IDS[topic], data, dict(visitor=name, tickets=tickets), lines, lines
+                else:
+                    yield DEFAULT_ID, data, dict(visitor=name, height=height, tickets=tickets), lines, lines
         return
     for address, data, name, height in cases(topic, framework):
         yield (address, data, dict(visitor=name, height=height),
@@ -100,8 +107,9 @@ def compare(topic, framework, path, peer):
     image = build(topic, framework)
     records = []
     for address, data, params, expected, upstream in fixtures(topic, framework):
-        left = repeat(image, address, data)
-        right = repeat(peer, address, data)
+        payer = topic == CARNIVAL and framework == "anchor"
+        left = repeat(image, address, data, payer_meta=payer)
+        right = repeat(peer, address, data, payer_meta=payer)
         check(left, address, data, expected)
         check(right, address, data, upstream)
         if left["tx_sha256"] != right["tx_sha256"]:
@@ -118,9 +126,10 @@ def run(group, inventory, elf_dir):
     if data["commit"] != COMMIT or len(probes) != len(data["rows"]):
         raise ValueError("unexpected upstream inventory")
     rows = []
-    for topic in ((HELLO, PARK, CARNIVAL) if group == "core" else (HELLO, PARK)):
+    for topic in (HELLO, PARK, CARNIVAL):
         for framework in FRAMEWORKS[group]:
-            suffix = f"programs/{topic}" if framework == "anchor" else "program"
+            module = "carnival" if topic == CARNIVAL else topic
+            suffix = f"programs/{module}" if framework == "anchor" else "program"
             path = f"basics/{topic}/{framework}/{suffix}"
             probe = probes.get(path, {})
             peer = (elf_dir / (path + ".so")).read_bytes()
@@ -144,9 +153,9 @@ def save(group, rows, out):
              "Each executable ran twice in fresh LiteSVM banks. CU totals use one run per pair.", "",
              "Park covers three printable eight-byte names at heights 0, 5, 6 and 4,294,967,295. "
              + ("Carnival covers Ring Toss at four ticket counts under Native and Pinocchio. "
-                if group == "core" else "") +
+                if group == "core" else "Anchor Carnival supplies its writable signer as the sole account. ") +
              "Greetings require the same program ID with each implementation's own rendering. "
-             "Anchor banners are checked literally. No application accounts or malformed inputs are included.", "",
+             "Anchor banners are checked literally. No malformed inputs are included.", "",
              "| Upstream path | Comparison | Cases | ELF bytes Rootbit / upstream | CU Rootbit / upstream |",
              "| --- | --- | ---: | ---: | ---: |"]
     for row in rows:

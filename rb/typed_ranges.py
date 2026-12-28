@@ -151,6 +151,20 @@ class Facts:
         if test is not None:
             self.refine(test)
 
+    def loop_index(self, row):
+        """Body facts for the immutable counter of a checked native loop."""
+        # begin_loop checked the capacity and skipped zero iterations. At
+        # each back edge the private index is incremented and compared with
+        # the same immutable snapshot. No body fact is carried to the next
+        # iteration or the exit. leave() restores the pre-loop scope.
+        index, limit = row[1], int(row[-1])
+        self.ranges[index] = (0, limit - 1)
+        if len(row) == 9 and row[6] in self.ranges:
+            bound = row[6]
+            self.ranges[bound] = intersect(self.ranges[bound], ast.Eq, (1, limit))
+            self.add_edge(bound, index)
+            self.ranges["gt", bound, index] = True
+
     def otherwise(self):
         facts, values, test, _ = self.scopes[-1]
         self.scopes[-1] = facts, values, test, self.ranges

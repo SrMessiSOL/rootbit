@@ -48,14 +48,14 @@ errors and rollback on selected instructions against Rootbit and a
 model. The suite covers subsets of 17 upstream targets. Its 140 matching
 cases, 14 retained differences, 46 additional policy probes and overlapping
 CreateAccount and Hand sweeps are reported separately. [Log tests](LOGS.md)
-exercise eight more targets with 36 exact Park traces, 24 exact Carnival traces and five greetings
+exercise nine more targets with 36 exact Park traces, 36 exact Carnival traces and five greetings
 with equivalent IDs in different formats. [Transfers and Anchor accounts](EXTRA.md)
 add five paths. [Token-2022](TOKEN22.md) adds two direct ABI comparisons
 and three extension programs with adapted workflows. [Profile and transfer
-operations](transition.md) add seven signed ABI subsets. [Timelock cancellation](cancel.md)
+operations](transition.md) add thirteen signed ABI subsets. [Timelock cancellation](cancel.md)
 and [escrow refunds](refund.md) add five adapted workflows. Across the 90 targets,
-31 have a signed ABI subset, eight have log comparisons, eight have adapted
-workflows and 43 remain reference only. A prefix probe counts only as a probe.
+37 have a signed ABI subset, nine have log comparisons, eight have adapted
+workflows and 36 remain reference only. A prefix probe counts only as a probe.
 These are executable counts, not a percentage of instructions ported.
 
 ## Reproduce

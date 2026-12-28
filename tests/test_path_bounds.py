@@ -33,6 +33,34 @@ out.value = price
 require endok == 1 else 404
 accept
 """
+LOOP = """program billed
+checked integers
+native fn step(v:u64) -> u64 = v + 1
+input count:u64 d:u64 mode:u8 late:u8
+account out signer mut owned value:u64
+out.value = 1
+var denom:u64 = d
+var total:u64 = 0
+for i in 0..count limit 4
+    if mode == 2
+        break
+    end
+    require i < 4 else 811
+    total = total + step(i) / denom
+    if mode == 1
+        denom = 0
+    end
+done
+out.value = total
+if mode == 3
+    out.value = step(d)
+end
+if mode == 4
+    out.value = 12 / count
+end
+require late == 1 else 812
+accept
+"""
 REPEATED = """program units
 checked integers
 input x:u64 y:u64 d:u64 endok:u8
@@ -100,6 +128,41 @@ accept
         self.assertEqual(report["elf_sha256"], sha256(image).hexdigest())
         self.assertEqual(len(report["sites"]), 1)
 
+    def test_loop_scope_restores_outer_facts(self):
+        from rb.typed_ranges import Facts
+        facts = Facts(Program(ir.encode(LOOP)))
+        outer = facts.ranges.copy()
+        facts.enter()
+        facts.loop_index(["for", "i", "in", "0", ".", ".", "count", "limit", "4"])
+        self.assertEqual(facts.ranges["i"], (0, 3))
+        self.assertEqual(facts.ranges["count"], (1, 4))
+        self.assertTrue(facts.ranges["gt", "count", "i"])
+        facts.enter()
+        facts.loop_index(["for", "j", "in", "0", ".", ".", "7"])
+        self.assertEqual(facts.ranges["j"], (0, 6))
+        facts.leave()
+        self.assertNotIn("j", facts.ranges)
+        self.assertIn("i", facts.ranges)
+        facts.leave()
+        self.assertEqual(facts.ranges, outer)
+
+    def test_loop_writes_still_match_the_checked_elf(self):
+        from rb.checks.check_writes import check_writes
+        src = """program entries
+checked integers
+input count:u64 ink:u64
+account sheet signer mut owned prefix count:u64
+for i in 0..count limit 4
+    store64(tail(sheet), i * 8, ink)
+done
+accept
+"""
+        for flag in (False, True):
+            report = check_writes(src, path_bounds=flag, **PROFILE)
+            image = compile_program(ir.encode(src), path_bounds=flag, **PROFILE)[0]
+            self.assertEqual(report["elf_sha256"], sha256(image).hexdigest())
+            self.assertEqual(len(report["sites"]), 1)
+
     def test_fallback(self):
         for args in ((0, 9, 80, 15), (1, MAX, 10, 1), (1, 1 << 63, 1, 15),
                      (1, 9, MAX, 1 << 50), (2, 1, 30, 10)):
@@ -150,6 +213,31 @@ class Executions(unittest.TestCase):
                                         None if error else pack("<Q", price))
         self.assertGreater(saved, 0)
 
+    def test_native_index_lifetime_and_shared_function(self):
+        # A call outside the loop also accepts full-width arguments. Its
+        # final overflow check must survive even when loop calls are total.
+        pair = [compile_program(ir.encode(LOOP), path_bounds=flag, **PROFILE)[0]
+                for flag in (False, True)]
+        self.assertLess(len(pair[1]), len(pair[0]))
+        initial = pack("<Q", 99)
+        for count, divisor, mode, accepted, error, output in (
+                (0, 0, 0, 1, 0, 0),       # zero trip
+                (0, 1, 4, 1, 11, 0),      # no positive bound after done
+                (5, 0, 0, 0, 13, 0),      # capacity before any division
+                (4, 0, 2, 1, 0, 0),       # break before use
+                (4, 0, 0, 0, 11, 0),      # failing first iteration
+                (1, 1, 1, 1, 0, 1),
+                (2, 1, 1, 0, 11, 0),      # divisor changed on the back edge
+                (4, 1, 0, 1, 0, 10),
+                (4, 1, 0, 0, 812, 0),     # late failure rolls back both stores
+                (4, MAX, 3, 1, 11, 0),    # unbounded caller overflows
+                (1, MAX-1, 3, 1, 0, MAX)):
+            with self.subTest(count=count, divisor=divisor, mode=mode, accepted=accepted):
+                delta = self.check(pair, pack("<QQBB", count, divisor, mode, accepted),
+                                   initial, error, pack("<Q", output))
+                if count == 4 and mode == 0 and divisor == 1:
+                    self.assertGreater(delta, 0)
+
     def test_only_dominating_divisor_checks(self):
         initial = pack("<3Q", 1, 2, 3)
         for change in (False, True):
@@ -173,6 +261,7 @@ def independent():
     from scale.matrix.run import measure_pair
     from pathlib import Path
     rows = []
+    native_gains = 0
     for p in (*simple.programs(), *medium.programs(), *advanced.programs()):
         source = Path(p.path).read_bytes()
         blob = ir.encode(source.decode("utf8"))
@@ -183,7 +272,11 @@ def independent():
         if min(saved) < 0 or len(pair[0]) < len(pair[1]):
             raise ValueError((p.number, "path bounds regression"))
         rows.append((p.name, len(pair[0])-len(pair[1]), sum(saved), sum(v > 0 for v in saved)))
+        if len(pair[1]) < len(pair[0]) and any(v > 0 for v in saved):
+            native_gains += int(any(stmt[0] in ("for", "while") for _, stmt in Program(blob).body))
         print(p.number, *rows[-1], *(sha256(b).hexdigest() for b in pair))
+    if native_gains < 2:
+        raise ValueError("need two independent native loop gains")
     if len(rows) != 49 or sum(b > 0 and cu > 0 for _, b, cu, _ in rows) < 2:
         raise ValueError("insufficient independent gains")
 

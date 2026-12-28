@@ -2366,7 +2366,10 @@ class Compiler(Assembler):
                             self.field_facts.learn(condition, facts.ranges)
                     elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
                         facts.enter()
-                        if idx in record_loops:
+                        if (self.path_bounds and not self.p.group and not self.slot_reuse
+                                and not self.outlining and not self.header_rows and not key_lines):
+                            facts.loop_index(words)
+                        elif idx in record_loops:
                             facts.ranges[words[1]] = (0, int(words[-1])-1)
                     elif words[0] == "else":
                         facts.otherwise()

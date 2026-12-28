@@ -37,6 +37,22 @@ class FoundationLogs(unittest.TestCase):
                 bad[at] ^= 1
                 self.assertEqual(logs.repeat(image, address, bytes(bad))["outcome"], "rejected")
 
+    def test_anchor_ring_toss_signer_and_exact_trace(self):
+        from hashlib import sha256
+        from scale.foundation import logs
+        image = logs.build(logs.CARNIVAL, "anchor")
+        cases = list(logs.fixtures(logs.CARNIVAL, "anchor"))
+        self.assertEqual(len(cases), 12)
+        for address, data, params, expected, peer in cases:
+            self.assertEqual(data, sha256(b"global:play_game").digest()[:8] +
+                             pack("<I8sII9s", 8, params["visitor"].encode(), params["tickets"], 9, b"Ring Toss"))
+            self.assertEqual(peer, expected)
+            self.assertEqual(expected[0], "Instruction: PlayGame")
+            self.assertEqual(expected[-1].endswith("teddy bear!"), params["tickets"] >= 3)
+            receipt = logs.repeat(image, address, data, payer_meta=True)
+            logs.check(receipt, address, data, expected)
+        self.assertEqual(logs.repeat(image, address, data)["outcome"], "rejected")
+
     def test_park_wire_shape_and_message_boundary(self):
         from scale.foundation import logs
         for framework, prefix in (("native", pack("<I", 8)), ("pinocchio", b""),

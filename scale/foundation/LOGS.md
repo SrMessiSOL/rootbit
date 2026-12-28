@@ -3,7 +3,7 @@
 The [runner](logs.py) isolates logging from the account-state matrix.
 It compares [Foundation examples](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics)
 under Native, Pinocchio and Anchor. All inputs have a signed fee payer
-and zero application accounts. Each pair uses identical signed transaction
+and only Anchor Carnival passes it as a writable signer. Each pair uses identical signed transaction
 bytes, program ID, data and fee. Each side must reproduce the full receipt
 in two fresh LiteSVM banks. Results count each pair once.
 
@@ -11,8 +11,8 @@ in two fresh LiteSVM banks. Results count each pair once.
 
 - **OnlyIf**. The inventory must match the pinned upstream revision,
   path, framework, topic, program ID, ELF length and SHA-256 digest.
-  The two fixed Anchor discriminators are the first eight bytes of
-  SHA-256 of `global:hello` and `global:go_to_park` respectively.
+  The Anchor discriminators use the first eight bytes of SHA-256 of
+  `global:hello`, `global:go_to_park` and `global:play_game`.
 - **Works**. Each valid instruction succeeds. Park covers the names
   `Rootbit!`, ` Ada~42!` (leading space) and `T9-A_B7?`, each at heights
   0, 5, 6 and 4,294,967,295. Only heights above 5 get congratulations.
@@ -48,13 +48,16 @@ earn five attempts and a teddy bear. Fewer tickets must still succeed
 with the exact apology, including spaces. Height has no effect.
 
 The 24 comparisons add 12 distinct signed inputs. Compare all messages
-including the welcome and title without normalization. This subset
-excludes the other attractions and the Anchor payer-account ABI. The
+including the welcome and title without normalization. Another 12 pairs
+cover Anchor PlayGame. Its wire data contains the eight-byte discriminator,
+name, tickets and game string. Its writable signer pays only the fee, and
+its instruction banner replaces the welcome line. The tests check the
+same name and ticket combinations. Other attractions are excluded. The
 earlier adapted menu experiment uses different instruction bytes and
 is kept separate from these signed comparisons.
 
 These are scoped successful cases. Variable-length and non-ASCII names,
-general Anchor instruction handling, account lists and compute exhaustion
+general Anchor instruction handling, other accounts and compute exhaustion
 are outside the claim. Malformed input tests check Rootbit alone.
 ELF sizes and CU include different formatting and input handling costs.
 

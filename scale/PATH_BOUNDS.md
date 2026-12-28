@@ -26,11 +26,24 @@ a relation unless both branches still support it. The analysis uses the
 monotonicity of x - floor(x/k) for positive constant k. It never infers
 account contents. Opaque effects discard facts.
 
-The pass sees the copies of an already expanded finite loop. It makes no
-claim about native loop back edges. It stays off for native loops, indexed
-and grouped programs, outlined blocks, header relocation and reused local
-slots. Dynamic write sites keep their original checks and the linked checker
-rebuilds with the exact requested profile.
+For native loops, only the checked immutable-fact analysis gets new
+information. On entry a private index is zero. The latch increments it
+once and branches back only below the fixed limit or immutable count.
+The declared positive capacity bounds every index, so the increment
+cannot wrap. A dynamic loop has already rejected a count above capacity
+and skipped zero. In the body the count is therefore positive and
+strictly greater than the index. Scalar copies and native call arguments
+can use these bounds. The shared function still joins all callers.
+
+The compiler generates the body once, from its entry facts. A mutable
+local never participates in this proof. No fact learned later in the body
+can justify the first use on a subsequent iteration. At each loop exit
+the pre-loop scope is restored, covering zero trips, breaks and nested
+loops. The broader mutable-copy pass remains disabled for native loops
+and indexed operations. Groups, key scans, outlining, relocated headers
+and reused slots are excluded from the new induction rule. Dynamic writes
+keep their own memory checks. A regression test compares the checker
+digest with the actual ELF for a bounded loop writing into a tail.
 
 `--bounded-ratios` additionally handles muldiv_strict(x,s,d) for positive
 x and literal s when d is x + k for positive literal k, including unchanged
@@ -84,9 +97,47 @@ and token swap models save 80, 184, 32 and 32 bytes respectively. Their
 exercise older pricing, AMM, allocation and exchange programs. Only
 exchange improves, by 216 bytes and 21 CU on each of its 206 trials.
 
+The opt-in counter rule adds the following savings over the prior path
+policy at 4f1c62e, which did not use native loop facts. The signed matrix
+compares the exact messages, error codes, fees and account outcomes.
+
+| Pre-existing model | Bytes saved | CU saved | Cheaper / total |
+|---|---:|---:|---:|
+| Code entry | 16 | 26 | 4 / 4 |
+| FIFO dispatch | 160 | 108 | 3 / 6 |
+| Depot reservation | 24 | 47 | 4 / 4 |
+| Dual rate limit | 32 | 36 | 5 / 6 |
+| OpenBook-inspired fills | 8 | 28 | 7 / 7 |
+| Portfolio stress | 16 | 29 | 5 / 6 |
+
+The other four native-loop models tie. Across the ten, 28 of 55
+transactions improve by 274 CU in total. The remaining 27 tie. The six
+smaller images save 256 bytes combined. The replay requires at least two
+loop programs to improve in both size and compute. These trials exercise
+reduced models of applications, not complete upstream protocols.
+
+A separate test changes a denominator to zero on the first iteration,
+checks a later overflow in a shared function, and covers an early break,
+an excessive count, a zero trip and rollback after a late rejection.
+
 These independent gains support the range pass. They do **not** establish
 a second independent use of the strict constant-offset transformation.
 The numerical fixture is a test, and the second historical Pump source
 shares the formula. Neither counts as an independent application.
 Keep both flags experimental until independent transfer, final ELF checks,
 cost gates and review are complete. The pinned Lean score remains separate.
+
+## Denominator snapshots
+
+An immutable scalar copy preserves the current relation to the numerator
+and its constant offset. Changing that numerator invalidates every such
+relation. A branch join keeps only identical relations on both edges.
+Native loops remain outside this transformation. The separate counter
+rule above does not propagate mutable snapshots through a back edge.
+
+Run `PYTHONPATH=tests python -B -m test_independent_ratio` for a two-list
+seat allocation example. Compare both frontends to a seat-by-seat oracle
+including ties, rejection and rollback. The checked u128 expression needs
+the copy rule because lowering adds an immutable temporary. This is a
+different domain, designed with knowledge of the optimization. It does
+not meet the independent pre-existing application criterion.

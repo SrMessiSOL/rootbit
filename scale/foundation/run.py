@@ -41,8 +41,8 @@ def probe_data(row, source):
     return address, data
 
 
-def replay(image, address, data):
-    from solders.instruction import Instruction
+def replay(image, address, data, *, payer_meta=False):
+    from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
     from solders.litesvm import LiteSVM
     from solders.pubkey import Pubkey
@@ -58,7 +58,9 @@ def replay(image, address, data):
     if initial is None or not initial.executable:
         raise ValueError("VM did not install executable")
     vm.airdrop(payer.pubkey(), 10**9)
-    tx = Transaction.new_signed_with_payer([Instruction(program, data, [])], payer.pubkey(),
+    payer_before = vm.get_account(payer.pubkey()) if payer_meta else None
+    accounts = [AccountMeta(payer.pubkey(), True, True)] if payer_meta else []
+    tx = Transaction.new_signed_with_payer([Instruction(program, data, accounts)], payer.pubkey(),
                                             [payer], vm.latest_blockhash())
     receipt = vm.send_transaction(tx)
     failed = isinstance(receipt, FailedTransactionMetadata)
@@ -70,6 +72,15 @@ def replay(image, address, data):
     if (cu <= 0 or not any(f"Program {program} invoke" in line for line in meta.logs())
             or vm.get_account(program) != initial or vm.get_balance(payer.pubkey()) != 10**9 - meta.fee()):
         raise ValueError(f"unconfirmed execution or unexpected account effect: {error}")
+    if payer_meta:
+        payer_after = vm.get_account(payer.pubkey())
+        if payer_before is None or payer_after is None:
+            raise ValueError("missing fee payer")
+        from solders.account import Account
+        expected = Account(payer_before.lamports-meta.fee(), payer_before.data, payer_before.owner,
+                           payer_before.executable, payer_before.rent_epoch)
+        if payer_after != expected:
+            raise ValueError("unexpected payer effect")
     outcome = "accepted" if not failed else "rejected"
     if failed and any(tag in str(error) for tag in ("ProgramFailedToComplete", "ProgramFailedToCompile",
                                                     "ComputationalBudgetExceeded")):
@@ -78,9 +89,9 @@ def replay(image, address, data):
                 program_id=str(program), input_hex=data.hex(), tx_sha256=sha256(bytes(tx)).hexdigest())
 
 
-def repeat(image, address, data):
-    result = replay(image, address, data)
-    if replay(image, address, data) != result:
+def repeat(image, address, data, *, payer_meta=False):
+    result = replay(image, address, data, payer_meta=payer_meta)
+    if replay(image, address, data, payer_meta=payer_meta) != result:
         raise ValueError("repeat execution differed in fresh banks")
     return result
 

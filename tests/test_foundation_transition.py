@@ -14,6 +14,8 @@ class TransitionTests(unittest.TestCase):
         from scale.foundation.extra import replay, signed
         for example, expected in (("native", (2, 6, 0)), ("pinocchio", (6, 9, 0)), ("anchor", (2, 10, 0)),
                                   ("favorites_native", (3, 3, 4)), ("favorites_pinocchio", (3, 3, 4)),
+                                  ("new_system", (1, 7, 3)), ("fund_vault", (3, 7, 6)),
+                                  ("visits", (3, 7, 0)), ("preferences", (3, 8, 0)),
                                   ("transfer", (6, 16, 9)), ("token", (5, 8, 12))):
             cases = list(t.cases(example))
             self.assertEqual(len(cases), len({c.name for c in cases}))
@@ -29,6 +31,20 @@ class TransitionTests(unittest.TestCase):
                     tx = signed(case)
                     base = replay(normal, case, tx, case.error)
                     self.assertLess(replay(compact, case, tx, case.error), base)
+
+    def test_anchor_fresh_address_signatures_and_late_rollbacks(self):
+        from scale.foundation import transition as t
+        from scale.foundation.extra import replay, signed
+        for name in t.anchor_basics.ROUTES:
+            image = t.build(name)
+            trial = next(c for c in t.cases(name) if c.name == "rollback wrong discriminator")
+            tx = signed(trial)
+            self.assertEqual(len(tx.signatures), {"new_system": 3, "visits": 1}.get(name, 2))
+            self.assertEqual(trial.calls[0].data[:8], t.anchor_basics.selector(name))
+            self.assertNotEqual(trial.calls[1].data[:8], trial.calls[0].data[:8])
+            if name in ("new_system", "fund_vault"):
+                with self.assertRaisesRegex(ValueError, "transfer trace"):
+                    replay(image, replace(trial, inner=()), tx, trial.error)
 
     def test_favorite_wire_and_rollback_cpi(self):
         from scale.foundation import transition as t

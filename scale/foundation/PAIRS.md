@@ -56,7 +56,7 @@ The runner pins 46 additional policy probes, including combined faults
 and repeated keys. Nine agree and 37 have different errors. The 14 original
 and 46 additional observations all run when the full inventory is supplied.
 Any change requires review. None contribute matches or CU to the main table.
-The [eight logging programs](LOGS.md) form a separate comparison.
+The [nine logging programs](LOGS.md) form a separate comparison.
 
 The counter, lever and PDA increment use linked direct-field checks on
 the same image passed to the VM. The report records selectors, account,

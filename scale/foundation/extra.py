@@ -68,6 +68,7 @@ class Case:
     peer_error: int | str | None = None
     transfers: tuple = ()
     inner: tuple = ()
+    additional_signers: tuple = ()
 
     def expected_trace(self):
         if self.inner and self.transfers:
@@ -184,7 +185,7 @@ def cases(example):
 
 
 def signed(case):
-    signers = [PAYER]
+    signers = [PAYER, *case.additional_signers]
     if any(m.pubkey == FUND and m.is_signer for ix in case.calls for m in ix.accounts):
         signers.append(ACTOR)
     return Transaction.new_signed_with_payer(case.calls, FEE, signers, LiteSVM().latest_blockhash())
@@ -197,15 +198,17 @@ def state_hash(accounts):
     return sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest()
 
 
-def replay(image, case, tx, error):
+def replay(image, case, tx, error, *, dependencies=()):
     program = case.calls[0].program_id
     vm = LiteSVM()
     vm.add_program(program, image)
+    for key, elf in dependencies:
+        vm.add_program(key, elf)
     vm.set_account(FEE, Account(CASH, b"", SYSTEM))
     for key, account in case.accounts.items():
         vm.set_account(key, account)
     keys = tx.message.account_keys
-    after = {k: vm.get_account(k) for k in set(keys) | case.accounts.keys()}
+    after = {k: vm.get_account(k) for k in set(keys) | case.accounts.keys() | {k for k, _ in dependencies}}
     fee = 5000 * len(tx.signatures)
     after[FEE] = Account(CASH-fee, b"", SYSTEM)
     if error is None:
@@ -239,7 +242,7 @@ def compare(example, peer):
     return compare_cases(path, program, build(example), peer, cases(example))
 
 
-def compare_cases(path, program, image, peer, trials, *, compact=None):
+def compare_cases(path, program, image, peer, trials, *, compact=None, dependencies=()):
     """Replay the same signed input and model twice per build, including optional scan trials."""
     matched, differences = [], []
     for case in trials:
@@ -250,8 +253,8 @@ def compare_cases(path, program, image, peer, trials, *, compact=None):
         if compact is not None:
             variants.append((compact, case.error))
         for binary, error in variants:
-            cost = replay(binary, case, tx, error)
-            if cost != replay(binary, case, tx, error):
+            cost = replay(binary, case, tx, error, dependencies=dependencies)
+            if cost != replay(binary, case, tx, error, dependencies=dependencies):
                 raise ValueError((path, case.name, "compute drift"))
             costs.append(cost)
         row = dict(name=case.name, tx_sha256=sha256(bytes(tx)).hexdigest(), fee=5000 * len(tx.signatures),
@@ -276,22 +279,26 @@ def run(group, inventory, elf_dir):
     return run_examples(GROUPS[group], target, compare, inventory, elf_dir)
 
 
-def run_examples(examples, target, compare, inventory, elf_dir):
+def inventory_loader(inventory, elf_dir):
     data = json.loads(inventory.read_text(encoding="utf8"))
     probes = {row["path"]: row for row in data["rows"]}
     if data["commit"] != COMMIT or len(probes) != len(data["rows"]):
         raise ValueError("unexpected upstream inventory")
-    rows = []
-    for example in examples:
-        path, framework, program = target(example)
+
+    def load(path, framework, program):
         probe = probes.get(path, {})
         peer = (elf_dir / (path + ".so")).read_bytes()
         if (probe.get("elf_sha256") != sha256(peer).hexdigest() or probe.get("elf_bytes") != len(peer)
                 or probe.get("framework") != framework or probe.get("topic") != path.split("/" + framework + "/")[0]
                 or probe.get("program_id") != str(program)):
             raise ValueError(("unmatched upstream image", path))
-        rows.append(compare(example, peer))
-    return rows
+        return peer
+    return load
+
+
+def run_examples(examples, target, compare, inventory, elf_dir):
+    load = inventory_loader(inventory, elf_dir)
+    return [compare(example, load(*target(example))) for example in examples]
 
 
 def save(group, rows, out, *, report="extra", description=None):

@@ -106,7 +106,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
            private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
            writable_after_guards=False, compact_ratios=False, path_bounds=False,
-           bounded_ratios=False, _trace=None, _layout=None):
+           bounded_ratios=False, group_input_strides=None, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -236,6 +236,14 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(local_errors.keys() <= sources.keys(), "unknown handler error source")
     check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
     check(trailing_inputs <= sources.keys(), "unknown trailing input source")
+    # A trailing record is mandatory for each additional owned account.
+    # Only explicitly suffixed sources can permit bytes beyond this span.
+    check(group_input_strides is None or isinstance(group_input_strides, dict),
+          "expected a group input stride map")
+    group_input_strides = dict(group_input_strides or {})
+    check(group_input_strides.keys() <= trailing_inputs and
+          all(type(step) is int and 0 < step < 2**31 for step in group_input_strides.values()),
+          "group input strides require a known trailing source and a positive immediate")
     check(all(len(variants) == 1 or trailing_inputs.isdisjoint(variants)
               or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
@@ -261,6 +269,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             p.input_size > 0 and next(iter(p.inputs.values()))[1] == "u8",
             "expected leading u8 selector",
         )
+        if source in group_input_strides:
+            check(p.remaining and p.remaining[2] == "owned_group",
+                  "group input strides require a bounded owned group")
         if p.remaining and p.remaining[2] in ("lookup", "owned_group"):
             check(decode_first and not allow_extra_accounts and not choices
                   and all(len(v) == 1 or (group_fallback and source in trailing_inputs
@@ -434,6 +445,17 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.load(4, 3, 8, 1)
     labels = {s: a.label() for s in bodies}
 
+    def check_group_span(handler):
+        if handler in group_input_strides:
+            # After matching the selector and both arity bounds r4 is dead.
+            # The group count is at most 255, so the product fits a u64.
+            # Preserve the account count, input pointer and original length.
+            a.mov(4, 2)
+            a.alu("-", 4, arity[handler])
+            a.alu("*", 4, group_input_strides[handler])
+            a.alu("+", 4, widths[handler])
+            a.branch("<", 5, 4, "bad", reg=True)
+
     def select_accounts(candidates):
         check(len({arity[s] for s in candidates}) == len(candidates),
               "ambiguous selector and arity")
@@ -441,6 +463,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             handler = candidates[0]
             a.branch("<", 2, arity[handler], "arity")
             a.branch(">", 2, arity[handler]+lookup_caps[handler], "excess" if split_arity else "arity")
+            check_group_span(handler)
             a.jump(labels[handler])
             return
         if split_arity:
@@ -486,7 +509,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 if bounded:
                     a.branch("<", 2, low, "arity")
                     a.branch(">", 2, low + lookup_caps[tail], "excess" if split_arity else "arity")
-                    a.branch("<", 5, widths[tail], "bad")
+                    if tail in group_input_strides:
+                        check_group_span(tail)
+                    else:
+                        a.branch("<", 5, widths[tail], "bad")
                     a.jump(labels[tail])
                 elif split_arity:
                     a.branch(">", 2, max(arity[s] for s in variants), "excess")

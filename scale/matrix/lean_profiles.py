@@ -111,6 +111,9 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
     packed, = [p["original_cu"] for p in profiles if p["name"] == "packed"]
     profiles[-1]["gaps"] = excess_by_path(rows, packed, costs)
     profiles[-1]["trading"] = lean_trading.measure(observed, replay, image, reference)
+    from scale.matrix import lean_group
+    profiles[-1]["grouped"] = lean_group.measure(
+        check, combined, opts, profiles[-1], rows, observed, replay, reference, inventory, compare, linked)
     return profiles
 
 
@@ -155,4 +158,7 @@ def markdown(profiles):
     if "trading" in last:
         from scale.matrix import lean_trading
         lines.extend(["", *lean_trading.markdown(last["trading"])])
+    if "grouped" in last:
+        from scale.matrix import lean_group
+        lines.extend(["", *lean_group.markdown(last["grouped"])])
     return lines

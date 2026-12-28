@@ -102,6 +102,12 @@ class PathBounds:
                 self.words[key] = intersect(self.words[key], ast.NotEq, (0, 0))
             value = interval(expr, self.words)
             link = offset(expr)
+            # An immutable copy snapshots the current denominator. Retain the
+            # underlying x + constant relation, never the intermediate name.
+            # Reassigning x invalidates every such snapshot below. Joins
+            # require this exact relation on both incoming edges.
+            if head == "let" and isinstance(expr, ast.Name) and expr.id in self.words:
+                link = self.offsets.get(expr.id)
             self.offsets = {k: v for k, v in self.offsets.items() if name not in (k, v[0])}
             if link and link[0] in self.words and name != link[0] and value is not None:
                 self.offsets[name] = link
