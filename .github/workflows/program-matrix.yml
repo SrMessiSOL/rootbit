@@ -69,6 +69,11 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: 1ad011a072759d62c075f1038efbe9330b6c0a3b
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           repository: SrMessiSOL/percolator-rootbit
           ref: f751be7944f89d2f388af8ffc865ff0a96c91820
           path: core
@@ -86,6 +91,8 @@ jobs:
         working-directory: rootbit
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
       - name: Require the previous ELF under the original compiler options
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
         working-directory: control/lean_core
         run: |
           python -I - <<'PY'
@@ -95,7 +102,9 @@ jobs:
           import integrated
           Path(os.environ["RUNNER_TEMP"], "baseline.elf").write_bytes(integrated.build())
           PY
-      - name: Verify all 23 selectors, matcher costs and continuous state
+      - name: Verify both frozen ELF hashes, all 23 selectors and continuous state
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
         run: |
           set -euo pipefail
           mkdir report
@@ -103,7 +112,7 @@ jobs:
             --costs report/costs.csv --output report/core.elf | tee report/core.md
           python -I core/tests/test_matcher_slots.py --image report/core.elf
           cat report/core.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Check field ranges against the unchanged integrated Core image
+      - name: Check current codegen against frozen Core, then isolate field ranges
         run: |
           set -euo pipefail
           python -I rootbit/scale/matrix/field_core.py core report | tee report/field-core.md

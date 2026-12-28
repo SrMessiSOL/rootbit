@@ -123,3 +123,32 @@ for success and 79,605 for rejection. Against field ranges off, 19 images
 are smaller and 72 of 278 cases cost less. None cost more. The linked
 23-selector workload is unchanged from `1ad011a`. Evidence for the
 isolated examples does not predict the size of a larger program.
+
+## Keep the reference when code generation changes
+
+Rejecting a zero rent rate before account creation initially added one
+instruction and one CU to the exchange step (7,077 to 7,078). The frozen
+image digest and the per-case CU check both caught the change. The guard
+stays. Outside the account header key cache, constant key words between
+zero and `2^31 - 1` can use the immediate operand of the comparison.
+Larger words still use a register. The number and order of comparisons
+stay the same. [Certificate tests](../tests/test_owner_status.py) change
+one word at a time, including both sides of the signed immediate boundary,
+and check the original error and rollback.
+
+The [workflow](../.github/workflows/program-matrix.yml) rebuilds both
+historical control hashes using `1ad011a`. The next process verifies that
+it imports the current compiler and checks two additional pinned images.
+
+| Compiler on the same 23 selectors | ELF bytes | Exchange CU | 84 steps CU | 106 InitDex cases CU |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen, field ranges off | 277,528 | 7,077 | 181,463 | 244,553 |
+| Current, field ranges off | 277,520 | 7,076 | 181,462 | 244,537 |
+| Current, field ranges on | 277,400 | 7,076 | 181,292 | 244,537 |
+
+All 927 matcher cases tie. The comparison gates each transaction in each
+step. Initializations overlap with the continuous path, so the costs
+cannot be added together. With ranges enabled the new image saves eight
+bytes and one CU in the 84 steps against the previous enabled build.
+The Lean reference for these tests is 265,912 bytes. The Rootbit image
+is still larger, and equivalence outside these subsets is unproved.

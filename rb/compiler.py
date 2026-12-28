@@ -169,8 +169,14 @@ class Compiler(Assembler):
         keep = self.optimize and base == 1
         for word, reg in zip(range(0, 32, 8), (0, 3, 4, 5) if keep else (3,)*4):
             self.load(2, base, offset + word)
+            literal = int.from_bytes(data[word:word+8], "little")
+            # Outside the header cache a word that fits the signed immediate
+            # needs no separate register. Preserve all four ordered checks.
+            if self.optimize and not keep and literal < 1 << 31:
+                self.check("!=", 2, literal, status)
+                continue
             if not keep or data != self.cached_key:
-                self.const(reg, int.from_bytes(data[word:word+8], "little"))
+                self.const(reg, literal)
             self.check("!=", 2, reg, status, reg=True)
         self.cached_key = data if keep else None
 

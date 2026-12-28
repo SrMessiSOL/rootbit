@@ -22,7 +22,9 @@ initial run, 20 shrink and 29 retain their hashes. Among 278 cases,
 The same command produces `field-ranges.json` and `field-ranges.md` with
 private spills enabled on both sides. It varies only `field_ranges`.
 The [arithmetic checks and limits](../FIELD_RANGES.md) include a separate
-linked comparison in `field-core.csv` against the pinned Core executable.
+linked comparison in `field-core.csv` against the same current compiler
+with field ranges off. `current-core.csv` compares the latter against
+the pinned pre-change executable. `init-dex.csv` records all three costs.
 
 The matrix workflow also replays [the 23-selector integrated Core](https://github.com/SrMessiSOL/percolator-rootbit/blob/f751be7944f89d2f388af8ffc865ff0a96c91820/lean_core/INTEGRATED.md)
 using this checkout of Rootbit. It keeps the historical subset in the
@@ -31,7 +33,10 @@ job checks the pinned ELF digests, 927 matcher cases and 84 consecutive
 transactions. Ten separate transactions compare sparse slot placement,
 credit on inactive legs and error precedence against Lean. Its artifact
 separates oversized VM fixtures and includes
-the linked binary and per-case CU. A change to either pinned image requires
+the linked binaries and per-case CU. The compiler at `1ad011a` reproduces
+both historical hashes. The current compiler has separate fixed hashes
+for its two builds. Each replays the full economic suites, including
+initialization and sparse slot tests. A change to a pinned image requires
 reviewing the changed build and updating the corresponding fixture.
 The coverage here concerns one Core revision and its test responders.
 
