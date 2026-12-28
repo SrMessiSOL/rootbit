@@ -1,6 +1,6 @@
 # Rootbit 4.1 release candidate 1
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The thirteen [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The [working principles](AGENTS.md) apply to this branch, including independent checks of compiler behavior, comparable implementations and reproducible results.
 
 The [integration guide](INTEGRATION.md) identifies the shared compiler,
 the origin of the scalar and Foundation experiments and the CI evidence

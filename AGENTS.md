@@ -26,6 +26,9 @@ the signed history, old controls and unrelated local work.
 11. If we have already proved mathematically that an operation is safe, why are we still paying to check it at runtime?
 12. If a program must process a thousand records, which costs necessarily grow with those records and which grow because of a compiler limitation?
 13. How little must a human read to understand what a program guarantees, under which assumptions and what remains unproved?
+14. How would we demonstrate that our own compiler is wrong?
+15. Are we measuring a language advantage or a difference between implementations?
+16. Can an independent developer reproduce the result without having to trust us?
 
 For principle 11 identify the exact property, the assumptions and the
 point at which the proof holds. Keep the check whenever evidence is
@@ -42,6 +45,24 @@ request must succeed (Works), and the exact resulting state (Effect).
 Review assumptions and missing history properties with the same care
 as the code. Count implementation and promises separately. Keep test
 observations, model proofs and statements about actual ELF bytes distinct.
+
+For principle 14 derive expected results independently of the compiler.
+Generate valid programs, run their actual ELF in a VM and compare the
+first error, its position, committed state, fees, calls and rollback
+where applicable. Include a known counterexample or a negative control
+that would fail if both compiler profiles agreed on the same wrong result.
+Keep a small reproducer for each confirmed discrepancy.
+
+For principle 15 define the common workload, capabilities, ABI, input
+distribution and observable effects before measuring cost. Use comparable
+builds and document tuning, adaptations and missing operations. Report
+unequal behavior separately. Attribute an advantage to the language only
+when the comparison isolates it from implementation choices.
+
+For principle 16 publish a repeatable command with the revisions, tool
+versions, options, inputs or deterministic seeds and expected hashes.
+Include per-case results, regressions, failed attempts and exclusions.
+State which claims a fresh run can verify and which remain untested.
 
 Carry these rules into follow-up prompts and implementation plans. Keep experiments
 off main. Record the decision, failed attempts, evidence and remaining scope.
