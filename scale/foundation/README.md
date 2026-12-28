@@ -29,6 +29,20 @@ repeat mismatches and unexpected fee or program effects fail the job.
 A consistent rejection or VM failure only documents that path.
 It does not demonstrate a successful operation or protocol parity.
 
+The [first run](https://github.com/SrMessiSOL/rootbit/actions/runs/52197535684)
+recorded four acceptances (the hello programs), 85 rejections and one VM
+failure for this exact probe. A change in outcome class now fails CI,
+including a change from failure to success, pending review. Fees, CU and
+error details are recorded for each fresh build. They are compared between
+replays of that build, without assuming identical cost across toolchains.
+
+Keep a short input and a valid input separate. In the
+`processing-instructions` examples the one-byte Pinocchio probe cannot
+encode the fixed eight-byte name and four-byte height. The next tests
+send the full payload on both sides of the height threshold (5 and 6)
+and verify the corresponding log. Native Rust uses a length-prefixed
+string, while Anchor also prepends its instruction discriminator.
+
 [Paired tests](PAIRS.md) independently check successful changes,
 errors and rollback on selected instructions against Rootbit and a
 model. Only these cases can count as differential evidence. No ratio

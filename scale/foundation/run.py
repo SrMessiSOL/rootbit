@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from struct import pack
 import sys
 
 from .build import build
@@ -12,6 +13,16 @@ from .catalog import catalog, COMMIT
 
 
 GROUPS = {"core": {"native", "pinocchio"}, "anchor": {"anchor"}, "asm": {"asm"}}
+SHORT_INPUT_TRAP = "basics/processing-instructions/pinocchio/program"
+
+
+def expected_probe(row):
+    """Initial observations at dbda107, scoped to the no-account probes."""
+    if row["topic"] == "basics/hello-solana":
+        return "accepted"
+    if row["path"] == SHORT_INPUT_TRAP:
+        return "vm-failure"
+    return "rejected"
 
 
 def probe_data(row, source):
@@ -63,16 +74,38 @@ def replay(image, address, data):
     if failed and any(tag in str(error) for tag in ("ProgramFailedToComplete", "ProgramFailedToCompile",
                                                     "ComputationalBudgetExceeded")):
         outcome = "vm-failure"
-    return dict(outcome=outcome, error=str(error) if failed else None, cu=cu, fee=meta.fee(),
+    return dict(outcome=outcome, error=str(error) if failed else None, cu=cu, fee=meta.fee(), logs=meta.logs(),
                 program_id=str(program), input_hex=data.hex(), tx_sha256=sha256(bytes(tx)).hexdigest())
+
+
+def repeat(image, address, data):
+    result = replay(image, address, data)
+    if replay(image, address, data) != result:
+        raise ValueError("repeat execution differed in fresh banks")
+    return result
+
+
+def park_input(framework, height):
+    name = b"Rootbit!"
+    body = name + pack("<I", height)
+    if framework == "pinocchio":
+        return body
+    # Borsh strings have a u32 length. Anchor also needs a discriminator.
+    prefix = sha256(b"global:go_to_park").digest()[:8] if framework == "anchor" else b""
+    return prefix + pack("<I", len(name)) + body
 
 
 def check(row, source, image):
     address, data = probe_data(row, source)
-    result = replay(image, address, data)
-    if replay(image, address, data) != result:
-        raise ValueError("repeat execution differed in fresh banks")
-    return dict(result, elf_bytes=len(image), elf_sha256=sha256(image).hexdigest())
+    result = repeat(image, address, data)
+    valid = []
+    if row["topic"] == "basics/processing-instructions":
+        for height, message in ((5, "NOT tall enough"), (6, "Congratulations")):
+            test = repeat(image, address, park_input(row["framework"], height))
+            if test["outcome"] != "accepted" or not any(message in line for line in test["logs"]):
+                raise ValueError(f"incorrect processing-instructions result at height {height}: {test}")
+            valid.append(test)
+    return dict(result, additional=valid, elf_bytes=len(image), elf_sha256=sha256(image).hexdigest())
 
 
 def save(out, rows):
@@ -84,12 +117,14 @@ def save(out, rows):
              "One signed instruction prefix with no application accounts, repeated in fresh LiteSVM banks. "
              "Counts are per ELF. Rejections and VM failures are recorded separately. "
              "This checks reproducibility of the original program under this input only. "
+             "Additional processing-instructions inputs exercise both sides of the height rule. "
              "Rootbit comparisons have a separate report.", "",
              ", ".join(f"{k} {v}" for k, v in counts.items()), "",
-             "| Upstream source | Bytes | Probe | CU |", "| --- | ---: | --- | ---: |"]
+             "| Upstream source | Bytes | Expected | Probe | Probe CU | Extra valid inputs |",
+             "| --- | ---: | --- | --- | ---: | ---: |"]
     for r in rows:
         lines.append(f"| [{r['path']}]({url}/{r['path']}) | {r.get('elf_bytes', '-')} | "
-                     f"{r['outcome']} | {r.get('cu', '-')} |")
+                     f"{r['expected']} | {r['outcome']} | {r.get('cu', '-')} | {len(r.get('additional', []))} |")
     (out / "foundation.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
@@ -118,12 +153,15 @@ def main():
                 build(row, source, elf, log)
             result = check(row, source, elf.read_bytes())
         except Exception as exc:
-            errors.append(path)
             result = dict(outcome="blocked", detail=str(exc))
             print(f"Failed {path}: {exc}", file=sys.stderr)
             if log.is_file():
                 print(log.read_text(encoding="utf8", errors="replace")[-1600:], file=sys.stderr)
-        rows.append(dict(row, **result))
+        expected = expected_probe(row)
+        if expected != result["outcome"]:
+            errors.append(path)
+            print(f"Expected {expected} at {path}, got {result['outcome']}", file=sys.stderr)
+        rows.append(dict(row, expected=expected, **result))
         print(path, result["outcome"], result.get("cu", "-"), flush=True)
     if not rows:
         raise ValueError("empty Foundation group")

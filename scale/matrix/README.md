@@ -4,6 +4,12 @@ Which improvements hold across workloads as complexity increases? A small
 program should keep its existing strengths. Adding a new protocol must
 never require its name, constants or ABI in the optimizer.
 
+The [Solana Foundation suite](../foundation/README.md) runs alongside
+the existing 49 fixtures and Lean Core on the same push and pull request.
+Its 90 upstream implementations have their own reports. Compare Rootbit
+only on the signed subsets marked `paired`. The remaining upstream
+observations are reference data.
+
 The [private spill comparison](../PRIVATE_SPILLS.md) fixes the full
 scalar profile and enables one extra compiler option. Run
 `python -B -m scale.matrix.predicates --profiles --out ../report`.
