@@ -267,6 +267,8 @@ class Compiler(Assembler):
                     self.token_state(a)
                 self.alu("+", 1, 10336 + ((a.size + 7) & ~7))
             else:
+                if a.grow_from is not None:
+                    self.check("!=", 2, a.grow_from, self.abi_errors.get("size."+a.name,6))
                 if a.minimum and "grow" not in a.flags:self.check("<",2,a.minimum,self.abi_errors.get("size."+a.name,6))
                 if a.interface:interfaces.parse_asset(self,a)
                 if "mint2022" in a.flags:
@@ -1570,6 +1572,39 @@ class Compiler(Assembler):
         elif head == "__rbi_call":
             from .wide_calls import invoke
             invoke(self, words)
+        elif head == "__rbi_text":
+            from .ir import valid_text
+            from .sbpf import LOG_TEXT, LOG_PUBKEY
+            check(self.typed_integers and not self.loops and not self.p.group
+                  and not self.p.contracts and len(words) == 2 and valid_text(words[1])
+                  and all(row[0] in ("__rbi_text", "else", "end", "accept")
+                          for _, row in self.p.body[self.body_index+1:]),
+                  "logging must terminate a checked path")
+            args = words[1].args
+            data = bytes.fromhex(args[0].value)
+            if len(args) == 3:
+                key = args[1].id
+                check(key in self.p.inputs and self.p.inputs[key][1] == "u64",
+                      "log_ascii8 requires a direct u64 input")
+                offset = len(data)
+                data += bytes(8) + bytes.fromhex(args[2].value)
+            if data:
+                slot = self.reserve(len(data))
+                for i in range(0, len(data), 8):
+                    self.frame_const(slot + i, int.from_bytes(data[i:i+8], "little"))
+                if len(args) == 3:
+                    self.load(4, FP, self.in_data)
+                    self.load(4, 4, self.p.inputs[key][0])
+                    self.const(3, 0x8080808080808080)
+                    self.alu("&", 3, 4, reg=True)
+                    self.check("!=", 3, 0, 8)
+                    self.store(FP, slot + offset, 4)
+                self.pointer(1, FP, slot)
+                self.const(2, len(data))
+                self.syscall(LOG_TEXT)
+            else:
+                self.load(1, FP, self.pid)
+                self.syscall(LOG_PUBKEY)
         elif head == "__rbi_log64":
             from .ir import valid_word_log
             from .sbpf import LOG64

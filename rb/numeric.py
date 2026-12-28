@@ -530,6 +530,13 @@ class Lower:
                 a, b = self.order(left, right), "1"
             self.out.extend([f"if {a} {inverse} {b}", "break", "end",
                              f"require {counter} < {stmt.limit}"])
+        elif op == "terminal_log":
+            payload = expr.node.args[0].value.encode().hex() if expr.node.args else ""
+            if len(expr.node.args) == 3:
+                suffix = expr.node.args[2].value.encode().hex()
+                self.out.append(f'__rbi_text("{payload}", {expr.node.args[1].id}, "{suffix}")')
+            else:
+                self.out.append(f'__rbi_text("{payload}")')
         elif op == "log64":
             # After CPI only pre-captured, infallible words can be observed.
             # Keep consecutive payments adjacent. Never hoist field reads,
