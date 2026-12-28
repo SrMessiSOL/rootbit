@@ -180,11 +180,12 @@ def run(elf_dir=None, allow_missing=False, *, verify=False):
 
 
 def full_suite(elf_dir=None, allow_missing=False, inventory=None):
-    from . import pda, system, token
+    from . import hand, pda, system, token, vault
     from .catalog import COMMIT
     rows = (run(elf_dir, allow_missing, verify=True)
             + pda.run(elf_dir, allow_missing, verify=True) + token.run(elf_dir, allow_missing)
-            + system.run(elf_dir, allow_missing))
+            + system.run(elf_dir, allow_missing) + hand.run(elf_dir, allow_missing)
+            + vault.run(elf_dir, allow_missing))
     if len({row["path"] for row in rows}) != len(rows):
         raise ValueError("duplicate Foundation program")
     if inventory is not None:
@@ -198,6 +199,12 @@ def full_suite(elf_dir=None, allow_missing=False, inventory=None):
                     or probe.get("elf_sha256") != row["upstream_sha256"]
                     or probe.get("elf_bytes") != row["upstream_bytes"]):
                 raise ValueError(("unmatched upstream image", row["path"]))
+            if "dependency_path" in row:
+                dep = lookup.get(row["dependency_path"], {})
+                if (row["dependency_origin"] != "upstream"
+                        or dep.get("elf_sha256") != row["dependency_sha256"]
+                        or dep.get("elf_bytes") != row["dependency_bytes"]):
+                    raise ValueError(("unmatched CPI dependency", row["dependency_path"]))
     return rows
 
 
@@ -216,11 +223,17 @@ def totals(rows):
 
 def differences(elf_dir):
     """Replay pinned disagreements separately. A changed observation fails the run."""
-    from . import pda, system, token
-    return pda.differences(elf_dir) + system.differences(elf_dir) + token.differences(elf_dir)
+    from . import pda, system
+    return pda.differences(elf_dir) + system.differences(elf_dir)
 
 
-def save(rows, out, gaps=None, sweep=None):
+def policy_cases(elf_dir):
+    from . import pda, system, token, vault
+    return (pda.policy_cases(elf_dir) + system.policy_cases(elf_dir)
+            + token.policy_cases(elf_dir) + vault.policy_cases(elf_dir))
+
+
+def save(rows, out, gaps=None, sweep=None, policies=None, hand_sweep=None):
     from .catalog import COMMIT
     out.mkdir(parents=True, exist_ok=True)
     stats = totals(rows)
@@ -233,7 +246,7 @@ def save(rows, out, gaps=None, sweep=None):
              "Bytes and summed CU show Rootbit / upstream for each scoped workload. "
              "Logs, validation policies and implementation coverage vary. Model-only rows "
              "have no upstream execution. Field counts cover linked direct assignments only. "
-             "See PAIRS.md, PDA.md, SYSTEM.md and TOKENS.md for exclusions.", "",
+             "See PAIRS.md, PDA.md, SYSTEM.md, TOKENS.md, HAND.md and VAULT.md for exclusions.", "",
              "| Upstream path | Evidence | OK | Reject | ELF bytes | Success CU | Rejection CU | CPIs | Fields |",
              "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for row in rows:
@@ -257,14 +270,25 @@ def save(rows, out, gaps=None, sweep=None):
         for gap in gaps:
             left, right = gap["rootbit_error"], gap["upstream_error"]
             lines.append(f"| {gap['path']} | {gap['name']} | {left} | {right if right is not None else 'success'} |")
-    if sweep is not None:
-        lines.extend(["", "#### Separate CreateAccount sweep, overlapping the signed cases", "",
-                      "Each reference spans all 836 payload lengths that fit this three-signature layout. "
-                      "Counts compare CU including logging differences.", "",
+    if policies is not None:
+        different = sum(p["rootbit_error"] != p["upstream_error"] for p in policies)
+        lines.extend(["", f"#### Additional policy probes, {different} different outcomes in {len(policies)} cases",
+                      "", "Excluded from the matched totals, including probes that agree.", "",
+                      "| Upstream path | Input | Rootbit error | Upstream error |", "| --- | --- | --- | --- |"])
+        for p in policies:
+            lines.append(f"| {p['path']} | {p['name']} | {p['rootbit_error'] or 'success'} | "
+                         f"{p['upstream_error'] or 'success'} |")
+    for table, title in [(sweep, "CreateAccount, all 836 fitting payload lengths"),
+                         (hand_sweep, "Hand to Lever, all 256 one-byte names")]:
+        if table is None:
+            continue
+        lines.extend(["", f"#### {title} per program", "",
+                      "Separate sweeps overlap the signed cases. CU include logging differences.", "",
                       "| Path | Lower | Equal | Higher |", "| --- | ---: | ---: | ---: |"])
-        for path, counts in sweep.items():
+        for path, counts in table.items():
             lines.append(f"| {path} | {counts['lower']} | {counts['equal']} | {counts['higher']} |")
-    report = dict(commit=COMMIT, totals=stats, rows=rows, differences=gaps, system_sweep=sweep)
+    report = dict(commit=COMMIT, totals=stats, rows=rows, differences=gaps, system_sweep=sweep,
+                  policy_cases=policies, hand_sweep=hand_sweep)
     (out / "foundation-pairs.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     (out / "foundation-pairs.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
@@ -275,14 +299,17 @@ if __name__ == "__main__":
     parser.add_argument("--allow-missing", action="store_true", help="report missing peers as model-only")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--inventory", type=Path, help="require the hashes and sizes recorded in foundation.json")
-    parser.add_argument("--sweep", action="store_true", help="also replay all fitting CreateAccount payload sizes")
+    parser.add_argument("--sweep", action="store_true", help="also replay fitting CreateAccount sizes and Hand names")
     args = parser.parse_args()
     result = full_suite(args.elf_dir, args.allow_missing, args.inventory)
     gaps = differences(args.elf_dir) if all(r["status"] == "paired" for r in result) else None
-    print(dict(**totals(result), differences=len(gaps) if gaps is not None else None))
-    counts = None
+    policies = policy_cases(args.elf_dir) if gaps is not None else None
+    print(dict(**totals(result), differences=len(gaps) if gaps is not None else None,
+               policy_cases=len(policies) if policies is not None else None))
+    counts = names = None
     if args.sweep:
-        from .system import sweep
-        counts = sweep(args.elf_dir)
-        print(counts)
-    save(result, args.out, gaps, counts)
+        from . import hand, system
+        counts = system.sweep(args.elf_dir)
+        names = hand.sweep(args.elf_dir)
+        print(counts, names)
+    save(result, args.out, gaps, counts, policies, names)

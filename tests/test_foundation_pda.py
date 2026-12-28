@@ -94,3 +94,9 @@ class FoundationPDA(unittest.TestCase):
             # difference. Fail even though both programs still reject.
             with self.assertRaisesRegex(ValueError, "PrivilegeEscalation"):
                 pda.differences(Path(tmp))
+            # Missing-System combinations match. Wrong System instead needs
+            # a runtime MissingAccount, even though Custom(5) rolls back too.
+            with self.assertRaisesRegex(ValueError, "MissingAccount"):
+                pda.policy_cases(Path(tmp))
+        with self.assertRaisesRegex(ValueError, "require original ELFs"):
+            pda.policy_cases(None)

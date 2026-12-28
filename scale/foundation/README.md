@@ -45,9 +45,12 @@ string, while Anchor also prepends its instruction discriminator.
 
 [Paired tests](PAIRS.md) independently check successful changes,
 errors and rollback on selected instructions against Rootbit and a
-model. The suite covers subsets of 13 upstream targets. Its 97 matching
-cases, 15 pinned differences and overlapping CreateAccount length sweep
-are reported separately. A prefix probe counts only as a probe.
+model. The suite covers subsets of 17 upstream targets. Its 140 matching
+cases, 14 retained differences, 46 additional policy probes and overlapping
+CreateAccount and Hand sweeps are reported separately. [Log tests](LOGS.md)
+exercise six more targets with 36 exact Park traces and five greetings
+with equivalent IDs in different formats. Of 90 targets, 67 still have
+no paired comparison here. A prefix probe counts only as a probe.
 
 ## Reproduce
 
@@ -63,6 +66,11 @@ python -B -m scale.foundation.run --source ../examples --build --group "$group" 
 # After core
 python -B -m scale.foundation.paired --elf-dir ../elf --out ../report-core \
   --inventory ../report-core/foundation.json --sweep
+python -B -m scale.foundation.profiles --elf-dir ../elf --out ../report-core \
+  --inventory ../report-core/foundation.json
+# After core and anchor, once for each group
+python -B -m scale.foundation.logs --group "$group" --elf-dir ../elf \
+  --inventory "../report-$group/foundation.json" --out "../report-$group"
 ```
 
 Reports and per-crate logs are available as `foundation-<group>-<sha>`

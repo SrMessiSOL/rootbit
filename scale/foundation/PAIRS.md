@@ -36,18 +36,27 @@ full port or a general speed comparison.
 | --- | ---: | ---: | ---: | ---: |
 | Counter, checking accounts and lever | 6 | 15 | 21 | 0 |
 | [PDA creation and increment](PDA.md) | 2 | 12 | 6 | 6 |
-| [Classic token transfers and Token-2022 guard](TOKENS.md) | 3 | 11 | 10 | 1 |
+| [Classic token transfers and Token-2022 guard](TOKENS.md) | 3 | 13 | 16 | 0 |
 | [System account creation](SYSTEM.md) | 2 | 16 | 6 | 8 |
+| [Hand invoking the original Lever](HAND.md) | 2 | 8 | 6 | 0 |
+| [Rent vault debit](VAULT.md) | 2 | 15 | 6 | 0 |
+| **Total** | **17** | **79** | **61** | **14** |
 
-These are scoped behaviors, with 74 observed inner instructions per side
+These are scoped behaviors, with 127 observed inner instructions per side
 across the matching cases. Identical transactions can appear with different
 initial states or implementations. Logs and full instruction coverage
 remain outside the comparison. Fourteen cases differ in first error with
-unchanged application accounts. One changes the outcome and final state
-because the Pinocchio transfer can create an absent token account.
-The runner replays these 15 differences whenever all references are
-present and requires their exact outcomes until reviewed. They contribute
-no matches or CU to the main table.
+unchanged application accounts. Rootbit checks permissions and PDA identity
+before an invocation. The VM can instead reject an attempted escalation
+inside the original call. Keep the earlier validation and record the exact
+error and runtime diagnostic. The previous missing token destination case
+now succeeds on both sides and includes a separate late rollback test.
+
+The runner pins 46 additional policy probes, including combined faults
+and repeated keys. Four agree and 42 have different errors. The 14 original
+and 46 additional observations all run when the full inventory is supplied.
+Any change requires review. None contribute matches or CU to the main table.
+The [six logging programs](LOGS.md) form a separate comparison.
 
 The counter, lever and PDA increment use linked direct-field checks on
 the same image passed to the VM. The report records selectors, account,
@@ -71,6 +80,17 @@ a supplied ELF can become `paired`. Omitting `--elf-dir` runs the Rootbit
 models alone. These rows remain `model-only` with no upstream measurements.
 An unexpected mismatch with a supplied program always fails. Use fresh output directories.
 In CI, `--inventory` binds ELF sizes and hashes to the preceding pinned
-build. `--sweep` also tests the full three-signature CreateAccount length
-range separately from the matching cases. See [build steps](README.md).
+build including the Lever dependency of each Hand caller. `--sweep` also
+tests the full three-signature CreateAccount length range and all one-byte
+Hand names separately from the matching cases. See [build steps](README.md).
 The outputs are `foundation-pairs.md` and `foundation-pairs.json`.
+
+## Evaluating bundle options
+
+The [profile comparison](profiles.py) repeats the pairs and exclusions
+under `compact_scan`, `packed_loads` and both options. Selector-free programs
+stay fixed. Each build independently verifies its linked direct stores.
+The path, upstream image, write shape, fees, outcomes and transaction
+identity must stay fixed. The report shows size and CU changes against
+the baseline Rootbit build. Higher costs remain visible at case level.
+Agreement on these inputs alone cannot justify a change in defaults.

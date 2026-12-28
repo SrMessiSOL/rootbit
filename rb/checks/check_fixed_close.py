@@ -175,11 +175,13 @@ def inspect_close(source, typed, compiler, code, incoming, *, start, size, retai
         require((offset, count) == (88, spec.width), "wrong fixed close memset")
         clears.append((offset, count))
         x, pc = account_base(code, pc+5, src, 4)
+    widths = {0x73: 1, 0x6b: 2, 0x63: 4, 0x7b: 8}
     while pc < end:
         op = code[pc][0]
-        require(op in (0x73, 0x7b), "unexpected fixed close store")
+        require(op in widths, "unexpected fixed close store")
         offset = instruction(code, pc, op, x, 2, off=None)[3]
-        clears.append((offset, 1 if op == 0x73 else 8))
+        require(offset % widths[op] == 0, "unaligned fixed close store")
+        clears.append((offset, widths[op]))
         stores.append(pc)
         pc += 1
     require(pc == end and sum(n for _, n in clears) == spec.width + 48, "wrong clear extent")

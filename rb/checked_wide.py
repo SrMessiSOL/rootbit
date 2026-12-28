@@ -179,6 +179,42 @@ def high_product(c):
     c.frame = frame
 
 
+def bounded_high_product(c, node):
+    """Compute the high word when at least one loaded factor fits 32 bits."""
+    if (c.field_facts is None or c.intervals is None or c.native_env is not None
+            or c.fixed or c.pinned or c.free):
+        return False
+    # Both factors have already been evaluated in source order. Use only
+    # the current checked ranges, never a value observed in a prior load.
+    base = 1 << 32
+    for factor, x, y in ((node.right, 3, 2), (node.left, 2, 3)):
+        bound = c.field_facts.bounds(factor, c.intervals.ranges)
+        if bound is not None and 0 <= bound[0] <= bound[1] < base:
+            break
+    else:
+        return False
+    # x = a*B + b. With y < B, a*y + floor(b*y/B) <=
+    # (B-1)^2 + B-2 < B^2. The discarded fraction cannot carry
+    # across another division by B. No spill or wrapping addition.
+    c.const(4, base)
+    c.mov(5, x)
+    c.alu("%", 5, 4, reg=True)
+    c.alu("/", x, 4, reg=True)
+    c.alu("*", 5, y, reg=True)
+    c.alu("*", 2, 3, reg=True)
+    if c.wide_ratio:
+        # Keep the short path for small operands. If a*y = 0 the
+        # high word is necessarily zero and is already in r2.
+        done = c.label()
+        c.branch("==", 2, 0, done)
+    c.alu("/", 5, 4, reg=True)
+    c.alu("+", 2, 5, reg=True)
+    c.alu("/", 2, 4, reg=True)
+    if c.wide_ratio:
+        c.mark(done)
+    return True
+
+
 def emit_product(c, node):
     # Only literal, local, input or account words can occur here. No
     # assignment or other effects separate the two limb projections.
@@ -187,6 +223,8 @@ def emit_product(c, node):
     c.value(node.right)
     if not node.high:
         c.alu("*", 2, 3, reg=True)
+        return
+    if bounded_high_product(c, node):
         return
     # Only the top-level checked binding has r1 available. A residue
     # calculation may call emit_product with live intermediate values.

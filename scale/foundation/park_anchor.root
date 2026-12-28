@@ -1,0 +1,15 @@
+program park
+checked integers
+input discriminator:u64 length:u32 visitor:u64 height:u32
+require discriminator == 3067655322450739434 else 710
+require length == 8 else 711
+if height > 5
+    log_text("Instruction: GoToPark")
+    log_ascii8("Welcome to the park, ", visitor, "!")
+    log_text("You are tall enough to ride this ride. Congratulations.")
+else
+    log_text("Instruction: GoToPark")
+    log_ascii8("Welcome to the park, ", visitor, "!")
+    log_text("You are NOT tall enough to ride this ride. Sorry mate.")
+end
+accept

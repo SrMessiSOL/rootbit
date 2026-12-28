@@ -596,6 +596,13 @@ class Lower:
                 a, b = self.order(left, right), "1"
             self.out.extend([f"if {a} {inverse} {b}", "break", "end",
                              f"require {counter} < {stmt.limit}"])
+        elif op == "terminal_log":
+            payload = expr.node.args[0].value.encode().hex() if expr.node.args else ""
+            if len(expr.node.args) == 3:
+                suffix = expr.node.args[2].value.encode().hex()
+                self.out.append(f'__rbi_text("{payload}", {expr.node.args[1].id}, "{suffix}")')
+            else:
+                self.out.append(f'__rbi_text("{payload}")')
         elif op == "log64":
             # After CPI only pre-captured, infallible words can be observed.
             # Keep consecutive payments adjacent. Never hoist field reads,
@@ -632,6 +639,11 @@ class Lower:
             self.out.append(f"__rbi_store64({key}, {off}) = {rhs}")
         elif op in ("push","truncate"):
             self.resize(op,key,lambda kind:value(expr),lambda:self.bind(self.fitted("u64",*value(expr)[1:]).lo))
+        elif op == "move_lamports" and isinstance(expr.node.args[2], ast.Name) and expr.node.args[2].id in self.locals:
+            src, dst, amount = expr.node.args
+            check(amount.id not in self.mutable and self.locals[amount.id].kind == "u64",
+                  "expected immutable u64")
+            self.out.append(f"move_lamports({src.id}, {dst.id}, {self.locals[amount.id].lo})")
         elif op in ("create_pda", "close", "close_pda", "move_lamports"):
             self.out.append(ast.unparse(expr.node))
         elif op=="invoke":

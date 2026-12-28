@@ -55,7 +55,25 @@ class SystemCreation(unittest.TestCase):
             peer.write_bytes(system.compile_system())
             with self.assertRaisesRegex(ValueError, "PrivilegeEscalation"):
                 system.differences(Path(tmp))
+            with self.assertRaisesRegex(ValueError, "NotEnoughAccountKeys"):
+                system.policy_cases(Path(tmp))
         with self.assertRaises(ValueError):
             system.differences(None)
         with self.assertRaises(ValueError):
             system.sweep(None)
+        with self.assertRaises(ValueError):
+            system.policy_cases(None)
+
+    def test_runtime_diagnostic_identifies_the_account_and_permission(self):
+        from unittest.mock import Mock
+        from scale.foundation import system
+        meta = Mock()
+        expected = f"{system.FUND}'s writable privilege escalated"
+        meta.logs.return_value = [expected]
+        system.check_diagnostic(meta, expected)
+        for lines in ([], ["Program log: " + expected], [expected, expected],
+                      [f"{system.DEST}'s writable privilege escalated"],
+                      [f"{system.FUND}'s signer privilege escalated"]):
+            with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, "diagnostic"):
+                meta.logs.return_value = lines
+                system.check_diagnostic(meta, expected)

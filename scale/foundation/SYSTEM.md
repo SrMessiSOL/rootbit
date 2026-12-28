@@ -52,8 +52,49 @@ rejects the request before CPI with custom error 3 or 4. The originals
 reach the runtime permission check and report `PrivilegeEscalation`.
 The rejection index, fee and unchanged account state must still agree,
 with no recorded CPI. `differences(elf_dir)` requires both original images.
-These tests exclude aliases, additional accounts, logs, other rent
+The runner checks the selected runtime diagnostic, including the exact
+key and missing permission. General program logs remain outside the
+comparison, along with aliases, additional accounts, other rent
 multipliers and behavior under compute exhaustion.
+
+## Where rejection occurs
+
+The runtime can refuse a requested privilege before it records an inner
+instruction. An empty CPI trace alone cannot establish where a call stopped.
+The original images emit a runtime diagnostic naming the key and its
+missing privilege. Rootbit rejects during entry checks. The comparison
+requires that the diagnostic be absent for Rootbit. Program log messages
+cannot satisfy the runtime diagnostic check.
+
+The [ProgramError encoding](https://docs.rs/solana-program-error/3.0.1/src/solana_program_error/lib.rs.html)
+and [InstructionError decoding](https://docs.rs/solana-instruction-error/3.1.0/src/solana_instruction_error/lib.rs.html)
+have no status return for `PrivilegeEscalation` or `MissingAccount`.
+A custom integer remains a custom error. Reaching the same runtime failure
+would require handing the unapproved request to the runtime. Retain the
+guards and report the differing errors. A missing role is a separate
+case. The raw entry currently uses custom error 1 for the account count,
+while the originals can return `NotEnoughAccountKeys` directly.
+
+The eight additional controls per reference use distinct signed messages.
+Each row checks instruction zero, all account objects, fees, empty inner
+trace, expected error and the selected runtime line. All sixteen first
+errors differ. These controls stay separate from the paired counts and
+from the eight single-permission differences.
+
+| Faults | Rootbit | Original | Runtime diagnostic |
+| --- | --- | --- | --- |
+| Omit System, with or without funding signature | Custom(1) | NotEnoughAccountKeys | none |
+| Replace System with an unrelated key | Custom(5) | MissingAccount | unknown System program |
+| Replace System and omit funding signature | Custom(3) | PrivilegeEscalation | funding signer |
+| Make either role both unsigned and read-only | Custom(3) | PrivilegeEscalation | that role's write permission |
+| Read-only funding and unsigned destination | Custom(4) | PrivilegeEscalation | funding write permission |
+| Unsigned funding and read-only destination | Custom(3) | PrivilegeEscalation | funding signer |
+
+Run from the repository root with the directory containing `basics`.
+
+```sh
+python -B -c "from scale.foundation.system import policy_cases; print(policy_cases('elf'))"
+```
 
 Run `python -B -m unittest discover -s tests -p test_foundation_system.py`
 for model checks. For signed comparisons use the [paired runner](PAIRS.md)

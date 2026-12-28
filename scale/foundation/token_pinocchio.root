@@ -3,7 +3,7 @@ checked integers
 input tag:u8 amount:u64
 account mintkey
 account source mut token
-account destination mut token
+account destination mut
 account owner signer
 account recipient
 account funding signer mut

@@ -144,11 +144,19 @@ it imports the current compiler and checks two additional pinned images.
 | --- | ---: | ---: | ---: | ---: |
 | Frozen, field ranges off | 277,528 | 7,077 | 181,463 | 244,553 |
 | Current, field ranges off | 277,520 | 7,076 | 181,462 | 244,537 |
-| Current, field ranges on | 277,400 | 7,076 | 181,292 | 244,537 |
+| 4691ebb, field ranges on | 277,400 | 7,076 | 181,292 | 244,537 |
+| Current, field ranges on | 277,160 | 7,076 | 181,166 | 244,537 |
 
-All 927 matcher cases tie. The comparison gates each transaction in each
-step. Initializations overlap with the continuous path, so the costs
-cannot be added together. With ranges enabled the new image saves eight
-bytes and one CU in the 84 steps against the previous enabled build.
+Against `4691ebb`, the [bounded high product](WIDE_FINANCE.md) saves 240
+bytes and 126 CU in three of the 84 steps. Three of 927 matcher cases
+save 54 CU combined, the rest tie. The comparison gates each transaction
+against the current disabled build. Initializations overlap with the
+continuous path, so the costs cannot be added together.
 The Lean reference for these tests is 265,912 bytes. The Rootbit image
 is still larger, and equivalence outside these subsets is unproved.
+
+On the 49 local fixtures only price observation and governance changed
+from `4691ebb`. With field ranges on the totals are 145,672 bytes, 269,450
+successful CU and 79,573 rejected CU. Compared with field ranges off,
+20 images shrink, 52 successes and 25 rejections cost less and no case
+costs more. This profile differs from the isolated multiplication tests.

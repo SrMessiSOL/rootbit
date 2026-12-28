@@ -33,6 +33,19 @@ class CloseEffects(unittest.TestCase):
             self.assertEqual(second["credit_range"], [72, 80])
             self.assertEqual(second["memset_pc"] is not None, size >= 256)
 
+    def test_exact_seven_byte_suffix_is_bound_to_the_linked_store_widths(self):
+        routes = [(7, RECEIPT.replace("refund:pubkey", "memo:opaque6 refund:pubkey"))]
+        image = bundle(routes)
+        site = check_bundle(routes, image)["handlers"][0]["fixed_close"]
+        self.assertEqual(site["zero_range"], [40, 88+47])
+        pcs = site["stores"][-9:-6]
+        self.assertEqual([image[120+8*i] for i in pcs], [0x63, 0x6b, 0x73])
+        for pc in pcs:
+            wrong = bytearray(image)
+            wrong[120+8*pc] = 0x7b
+            with self.assertRaisesRegex(ValueError, "fixed close|clear extent"):
+                check_bundle(routes, bytes(wrong))
+
     def test_solver_does_not_accept_incomplete_or_shifted_frames(self):
         clear = ((40, 48), (88, 64))
         prove(64, 88, 72, clear)

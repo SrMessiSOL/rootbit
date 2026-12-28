@@ -1,0 +1,65 @@
+# Signed log comparisons
+
+The [runner](logs.py) isolates logging from the account-state matrix.
+It compares two [Foundation examples](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics)
+under Native, Pinocchio and Anchor. All inputs have a signed fee payer
+and zero application accounts. Each pair uses identical signed transaction
+bytes, program ID, data and fee. Each side must reproduce the full receipt
+in two fresh LiteSVM banks. Results count each pair once.
+
+## Which claims are tested?
+
+- **OnlyIf**. The inventory must match the pinned upstream revision,
+  path, framework, topic, program ID, ELF length and SHA-256 digest.
+  The two fixed Anchor discriminators are the first eight bytes of
+  SHA-256 of `global:hello` and `global:go_to_park` respectively.
+- **Works**. Each valid instruction succeeds. Park covers the names
+  `Rootbit!`, ` Ada~42!` (leading space) and `T9-A_B7?`, each at heights
+  0, 5, 6 and 4,294,967,295. Only heights above 5 get congratulations.
+- **Effect**. The payer loses only the fee and the executable is unchanged.
+  The complete trace must match its own expected runtime framing, invocation,
+  ordered messages, compute line and success. Any unexpected log fails.
+  Anchor's instruction banner is required on both sides.
+
+| Example | Native | Pinocchio | Anchor |
+| --- | --- | --- | --- |
+| Hello | Empty data | Empty data | Eight-byte discriminator |
+| Park | u32 length 8, name, u32 height | Eight bytes, u32 height | Discriminator, u32 length 8, name, u32 height |
+
+Integers are little-endian. All 36 Park comparisons require literal
+equality of the application messages. The five Hello comparisons require
+the exact greeting and the same ID in two different representations.
+Rootbit logs the bare base58 ID. Native and Anchor add a label, while
+Pinocchio prints the 32 decimal bytes. Each representation is checked
+against the actual program address. The two non-Anchor programs run
+under two different addresses each. The results include 39 distinct
+signed transactions because Native and Pinocchio share the Hello inputs.
+
+These are scoped successful cases. Variable-length and non-ASCII names,
+general Anchor instruction handling, account lists and compute exhaustion
+are outside the claim. Malformed input tests check Rootbit alone.
+ELF sizes and CU include different formatting and input handling costs.
+
+## Reproduction
+
+Run the [tests](../../tests/test_foundation_logs.py) locally with
+`python -B -m unittest discover -s tests -p test_foundation_logs.py`.
+After the [Foundation build](README.md), use the same group, ELF directory
+and inventory as that build. Choose `core` or `anchor` and give each group
+a separate output directory.
+
+```sh
+python -B -m scale.foundation.logs --group core --inventory ../report/foundation.json --elf-dir ../elf --out ../report
+```
+
+The runner writes `foundation-logs.json` with both receipts for each case,
+and `foundation-logs.md` with separate exact and normalized counts.
+
+## Attribution
+
+[greeting.root](greeting.root) and [park.root](park.root) come from the
+[Rootbit experiments at 748bfb0](https://github.com/SrMessiSOL/rootbit/tree/748bfb056773c6fa2ea279cd126f0c1ef87116bc/experiments/solana-examples).
+Copyright (c) 2026 Rootbit contributors, [MIT](../../LICENSE).
+[greeting_anchor.root](greeting_anchor.root), [park_native.root](park_native.root)
+and [park_anchor.root](park_anchor.root) adapt those fixtures to the
+respective wire layouts and instruction banners.

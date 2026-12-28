@@ -311,3 +311,29 @@ scalar operations, local variables, guards and branches. CPI, close and
 formal verification are unsupported inside native loops. The compiler
 rejects proof requests for programs using this mode. The ELF may be much
 smaller at the cost of more CU. See [decisions and evidence](scale/NATIVE_LOOPS.md).
+
+## Experimental checked account growth and logging
+
+A migration may require one exact input size. An ordinary grow declaration still allows any starting length under its existing rules. The optional qualifier in the following example requires exactly two bytes on entry and extends to three. Wrong sizes fail during account parsing, before the new byte is written.
+
+    program inventory
+    checked integers
+    account item mut owned grow from 2 stock:u16 category:u8
+    item.category = 9
+    accept
+
+Only owned mutable layouts with a larger declared size qualify. Account funding remains the application's responsibility. The normal Solana rent rules still apply.
+
+The amount in `move_lamports(source, destination, amount)` may also be an immutable `u64` local. This lets a handler capture a checked debit once before moving funds. The balance, ownership and overflow checks still apply.
+
+Terminal logs let a checked handler expose literal text or the current program ID. Text literals have a 120-byte UTF-8 limit. The ASCII form takes a direct u64 input as eight little-endian bytes, checks all bytes for ASCII and inserts them between two literal fragments, each limited to 120 bytes. It does not decode variable-length strings.
+
+    program greeting
+    checked integers
+    input visitor:u64
+    log_ascii8("Hello ", visitor, "!")
+    log_text("Welcome aboard")
+    log_program_id()
+    accept
+
+Logging is a terminal effect. Only additional terminal text logs, branch delimiters and accept may follow. No loops, groups or proof contracts. The checked IR uses a separate capability bit and validates the literal encodings. These additions are experimental. The static profiler counts instructions and identifies the syscalls. Measure execution in a VM to include syscall costs.

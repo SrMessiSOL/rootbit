@@ -93,6 +93,7 @@ class Compiler(Assembler):
         self.late = optimize
         self.relative = {}
         self.ready_descriptors = set()
+        self.ata_calls = ()
         self.reg_input = False
         self.selection = None
         self.sections = []
@@ -387,6 +388,8 @@ class Compiler(Assembler):
                     self.token_state(a)
                 self.alu("+", 1, 10336 + ((a.size + 7) & ~7))
             else:
+                if a.grow_from is not None:
+                    self.check("!=", 2, a.grow_from, self.abi_errors.get("size."+a.name,6))
                 if a.minimum and "grow" not in a.flags:
                     needed |= self.check_size(a, conflicts)
                 if a.interface:interfaces.parse_asset(self,a)
@@ -681,14 +684,24 @@ class Compiler(Assembler):
             self.store(FP,bump,2,1)
             self.frame_ptr(descriptors+len(seeds)*16,FP,bump)
             self.frame_const(descriptors+len(seeds)*16+8,1)
+            # This frame is retained for the signer. Its last descriptor
+            # already points at the checked snapshot, even after data writes.
+            if other is None and not member and not signing_only:
+                self.ready_descriptors.add(descriptors)
         self.pointer(1, FP, descriptors)
         self.const(2, len(seeds)+int(explicit is not None))
         if other is None:self.load(3, FP, self.pid)
         else:self.pointer(3,FP,other)
         self.pointer(4, FP, found)
-        self.pointer(5, FP, bump)
-        if explicit:self.emit(0x85,imm=0x9377323c,text="call sol_create_program_address")
-        else:self.syscall(FIND_PDA)
+        if explicit:
+            # create_program_address takes four arguments. Only the canonical
+            # search returns a bump via a fifth argument.
+            if not self.optimize:
+                self.pointer(5, FP, bump)
+            self.emit(0x85, imm=0x9377323c, text="call sol_create_program_address")
+        else:
+            self.pointer(5, FP, bump)
+            self.syscall(FIND_PDA)
         self.check("!=", 0, 0, 10)
         if fast:self.mark(done)
         self.compare_keys((self.base(a), a.lookup(member)[0] if member else 8), (FP, found), self.error(self.abi_errors.get("pda."+name, self.abi_errors.get("pda."+a.name,10))))
@@ -1283,6 +1296,9 @@ class Compiler(Assembler):
         self.check("!=", 0, 0, 12)
         if bound:
             owner_call.resume(self, callee, writer, infos)
+        elif self.typed_integers and self.next_transfer:
+            from .ata import resume
+            self.ata_calls = resume(self, node, infos)
         self.frame = saved
         return bool(bound)
 
@@ -1438,6 +1454,8 @@ class Compiler(Assembler):
             self.store(self.base(a), off, 2, SIZES[kind])
 
     def fixed_token_call(self,node):
+        if any(node is call for call in self.ata_calls):
+            return True
         # Successful classic SPL Transfer, MintTo and Burn preserve data lengths
         # and account owners. Never chain an unknown program or closure here.
         if self.classic_payment(node):return True
@@ -1449,8 +1467,7 @@ class Compiler(Assembler):
             return isinstance(metas,ast.List) and len(metas.elts)==2 and isinstance(data,ast.List) and len(data.elts)==5 and [ast.unparse(x) for x in data.elts[:4]]==["u8(2)","u8(0)","u8(0)","u8(0)"] and isinstance(data.elts[4],ast.Call) and ast.unparse(data.elts[4].func)=="u64"
         target=address(SPL22) if "token_interface" in account.flags else account.target
         if target not in (address(SPL),address(SPL22)):
-            from .ata import existing_transfer
-            return existing_transfer(self, node)
+            return False
         if not isinstance(metas,ast.List) or not isinstance(data,ast.List):return False
         if len(data.elts)==3:
             tag,amount,decimals=data.elts
@@ -1830,6 +1847,41 @@ class Compiler(Assembler):
         elif head == "__rbi_call":
             from .wide_calls import invoke
             invoke(self, words)
+        elif head == "__rbi_text":
+            from .ir import valid_text
+            from .sbpf import LOG_TEXT, LOG_PUBKEY
+            check(self.typed_integers and not self.loops and not self.p.group
+                  and not self.p.contracts and len(words) == 2 and valid_text(words[1])
+                  and all(row[0] in ("__rbi_text", "else", "end", "accept")
+                          for _, row in self.p.body[self.body_index+1:]),
+                  "logging must terminate a checked path")
+            args = words[1].args
+            data = bytes.fromhex(args[0].value)
+            if len(args) == 3:
+                key = args[1].id
+                check(key in self.p.inputs and self.p.inputs[key][1] == "u64",
+                      "log_ascii8 requires a direct u64 input")
+                offset = len(data)
+                data += bytes(8) + bytes.fromhex(args[2].value)
+            if data:
+                saved = self.frame
+                slot = self.reserve(len(data))
+                for i in range(0, len(data), 8):
+                    self.frame_const(slot + i, int.from_bytes(data[i:i+8], "little"))
+                if len(args) == 3:
+                    self.load(4, FP, self.in_data)
+                    self.load(4, 4, self.p.inputs[key][0])
+                    self.const(3, 0x8080808080808080)
+                    self.alu("&", 3, 4, reg=True)
+                    self.check("!=", 3, 0, 8)
+                    self.store(FP, slot + offset, 4)
+                self.pointer(1, FP, slot)
+                self.const(2, len(data))
+                self.syscall(LOG_TEXT)
+                self.frame = saved
+            else:
+                self.load(1, FP, self.pid)
+                self.syscall(LOG_PUBKEY)
         elif head == "__rbi_log64":
             from .ir import valid_word_log
             from .sbpf import LOG64
@@ -1875,7 +1927,8 @@ class Compiler(Assembler):
             src,dst=(self.account(n.id) for n in args[:2])
             check(src!=dst and {"mut","owned"}<=src.flags and "mut" in dst.flags,"expected distinct writable accounts and owned source")
             arg=args[2]
-            check((isinstance(arg,ast.Name) and arg.id in self.p.inputs and self.p.inputs[arg.id][1]=="u64") or
+            check((isinstance(arg,ast.Name) and (self.p.inputs.get(arg.id, (None, None))[1] == "u64"
+                   or arg.id in self.pinned or (arg.id in self.locals and not self.locals[arg.id][1]))) or
                   (isinstance(arg,ast.Attribute) and self.field(arg)[2]=="u64"),"expected u64 amount")
             self.value(args[2])
             x,y=self.base(src,4),self.base(dst,5)
@@ -1921,7 +1974,12 @@ class Compiler(Assembler):
                 x = self.base(src, 4)
             else:
                 for off in range(0,src.size//8*8,8):self.store(x,88+off,2)
-                for off in range(src.size//8*8,src.size):self.store(x,88+off,2,1)
+                # Clear only the declared bytes, with aligned suffix stores.
+                off = src.size // 8 * 8
+                for width in (4, 2, 1):
+                    if src.size - off >= width:
+                        self.store(x, 88 + off, 2, width)
+                        off += width
             for off in (72,80,40,48,56,64):self.store(x,off,2)
             self.called=True
         elif head == "invoke":

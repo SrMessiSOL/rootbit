@@ -6,6 +6,7 @@ from solders.account import Account
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
 from solders.litesvm import LiteSVM
+from solders.pubkey import Pubkey
 from solders.rent import Rent
 from solders.transaction import Transaction
 from solders.transaction_metadata import FailedTransactionMetadata
@@ -22,6 +23,21 @@ FEE, FUND, DEST = PAYER.pubkey(), ACTOR.pubkey(), NEW.pubkey()
 CASH = 10**8
 PATHS = ("basics/create-account/native/program", "basics/create-account/pinocchio/program")
 PERMISSIONS = {"unsigned funding": 3, "unsigned destination": 3, "readonly funding": 4, "readonly destination": 4}
+WRONG_SYSTEM = Pubkey.from_bytes(bytes([90]) * 32)
+
+
+def check_diagnostic(meta, expected):
+    """Pin only the runtime's privilege/target diagnostic, never a program log."""
+    lines = [line for line in meta.logs() if line.startswith("Unknown program ")
+             or (" privilege escalated" in line and not line.startswith("Program "))]
+    if lines != ([expected] if expected else []):
+        raise ValueError(("unexpected runtime diagnostic", expected, lines))
+
+
+def _permission_diagnostic(name):
+    key = FUND if name.endswith("funding") else DEST
+    privilege = "signer" if name.startswith("unsigned") else "writable"
+    return f"{key}'s {privilege} privilege escalated"
 
 
 def compile_system():
@@ -76,6 +92,8 @@ def replay(image, name, payloads, error):
         expected = TransactionErrorInstructionError(len(calls)-1, reason)
     if expected != actual or meta.compute_units_consumed() <= 0 or meta.fee() != len(signers)*5000:
         raise ValueError((name, expected, actual, meta.fee()))
+    if name in PERMISSIONS:
+        check_diagnostic(meta, _permission_diagnostic(name) if error == "PrivilegeEscalation" else None)
     minimums = [vm.minimum_balance_for_rent_exemption(len(data)) for data in payloads]
     after[FEE] = Account(CASH - meta.fee(), b"", SYSTEM)
     if not failed:
@@ -155,5 +173,72 @@ def differences(elf_dir):
             if actual == other or left != right:
                 raise ValueError((path, name, "permission difference drift"))
             rows.append(dict(path=path, **left, rootbit_error=actual, upstream_error=other,
+                             upstream_diagnostic=_permission_diagnostic(name),
                              rootbit_cu=cost, upstream_cu=peer_cost))
+    return rows
+
+
+def policy_pair(path, name, image, peer, ix, signers, funded, root_error, peer_error, diagnostic):
+    """One signed, rejecting transaction in independent banks for each executable."""
+    fee_key = signers[0].pubkey()
+    tx = Transaction.new_signed_with_payer([ix], fee_key, signers, LiteSVM().latest_blockhash())
+    fee = 5000 * len(signers)
+    costs = []
+    for binary, error, line in ((image, root_error, None), (peer, peer_error, diagnostic)):
+        vm = LiteSVM()
+        vm.add_program(ix.program_id, binary)
+        for key in (fee_key, *funded):
+            vm.set_account(key, Account(CASH, b"", SYSTEM))
+        after = {key: vm.get_account(key) for key in tx.message.account_keys}
+        after[fee_key] = Account(CASH-fee, b"", SYSTEM)
+        result = vm.send_transaction(tx)
+        reason = InstructionErrorCustom(error) if isinstance(error, int) else getattr(InstructionErrorFieldless, error)
+        expected = TransactionErrorInstructionError(0, reason)
+        if not isinstance(result, FailedTransactionMetadata) or result.err() != expected:
+            raise ValueError((path, name, expected, result))
+        meta = result.meta()
+        check_diagnostic(meta, line)
+        if meta.fee() != fee or any(meta.inner_instructions()) or meta.compute_units_consumed() <= 0:
+            raise ValueError((path, name, "unexpected fee, CPI or compute"))
+        for key, expected_account in after.items():
+            if vm.get_account(key) != expected_account:
+                raise ValueError((path, name, "rollback drift", key))
+        costs.append(meta.compute_units_consumed())
+    return dict(path=path, name=name, rootbit_error=root_error, upstream_error=peer_error,
+                upstream_diagnostic=diagnostic, error_index=0, cpis=0, fee=fee,
+                tx_sha256=sha256(bytes(tx)).hexdigest(), rootbit_cu=costs[0], upstream_cu=costs[1])
+
+
+def policy_cases(elf_dir):
+    """Supplementary controls for account list and privilege ordering."""
+    if elf_dir is None:
+        raise ValueError("policy comparisons require original ELFs")
+    escalation = "PrivilegeEscalation"
+    missing = "NotEnoughAccountKeys"
+    funding = _permission_diagnostic("unsigned funding")
+    write = _permission_diagnostic("readonly funding")
+    destination = _permission_diagnostic("readonly destination")
+    matrix = (
+        ("missing system", 1, missing, None),
+        ("missing system + unsigned funding", 1, missing, None),
+        ("wrong system", 5, "MissingAccount", f"Unknown program {SYSTEM}"),
+        ("wrong system + unsigned funding", 3, escalation, funding),
+        ("unsigned funding + readonly funding", 3, escalation, write),
+        ("unsigned destination + readonly destination", 3, escalation, destination),
+        ("readonly funding + unsigned destination", 4, escalation, write),
+        ("unsigned funding + readonly destination", 3, escalation, funding),
+    )
+    image = compile_system()
+    rows = []
+    for path in PATHS:
+        peer = load_peer(elf_dir, path, False)
+        for name, root, upstream, diagnostic in matrix:
+            faults = name.split(" + ")
+            metas = [AccountMeta(key, f"unsigned {role}" not in faults, f"readonly {role}" not in faults)
+                     for key, role in ((FUND, "funding"), (DEST, "destination"))]
+            signers = [PAYER] + [k for k, m in zip((ACTOR, NEW), metas) if m.is_signer]
+            if "missing system" not in faults:
+                metas.append(AccountMeta(WRONG_SYSTEM if "wrong system" in faults else SYSTEM, False, False))
+            ix = Instruction(PROGRAM, b"\0", metas)
+            rows.append(policy_pair(path, name, image, peer, ix, signers, [FUND], root, upstream, diagnostic))
     return rows

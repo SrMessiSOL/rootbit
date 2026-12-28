@@ -26,7 +26,7 @@ def _error_map(errors, decode_first):
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
                       "InvalidInstructionData", "NotEnoughAccountKeys",
                       "MissingRequiredSignature", "AccountAlreadyInitialized", "ArithmeticOverflow",
-                      "AccountNotRentExempt", "InvalidSeeds")
+                      "AccountNotRentExempt", "InvalidSeeds", "BorshIoError")
             or (type(value) is int and 0 <= value < 2**31),
             "expected custom error number",
         )
@@ -41,6 +41,7 @@ def _error_map(errors, decode_first):
         elif value == "MissingRequiredSignature":errors[key]=8<<32
         elif value == "AccountAlreadyInitialized":errors[key]=9<<32
         elif value == "InvalidSeeds":errors[key]=14<<32
+        elif value == "BorshIoError":errors[key]=15<<32
         elif value == "ArithmeticOverflow":errors[key]=24<<32
         elif value == "AccountNotRentExempt":errors[key]=16<<32
         elif value == "InvalidInstructionData":errors[key]=3<<32

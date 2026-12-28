@@ -9,6 +9,37 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders") and find_spec("z3"), "VM and solver required")
 class FoundationEvidence(unittest.TestCase):
+    def test_profile_comparison_preserves_observable_receipts_and_write_shapes(self):
+        from copy import deepcopy
+        from scale.foundation.profiles import compare
+        case = dict(name="write", tx_sha256="a", error=None, rootbit_cu=8, upstream_cu=10)
+        row = dict(status="paired", path="bank", cases=[case], fields=[dict(pcs=[3], offset=7)],
+                   rootbit_sha256="old", rootbit_bytes=640)
+        before = [row], [dict(rootbit_error=4)], [dict(upstream_error="InvalidSeeds")]
+        after = deepcopy(before)
+        after[0][0]["cases"][0]["rootbit_cu"] += 1
+        after[0][0]["fields"][0]["pcs"] = [4]
+        self.assertEqual(compare(before, after)["higher"], 1)
+        for index, key in ((1, "rootbit_error"), (2, "upstream_error")):
+            bad = deepcopy(after)
+            bad[index][0][key] = None
+            with self.assertRaisesRegex(ValueError, "excluded"):
+                compare(before, bad)
+        for part, key in (("cases", "tx_sha256"), ("cases", "error"), ("fields", "offset")):
+            bad = deepcopy(after)
+            bad[0][0][part][0][key] = "different"
+            with self.assertRaisesRegex(ValueError, "profile changed"):
+                compare(before, bad)
+
+    def test_failed_trial_restores_baseline(self):
+        from unittest.mock import patch
+        from scale.foundation import profiles
+        saved = profiles.paired.OPTIONS.copy()
+        with patch.object(profiles.paired, "full_suite", side_effect=ValueError("stop")):
+            with self.assertRaisesRegex(ValueError, "stop"):
+                profiles.observe(None, None, ("compact_scan",))
+        self.assertEqual(profiles.paired.OPTIONS, saved)
+
     def test_linked_store_offset_and_expected_width_are_binding(self):
         from scale.foundation import paired as p
         fields = []
@@ -30,7 +61,7 @@ class FoundationEvidence(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             out = Path(tmp)
             rows = p.full_suite()
-            self.assertEqual((len(rows), sum(len(r["cases"]) for r in rows)), (13, 97))
+            self.assertEqual((len(rows), sum(len(r["cases"]) for r in rows)), (17, 140))
             self.assertEqual(sum(len(r.get("fields", [])) for r in rows), 7)
             p.save(rows, out)
             report = json.loads((out / "foundation-pairs.json").read_text(encoding="utf8"))

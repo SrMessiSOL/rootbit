@@ -285,7 +285,6 @@ class Analyzer:
         mutable = set(writable)
         roles, targets, pdas = self.context
         self.uncreated = set() if signature else {k for k, role in roles.items() if role.layout == "fresh"}
-        inputs_u64 = {k for k, t in self.env.items() if t == "u64"}
         if method:
             mutable.add("self")
         scopes = []
@@ -400,6 +399,24 @@ class Analyzer:
                     )
                     statements.append(Statement(line, action, base, arg))
                     writes.append(base)
+                elif re.match(r"(?:log_text|log_program_id|log_ascii8)\s*\(", s):
+                    node = parse(s)
+                    check(not signature and not bounds and not selected and isinstance(node, ast.Call)
+                          and isinstance(node.func, ast.Name) and not node.keywords,
+                          "expected terminal logging call")
+                    if node.func.id == "log_ascii8":
+                        check(len(node.args) == 3 and isinstance(node.args[1], ast.Name)
+                              and all(isinstance(x, ast.Constant) and isinstance(x.value, str)
+                                      and len(x.value.encode()) <= 120 for x in node.args[::2])
+                              and self.expr(node.args[1]).kind == "u64", "expected literal, u64 input, literal")
+                    elif node.func.id == "log_text":
+                        check(len(node.args) == 1 and isinstance(node.args[0], ast.Constant)
+                              and isinstance(node.args[0].value, str)
+                              and 0 < len(node.args[0].value.encode()) <= 120,
+                              "expected 1 to 120 literal UTF-8 bytes")
+                    else:
+                        check(node.func.id == "log_program_id" and not node.args, "expected log_program_id()")
+                    statements.append(Statement(line, "terminal_log", value=Expr("effect", node)))
                 elif re.match(r"log64\s*\(", s):
                     node = parse(s)
                     check(not signature and not scopes and not bounds and len(rows) >= 2
@@ -511,9 +528,10 @@ class Analyzer:
                         check(roles[src].owned and dst not in self.uncreated, "expected owned source")
                         if action == "move_lamports":
                             amount = call.args[2]
-                            check((isinstance(amount, ast.Name) and amount.id in inputs_u64)
+                            check((isinstance(amount, ast.Name) and self.env.get(amount.id) == "u64"
+                                   and amount.id not in mutable)
                                   or (isinstance(amount, ast.Attribute) and isinstance(amount.value, ast.Name)
-                                      and amount.value.id in roles), "expected u64 input or account field")
+                                      and amount.value.id in roles), "expected immutable u64 or account field")
                             children = (self.expr(amount, "u64"),)
                         elif bound_close:
                             key = call.args[2]
@@ -1026,6 +1044,12 @@ def analyze(source, strict=True):
                 check(len(words) > 1, "missing account name")
                 root = ident(words[1])
                 flags = prefix[2:]
+                if "grow" in flags:
+                    grow_at = flags.index("grow")+1
+                    if flags[grow_at:grow_at+1] == ("from",):
+                        check(grow_at+1 < len(flags) and flags[grow_at+1].isdecimal()
+                              and int(flags[grow_at+1]) < 10240, "expected original byte length")
+                        flags = flags[:grow_at]+flags[grow_at+2:]
                 runtime_data = runtime_data_modifier(flags)
                 if runtime_data:
                     check_runtime_data(set(flags), declared)

@@ -24,8 +24,8 @@ allocate five zeroed bytes. Neither stores the input count or bump on creation.
 [The harness](pda.py) signs each case deterministically and checks its
 transaction hash, error and failing instruction index, every outer account,
 fees and the entire observed System CreateAccount CPI trace. This includes
-call depth, indices, account order, amount, size and owner. Logs are outside
-the comparison. Set up the [core ELFs](README.md) and run from the compiler
+call depth, indices, account order, amount, size and owner. Only the selected
+runtime diagnostics below are checked. Set up the [core ELFs](README.md) and run from the compiler
 checkout with the matrix environment.
 
 ```sh
@@ -44,6 +44,20 @@ increment. Pinocchio uses one-byte selectors. The selected Pinocchio
 increment cases use exact-size writable program-owned data and avoid
 overflow. Extra accounts, duplicate roles, malformed lengths and exhaustive
 error-order equivalence remain outside the scope.
+
+## Reusing a checked bump
+
+An explicit bump belongs to the seed snapshot validated at entry. The
+caller can keep its descriptor in the live frame for subsequent signatures,
+including after a write to the original bump. Canonical search still returns
+a bump. An external derivation, a member check or a fresh call-local signer
+does not qualify for this reuse. The actual address check remains in place.
+
+Against `4691ebb` this removes 48 bytes in each page example (2,400 to
+2,352 for Native and 3,144 to 3,096 for Pinocchio). Each creation saves
+six CU (2,991 to 2,985 for a single successful call). Fourteen cases cost
+less and four tie across the two sets. See the [independent treasury
+tests](../../tests/test_cpi_roles.py) for the seed lifetime and rollback.
 
 ## Six first-error differences
 
@@ -80,3 +94,34 @@ The zero-rate test bank accepted an allocation funded with zero lamports
 and then discarded the account. Rootbit rejects this unsupported rate
 before invoking System, for explicit and implicit rent and token creation.
 It never silently takes an extra lamport from a signer.
+
+## Error ordering controls
+
+In the six cases above, the bank identifies the payer for the missing
+signature and the supplied page for the address and bump mismatches.
+The selected bump produces a different valid signing address. This result
+does not generalize to every malformed seed. The bank checks the first
+requested CPI account, the payer, before the page. Rootbit sees the page
+first in the outer instruction and validates the System key before deriving
+the page address. The [independent raw CreateAccount controls](SYSTEM.md)
+exercise the same runtime checks without PDA signing.
+
+Eight further messages per original keep these observations separate from
+the six discrepancies and the 18 matched cases. The four missing-System
+results agree and the remaining twelve first errors differ. Both banks
+must restore every application account, charge the correct signature fee,
+and record no inner instruction. The harness checks the exact key and
+privilege in each runtime diagnostic.
+
+| Faults | Rootbit | Original | Runtime diagnostic |
+| --- | --- | --- | --- |
+| Omit System with unsigned payer or altered bump | NotEnoughAccountKeys | NotEnoughAccountKeys | none |
+| Replace System with an unrelated key | Custom(5) | MissingAccount | unknown System program |
+| Replace System and page | Custom(5) | PrivilegeEscalation | supplied page signer |
+| Read-only payer or page | Custom(4) | PrivilegeEscalation | that role's write permission |
+| Read-only page and unsigned payer | Custom(4) | PrivilegeEscalation | payer signer |
+| Substitute page and omit payer signature | MissingRequiredSignature | PrivilegeEscalation | payer signer |
+
+```sh
+python -B -c "from scale.foundation.pda import policy_cases; print(policy_cases('elf'))"
+```

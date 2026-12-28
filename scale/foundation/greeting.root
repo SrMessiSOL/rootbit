@@ -1,0 +1,5 @@
+program greeting
+checked integers
+log_text("Hello, Solana!")
+log_program_id()
+accept

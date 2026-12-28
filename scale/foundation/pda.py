@@ -15,6 +15,7 @@ from solders.transaction_status import InstructionErrorFieldless, TransactionErr
 
 from rb.dispatch import bundle
 from .paired import OPTIONS, certify_fields, load_peer
+from .system import WRONG_SYSTEM, check_diagnostic, policy_pair
 
 
 HERE = Path(__file__).resolve().parent
@@ -25,6 +26,11 @@ CASH = 10**8
 PREFIX = b"page_visits"
 SPACE = 5
 FAULT_ERRORS = {"address": "InvalidSeeds", "bump": "InvalidSeeds", "unsigned": "MissingRequiredSignature"}
+
+
+def _diagnostic(fault, page):
+    key = PAYER.pubkey() if fault == "unsigned" else page
+    return f"{key}'s signer privilege escalated"
 
 
 def compile_visits(variant, fields=None):
@@ -108,6 +114,8 @@ def execute(image, variant, name, seed=86, visits=0, increments=0, initial=None,
     expected = TransactionErrorInstructionError(len(calls)-1, getattr(InstructionErrorFieldless, error)) if error else None
     if actual != expected:
         raise ValueError((variant, name, actual, expected))
+    if fault:
+        check_diagnostic(meta, _diagnostic(fault, page) if upstream else None)
     if meta.fee() != 5000 * len(signers) or meta.compute_units_consumed() <= 0:
         raise ValueError((name, "unexpected fee or compute"))
     after = dict(before)
@@ -130,9 +138,12 @@ def execute(image, variant, name, seed=86, visits=0, increments=0, initial=None,
     payload = pack("<IQQ", 0, rent, SPACE) + bytes(PROGRAM)
     if trace != ([(0, 2, SYSTEM, (payer, page), payload)] if create and fault is None else []):
         raise ValueError((variant, name, "unexpected CPI", trace))
-    return dict(name=name, error=error, fee=meta.fee(), tx_sha256=sha256(bytes(tx)).hexdigest(),
-                cpis=len(trace), error_index=len(calls)-1 if error else None, bump=bump, rent=rent,
-                page_sha256=sha256(bytes(after[page])).hexdigest() if after[page] else None), meta.compute_units_consumed()
+    receipt = dict(name=name, error=error, fee=meta.fee(), tx_sha256=sha256(bytes(tx)).hexdigest(),
+                   cpis=len(trace), error_index=len(calls)-1 if error else None, bump=bump, rent=rent,
+                   page_sha256=sha256(bytes(after[page])).hexdigest() if after[page] else None)
+    if fault and upstream:
+        receipt["upstream_diagnostic"] = _diagnostic(fault, page)
+    return receipt, meta.compute_units_consumed()
 
 
 def differences(elf_dir):
@@ -150,10 +161,51 @@ def differences(elf_dir):
             # Each bank checked the exact first error, unchanged accounts, fee
             # and empty inner trace. Every remaining observation must match.
             error, other = left.pop("error"), right.pop("error")
+            diagnostic = right.pop("upstream_diagnostic")
             if error == other or left != right:
                 raise ValueError((path, fault, "PDA difference drift", error, other, left, right))
             rows.append(dict(path=path, **left, rootbit_error=error, upstream_error=other,
+                             upstream_diagnostic=diagnostic,
                              rootbit_cu=cost, upstream_cu=peer_cost))
+    return rows
+
+
+def policy_cases(elf_dir):
+    """Check list shape, target pinning, signer and writable failure order."""
+    if elf_dir is None:
+        raise ValueError("policy comparisons require original ELFs")
+    user = Pubkey.from_bytes(bytes([86]) * 32)
+    page, bump = Pubkey.find_program_address([PREFIX, bytes(user)], PROGRAM)
+    other = Pubkey.from_bytes(bytes([89]) * 32)
+    payer = PAYER.pubkey()
+    missing = "NotEnoughAccountKeys"
+    escalation = "PrivilegeEscalation"
+    matrix = (
+        ("missing system + unsigned", missing, missing, None),
+        ("missing system + bump", missing, missing, None),
+        ("wrong system", 5, "MissingAccount", f"Unknown program {SYSTEM}"),
+        ("wrong system + address", 5, escalation, _diagnostic("address", other)),
+        ("readonly payer", 4, escalation, f"{payer}'s writable privilege escalated"),
+        ("readonly page", 4, escalation, f"{page}'s writable privilege escalated"),
+        ("readonly page + unsigned", 4, escalation, _diagnostic("unsigned", page)),
+        ("address + unsigned", "MissingRequiredSignature", escalation, _diagnostic("unsigned", other)),
+    )
+    rows = []
+    for variant in ("native", "pinocchio"):
+        path = f"basics/program-derived-addresses/{variant}/program"
+        peer = load_peer(elf_dir, path, False)
+        image = compile_visits(variant)
+        for name, root, upstream, diagnostic in matrix:
+            faults = name.split(" + ")
+            signed = "unsigned" not in faults
+            metas = [AccountMeta(other if "address" in faults else page, False, "readonly page" not in faults),
+                     AccountMeta(user, False, False), AccountMeta(payer, signed, "readonly payer" not in faults)]
+            if "missing system" not in faults:
+                metas.append(AccountMeta(WRONG_SYSTEM if "wrong system" in faults else SYSTEM, False, False))
+            data = (b"\0" if variant == "pinocchio" else b"") + pack("<IB", 0, bump ^ int("bump" in faults))
+            ix = Instruction(PROGRAM, data, metas)
+            signers = [FEE, PAYER] if signed else [FEE]
+            rows.append(policy_pair(path, name, image, peer, ix, signers, [payer, user], root, upstream, diagnostic))
     return rows
 
 
