@@ -351,6 +351,84 @@ def word_digits(c, mode, small, done, *, nonzero=False):
         c.mov(2, 3)
 
 
+def _compact_full(c):
+    """Keep the original lowering unless all arithmetic experiments apply."""
+    return c.compact_math and c.compact_ratios and c.wide_ratio
+
+
+def _one(c, mode, upper, done):
+    """Entered only for N >= D and a two-word divisor."""
+    # H:L >= U:V with floor(H / 2) < U implies N < 2*D.
+    longer = c.label()
+    c.mov(9, 3)
+    shift(c, 9, -1)
+    c.branch(">=", 9, upper, longer, reg=True)
+    if mode == "__rb17quot":
+        c.const(2, 1)
+    elif mode == "__rb17remlo":
+        c.alu("-", 2, 5, reg=True)
+    else:
+        exact = c.label()
+        c.alu("-", 3, upper, reg=True)
+        c.branch(">=", 2, 5, exact, reg=True)
+        c.alu("-", 3, 1)
+        c.mark(exact)
+        c.mov(2, 3)
+    c.jump(done)
+    c.mark(longer)
+
+
+def _prefix(c, upper, slow):
+    """Drop a byte only if the new prefix is smaller than the divisor."""
+    # r4:r3 is the exact prefix followed by r8 unconsumed bits in r2.
+    # Test its next high word first. No overflow is possible here since
+    # r8 >= 16 at loop entry, so the prefix has at most 112 bits.
+    again, undo = c.label(), c.label()
+    c.mark(again)
+    c.mov(9, 3)
+    shift(c, 9, -56)
+    shift(c, 4, 8)
+    c.alu("+", 4, 9, reg=True)
+    c.branch(">=", 4, upper, undo, reg=True)
+    shift(c, 3, 8)
+    c.mov(9, 2)
+    shift(c, 9, -56)
+    c.alu("+", 3, 9, reg=True)
+    shift(c, 2, 8)
+    c.alu("-", 8, 8)
+    c.repeat_bounds[len(c.insns)] = 6
+    c.branch(">", 8, 8, again)
+    c.jump(slow)
+    c.mark(undo)
+    shift(c, 4, -8)
+
+
+def _two_digits(c, mode, slow, done):
+    """Share the scalar fallback in a dynamic two-word division."""
+    # r8 counts unconsumed bits. When the remainder no longer fits
+    # 32 bits, resume ordinary restoring division at exactly that bit.
+    again = c.label()
+    c.const(7, 1 << 32)
+    c.mark(again)
+    c.branch(">=", 3, 7, slow, reg=True)
+    c.mov(9, 2)
+    c.alu("/", 9, 7, reg=True)
+    c.alu("*", 3, 7, reg=True)
+    c.alu("+", 3, 9, reg=True)
+    c.alu("*", 2, 7, reg=True)
+    if mode == "__rb17quot":
+        c.mov(9, 3)
+        c.alu("/", 9, 5, reg=True)
+        c.alu("+", 2, 9, reg=True)
+    c.alu("%", 3, 5, reg=True)
+    c.alu("-", 8, 32)
+    c.repeat_bounds[len(c.insns)] = 1
+    c.branch("!=", 8, 0, again)
+    if mode == "__rb17remlo":
+        c.mov(2, 3)
+    c.jump(done)
+
+
 def emit(c, node, env, depth):
     check(len(node.args)==4 and not node.keywords, 'expected four limbs')
     if single_word(c, node, env, depth):
@@ -370,8 +448,9 @@ def emit(c, node, env, depth):
     d = node.args[2]
     limits = opt.bounds(d, c.intervals.ranges) if word_divisor and c.word_proofs else None
     bounded = isinstance(d, ast.Name) and limits is not None and limits[1] <= 1 << 32
-    simple = (not c.compact_math or bounded) and direct(c, node, env, depth)
-    if simple:
+    full = not word_divisor and _compact_full(c) and direct(c, node, env, depth)
+    simple = full or (not c.compact_math or bounded) and direct(c, node, env, depth)
+    if simple and not full:
         from .paired_ratios import reuse
         if reuse(c, node):
             return
@@ -387,7 +466,7 @@ def emit(c, node, env, depth):
         c.store(fp,saved[reg],reg)
     if simple:
         for arg, reg in zip(node.args, (2, 3, 5) if word_divisor else (2, 3, 5, upper)):
-            stage(c, arg, reg)
+            stage(c, arg, reg, keep_input=full)
         if word_divisor:
             done = c.label()
             word_digits(c, node.func.id, small, done,
@@ -440,7 +519,15 @@ def emit(c, node, env, depth):
     c.mark(high)
     slow=c.label()
     c.const(8,64)
-    if simple:
+    if full:
+        if not upper_only:
+            wide = c.label()
+            c.branch("!=", upper, 0, wide)
+            _two_digits(c, mode, slow, done)
+            c.mark(wide)
+        _one(c, mode, upper, done)
+        _prefix(c, upper, slow)
+    elif simple:
         # If (H >> 8) < D.high then (H:L >> 8) < D. The first 56
         # quotient bits are zero. Start with that exact remainder.
         ordinary = slow if upper_only else c.label()
@@ -459,7 +546,7 @@ def emit(c, node, env, depth):
             c.mark(ordinary)
     # A one-word divisor always yields a one-word remainder. Its upper
     # result already returned zero above, so omit the scalar paths.
-    if not upper_only:
+    if not full and not upper_only:
         if not word_divisor:
             c.branch('!=',upper,0,slow)
         c.const(7,1<<32)

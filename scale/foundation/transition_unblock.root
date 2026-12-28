@@ -1,0 +1,16 @@
+program unblock
+checked integers
+input selector:u8
+account authority signer mut
+account config mut owned marker:u8 authority:pubkey total:u64
+account entry mut owned marker:u8 wallet:pubkey
+callee system "11111111111111111111111111111111"
+pda config = ["config"]
+pda entry = ["wallet_block",entry.wallet]
+require config.marker == 1 else 74
+require config.authority == authority.key else 71
+require entry.marker == 2 else 74
+require config.total > 0 else 79
+config.total = config.total-1
+close_pda(entry,authority)
+accept

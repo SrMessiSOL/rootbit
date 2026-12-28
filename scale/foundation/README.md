@@ -52,10 +52,10 @@ exercise nine more targets with 36 exact Park traces, 36 exact Carnival traces a
 with equivalent IDs in different formats. [Transfers and Anchor accounts](EXTRA.md)
 add five paths. [Token-2022](TOKEN22.md) adds two direct ABI comparisons
 and three extension programs with adapted workflows. [Profile and transfer
-operations](transition.md) add thirteen signed ABI subsets. [Timelock cancellation](cancel.md)
+operations](transition.md) add twenty signed ABI subsets. [Timelock cancellation](cancel.md)
 and [escrow refunds](refund.md) add five adapted workflows. Across the 90 targets,
-37 have a signed ABI subset, nine have log comparisons, eight have adapted
-workflows and 36 remain reference only. A prefix probe counts only as a probe.
+44 have a signed ABI subset, nine have log comparisons, eight have adapted
+workflows and 29 remain reference only. A prefix probe counts only as a probe.
 These are executable counts, not a percentage of instructions ported.
 
 ## Reproduce

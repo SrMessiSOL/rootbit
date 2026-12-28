@@ -40,6 +40,10 @@ class Compiler(Assembler):
         super().__init__()
         self.p = program
         self.group_bounds=set()
+        self.in_group = False
+        self.wire_stride = None
+        self.wire_sites = {}
+        self.wire_proofs = []
         self.abi_errors={}
         self.unused_alias_pairs = None
         self.allow_trailing_input = False
@@ -862,11 +866,18 @@ class Compiler(Assembler):
                     self.load_input(2, 4, -8)
                     return
                 width = 1 if name == "wire8" else 8
-                bad = self.abi_errors.get("instruction", 8)
-                self.load_input(3, 4, -8)
-                self.check("<", 3, width, bad)
-                self.alu("-", 3, width)
-                self.check(">", 2, 3, bad, reg=True)
+                site = self.wire_sites.get(self.body_index) if self.wire_sites else None
+                if (site and site[0] is node and self.in_group and len(self.loops) == 1
+                        and not self.blocks and site[4] == width):
+                    self.wire_proofs.append(dict(loop=site[1], statement=self.body_index,
+                                                 stride=self.wire_stride, header=self.p.input_size,
+                                                 scale=site[2], offset=site[3], width=width))
+                else:
+                    bad = self.abi_errors.get("instruction", 8)
+                    self.load_input(3, 4, -8)
+                    self.check("<", 3, width, bad)
+                    self.alu("-", 3, width)
+                    self.check(">", 2, 3, bad, reg=True)
                 self.alu("+", 4, 2, reg=True)
                 self.load_input(2, 4, 0, width)
                 return
@@ -1669,6 +1680,7 @@ class Compiler(Assembler):
             if records:
                 check(count == self.p.remaining[1], "owned group requires declared capacity")
                 self.ordered_passes.append(self.body_index)
+                groups.wire_prefix(self, words[1])
             else:
                 self.check(">",2,count,13)
             self.branch("==",2,0,end)
@@ -1861,8 +1873,12 @@ class Compiler(Assembler):
         elif words == ["done"]:
             self.end_loop()
         elif head == "break":
-            check(words == ["break"] and self.typed_integers and self.loops and not self.p.group,
-                  "break requires a checked native loop without groups")
+            # An inner loop can exit without bypassing a group header or
+            # the group latch. Never accept a break in the outer pass.
+            inner = (self.in_group and len(self.loops) > 1
+                     and self.p.remaining[2] == "owned_group")
+            check(words == ["break"] and self.typed_integers and self.loops and (not self.p.group or inner),
+                  "break requires a checked native loop without groups or inside a complete owned group pass")
             self.jump(self.loop_exit())
         elif head in ("var", "let"):
             check(len(words) >= 4 and words[2] == "=", "expected var/let NAME = expression")

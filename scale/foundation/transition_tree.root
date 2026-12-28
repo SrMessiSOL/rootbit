@@ -1,0 +1,16 @@
+program update_tree
+checked integers
+input selector:u8 rest:u8[7] root:pubkey
+account state mut owned header:u64 root:pubkey authority:pubkey mint:pubkey amount:u64 claimed:u64 bump:u8
+account mint opt:u32 issuer:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account authority signer
+pda state = ["merkle_tree",mint.key,explicit_bump(state.bump)]
+require wire64(0) == 15797400750103886099 else 101
+require state.header == 11945385393243697409 else 3002
+require owned_by_key(mint,"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") == 1 else 3007
+require mint.live == 1 else 3003
+require state.authority == authority.key else 2001
+require state.mint == mint.key else 2001
+require state.claimed == 0 else 6004
+state.root = root
+accept

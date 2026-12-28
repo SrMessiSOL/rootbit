@@ -56,6 +56,12 @@ def rounds(pair):
 
 
 def paired(args, replay, image, reference):
+    rows = measure_lifecycle(args, replay, image, reference)
+    require(all(r["rootbit_cu"] <= r["original_cu"] for r in rows), "paired lifecycle cost drift")
+    return rows
+
+
+def measure_lifecycle(args, replay, image, reference):
     _, (pair,), _, initial, pid, wallets, payer, bid, (control, _) = args
     rows = []
     for q, cash, short, calls, failure in rounds(pair):
@@ -64,7 +70,7 @@ def paired(args, replay, image, reference):
         inputs = (label, calls, failure, state, pid, wallets, payer, bid)
         (base, cost), first = replay(*inputs, [control, reference])
         (test, repeated), second = replay(*inputs, [image, reference])
-        require(first == second and cost == repeated and test <= base, (label, "input or CU drift"))
+        require(first == second and cost == repeated, (label, "input or reference drift"))
         rows.append(dict(quantity=q, cash=cash, short_side=short, instructions=len(calls),
                          failure=failure, original_cu=base, rootbit_cu=test, lean_cu=cost, **first))
     return rows

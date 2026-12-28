@@ -39,6 +39,54 @@ class Strides(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "owned group"):
             bundle([(4, RESET)], **dict(FLAGS, trailing_inputs={RESET}, group_input_strides={RESET: 1}))
 
+    def test_only_proved_prefix_reads_use_the_group_span(self):
+        for offset, count in (("2+i*12", 1), ("6+12*i", 1), ("7+12*i", 0),
+                              ("2+i*13", 0), ("i*i", 0), ("2+i*12+u64(approved)", 0)):
+            src = SAMPLES.replace("2+i*12", offset)
+            routes = [(4, src)]
+            base = dict(FLAGS, typed_ranges=True, trailing_inputs={src}, group_input_strides={src: 12})
+            flags = dict(base, group_wire_bounds=True)
+            original = bundle(routes, **base)
+            image = bundle(routes, **flags)
+            report = check_bundle(routes, image, reads=True, **flags)
+            self.assertEqual(len(report["handlers"][0].get("wire_bounds", [])), count)
+            if count:
+                self.assertLess(len(image), len(original))
+                with self.assertRaisesRegex(ValueError, "read checks"):
+                    check_bundle(routes, image, **flags)
+                with self.assertRaises(ValueError):
+                    check_bundle(routes, original, reads=True, **flags)
+            else:
+                self.assertEqual(image, original)
+        with self.assertRaisesRegex(ValueError, "wire bounds"):
+            bundle([(4, SAMPLES)], **FLAGS, group_wire_bounds=True)
+
+    def test_rederive_wire_width_and_offset_from_ir(self):
+        from unittest.mock import patch
+        from rb import groups
+        flags = dict(FLAGS, typed_ranges=True, group_wire_bounds=True)
+        routes = [(4, SAMPLES)]
+        image = bundle(routes, **flags)
+        prior = groups.wire_prefix
+
+        def claim_smaller_offset(c, index):
+            prior(c, index)
+            for pos, (node, start, a, b, width) in c.wire_sites.items():
+                c.wire_sites[pos] = node, start, a, b-1, width
+
+        # Changing the claim alone leaves the exact same ELF. Re-linking
+        # cannot detect this without deriving the offset independently.
+        with patch.object(groups, "wire_prefix", claim_smaller_offset):
+            self.assertEqual(image, bundle(routes, **flags))
+            with self.assertRaisesRegex(ValueError, "record address disagrees"):
+                check_bundle(routes, image, reads=True, **flags)
+
+    def test_no_break_can_skip_an_owned_header(self):
+        for body in ("break", "if approved == 1\n        break\n    end"):
+            src = SAMPLES.replace("sample.reading = wire64(2+i*12)", body)
+            with self.assertRaisesRegex(ValueError, "break"):
+                bundle([(4, src)], decode_first=True, trailing_inputs={src})
+
     @unittest.skipUnless(find_spec("solders"), "install the pinned VM")
     def test_required_padding_capacity_suffixes_and_rollback(self):
         from solders.account import Account
@@ -54,15 +102,27 @@ class Strides(unittest.TestCase):
         payer, pid = Keypair(), Pubkey.new_unique()
         keys = [Pubkey.new_unique() for _ in range(18)]
         bad = Err.InvalidInstructionData
-        for fixed in (False, True):
-            routes = [(4, SAMPLES)]
-            flags = dict(FLAGS)
+        for fixed, fast in ((False, False), (True, False), (False, True), (True, True)):
+            source = SAMPLES
+            if fast:
+                source = source.replace("    sample.reading = wire64(2+i*12)", """    let x:u64 = wire64(2+i*12)
+    for j in 0..3
+        sample.reading = x+j
+        if approved == 1
+            break
+        end
+    done""")
+            routes = [(4, source)]
+            flags = dict(FLAGS, trailing_inputs={source}, group_input_strides={source: 12},
+                         group_wire_bounds=fast, typed_ranges=fast)
             if fixed:
                 routes += [(4, RESET)]
-                flags.update(group_fallback=True, trailing_inputs={SAMPLES, RESET}, compact_scan=True,
+                flags.update(group_fallback=True, trailing_inputs={source, RESET}, compact_scan=True,
                              register_alloc=True, typed_ranges=True, long_dispatch=True)
             image = bundle(routes, **flags)
-            check_bundle(routes, image, reads=True, **flags)
+            audit = check_bundle(routes, image, reads=True, **flags)
+            if fast:
+                self.assertEqual(sum(len(h.get("wire_bounds", [])) for h in audit["handlers"]), 1)
 
             def send(n, wire, error=None, readonly=False):
                 vm = LiteSVM()

@@ -33,42 +33,77 @@ Only a matching selector and valid arity reach this test. A short final
 record fails as instruction data before the program checks permissions.
 Padding is mandatory even if the application reads only part of a record.
 A suffix remains permitted. The handler must still validate record contents,
-and every dynamic wire read retains its own bounds check. The checker does
-not prove that any given expression uses the declared stride.
+including each instruction-specific flag and quantity.
 
 The signed sensor test uses 12-byte records and group sizes 0 through 16,
 with and without a fixed alternative. It includes late rollback. The
 [separate trade experiment](matrix/lean_group.root) uses 18-byte records.
 Neither changes the default ABI.
 
+## Reusing the dispatch bound
+
+With the separate `group_wire_bounds=True` experiment, only an immutable
+straight-line prefix of a complete owned pass is eligible. For an index
+i in [0, n), header H and stride S, the dispatch check ensures length
+at least H + n*S. A read of w bytes starting at a*i + b fits whenever
+0 <= a <= S, b >= 0 and b + w <= H + S. All address calculations retain
+checked arithmetic. Other expressions, mutable values and reads beyond a
+branch keep the runtime checks. The opt-in requires typed ranges and
+excludes outlining. The default keeps every read check.
+
+The linked checker rederives coefficients from the IR, checks the
+actual arity and span instructions on each entry and checks the outer
+group induction. It trusts the lowering of the offset expression and
+the ABI cursor. It does not independently establish end-to-end
+correspondence between every instruction-data load and the source.
+An inner search may break because its exit stays inside the pass.
+Breaking the outer pass remains invalid. The linked checker checks the
+outer loop's branches for an early exit.
+
 ## Unscored trade experiment
 
 * OnlyIf. Both owners sign. The portfolios and ordered markets belong to
-  one exchange. All occupied slots must have a matching key, number,
-  opposite side and equal quantity in the same physical slot. No unrelated
-  open interest, pending settlement, lending or fees are supported.
-* Works. Within the settled test domain, a new trade can consume a free
-  slot or update an existing slot. A zero quantity consumes none. Existing
-  slots stay reserved throughout the call. The portfolio has eight slots.
-  Capacity of the account group is sixteen, subject to transaction size.
-* Effect. Compare the entire resulting portfolio and market records against
-  independent expected bytes and the pinned Lean ELF. On rejection require
-  the exact instruction index, code, account rollback and payer fee.
-  This is sampled execution evidence. It does not establish an invariant
-  over arbitrary prior states, all combinations of invalid inputs, compute
-  exhaustion, CPI effects or an equivalence proof.
+  one exchange. Occupied slots have matching keys, numbers, opposite sides
+  and equal quantities. Their physical indices can differ. The sample
+  excludes unrelated open interest, lending, fees and prior side cuts.
+* Works. A new trade consumes a free slot on each side or updates an
+  existing pair. A zero-size leg uses no new slot. Keep old slots reserved
+  for the whole call. Nine required markets fail after the first pass
+  and before price and fill checks. The account group has capacity 16,
+  subject to the packet limit. Portfolios have eight slots.
+* Effect. Compare complete portfolio and market records with independent
+  expected bytes and the pinned Lean ELF. Check the payer fee, failed
+  instruction, status and account rollback. The signed probes establish
+  observations within this domain. They cannot prove arbitrary histories,
+  all combinations of invalid input or equivalence at compute exhaustion.
 
-The linked candidate retains all exact routes for zero, one and two markets.
-It replays the original histories, the 41 arity probes and 48 lifecycle
-probes. The additional 25 cases include the original third-market exclusion,
-sparse slots, increases, reductions, closes, missing signatures, duplicate
-accounts, malformed records, simultaneous errors and late rollback.
-A four-order transaction for eight markets exceeds the packet limit.
-Testing close from an open state is a separate experiment. The frozen
-control and all input digests remain independent of this candidate.
+The wind-down subset requires a full close at the mark, buyer short and
+seller long, no available pool cash, prior credit or borrowing, and
+nonnegative counter changes of at most 10^10. Units are bounded by 10^9.
+Each unpaid gain is floor(units * change / 10^10). Release the old lock,
+clear exposure and margins, retain the account key and market number only
+for an unpaid balance and add those balances to the market's obligations.
+The four single-market probes exercise this handler separately. The
+linked single-market handler keeps its wider existing ABI and still
+excludes the pending-settlement and side-cut histories. Losses, partial
+settlement, asymmetric quantities and payouts require separate work.
 
-Reproduce with the pinned port from the matrix instructions. Inspect
-`linked_profiles[-1].grouped` in the emitted lean-scan JSON. Compare
-the added bytes and the much costlier ninth-position rejection against
-any apparent gains on successful trades. Do not enable this diagnostic
-as a default or treat the reference subset as a complete port.
+## Comparisons and release decision
+
+The first control retains fixed routes for zero, one and two markets.
+The second uses the group for two or more markets. A third enables
+[terminal transfer permissions](TRANSFER_ORDER.md) on the second.
+All replay 866 histories. Compare the same 41 count probes, 48 lifecycle
+histories and 25 other signed trades between the first and third
+images. An eight-market four-order transaction exceeds the packet
+limit. Closing from an open state is a separate trial. See
+[additional probes](matrix/lean_variants.py) for competing capacity
+errors, different slot layouts, wind-down and rollback.
+
+Run the pinned matrix, then `python -B -m scale.matrix.profile_review
+--out ../report`. The review binds the intermediate images, compares
+costs per case and keeps regressions visible. A cost increase on any
+measured path blocks promotion. Independent review, evidence in
+unrelated applications and an explicit decision remain necessary.
+The smaller profile can be considerably more expensive on two-market
+trades. Keep both policies experimental. The frozen score is unchanged.

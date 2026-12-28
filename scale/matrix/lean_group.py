@@ -10,7 +10,7 @@ from scale.matrix.lean_trading import require
 
 def extend(routes, flags):
     source = Path(__file__).with_suffix(".root").read_text(encoding="utf8")
-    return [*routes, (11, source)], dict(flags, group_fallback=True,
+    return [*routes, (11, source)], dict(flags, group_fallback=True, group_wire_bounds=True,
                                          errors={**flags["errors"], "duplicate.legs": "InvalidArgument"},
                                          trailing_inputs=set(flags["trailing_inputs"]) | {source},
                                          group_input_strides={source: 18})
@@ -89,6 +89,12 @@ def orders(args, limits):
 
 
 def histories(args, limits, image, reference):
+    result, excluded = replay_orders(args, orders(args, limits), image, reference)
+    require(len(excluded) == 1, "missing size control")
+    return result, excluded[0]
+
+
+def replay_orders(args, cases, image, reference):
     from solders.instruction import AccountMeta, Instruction
     from solders.litesvm import LiteSVM
     from solders.transaction import Transaction
@@ -98,7 +104,7 @@ def histories(args, limits, image, reference):
     vm.warp_to_slot(tr.SLOT)
     result = []
     excluded = []
-    for name, calls, state, expected, error in orders(args, limits):
+    for name, calls, state, expected, error in cases:
         ixs = [Instruction(pid, c.data, [AccountMeta(k, k in c.signed, k in c.writable)
                                         for k in c.keys]) for c in calls]
         keys = dict.fromkeys([payer, *(k for call in calls for k in call.signed)])
@@ -121,8 +127,7 @@ def histories(args, limits, image, reference):
         result.append(dict(case=name, error=error, failure=failure, wire_bytes=len(bytes(tx)), fee=fee,
                            lean_cu=lean_cu, rootbit_cu=rootbit_cu, tx_sha256=sha256(bytes(tx)).hexdigest(),
                            initial_sha256=tr.initial_digest(tr.SLOT, calls, state, pid, payer, bid)))
-    require(len(excluded) == 1, "missing size control")
-    return result, excluded[0]
+    return result, excluded
 
 
 def measure(check, routes, opts, original, rows, observed, replay, reference, inventory, compare, linked):
@@ -137,7 +142,8 @@ def measure(check, routes, opts, original, rows, observed, replay, reference, in
     require(inventory(retained) == inventory(linked), "changed linked memory inventory")
     require(sha256(image).hexdigest() == report["elf_sha256"], "unbound group image")
     sites = {k: len(added[k]) for k in ("sites", "scalar_reads", "group_passes")}
-    require(sites["sites"] == 22 and sites["group_passes"] == 2 and sites["scalar_reads"] > 0,
+    sites["wire_bounds"] = len(added["wire_bounds"])
+    require(sites["wire_bounds"] == 5 and sites["sites"] == 24 and sites["group_passes"] == 2 and sites["scalar_reads"] > 0,
             "wrong group memory coverage")
 
     copies = [r.copy() for r in rows]
@@ -158,10 +164,14 @@ def measure(check, routes, opts, original, rows, observed, replay, reference, in
                     (name, "signed input drift"))
     keys = [(r["initial_sha256"], r["tx_sha256"]) for r in arity + lifecycle + additional]
     require(len(additional) == 25 and len(set(keys)) == len(keys), "missing or repeated group probe")
-    return dict(sha256=report["elf_sha256"], size=len(image), prior_size=original["size"],
+    from scale.matrix import lean_variants
+    result = dict(sha256=report["elf_sha256"], size=len(image), prior_size=original["size"],
                 memory=sites, change=change, original_cu=costs, exact=agreement["exact"],
                 readonly=agreement["readonly"], arity=arity, oversized=oversized,
                 lifecycle=lifecycle, additional=additional, excluded=excluded)
+    result["shared"] = lean_variants.measure(check, grouped, flags, report, rows, observed, replay,
+                                             reference, inventory, compare, result)
+    return result
 
 
 def markdown(data):
@@ -173,8 +183,8 @@ def markdown(data):
              f'{c["lower"]} get cheaper and {c["higher"]} cost more ({c["delta"]:+d} CU).',
              f'All {len(data["arity"])} market-count probes, {len(data["lifecycle"])} paired histories '
              f'and {len(data["additional"])} other probes match, including the prior third-market exclusion. '
-             'They remain outside the historical score. Pending settlement and side cuts remain excluded.',
-             'This assumes settled, symmetric positions, unchanged indices, no fees and a fixed mark. '
+             'They remain outside the historical score. The older single-market exclusions remain visible.',
+             'These controls use paired positions, unchanged indices, no fees and a fixed mark. '
              'The legacy packet with four orders across eight markets exceeds the limit at '
              f'{data["excluded"]["wire_bytes"]:,} bytes. '
              'The separate eight-market close starts from an open state.', "",
@@ -183,4 +193,5 @@ def markdown(data):
     for r in data["arity"]:
         lines.append(f'| {r["markets"]} | {r["requested"]} | {r["prior"]} | {r["wire_bytes"]} | '
                      f'{r["lean_invalid_argument_at"]} | {r["rootbit_cu"]} | {r["lean_cu"]} |')
-    return lines
+    from scale.matrix import lean_variants
+    return [*lines, "", *lean_variants.markdown(data)]

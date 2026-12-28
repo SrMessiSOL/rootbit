@@ -106,7 +106,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
            private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
            writable_after_guards=False, compact_ratios=False, path_bounds=False,
-           bounded_ratios=False, group_input_strides=None, _trace=None, _layout=None):
+           bounded_ratios=False, group_input_strides=None, group_wire_bounds=False,
+           _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -241,6 +242,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     check(group_input_strides is None or isinstance(group_input_strides, dict),
           "expected a group input stride map")
     group_input_strides = dict(group_input_strides or {})
+    check(type(group_wire_bounds) is bool and (not group_wire_bounds or
+          (group_input_strides and typed_ranges and not outline)),
+          "group wire bounds require explicit strides, typed ranges and no outlining")
     check(group_input_strides.keys() <= trailing_inputs and
           all(type(step) is int and 0 < step < 2**31 for step in group_input_strides.values()),
           "group input strides require a known trailing source and a positive immediate")
@@ -310,6 +314,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.path_bounds = path_bounds
         compiler.bounded_ratios = bounded_ratios
         compiler.tail_zero = tail_zero
+        if group_wire_bounds:
+            compiler.wire_stride = group_input_strides.get(source)
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds

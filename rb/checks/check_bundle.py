@@ -92,6 +92,7 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
                  direct_fields=False, **options):
     """Replay the exact link recipe and inspect the supplied executable's instructions."""
     routes = list(routes)
+    require(reads or not options.get("group_wire_bounds"), "group bounds require linked read checks")
     require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
     require(fixed_regions or not options.get("store_bounds"), "store bounds require fixed region checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
@@ -158,6 +159,10 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
                              ir_sha256=digest, sites=sites, key_sites=keys, scalar_reads=loads,
                              lookups=lookups, group_passes=passes, numeric_sites=arrays, assignments=assignments,
                              fixed_close=close, direct_fields=direct))
+        if compiler.wire_proofs:
+            from .check_induction import inspect_wire
+            inspect_wire(compiler, code, incoming, start, options, source)
+            handlers[-1]["wire_bounds"] = compiler.wire_proofs
     has_keys = any(h["key_sites"] for h in handlers)
     has_writes = any(h["sites"] for h in handlers)
     has_reads = any(h["scalar_reads"] for h in handlers)

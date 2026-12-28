@@ -83,7 +83,36 @@ class CpiWrites(unittest.TestCase):
             self.exercise(image, "right", 3, right)
         self.exercise(both, "left", 0, InstructionErrorCustom(29))
 
-    def exercise(self, image, locked, qty, error):
+    @unittest.skipUnless(LiteSVM, "requires solders")
+    def test_linked_roles_keep_entry_checks_and_abort_prior_writes(self):
+        # A different selector writes a local receipt before attempting
+        # settlement. It observes the chosen token account as context.
+        begin = """program prepare
+checked integers
+input tag:u8
+account user signer
+account receipt mut owned amount:u64
+account context
+require load64(receipt,0) == 0 else 41
+receipt.amount = 99
+accept
+"""
+        other = SOURCE.replace("settle_receipt", "entry_settle")
+        routes = [(70, SOURCE), (71, begin), (72, other)]
+        opts = dict(decode_first=True, compact_scan=True, typed_ranges=True, register_alloc=True,
+                    runtime_cpi_writes={SOURCE: ("left", "right")},
+                    errors={"mut.left": 28, "mut.right": 27, "mut.receipt": 30})
+        image = bundle(routes, **opts)
+        from tools.check_bundle import check_bundle
+        check_bundle(routes, image, reads=True, **opts)
+        for locked, entry_error in (("left", 28), ("right", 27)):
+            self.exercise(image, locked, 3, InstructionErrorFieldless.PrivilegeEscalation, prior="observe")
+            self.exercise(image, locked, 0, InstructionErrorCustom(29), prior="observe")
+            self.exercise(image, locked, 3, InstructionErrorCustom(entry_error), tag=72, prior="observe")
+            self.exercise(image, locked, 3, None, prior="grant")
+        self.exercise(image, "receipt", 3, InstructionErrorCustom(30))
+
+    def exercise(self, image, locked, qty, error, *, tag=70, prior=None):
         program, left, right, asset, receipt = [Pubkey.from_bytes(bytes([i])*32) for i in range(65, 70)]
         user = Keypair.from_seed(bytes([70])*32)
         key = user.pubkey()
@@ -99,11 +128,15 @@ class CpiWrites(unittest.TestCase):
 
         vm.set_account(left, balance(10))
         vm.set_account(right, balance(0))
-        roles = [AccountMeta(key, True, False), AccountMeta(receipt, False, True),
+        roles = [AccountMeta(key, True, False), AccountMeta(receipt, False, locked != "receipt"),
                  AccountMeta(left, False, locked != "left"), AccountMeta(asset, False, False),
                  AccountMeta(right, False, locked != "right"), AccountMeta(TOKEN, False, False)]
-        tx = Transaction.new_signed_with_payer([Instruction(program, pack("<BQ", 70, qty), roles)],
-                                               key, [user], vm.latest_blockhash())
+        calls = []
+        if prior:
+            context = left if locked == "left" else right
+            calls.append(Instruction(program, bytes([71]), [*roles[:2], AccountMeta(context, False, prior == "grant")]))
+        calls.append(Instruction(program, pack("<BQ", tag, qty), roles))
+        tx = Transaction.new_signed_with_payer(calls, key, [user], vm.latest_blockhash())
         expected = {k: vm.get_account(k) for k in tx.message.account_keys}
         result = vm.send_transaction(tx)
         if error is None:
@@ -112,6 +145,6 @@ class CpiWrites(unittest.TestCase):
             expected[left], expected[right] = balance(10 - qty), balance(qty)
         else:
             self.assertIsInstance(result, FailedTransactionMetadata)
-            self.assertEqual(result.err(), TransactionErrorInstructionError(0, error))
+            self.assertEqual(result.err(), TransactionErrorInstructionError(len(calls)-1, error))
         expected[key] = Account(10**9 - 5000, b"", Pubkey.default())
         self.assertEqual({k: vm.get_account(k) for k in expected}, expected)

@@ -60,10 +60,65 @@ def induction(c, code, incoming, pos, start, limit, retained, *, group=False):
     return a, header, latch, stop, slot
 
 
+def inspect_wire(c, code, incoming, start, options, source):
+    """Reconstruct each affine input bound and check every dispatch entrance."""
+    from rb.record_bounds import Access
+
+    step = options["group_input_strides"][source]
+    base, head = len(c.p.accounts), c.p.input_size
+    cap = c.p.remaining[1]
+    require(0 < step < 2**31 and head + step*cap < 2**64, "bad record stride")
+    jumps = incoming.get(start, ())
+    if options.get("long_dispatch"):
+        require(len(jumps) == 1, "unexpected group call")
+        stub, = jumps
+        instruction(code, stub, 0x85, src=1, imm=start-stub-1)
+        require(code[stub-1][0] == 0x95, "group stub fallthrough")
+        jumps = incoming.get(stub, ())
+    require(jumps, "missing group entrance")
+    for j in jumps:
+        require(j >= 7 and not any(incoming.get(k) for k in range(j-6, j+1)),
+                "alternate group span entrance")
+        instruction(code, j, 0x05, off=None)
+        instruction(code, j-7, 0xa5, 2, off=None, imm=base)
+        instruction(code, j-6, 0x25, 2, off=None, imm=base+cap)
+        instruction(code, j-5, 0xbf, 4, 2)
+        instruction(code, j-4, 0x17, 4, imm=base)
+        instruction(code, j-3, 0x27, 4, imm=step)
+        instruction(code, j-2, 0x07, 4, imm=head)
+        failure = j + instruction(code, j-1, 0xad, 5, 4, off=None)[3]
+        require(j < failure < start, "unexpected instruction error target")
+        code_value = c.abi_errors.get("instruction", 8)
+        if code_value < 2**31:
+            instruction(code, failure, 0xb7, imm=code_value)
+        else:
+            instruction(code, failure, 0x18, imm=code_value & 0xffffffff)
+            failure += 1
+            instruction(code, failure, 0, imm=code_value >> 32)
+        instruction(code, failure+1, 0x95)
+
+    for site in c.wire_proofs:
+        loop, pos = site["loop"], site["statement"]
+        a, b, width = site["scale"], site["offset"], site["width"]
+        require(loop in c.ordered_passes and loop < pos < len(c.p.body)
+                and site["stride"] == step and site["header"] == head
+                and 0 <= a <= step and width in (1, 8) and 0 <= b <= head + step - width,
+                "inconsistent owned input span")
+        name = c.p.body[loop][1][1]
+        row = c.p.body[pos][1]
+        expr = row[-1]
+        require(row[0] == "let" and isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
+                and expr.func.id == ("wire8" if width == 1 else "wire64") and len(expr.args) == 1
+                and all(words[0] in ("let", "require") for _, words in c.p.body[loop+1:pos]),
+                "unexpected owned input expression")
+        spec = Access(loop, name, cap, a, b, None, "wire")
+        source_formula(c, spec, pos, expr.args[0])
+
+
 def source_formula(c, spec, pos, index):
     """Derive the two endpoints independently from dominating immutable definitions."""
     row = c.p.body[spec.loop][1]
-    require(1 < spec.count <= 65535, "incorrect index domain")
+    require((0 if spec.origin == "wire" else 1) < spec.count <= 65535, "incorrect index domain")
     if spec.origin == "loop":
         require(len(row) == 7 and row[1] == spec.name and int(row[-1]) == spec.count,
                 "incorrect induction domain")
@@ -96,7 +151,8 @@ def source_formula(c, spec, pos, index):
             v = pair(words[-1])
             if v and max(v) < 2**64:
                 terms[words[1]] = v
-    require(terms.get(index) == (spec.offset, spec.offset+spec.stride),
+    derived = pair(index) if spec.origin == "wire" else terms.get(index)
+    require(derived == (spec.offset, spec.offset+spec.stride),
             "record address disagrees with IR")
 
 

@@ -1,0 +1,47 @@
+# Withdraw from a settled, initialized two-bucket vault.
+require vault.admin == admin.key else 71
+require source.mint == vault.mint
+require source.authority == vault.key
+require destination.mint == vault.mint
+require amount > 0 else 72
+require vault.kind_a <= 1
+require vault.kind_b <= 1
+let now:i64 = clock_unix_timestamp()
+if now > vault.last
+    let elapsed:u64 = u64(i128(now)-i128(vault.last))
+    let accrued_a:u128 = u128(vault.cap_a)*u128(elapsed) + u128(vault.carry_a)
+    let added_a:u128 = accrued_a / u128(vault.window_a)
+    let fill_a:u128 = u128(vault.free_a) + added_a
+    if fill_a >= u128(vault.cap_a)
+        vault.free_a = vault.cap_a
+        vault.carry_a = 0
+    else
+        vault.free_a = u64(fill_a)
+        vault.carry_a = u64(accrued_a % u128(vault.window_a))
+    end
+    let accrued_b:u128 = u128(vault.cap_b)*u128(elapsed) + u128(vault.carry_b)
+    let added_b:u128 = accrued_b / u128(vault.window_b)
+    let fill_b:u128 = u128(vault.free_b) + added_b
+    if fill_b >= u128(vault.cap_b)
+        vault.free_b = vault.cap_b
+        vault.carry_b = 0
+    else
+        vault.free_b = u64(fill_b)
+        vault.carry_b = u64(accrued_b % u128(vault.window_b))
+    end
+    vault.last = now
+end
+var cost_a:u64 = amount
+var cost_b:u64 = amount
+if vault.kind_a == 1
+    cost_a = 1
+end
+if vault.kind_b == 1
+    cost_b = 1
+end
+require vault.free_a >= cost_a else 73
+require vault.free_b >= cost_b else 73
+vault.free_a = vault.free_a-cost_a
+vault.free_b = vault.free_b-cost_b
+invoke(spl, [write(source), write(destination), sign(vault)], [u8(3),u64(amount)])
+accept

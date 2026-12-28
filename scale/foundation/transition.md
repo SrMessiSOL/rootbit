@@ -91,6 +91,61 @@ missing System account or unknown selector must revert the prior update.
 This covers configuration only. Initial allocation, actual hook execution
 and Token-2022 transfers are outside the comparison.
 
+## Rate-limited SPL withdrawals
+
+* **OnlyIf**. A signing administrator, a program-owned initialized vault,
+  its associated source, a destination of the same mint and the classic
+  Token program participate. The amount is positive. Every bucket must
+  cover its debit and the Token program must authorize the transfer.
+* **Works**. Start from two valid buckets, each charging either one unit
+  per withdrawal or the token amount. For positive elapsed time, divide
+  capacity times elapsed plus the prior carry by the refill window.
+  Add the quotient up to capacity. Preserve the remainder unless full.
+  Never move the clock backwards. Debit both buckets exactly once.
+* **Effect**. Verify the whole vault, token balances, signed transfer
+  payload and unchanged accounts. Roll back both debits and the clock on
+  a failed token CPI. Rejecting the second or third call also reverts all
+  earlier transfers. The fee payer retains only the fee debit.
+
+The [common body](withdraw_buckets.root) runs behind two exact ABI headers
+in [rates.py](rates.py). An independent Python model uses arbitrary
+precision integers. The VM clock is zero and the input timestamps span
+past, present and future. Tests cover both bucket orders, refill once
+per transaction, saturation, carry, a product wider than 64 bits, positive
+elapsed intervals, failed CPI and insufficient allowance. Both ABIs use
+initialized canonical vaults with distinct writable token accounts.
+Signed time differences, malformed records and aliasing outside the
+fixtures remain unproved. The stricter PDA and mint checks in Rootbit
+can reject inputs before the Pinocchio program would.
+
+## Token configuration and permissions
+
+[Five other instruction subsets](token_config.py) exercise these effects.
+
+* AMM creation uses the ID-derived account and precisely the rent minimum.
+  The designated administrator can differ from the payer. An invalid fee
+  after creation must undo the System CPI. Pool operations are excluded.
+* The airdrop administrator replaces the stored 32 bytes before any claim
+  on the correctly derived state and initialized SPL mint. The claim
+  instruction and proof verification are outside this comparison.
+* A signed, stored authority replaces the external delegate address and
+  preserves the nonce. This covers neither signature checks on withdrawals
+  nor downstream transfers.
+* Anchor wallet removal closes the wallet-derived entry and refunds all
+  lamports to the configuration authority. Pinocchio unblocking also
+  decrements the global counter or rejects underflow. All successful
+  inputs use canonical, initialized entries. Rootbit explicitly verifies
+  both PDAs on the Pinocchio path, while the original uses the stored
+  configuration and entry layouts. The sampled comparison does not
+  imply identical acceptance for arbitrary addresses. Transfer-hook
+  execution and metadata updates are excluded.
+
+For the two rate-limit workloads the ordinary Rootbit scan used 134,460
+CU versus 300,295 for Anchor, and 171,848 versus 113,490 for Pinocchio.
+Pinocchio unblocking used 996 CU versus 55,590 for the more restrictive
+Rootbit model across eight transactions including failures. These totals reflect
+different checks. No change to compiler defaults follows from them.
+
 ## Scope and observations
 
 Use the [pinned Foundation tree](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4).
@@ -120,10 +175,17 @@ calls including account order, and repeatable CU. Any difference fails.
 | Anchor profile close | 2 | 10 | 0 | 48 |
 | Anchor SOL by System CPI and direct transfer | 6 | 16 | 9 | 140 |
 | Anchor SPL mint and transfer | 5 | 8 | 12 | 260 |
+| Anchor rate-limit withdrawal | 7 | 15 | 19 | 316 |
+| Pinocchio rate-limit withdrawal | 7 | 15 | 19 | 316 |
+| Anchor AMM creation | 3 | 5 | 8 | 86 |
+| Anchor airdrop root update | 3 | 10 | 0 | 94 |
+| Anchor external address update | 3 | 5 | 0 | 38 |
+| Anchor remove wallet | 3 | 7 | 0 | 110 |
+| Pinocchio unblock wallet | 2 | 6 | 0 | 72 |
 
 The last column isolates `compact_scan` on the same Rootbit sources.
-Of 147 selected cases, 146 consumed fewer CU. Hand with a missing state
-tied because it failed before scanning. Each of thirteen Rootbit images
+Of 238 selected cases, 237 consumed fewer CU. Hand with a missing state
+tied because it failed before scanning. Each of twenty Rootbit images
 shrank by 16 bytes in local tests. Counts include rejections and repeated
 messages across banks. Original image sizes may include other operations.
 The comparison against original programs uses the ordinary scan. Log
@@ -149,7 +211,7 @@ Use separate outputs for each group. The commands write
 ```sh
 python -B -m scale.foundation.transition --group core --inventory core/foundation.json --elf-dir elf --out core
 python -B -m scale.foundation.transition --group anchor --inventory anchor/foundation.json --elf-dir elf --out anchor
-python -B -m unittest discover -s tests -p test_foundation_transition.py
+python -B -m unittest discover -s tests -p 'test_foundation*transition*.py'
 ```
 
 The unit tests use the Rootbit models alone and deliberately corrupt

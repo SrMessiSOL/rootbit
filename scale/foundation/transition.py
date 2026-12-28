@@ -11,7 +11,7 @@ from solders.token.associated import get_associated_token_address
 from solders.token.state import Mint, TokenAccount, TokenAccountState
 
 from rb.dispatch import bundle
-from . import anchor_basics, anchor_callbacks, extra
+from . import anchor_basics, anchor_callbacks, extra, rates, token_config
 from .extra import CASH, CORE_ID, Case, FUND, discriminator
 from .paired import HERE, OPTIONS, OTHER, STATE, SYSTEM
 from .token import ATA, MINT, RECIPIENT
@@ -284,6 +284,11 @@ def run(group, inventory, elf_dir):
         for name in ("hand", "switch"):
             peer = load(*anchor_callbacks.target(name))
             rows.append(anchor_callbacks.compare(name, peer, lever=lever))
+    rows.append(rates.compare(group, load(*rates.target(group))))
+    for name in token_config.ROUTES:
+        route = token_config.target(name)
+        if route[1] == ("anchor" if group == "anchor" else "pinocchio"):
+            rows.append(token_config.compare(name, load(*route)))
     return rows
 
 
@@ -292,6 +297,9 @@ def save(group, rows, out):
              if group == "core" else "Anchor account creation, vault funding, PDA updates, profile close, "
              "SOL and SPL operations, Hand CPI and transfer-switch configuration. "
              "SPL trials require two decimals and existing associated token accounts.")
+    scope += " Rate-limited SPL withdrawals on two initialized buckets and permission-list entry retirement."
+    if group == "anchor":
+        scope += " Also AMM creation, pre-claim root changes and external delegate address updates."
     extra.save(group, rows, out, report="transition", description=scope)
 
 

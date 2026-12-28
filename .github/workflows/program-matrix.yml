@@ -201,6 +201,8 @@ jobs:
           python -B -m scale.matrix.promises --out ../report --lean ../lean
           python -B -m scale.matrix.promise_costs --out ../report
           python -B -m scale.matrix.lean_promises --out ../report
+          python -B -m scale.matrix.profile_review --out ../report
+          cat ../report/profile-review.md >> "$GITHUB_STEP_SUMMARY"
           cat ../report/promises.md ../report/promise-costs.md ../report/lean-promises.md >> "$GITHUB_STEP_SUMMARY"
       - name: Compare independent scalar passes across the 49 local programs
         working-directory: rootbit
@@ -336,7 +338,7 @@ jobs:
           python -I -B compare/replay_ratios.py ../rattle ../report/path-finance | tee ../report/path-finance.json
           python -I -B compare/path_controls.py > ../report/path-controls.jsonl
           PYTHONPATH=tests python -B -m test_path_bounds > ../report/path-models.txt
-          PYTHONPATH=tests python -B -m unittest test_path_bounds test_pda_addresses test_group_strides test_split_ratio test_independent_ratio
+          PYTHONPATH=tests python -B -m unittest test_path_bounds test_pda_addresses test_group_strides test_split_ratio test_independent_ratio test_full_width_division test_cpi_writes
           PYTHONPATH=tests python -B -m test_independent_ratio > ../report/independent-ratio.json
           python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
           head -n 32 ../report/equivalence.md
