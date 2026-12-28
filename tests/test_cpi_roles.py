@@ -32,6 +32,34 @@ LATE = SOURCE.replace(f"pda reserve = {SEEDS}\n", "").replace(
 
 
 class Permissions(unittest.TestCase):
+    def test_pda_syscall_argument_count(self):
+        for explicit in (True, False):
+            source = SOURCE if explicit else SOURCE.replace(", explicit_bump(ledger.bump)", "")
+            blob = ir.encode(source)
+            for optimized in (True, False):
+                _, asm = compile_program(blob, optimize=optimized)
+                rows = asm.splitlines()
+                call = "sol_create_program_address" if explicit else "sol_try_find_program_address"
+                index = next(i for i, row in enumerate(rows) if row.endswith("call " + call))
+                last_arg = 4 if explicit and optimized else 5
+                self.assertIn(f"r{last_arg} +=", rows[index - 1])
+
+    def test_interface_callee_with_bounded_loop(self):
+        source = """program threshold
+checked integers
+input amount:u64
+account mint mint_any spl
+callee spl token_interface
+let count:u8 = mint.decimals
+var total:u64 = 1
+for i in 0..count limit 40
+    total = total * 3
+done
+require amount >= total
+accept
+"""
+        compile_program(ir.encode(source))
+
     def test_utf8_seed_round_trip_and_byte_limit(self):
         seed = "\U0001f511" * 8
         self.assertEqual(len(seed.encode()), 32)

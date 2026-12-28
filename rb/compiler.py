@@ -556,14 +556,24 @@ class Compiler(Assembler):
             self.store(FP,bump,2,1)
             self.frame_ptr(descriptors+len(seeds)*16,FP,bump)
             self.frame_const(descriptors+len(seeds)*16+8,1)
+            # This frame is retained for the signer. Its last descriptor
+            # already points at the checked snapshot, even after data writes.
+            if other is None and not member and not signing_only:
+                self.ready_descriptors.add(descriptors)
         self.pointer(1, FP, descriptors)
         self.const(2, len(seeds)+int(explicit is not None))
         if other is None:self.load(3, FP, self.pid)
         else:self.pointer(3,FP,other)
         self.pointer(4, FP, found)
-        self.pointer(5, FP, bump)
-        if explicit:self.emit(0x85,imm=0x9377323c,text="call sol_create_program_address")
-        else:self.syscall(FIND_PDA)
+        if explicit:
+            # create_program_address takes four arguments. Only the canonical
+            # search returns a bump via a fifth argument.
+            if not self.optimize:
+                self.pointer(5, FP, bump)
+            self.emit(0x85, imm=0x9377323c, text="call sol_create_program_address")
+        else:
+            self.pointer(5, FP, bump)
+            self.syscall(FIND_PDA)
         self.check("!=", 0, 0, 10)
         if fast:self.mark(done)
         self.compare_keys((self.base(a), a.lookup(member)[0] if member else 8), (FP, found), self.error(self.abi_errors.get("pda."+name, self.abi_errors.get("pda."+a.name,10))))

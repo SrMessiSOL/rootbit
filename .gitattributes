@@ -1,0 +1,2 @@
+# Preserve content-addressed package bytes on every platform.
+**/vendor/*.root -text
