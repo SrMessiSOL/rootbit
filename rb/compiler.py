@@ -2074,7 +2074,7 @@ class Compiler(Assembler):
                 self.native_facts = facts.native
                 if self.field_ranges:
                     from .field_ranges import FieldRanges
-                    self.field_facts = FieldRanges(self.p)
+                    self.field_facts = FieldRanges(self.p, facts.native)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2129,6 +2129,7 @@ class Compiler(Assembler):
                         condition = guard if guard is not None else test
                         facts.enter(condition)
                         if self.field_facts is not None:
+                            self.field_facts.enter()
                             self.field_facts.learn(condition, facts.ranges)
                     elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
                         facts.enter()
@@ -2136,8 +2137,12 @@ class Compiler(Assembler):
                             facts.ranges[words[1]] = (0, int(words[-1])-1)
                     elif words[0] == "else":
                         facts.otherwise()
+                        if self.field_facts is not None:
+                            self.field_facts.otherwise()
                     elif words[0] in ("end", "done"):
                         facts.leave()
+                        if words[0] == "end" and self.field_facts is not None:
+                            self.field_facts.leave(facts.ranges)
                 if (line in writes or words[0] == "__rbi_lookup" or idx in self.ordered_passes
                         or idx in self.record_accesses or idx in record_loops or idx in selection_gates
                         or (line in key_lines and self.sections[section][1] < len(self.insns))

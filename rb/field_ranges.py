@@ -7,11 +7,13 @@ import ast
 
 from . import opt
 from .language import SIZES
+from .native_facts import hull
 from .typed_ranges import SWAP, comparison, intersect
 
 
 class FieldRanges:
-    def __init__(self, program):
+    def __init__(self, program, native=None):
+        self.native = native
         self.members = {}
         for role, account in program.accounts.items():
             if (account.alias or account.size is None or role in (program.group or {})
@@ -23,12 +25,33 @@ class FieldRanges:
         self.limits = {}
         self.orders = set()
         self.snapshots = {}
+        self.branches = []
+
+    def enter(self):
+        self.branches.append((self.limits.copy(), self.orders.copy(), self.snapshots.copy(), None))
+
+    def otherwise(self):
+        limits, orders, saved, _ = self.branches[-1]
+        self.branches[-1] = limits, orders, saved, (self.limits, self.orders)
+        self.limits, self.orders, self.snapshots = limits, orders, saved.copy()
+
+    def leave(self, immutable):
+        # Without an explicit else the skipped path has the incoming facts.
+        limits, orders, saved, first = self.branches.pop()
+        if first is not None:
+            limits, orders = first
+        self.limits = {k: hull(v, self.limits[k]) for k, v in limits.items() if k in self.limits}
+        self.orders = {e for e in orders & self.orders if e[1] in immutable}
+        # Only outer immutable bindings survive. A new let in each arm
+        # can have the same spelling but represent two distinct values.
+        self.snapshots = saved
 
     def bind(self, name, expr, immutable):
         # Save a bound on the immutable result, never on a subsequent load.
         # Keep this separate from Facts, which can also erase source guards.
         self.snapshots.pop(name, None)
-        if any(isinstance(n, ast.Attribute) for n in ast.walk(expr)):
+        if any(isinstance(n, ast.Attribute) or isinstance(n, ast.Name) and n.id in self.snapshots
+               for n in ast.walk(expr)):
             bound = self.bounds(expr, immutable)
             if bound is not None and bound != immutable[name]:
                 self.snapshots[name] = bound
@@ -52,6 +75,11 @@ class FieldRanges:
             lo, hi = immutable[node.id]
             start, stop = self.snapshots[node.id]
             return intersect((lo, hi), ast.Eq, (start, stop))
+        if (self.native is not None and isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id in self.native.functions):
+            # Only the interval on success. The call itself retains its own
+            # status check unless the caller separately proves totality.
+            return self.native.infer(node, immutable, fields=self).interval
         if not isinstance(node, ast.BinOp):
             return opt.bounds(node, immutable)
         left, right = self.bounds(node.left, immutable), self.bounds(node.right, immutable)
@@ -86,14 +114,18 @@ class FieldRanges:
                 self.orders.add((key, other.id, False))
 
     def before(self, row):
-        """Forget premises before joins, calls, loop tests and unknown effects.
+        """Forget premises before calls, loop tests and unknown effects.
 
         For an assignment we can forget its destination even before computing
         the RHS. Distinct names alone do not prove disjoint account bytes.
         """
-        if row[0] in ("require", "if", "let", "var"):
+        if row[0] in ("require", "if", "let", "var", "else", "end"):
             return
-        if row[0] in ("end", "else", "done", "while", "for"):
+        if len(row) == 3 and row[1] == "=" and isinstance(row[0], str) and row[0].isidentifier():
+            # A local assignment (including a lowered order flag) cannot
+            # modify a field or an immutable comparison operand.
+            return
+        if row[0] in ("done", "while", "for"):
             # Never carry a local bound into a new scope using the same name.
             self.snapshots.clear()
         if len(row) == 5 and row[1] == "." and row[3] == "=":

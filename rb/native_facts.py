@@ -66,7 +66,7 @@ class NativeFacts:
         self.uses.update(n.func.id for n in ast.walk(expr)
                          if isinstance(n, ast.Call) and isinstance(n.func, ast.Name))
 
-    def infer(self, expr, facts):
+    def infer(self, expr, facts, *, fields=None):
         """Bound work across the call DAG, including repeated subtrees."""
         budget = 128
 
@@ -75,6 +75,11 @@ class NativeFacts:
             if budget <= 0:
                 return CheckedU64()
             budget -= 1
+            # Only the caller's actual operands refer to its account and
+            # snapshot facts. A callee can use the same parameter names.
+            if fields is not None and scope is facts and isinstance(node, (ast.Attribute, ast.Name)):
+                bound = fields.bounds(node, facts)
+                return CheckedU64() if bound is None else CheckedU64(bound, True)
             if isinstance(node, (ast.Name, ast.Constant)):
                 value = opt.bounds(node, scope)
                 return CheckedU64() if value is None else CheckedU64(value, True)
@@ -94,10 +99,10 @@ class NativeFacts:
 
         return visit(expr, facts)
 
-    def record(self, name, args, scope):
+    def record(self, name, args, scope, *, fields=None):
         # Called for every emitted site, in caller-before-callee order.
         # An unknown operand contributes the full word.
-        bounds = tuple(self.infer(arg, scope).interval for arg in args)
+        bounds = tuple(self.infer(arg, scope, fields=fields).interval for arg in args)
         if name in self.incoming:
             bounds = tuple(hull(a, b) for a, b in zip(bounds, self.incoming[name], strict=True))
         self.incoming[name] = bounds

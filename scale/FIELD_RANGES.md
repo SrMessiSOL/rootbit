@@ -32,14 +32,21 @@ on fixed, owned, non-aliased accounts outside groups. It recognizes a
 successful scalar comparison with a literal or immutable word, including
 the existing unsigned order lowering. The non-strict relation suffices
 for subtraction. For example, if `a >= b` then `0 <= a - b <= max(a) - min(b)`.
-The proof on a branch applies only along its true edge.
+The proof on a branch applies only along its true edge. At a join the
+compiler combines bounds from both reachable arms, retaining only shared
+inequalities and outer immutable bindings. An omitted else contributes
+the incoming facts. No assumption is made about which arm will execute.
 
 Before a scalar store, only comparisons for byte-disjoint fields of that
-same account can survive. Joins, loop boundaries, external calls and
+same account can survive. Loop boundaries, external calls and
 unknown effects discard account comparisons. A successful immutable let
 can retain a bound on the captured value across a store. Its bound is
 separate from the current field, expires at scope boundaries and is
-consulted only during arithmetic analysis.
+consulted only during arithmetic analysis. A pure native u64 call can use
+its caller's scalar bounds. A shared body must cover every emitted call
+site, including unknown operands. The result interval on success alone
+cannot justify removing a call's error check. Callee parameters have their
+own scope. See [field flow regressions](../tests/test_field_flow.py).
 
 We tried feeding captured bounds into the general typed facts. That could
 also change explicit guard removal and expression reuse. The narrower
@@ -49,7 +56,7 @@ intersection routine falls back to the prior interval and keeps unreachable
 division compilable. [Tests](../tests/test_field_arithmetic.py) exercise both
 error paths, mutations, callbacks, branch scope, backedges and late rollback.
 
-## Initial measurements
+## Initial measurements at 1cab0fa
 
 Run `python -B -m scale.matrix.predicates --profiles --out ../report` with
 the pinned VM dependencies. The field comparison uses one typed IR per
@@ -82,3 +89,12 @@ and CU regressions and writes `field-core.csv`.
 This is bounded execution evidence and a linked memory inventory.
 General proof of compiler equivalence, full protocol coverage, arbitrary
 CPI environments and improvements for every program remain open.
+
+## After branch joins and native calls
+
+With the same option enabled, the 49 images total 146,088 bytes.
+Successful cases use 269,596 CU, rejections 79,609 CU. That saves an
+additional 128 bytes and 12 CU against 1cab0fa. The 23-selector image
+is 277,408 bytes. Its history uses 181,293 CU. Matcher costs still tie.
+These incremental gains are small. The field report compares against
+the disabled option and includes the earlier improvement.

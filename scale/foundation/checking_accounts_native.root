@@ -1,0 +1,11 @@
+program validate
+checked integers
+input tag:u8
+account sender
+account candidate
+account changed
+account system pinned "11111111111111111111111111111111"
+require candidate.lamports == 0 else 16
+require changed.lamports != 0 else 17
+let valid:u64 = owned_by_key(changed,"Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS")
+accept
