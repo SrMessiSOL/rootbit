@@ -67,6 +67,7 @@ class Compiler(Assembler):
         self.tuned = False
         self.precision = False
         self.compact_wide=False
+        self.compact_ratios = False
         self.compact_math = False
         self.register_alloc = False
         self.private_spills = False
@@ -2427,7 +2428,7 @@ class Compiler(Assembler):
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
-                    field_ranges=False, inline_bump=False, compact_cpi=False):
+                    field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2457,6 +2458,10 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
           "wide ratio requires typed ranges")
     compiler.wide_ratio = wide_ratio
+    check(type(compact_ratios) is bool and (not compact_ratios or
+          optimize and typed_ranges and compiler.typed_integers),
+          "compact ratios require optimized checked integers with typed ranges")
+    compiler.compact_ratios = compact_ratios
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
           "tail zero requires typed ranges")
     compiler.tail_zero = tail_zero

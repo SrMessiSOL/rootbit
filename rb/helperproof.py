@@ -48,7 +48,7 @@ def prove(binary,ratio,power):
     short=scaled or width in (32,35)
     check((scaled or width in (31,32,34,35)) and elf(binary[120:])==binary,'unexpected arithmetic layout')
     code=list(struct.iter_unpack('<BBhi',binary[120:]))[power:]
-    inplace=len(code)==114+width
+    inplace=len(code) in (111+width,114+width)
     upper=7 if inplace else 6
     if inplace:
         code=restore_digit_addresses(code,width)
@@ -144,6 +144,9 @@ def prove(binary,ratio,power):
                         pending.append((pc+off,r.copy(),z.And(g,cond)))
                     if z.is_true(z.simplify(cond)):break
                     g=z.And(g,z.Not(cond))
+                elif op==0xbc:
+                    check(off==k==0, 'invalid mov32 fields')
+                    r[d]=z.ZeroExt(32, z.Extract(31,0,r[s]))
                 elif base==0xb7:r[d]=rhs
                 elif base in alu:r[d]=math[alu[base]](r[d],rhs)
                 else:raise ValueError(f'{label}: unexpected opcode {op}')
@@ -325,6 +328,12 @@ def restore_digit_addresses(code,width):
     # A padded jump only skips unused addresses. The register updates and
     # both correction paths are still checked against the original cut rules.
     omitted={0,79,94,96,100,113,114}
+    if len(code)==width+111:
+        # MOV32 consumes one slot where MOV64 and modulo consumed two.
+        # Preserve the three actual instructions for symbolic execution.
+        for i, registers in ((4,0x26),(6,0x37),(59,0x07)):
+            check(code[width+i]==(0xbc,registers,0,0),'unexpected low word extraction')
+        omitted.update((6,9,63))
     pcs=[i for i in range(-width,121) if i not in omitted]
     out=[]
     for index,(op,ds,off,k) in enumerate(code):

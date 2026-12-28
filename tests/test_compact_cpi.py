@@ -106,7 +106,7 @@ class CompactExecutions(unittest.TestCase):
         self.assertGreater(totals[2], 36)
 
 
-def mint_replay():
+def mint_replay(*, scan=False):
     """Run the Foundation mint inputs on two Rootbit builds, without peer binaries."""
     from scale.foundation import token22 as t
     for framework, selectors in t.ENABLED.items():
@@ -115,8 +115,11 @@ def mint_replay():
                        if path.startswith("extensions/" + framework + "/"))
         pid = t.Pubkey.from_string(address)
         images = []
-        for compact in (False, True):
-            with patch.dict(t.OPTIONS, compact_cpi=compact):
+        # Isolate one change per comparison. The second trial holds
+        # compact CPI frames fixed and varies only the account scanner.
+        for candidate in (False, True):
+            with patch.dict(t.OPTIONS, compact_cpi=scan or candidate,
+                            compact_scan=scan and candidate):
                 images.append(t.build("extensions", chained=True, prefund=group == "anchor"))
         for tag in selectors:
             cases = ["success", "unsigned", "occupied", "rollback"]
@@ -129,10 +132,10 @@ def mint_replay():
                 yield len(images[0]), len(images[1]), old, new
 
 
-if __name__ == "__main__":
+def report(scan):
     from collections import Counter
     sizes, totals = set(), Counter()
-    for before, after, old, new in mint_replay():
+    for before, after, old, new in mint_replay(scan=scan):
         sizes.add((before, after))
         group = "success" if old["error"] is None else "rejected"
         orig, cand = old.pop("cu"), new.pop("cu")
@@ -141,4 +144,11 @@ if __name__ == "__main__":
         totals[group + "_before"] += orig
         totals[group + "_after"] += cand
         totals["lower" if cand < orig else "equal"] += 1
-    print("ELF pairs", sorted(sizes), "CU", dict(totals))
+    if totals["lower"] + totals["equal"] != 90:
+        raise ValueError("incomplete CPI profile")
+    print("scan" if scan else "CPI", "ELF pairs", sorted(sizes), "CU", dict(totals))
+
+
+if __name__ == "__main__":
+    report(False)
+    report(True)

@@ -69,7 +69,8 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
     paired_args, = (args for args, _, _, _ in observed if args[0] == "paired open")
     for name, update in (("append", {}), ("prefix", dict(prefix_loops=True)),
                          ("packed", dict(packed_loads=True)), ("wide", dict(wide_ratio=True)),
-                         ("clear", dict(tail_zero=True))):
+                         ("clear", dict(tail_zero=True)),
+                         ("ratios", dict(compact_ratios=True))):
         opts.update(update)
         image = check.bundle(combined, **opts)
         linked = check.check_bundle(combined, image, reads=True, **opts)
@@ -88,6 +89,8 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
         check.trade_limits([image, reference], *limits)
         costs = [r["owner_cu"] for r in copies]
         change = delta(previous, costs)
+        if name == "ratios" and len(image) > profiles[-1]["size"]:
+            raise ValueError("ratio profile increased the linked image")
         if name != "append" and change["higher"]:
             raise ValueError((name, "cost regression", change))
         portfolios = lean_close.histories(image, reference)
@@ -102,7 +105,7 @@ def measure(check, routes, flags, audit, rows, observed, replay, reference, limi
                              comparison=comparison(rows, costs, opts["dispatch_order"]),
                              change=change, original_cu=costs, portfolios=portfolios, markets=markets,
                              single={str(t): single(rows, costs, t) for t in (11, 13, 17)}))
-        if name in ("packed", "wide"):
+        if name in ("packed", "wide", "clear"):
             profiles[-1]["trade_lifecycle"] = lean_trading.paired(paired_args, replay, image, reference)
         previous = costs
     packed, = [p["original_cu"] for p in profiles if p["name"] == "packed"]
