@@ -145,7 +145,8 @@ it imports the current compiler and checks two additional pinned images.
 | Frozen, field ranges off | 277,528 | 7,077 | 181,463 | 244,553 |
 | Current, field ranges off | 277,520 | 7,076 | 181,462 | 244,537 |
 | 4691ebb, field ranges on | 277,400 | 7,076 | 181,292 | 244,537 |
-| Current, field ranges on | 277,160 | 7,076 | 181,166 | 244,537 |
+| 45a12ea, field ranges on | 277,160 | 7,076 | 181,166 | 244,537 |
+| Current, field ranges on | 273,392 | 7,076 | 174,141 | 244,537 |
 
 Against `4691ebb`, the [bounded high product](WIDE_FINANCE.md) saves 240
 bytes and 126 CU in three of the 84 steps. Three of 927 matcher cases
@@ -160,3 +161,18 @@ from `4691ebb`. With field ranges on the totals are 145,672 bytes, 269,450
 successful CU and 79,573 rejected CU. Compared with field ranges off,
 20 images shrink, 52 successes and 25 rejections cost less and no case
 costs more. This profile differs from the isolated multiplication tests.
+
+## Division after 45a12ea
+
+[Bounded division](BOUNDED_DIVISION.md) removes four temporary slots for
+eligible unsigned magnitudes. Against the previous field-enabled build,
+the 23-selector image saves 3,768 bytes. Of 84 continuous steps, 59 save
+7,025 CU combined. Of 927 matcher cases, 872 save 1,796,936 CU combined.
+All other cases tie. The matcher includes 17 VM-only cases. The reference
+still takes 7,480 fewer bytes than Rootbit for this subset.
+
+With the full field profile, 21 of 49 images shrink relative to field
+ranges off. The totals are 145,416 bytes, 269,009 successful CU and
+79,368 rejected CU. There are 55 cheaper successes, 25 cheaper rejections
+and 198 ties. Measure the division decision alone with
+`PYTHONPATH=tests python -B -m test_bounded_division`.

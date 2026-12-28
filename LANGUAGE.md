@@ -337,3 +337,19 @@ Terminal logs let a checked handler expose literal text or the current program I
     accept
 
 Logging is a terminal effect. Only additional terminal text logs, branch delimiters and accept may follow. No loops, groups or proof contracts. The checked IR uses a separate capability bit and validates the literal encodings. These additions are experimental. The static profiler counts instructions and identifies the syscalls. Measure execution in a VM to include syscall costs.
+
+## Fixed-layout token setup
+
+Checked programs can group adjacent calls to a fixed Token-2022 target
+after allocation. The compiler recognizes [exact roles, discriminants
+and operand widths](rb/token_setup.py) for operations that preserve
+account layouts. Allocation remains a separate instruction. A transfer
+that can invoke an extension hook, classic account closure or revocation
+of the mint authority must end its respective supported chain.
+Unsupported sequences fail compilation. See the [signed examples](scale/foundation/TOKEN22.md)
+for successful setup and rollback. CPI ordering, instruction grouping,
+executable size and signed transaction size are measured separately.
+
+The optional [explicit bump profile](scale/INLINE_BUMP.md) changes code
+generation for an existing declaration. It does not change which keys
+or signatures the program requires.

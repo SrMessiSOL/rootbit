@@ -1,0 +1,21 @@
+program allocate_prefunded
+checked integers
+input tag:u8 space:u64
+account payer signer mut
+account mint signer mut
+callee system "11111111111111111111111111111111"
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+account rent rentvar
+require tag == 12
+let amount:u64 = rent_minimum(space)
+if mint.lamports == 0
+    invoke(system,[write_sign(payer),write_sign(mint)],[u8(0),u8(0),u8(0),u8(0),u64(amount),u64(space),pubkey(spl.key)])
+else
+    if mint.lamports < amount
+        let topup:u64 = amount - mint.lamports
+        invoke(system,[write_sign(mint),write_sign(payer)],[u8(13),u8(0),u8(0),u8(0),u64(topup),u64(space),pubkey(spl.key)])
+    else
+        invoke(system,[write_sign(mint)],[u8(13),u8(0),u8(0),u8(0),u64(0),u64(space),pubkey(spl.key)])
+    end
+end
+accept

@@ -7,6 +7,26 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders"), "solders required")
 class SystemCreation(unittest.TestCase):
+    def test_short_and_excess_raw_roles_are_distinct(self):
+        from scale.foundation import system as s
+        image = s.compile_system()
+        roles = [s.AccountMeta(s.FUND, True, True), s.AccountMeta(s.DEST, True, True),
+                 s.AccountMeta(s.SYSTEM, False, False), s.AccountMeta(s.WRONG_SYSTEM, False, False)]
+        for n, reason in ((2, s.InstructionErrorFieldless.NotEnoughAccountKeys),
+                          (4, s.InstructionErrorCustom(1))):
+            vm = s.LiteSVM()
+            vm.add_program(s.PROGRAM, image)
+            vm.set_account(s.FEE, s.Account(s.CASH, b"", s.SYSTEM))
+            vm.set_account(s.FUND, s.Account(s.CASH, b"", s.SYSTEM))
+            ix = s.Instruction(s.PROGRAM, b"", roles[:n])
+            tx = s.Transaction.new_signed_with_payer([ix], s.FEE, [s.PAYER, s.ACTOR, s.NEW], vm.latest_blockhash())
+            result = vm.send_transaction(tx)
+            self.assertEqual(result.err(), s.TransactionErrorInstructionError(0, reason))
+            self.assertFalse(any(result.meta().inner_instructions()))
+            self.assertEqual(vm.get_balance(s.FUND), s.CASH)
+            self.assertEqual(vm.get_balance(s.FEE), s.CASH - 15000)
+            self.assertIsNone(vm.get_account(s.DEST))
+
     def test_wire_length_rent_and_rollback(self):
         from scale.foundation import system
         native, pin = system.run()
@@ -55,7 +75,7 @@ class SystemCreation(unittest.TestCase):
             peer.write_bytes(system.compile_system())
             with self.assertRaisesRegex(ValueError, "PrivilegeEscalation"):
                 system.differences(Path(tmp))
-            with self.assertRaisesRegex(ValueError, "NotEnoughAccountKeys"):
+            with self.assertRaisesRegex(ValueError, "MissingAccount"):
                 system.policy_cases(Path(tmp))
         with self.assertRaises(ValueError):
             system.differences(None)

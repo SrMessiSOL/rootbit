@@ -148,6 +148,64 @@ def shift(c, reg, bits):
            text=f"r{reg} {'<<' if bits > 0 else '>>'}= {abs(bits)}")
 
 
+def bounded_division(c, node, env, depth):
+    """Direct compact u128 / u64 with a checked bound on the divisor."""
+    if (not c.compact_math or c.field_facts is None or c.intervals is None
+            or node.func.id == "__rb17remhi"):
+        return False
+    # Only the literal zero upper divisor limb may be omitted. Stage
+    # every other operand once, in order, with the normal load checks.
+    divisor, upper = node.args[2:]
+    if (not isinstance(upper, ast.Constant) or type(upper.value) is not int or upper.value != 0
+            or not direct(c, node, env, depth)):
+        return False
+    limits = c.field_facts.bounds(divisor, c.intervals.ranges)
+    if limits is None or not 0 <= limits[0] <= limits[1] <= 1 << 48:
+        return False
+    # Preserve quotient reuse on already-specialized immutable sites.
+    if isinstance(divisor, ast.Name) and c.word_proofs:
+        known = opt.bounds(divisor, c.intervals.ranges)
+        if known is not None and known[1] <= 1 << 32:
+            return False
+    for arg, reg in zip(node.args[:3], (2, 3, 5), strict=True):
+        stage(c, arg, reg)
+    if limits[0] == 0:
+        c.check("==", 5, 0, 13)
+    quotient = node.func.id == "__rb17quot"
+    wide, done = c.label(), c.label()
+    c.alu("%", 3, 5, reg=True)
+    c.branch("!=", 3, 0, wide)
+    c.alu("/" if quotient else "%", 2, 5, reg=True)
+    c.jump(done)
+    c.mark(wide)
+    # R < D. Choose k so that R*2**k + digit <= D*2**k - 1 < 2**64.
+    # Each quotient digit fits k bits and replaces consumed input bits.
+    # r1 extracts the next digit. The wrapping shift of r2 is intentional.
+    widths = ((32, 32) if limits[1] <= 1 << 32 else
+              (22, 21, 21) if limits[1] <= 1 << 42 else (16, 16, 16, 16))
+    for i, bits in enumerate(widths):
+        last = i + 1 == len(widths)
+        if i == 0 or bits != widths[i-1]:
+            c.const(1, 1 << (64-bits))
+        base = 1 if bits == 32 else 1 << bits
+        c.mov(4, 2)
+        c.alu("/", 4, 1, reg=True)
+        if quotient or not last:
+            c.alu("*", 2, base, reg=bits == 32)
+        c.alu("*", 3, base, reg=bits == 32)
+        c.alu("+", 3, 4, reg=True)
+        if quotient:
+            c.mov(4, 3)
+            c.alu("/", 4, 5, reg=True)
+            c.alu("+", 2, 4, reg=True)
+        if not quotient or not last:
+            c.alu("%", 3, 5, reg=True)
+    if not quotient:
+        c.mov(2, 3)
+    c.mark(done)
+    return True
+
+
 def word_digits(c, mode, small, done, *, nonzero=False):
     """Divide r3:r2 by r5. Only the low quotient or remainder is requested."""
     quotient = mode == "__rb17quot"
@@ -238,6 +296,8 @@ def word_digits(c, mode, small, done, *, nonzero=False):
 def emit(c, node, env, depth):
     check(len(node.args)==4 and not node.keywords, 'expected four limbs')
     if single_word(c, node, env, depth):
+        return
+    if bounded_division(c, node, env, depth):
         return
     if c.compact_math and c.typed_integers and compact(c, node, env, depth):
         return

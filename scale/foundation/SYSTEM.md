@@ -72,18 +72,19 @@ have no status return for `PrivilegeEscalation` or `MissingAccount`.
 A custom integer remains a custom error. Reaching the same runtime failure
 would require handing the unapproved request to the runtime. Retain the
 guards and report the differing errors. A missing role is a separate
-case. The raw entry currently uses custom error 1 for the account count,
-while the originals can return `NotEnoughAccountKeys` directly.
+case. The raw entry binds `missing_accounts` to `NotEnoughAccountKeys`.
+The full role count still needs one branch. Excess roles retain custom
+error 1, and a missing role still wins over a missing signature.
 
 The eight additional controls per reference use distinct signed messages.
 Each row checks instruction zero, all account objects, fees, empty inner
-trace, expected error and the selected runtime line. All sixteen first
-errors differ. These controls stay separate from the paired counts and
+trace, expected error and the selected runtime line. Four missing-role cases
+agree and twelve first errors differ. These controls stay outside the paired counts and
 from the eight single-permission differences.
 
 | Faults | Rootbit | Original | Runtime diagnostic |
 | --- | --- | --- | --- |
-| Omit System, with or without funding signature | Custom(1) | NotEnoughAccountKeys | none |
+| Omit System, with or without funding signature | NotEnoughAccountKeys | NotEnoughAccountKeys | none |
 | Replace System with an unrelated key | Custom(5) | MissingAccount | unknown System program |
 | Replace System and omit funding signature | Custom(3) | PrivilegeEscalation | funding signer |
 | Make either role both unsigned and read-only | Custom(3) | PrivilegeEscalation | that role's write permission |

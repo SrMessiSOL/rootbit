@@ -264,11 +264,12 @@ class Treasury(unittest.TestCase):
             source = changed
             if ordered:
                 source = changed.replace("require amount > 0", "validate_pda reserve\nrequire amount > 0")
-            for optimized in (False, True):
-                with self.subTest(ordered=ordered, optimized=optimized):
+            for optimized, inline in ((False, False), (True, False), (True, True)):
+                with self.subTest(ordered=ordered, optimized=optimized, inline=inline):
                     image, _ = compile_program(
                         ir.encode(source), optimize=optimized, typed_ranges=optimized,
-                        register_alloc=optimized, private_spills=optimized, field_ranges=optimized)
+                        register_alloc=optimized, private_spills=optimized, field_ranges=optimized,
+                        inline_bump=inline)
                     self.vm.add_program(self.program, image)
                     self.install()
                     self.send(1, 3, calls=2)

@@ -1,0 +1,11 @@
+program switch_power
+checked integers
+input selector:u8 rest:u8[7] length:u32 visitor:u8
+account state mut owned discriminator:u64 enabled:u8 padding:u8[7]
+require wire64(0) == 6303400929709846242 else 101
+require length == 1 else 102
+require visitor <= 127 else 102
+require state.discriminator == 1938630302507635601 else 3002
+require state.enabled <= 1 else 3003
+state.enabled = 1 - state.enabled
+accept

@@ -1,0 +1,10 @@
+program initialize
+checked integers
+input tag:u8 decimals:u8
+account mint signer mut
+account payer signer
+callee token_program "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+require tag == 6
+require mint.owner == token_program.key
+invoke(token_program,[write(mint)],[u8(20),u8(decimals),pubkey(payer.key),u8(1),pubkey(payer.key)])
+accept

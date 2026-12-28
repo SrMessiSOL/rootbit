@@ -32,10 +32,12 @@ those references. Compare results within one build.
 
 ## Separate policy observations
 
-`policy_cases` checks rollback and fees on eleven differing rejection
-reasons. Both variants differ on a mismatched PDA, wrong owner, each
-read-only role and insufficient balance. Pinocchio also reports a different
-error on a non-derivable bump. These cases stay outside the matched CU
+`policy_cases` checks rollback and fees on eleven rejections.
+Both variants differ on a mismatched PDA, wrong owner, each read-only
+role and insufficient balance. The `seeds.vault` mapping now agrees with
+Pinocchio on `InvalidSeeds` for a non-derivable bump. This is distinct
+from comparing a valid derivation with a different key.
+These cases stay outside the matched CU
 counts. Vault initialization, other instruction lengths, aliases,
 arbitrary data layouts, logs and compute exhaustion are out of scope.
 

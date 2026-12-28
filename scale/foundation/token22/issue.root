@@ -1,0 +1,11 @@
+program issue
+checked integers
+input discriminator:u64 amount:u64
+account sender signer mut
+account mint mut mint_any spl
+account destination mut token_any spl
+callee spl token_interface
+require discriminator == 4101212246258452908
+require destination.mint == mint.key
+invoke(spl,[write(mint),write(destination),sign(sender)],[u8(7),u64(amount)])
+accept

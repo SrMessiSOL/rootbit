@@ -1,0 +1,9 @@
+program check_accounts
+checked integers
+input selector:u8 rest:u8[7]
+account payer signer
+account candidate mut
+account changed mut owned
+callee system "11111111111111111111111111111111"
+require wire64(0) == 7728087353939673783 else 101
+accept

@@ -77,6 +77,7 @@ class Compiler(Assembler):
         self.word_proofs = False
         self.prefix_loops = False
         self.packed_loads = False
+        self.inline_bump = False
         self.wide_ratio = False
         self.tail_zero = False
         self.zero_windows = {}
@@ -267,6 +268,14 @@ class Compiler(Assembler):
             self.store(FP, self.in_data, 3)
             self.check("<", 2, len(self.p.accounts), self.abi_errors.get("accounts", 1))
         elif self.p.remaining:interfaces.count(self,len(self.p.accounts),self.p.remaining[1])
+        elif "missing_accounts" in self.abi_errors:
+            # A raw handler can distinguish an incomplete prefix without
+            # accepting a trailing role or changing its existing error.
+            complete = self.label()
+            self.branch("==", 2, len(self.p.accounts), complete)
+            self.check("<", 2, len(self.p.accounts), self.abi_errors["missing_accounts"])
+            self.jump(self.error(1))
+            self.mark(complete)
         else:self.check("!=", 2, len(self.p.accounts), 1)
         saved, needed = None, False
         if conflicts and not self.dispatch_tail:
@@ -564,7 +573,10 @@ class Compiler(Assembler):
         # only on the prologue. Keep loop bodies on the stack-based path.
         fast = (self.optimize and self.p.binary_ir and not self.typed_integers
                 and self.frame < 3000)
-        descriptors = self.reserve(16 * (len(seeds) + (3 if fast else 1)))
+        inline = (self.inline_bump and self.optimize and self.typed_integers
+                  and explicit is not None and other is None and not signing_only
+                  and not member and len(seeds) <= 15 and self.frame < 3000)
+        descriptors = self.reserve(16 * (len(seeds) + (3 if fast or inline else 1)))
         bump = self.reserve(8)
         if other is None and not member and not signing_only:
             self.signed[name] = (descriptors, len(seeds) + 1, bump)
@@ -640,10 +652,9 @@ class Compiler(Assembler):
             return descriptors, len(seeds) + 1, bump
         temp = self.frame
         found = self.reserve(32)
-        if fast:
-            # Standard PDA preimage. Try high bumps in descending order and
-            # fall back to the canonical syscall if none passes.
-            done=self.label()
+        if fast or inline:
+            # The final two slices participate only in the address hash.
+            # The signed CPI descriptor count still stops after the bump.
             tail=descriptors+16*len(seeds)
             marker=b"ProgramDerivedAddress"
             slot=self.reserve(24)
@@ -657,6 +668,9 @@ class Compiler(Assembler):
             self.frame_const(tail+24,32)
             self.frame_ptr(tail+32,FP,slot)
             self.frame_const(tail+40,len(marker))
+        if fast:
+            # Try high bumps in descending order, then canonical search.
+            done=self.label()
             # Keep two likely hits straight-line, then continue with a
             # bounded byte counter rather than restarting the search.
             retry=self.label()
@@ -682,27 +696,40 @@ class Compiler(Assembler):
         if explicit:
             self.value(explicit)
             self.store(FP,bump,2,1)
-            self.frame_ptr(descriptors+len(seeds)*16,FP,bump)
-            self.frame_const(descriptors+len(seeds)*16+8,1)
+            if not inline:
+                self.frame_ptr(descriptors+len(seeds)*16,FP,bump)
+                self.frame_const(descriptors+len(seeds)*16+8,1)
             # This frame is retained for the signer. Its last descriptor
             # already points at the checked snapshot, even after data writes.
             if other is None and not member and not signing_only:
                 self.ready_descriptors.add(descriptors)
         self.pointer(1, FP, descriptors)
-        self.const(2, len(seeds)+int(explicit is not None))
-        if other is None:self.load(3, FP, self.pid)
-        else:self.pointer(3,FP,other)
-        self.pointer(4, FP, found)
-        if explicit:
-            # create_program_address takes four arguments. Only the canonical
-            # search returns a bump via a fifth argument.
-            if not self.optimize:
-                self.pointer(5, FP, bump)
-            self.emit(0x85, imm=0x9377323c, text="call sol_create_program_address")
+        seed_error = self.abi_errors.get("seeds." + name, 10)
+        if inline:
+            # Require a successful digest and exactly the runtime's off-curve
+            # result. Do not compare keys or invoke the callee on failure.
+            self.const(2, len(seeds) + 3)
+            self.pointer(3, FP, found)
+            self.syscall(SHA256)
+            self.check("!=", 0, 0, seed_error)
+            self.const(1, 0)
+            self.pointer(2, FP, found)
+            self.pointer(3, FP, bump + 1)
+            self.syscall(CURVE_POINT)
+            self.check("!=", 0, 1, seed_error)
         else:
-            self.pointer(5, FP, bump)
-            self.syscall(FIND_PDA)
-        self.check("!=", 0, 0, 10)
+            self.const(2, len(seeds)+int(explicit is not None))
+            if other is None:self.load(3, FP, self.pid)
+            else:self.pointer(3,FP,other)
+            self.pointer(4, FP, found)
+            if explicit:
+                if not self.optimize:
+                    self.pointer(5, FP, bump)
+                self.emit(0x85, imm=0x9377323c, text="call sol_create_program_address")
+            else:
+                self.pointer(5, FP, bump)
+                self.syscall(FIND_PDA)
+            self.check("!=", 0, 0, seed_error)
         if fast:self.mark(done)
         self.compare_keys((self.base(a), a.lookup(member)[0] if member else 8), (FP, found), self.error(self.abi_errors.get("pda."+name, self.abi_errors.get("pda."+a.name,10))))
         self.frame = temp
@@ -1469,6 +1496,20 @@ class Compiler(Assembler):
         if target not in (address(SPL),address(SPL22)):
             return False
         if not isinstance(metas,ast.List) or not isinstance(data,ast.List):return False
+        from .token_setup import fixed_token_setup
+        if account.target == address(SPL22) and fixed_token_setup(metas.elts, data.elts):
+            return True
+        if (account.target == address(SPL22) and not self.next_transfer
+                and ast.unparse(data) == "[u8(6), u8(0), u8(0)]"
+                and len(metas.elts) == 2 and all(isinstance(x, ast.Call)
+                    and ast.unparse(x.func) == role for x, role in zip(metas.elts, ("write","sign")))):
+            return True
+        # CloseAccount changes layout. Only permit the last leg of a chain.
+        if (account.target == address(SPL) and not self.next_transfer
+                and ast.unparse(data) == "[u8(9)]" and len(metas.elts) == 3
+                and all(isinstance(x, ast.Call) and ast.unparse(x.func) == role
+                        for x, role in zip(metas.elts, ("write","write","sign")))):
+            return True
         if len(data.elts)==3:
             tag,amount,decimals=data.elts
             if ast.unparse(tag)=="u8(15)" and 3<=len(metas.elts)<=14:
@@ -2294,7 +2335,7 @@ class Compiler(Assembler):
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
-                    field_ranges=False):
+                    field_ranges=False, inline_bump=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2317,6 +2358,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
           "packed loads require typed ranges")
     compiler.packed_loads = packed_loads
+    check(type(inline_bump) is bool, "expected explicit bump policy")
+    compiler.inline_bump = inline_bump
     check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
           "wide ratio requires typed ranges")
     compiler.wide_ratio = wide_ratio

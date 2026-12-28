@@ -1,4 +1,4 @@
-"""Measure opt-in dispatch and load changes on the same rebuilt upstream images."""
+"""Measure opt-in account scanning, field loads and PDA checks against the same images."""
 import argparse
 from hashlib import sha256
 import json
@@ -8,7 +8,8 @@ from . import paired
 from .catalog import COMMIT
 
 
-TRIALS = (("compact_scan",), ("packed_loads",), ("compact_scan", "packed_loads"))
+TRIALS = (("compact_scan",), ("packed_loads",), ("compact_scan", "packed_loads"),
+          ("inline_bump",), ("compact_scan", "packed_loads", "inline_bump"))
 
 
 def observe(elf_dir, inventory, flags=()):
@@ -34,9 +35,14 @@ def compare(before, after):
         return (without(row, "cases", "rootbit_bytes", "rootbit_sha256", "fields"),
                 [without(f, "pcs") for f in row.get("fields", [])])
 
+    slower_probes = []
     for old, new in zip(before[1:], after[1:], strict=True):
         if [without(c, "rootbit_cu") for c in old] != [without(c, "rootbit_cu") for c in new]:
             raise ValueError("profile changed an excluded outcome")
+        for a, b in zip(old, new, strict=True):
+            if b.get("rootbit_cu", 0) > a.get("rootbit_cu", 0):
+                slower_probes.append(dict(path=a["path"], name=a["name"],
+                                          delta=b["rootbit_cu"] - a["rootbit_cu"]))
     rows = []
     for old, new in zip(before[0], after[0], strict=True):
         if old["status"] != "paired" or identity(old) != identity(new):
@@ -55,11 +61,34 @@ def compare(before, after):
         raise ValueError("no paired evidence")
     sizes = [r["after_bytes"] - r["before_bytes"] for r in rows]
     delta = [c["after"] - c["before"] for c in cases]
-    return dict(smaller=sum(d < 0 for d in sizes), larger=sum(d > 0 for d in sizes),
+    return dict(slower_probes=slower_probes, smaller=sum(d < 0 for d in sizes), larger=sum(d > 0 for d in sizes),
                 bytes_delta=sum(sizes), lower=sum(d < 0 for d in delta),
                 equal=delta.count(0), higher=sum(d > 0 for d in delta),
                 success_delta=sum(d for d, c in zip(delta, cases) if not c["rejected"]),
                 reject_delta=sum(d for d, c in zip(delta, cases) if c["rejected"]), rows=rows)
+
+
+def review(result, reproduced):
+    """A measured precondition for review. Never changes compiler defaults."""
+    topics = set()
+    for row in result["rows"]:
+        if (row["after_bytes"] < row["before_bytes"]
+                or any(c["after"] < c["before"] for c in row["costs"])):
+            parts = row["path"].split("/")
+            framework = next(i for i, part in enumerate(parts) if part in ("native", "pinocchio", "anchor"))
+            topics.add("/".join(parts[:framework]))
+    reasons = []
+    if not reproduced:
+        reasons.append("missing independent replay")
+    if result["larger"]:
+        reasons.append("larger ELF")
+    if result["higher"]:
+        reasons.append("higher matched CU")
+    if result["slower_probes"]:
+        reasons.append("higher excluded CU")
+    if len(topics) < 2:
+        reasons.append("fewer than two improved topics")
+    return dict(improved_topics=sorted(topics), blockers=reasons, ready_for_review=not reasons)
 
 
 def verify_baseline(observed, recorded):
@@ -93,14 +122,24 @@ def run(elf_dir, inventory, out, reference=None):
         name = " + ".join(flags)
         trial = observe(elf_dir, inventory, flags)
         result = compare(baseline, trial)
+        result["review"] = review(result, reference_hash is not None)
         stats = paired.totals(trial[0])
         result["vs_upstream"] = {k: stats[k] for k in ("less_cu", "equal_cu", "more_cu")}
         results[name] = result
-        print(name, without(result, "rows"))
+        print(name, without(result, "rows", "slower_probes", "review"))
         lines.append(f"| {name} | {result['smaller']} / {result['larger']} | {result['bytes_delta']} | "
                      f"{result['lower']} / {result['equal']} / {result['higher']} | "
                      f"{result['success_delta']} | {result['reject_delta']} | "
                      f"{stats['less_cu']} / {stats['equal_cu']} / {stats['more_cu']} |")
+    lines.extend(["", "#### Experimental options", "",
+                  "Review requires independent replay, improvements on two distinct topics and "
+                  "no larger image or higher CU in a pair or excluded probe. This does not change defaults.", ""])
+    for name, trial in results.items():
+        assessment = trial["review"]
+        conclusion = ", ".join(assessment["blockers"]) or "ready for broader review"
+        count = len(assessment["improved_topics"])
+        lines.append(f"- `{name}` ({count} improved {'topic' if count == 1 else 'topics'}) — {conclusion}.")
+        print(name, conclusion)
     report = dict(commit=COMMIT, inventory_sha256=sha256(inventory.read_bytes()).hexdigest(),
                   paired_report_sha256=reference_hash, baseline=paired.OPTIONS, trials=results)
     out.mkdir(parents=True, exist_ok=True)

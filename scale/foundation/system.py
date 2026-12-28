@@ -45,6 +45,7 @@ def compile_system():
     # No selector. All bytes contribute to the requested allocation.
     compiler = Compiler(Program(ir.encode(source)), True)
     compiler.allow_trailing_input = True
+    compiler.abi_errors["missing_accounts"] = 11 << 32  # NotEnoughAccountKeys
     compiler.compact_math = compiler.typed_ranges = compiler.register_alloc = True
     compiler.private_spills = compiler.field_ranges = True
     return compiler.build()[0]
@@ -219,8 +220,8 @@ def policy_cases(elf_dir):
     write = _permission_diagnostic("readonly funding")
     destination = _permission_diagnostic("readonly destination")
     matrix = (
-        ("missing system", 1, missing, None),
-        ("missing system + unsigned funding", 1, missing, None),
+        ("missing system", missing, missing, None),
+        ("missing system + unsigned funding", missing, missing, None),
         ("wrong system", 5, "MissingAccount", f"Unknown program {SYSTEM}"),
         ("wrong system + unsigned funding", 3, escalation, funding),
         ("unsigned funding + readonly funding", 3, escalation, write),

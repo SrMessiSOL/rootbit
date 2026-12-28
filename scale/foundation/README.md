@@ -49,8 +49,12 @@ model. The suite covers subsets of 17 upstream targets. Its 140 matching
 cases, 14 retained differences, 46 additional policy probes and overlapping
 CreateAccount and Hand sweeps are reported separately. [Log tests](LOGS.md)
 exercise six more targets with 36 exact Park traces and five greetings
-with equivalent IDs in different formats. Of 90 targets, 67 still have
-no paired comparison here. A prefix probe counts only as a probe.
+with equivalent IDs in different formats. [Transfers and Anchor accounts](EXTRA.md)
+add five paths. [Token-2022](TOKEN22.md) adds two direct ABI comparisons
+and three extension programs with adapted workflows. Across the 90 targets,
+24 have a signed ABI subset, six have log comparisons, three have adapted
+workflows and 57 remain reference only. A prefix probe counts only as a probe.
+These are executable counts, not a percentage of instructions ported.
 
 ## Reproduce
 
@@ -71,6 +75,12 @@ python -B -m scale.foundation.profiles --elf-dir ../elf --out ../report-core \
 # After core and anchor, once for each group
 python -B -m scale.foundation.logs --group "$group" --elf-dir ../elf \
   --inventory "../report-$group/foundation.json" --out "../report-$group"
+python -B -m scale.foundation.extra --group "$group" --elf-dir ../elf \
+  --inventory "../report-$group/foundation.json" --out "../report-$group"
+python -B -m scale.foundation.token22 --group "$group" --elf-dir ../elf \
+  --inventory "../report-$group/foundation.json" --out "../report-$group"
+# For each group, including asm
+python -B -m scale.foundation.coverage --group "$group" --out "../report-$group"
 ```
 
 Reports and per-crate logs are available as `foundation-<group>-<sha>`

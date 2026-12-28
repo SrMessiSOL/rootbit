@@ -9,6 +9,39 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders") and find_spec("z3"), "VM and solver required")
 class FoundationEvidence(unittest.TestCase):
+    def test_coverage_counts_originals_once_and_checks_both_path_and_hash(self):
+        from scale.foundation import coverage
+        peers = [dict(path=str(i), elf_bytes=100, elf_sha256="original", framework="anchor")
+                 for i in range(coverage.COUNTS["anchor"])]
+        probes = dict(commit=coverage.COMMIT, rows=peers)
+        row = dict(path="0", cases=[dict(comparison="adapted success")],
+                   upstream_sha256="original", upstream_bytes=100)
+        report = dict(commit=coverage.COMMIT, group="anchor", rows=[row])
+        args = "anchor", probes, {"token22": report}
+        result = coverage.inventory(*args)
+        self.assertEqual(result["0"], "adapted workflow")
+        self.assertEqual(result["1"], "reference only")
+        report["rows"].append(row)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            coverage.inventory(*args)
+        report["rows"].pop()
+        row["upstream_sha256"] = "different"
+        with self.assertRaisesRegex(ValueError, "image mismatch"):
+            coverage.inventory(*args)
+
+    def test_promotion_needs_distinct_topics_and_no_hidden_cost_increases(self):
+        from scale.foundation.profiles import review
+        def row(path):
+            return dict(path=path, before_bytes=640, after_bytes=632, costs=[])
+        rows = [row("basics/counter/native/program"), row("basics/counter/pinocchio/program")]
+        results = dict(rows=rows, higher=0, larger=0, slower_probes=[])
+        self.assertFalse(review(results, True)["ready_for_review"])
+        rows.append(row("basics/account/native/program"))
+        self.assertTrue(review(results, True)["ready_for_review"])
+        self.assertFalse(review(results, False)["ready_for_review"])
+        for change in (dict(larger=1), dict(higher=1), dict(slower_probes=[{"delta": 1}])):
+            self.assertFalse(review({**results, **change}, True)["ready_for_review"])
+
     def test_cross_process_baseline_includes_both_builds_and_each_cost(self):
         from copy import deepcopy
         from scale.foundation import paired, profiles

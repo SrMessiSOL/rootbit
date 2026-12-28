@@ -53,7 +53,7 @@ error and runtime diagnostic. The previous missing token destination case
 now succeeds on both sides and includes a separate late rollback test.
 
 The runner pins 46 additional policy probes, including combined faults
-and repeated keys. Four agree and 42 have different errors. The 14 original
+and repeated keys. Nine agree and 37 have different errors. The 14 original
 and 46 additional observations all run when the full inventory is supplied.
 Any change requires review. None contribute matches or CU to the main table.
 The [six logging programs](LOGS.md) form a separate comparison.
@@ -88,7 +88,8 @@ The outputs are `foundation-pairs.md` and `foundation-pairs.json`.
 ## Evaluating bundle options
 
 The [profile comparison](profiles.py) repeats the pairs and exclusions
-under `compact_scan`, `packed_loads` and both options. Selector-free programs
+under `compact_scan`, `packed_loads`, [inline bump validation](../INLINE_BUMP.md)
+and combined options. Selector-free programs
 stay fixed. Each build independently verifies its linked direct stores.
 The path, upstream image, write shape, fees, outcomes and transaction
 identity must stay fixed. The report shows size and CU changes against
@@ -112,3 +113,19 @@ were Pinocchio rejections after earlier work. PDA increment rollback used
 vault debit used 1,815 CU against 1,812 in CI and 1,862 locally. The effect
 of changing only Rootbit bundle options was consistent across both runs.
 With both options 103 cases cost less, 37 tied, and 13 paths shrank.
+
+### When an option merits review
+
+Require an independent baseline replay, no increase in any ELF or case
+cost, and a measurable gain in at least two distinct example topics.
+Count variants of the same topic once. Check excluded probes for regressions
+without adding them to the matched counts. A gain on one input cannot
+cancel a higher cost on another. The [tests](../../tests/test_foundation_evidence.py)
+also reject changes to the reference, error, transaction or verified store shape.
+
+Passing this screen qualifies a profile for broader review. Before changing
+defaults, repeat on independent complex programs, compare each option
+alone, examine stack and compute limits, reproduce the linked checks
+and obtain independent review and an explicit owner decision. The CI
+never enables a default. The 17-path evidence excludes the additional
+transfer, Anchor and Token-2022 suites.

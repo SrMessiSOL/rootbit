@@ -28,6 +28,8 @@ RENT_ERROR = "InsufficientFundsForRent"
 def compile_vault(variant):
     source = (HERE / f"vault_{variant}.root").read_text(encoding="utf8")
     errors = {"accounts": MISSING, "pda.vault": "InvalidSeeds", "owner.vault": "IncorrectProgramId"}
+    if variant == "pinocchio":
+        errors["seeds.vault"] = "InvalidSeeds"
     return bundle([(1, source)], **OPTIONS, errors=errors)
 
 
@@ -129,7 +131,7 @@ def run(elf_dir=None, allow_missing=False):
 
 
 def policy_cases(elf_dir):
-    """Both sides roll back. Pin the different reasons outside the matched cases."""
+    """Pin all original policy probes, including the corrected invalid bump."""
     if elf_dir is None:
         raise ValueError("policy comparisons require original ELFs")
     matrix = [("wrong PDA", "InvalidSeeds", "ProgramFailedToComplete"),
@@ -141,11 +143,11 @@ def policy_cases(elf_dir):
     for variant, path in PATHS.items():
         image = compile_vault(variant)
         peer = load_peer(elf_dir, path, False)
-        extra = [("invalid bump", 10, "InvalidSeeds")] if variant == "pinocchio" else []
+        extra = [("invalid bump", "InvalidSeeds", "InvalidSeeds")] if variant == "pinocchio" else []
         for name, root, upstream in matrix + extra:
             left, cost = replay(image, variant, name, root)
             right, other_cost = replay(peer, variant, name, upstream)
-            if left.pop("error") == right.pop("error") or left != right:
+            if left.pop("error") != root or right.pop("error") != upstream or left != right:
                 raise ValueError((path, name, "policy difference drift"))
             rows.append(dict(path=path, **left, rootbit_error=root, upstream_error=upstream,
                              upstream_diagnostic=None, rootbit_cu=cost, upstream_cu=other_cost))

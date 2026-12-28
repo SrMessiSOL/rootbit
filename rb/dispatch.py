@@ -32,7 +32,7 @@ def _error_map(errors, decode_first):
         )
         check(
             key in {"alias", "callee", "instruction", "accounts", "extra_accounts"} or key in alias_pairs
-            or key.startswith(("size.", "pda.", "owner.","signer.","mut.","target.","duplicate."))
+            or key.startswith(("size.", "pda.", "seeds.", "owner.","signer.","mut.","target.","duplicate."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
         )
@@ -104,7 +104,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
-           private_spills=False, field_ranges=False, _trace=None, _layout=None):
+           private_spills=False, field_ranges=False, inline_bump=False, _trace=None, _layout=None):
+    check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(field_ranges) is bool and (not field_ranges or typed_ranges),
           "field ranges require typed ranges")
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges and not outline),
@@ -276,6 +277,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.word_proofs = word_proofs
         compiler.prefix_loops = prefix_loops
         compiler.packed_loads = packed_loads
+        compiler.inline_bump = inline_bump
         compiler.wide_ratio = wide_ratio
         compiler.tail_zero = tail_zero
         compiler.reuse_literals = reuse_literals

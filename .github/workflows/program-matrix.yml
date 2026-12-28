@@ -46,12 +46,25 @@ jobs:
           python -B -m scale.foundation.paired --elf-dir ../elf --inventory ../report/foundation.json --sweep --out ../report
           python -B -m scale.foundation.profiles --elf-dir ../elf --inventory ../report/foundation.json --out ../report \
             --baseline ../report/foundation-pairs.json
+      - name: Compare transfers, Anchor account handlers and Token-2022 workflows
+        if: matrix.group != 'asm' && !cancelled()
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python -B -m scale.foundation.extra --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          python -B -m scale.foundation.token22 --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
       - name: Compare exact Park logs and normalized program ID messages
         if: matrix.group != 'asm' && !cancelled()
         working-directory: rootbit
         env:
           GROUP: ${{ matrix.group }}
         run: python -B -m scale.foundation.logs --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+      - name: Identify unpaired programs without double counting shared targets
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: python -B -m scale.foundation.coverage --group "$GROUP" --out ../report
       - name: Publish Foundation results separately from the local baseline
         if: always()
         run: |
@@ -270,9 +283,11 @@ jobs:
         run: |
           PYTHONPATH=tests python -B -m test_paired_ratios > ../report/paired-ratios.json
           PYTHONPATH=tests python -B -m test_shared_calls > ../report/shared-calls.txt
-      - name: Isolate the bounded high product on the 49 local fixtures
+      - name: Isolate bounded multiplication and division on the 49 local fixtures
         working-directory: rootbit
-        run: PYTHONPATH=tests python -B -m test_wide_finance > ../report/wide-finance.txt
+        run: |
+          PYTHONPATH=tests python -B -m test_wide_finance > ../report/wide-finance.txt
+          PYTHONPATH=tests python -B -m test_bounded_division > ../report/bounded-division.txt
       - name: Check fixed record writes and replay signed transactions
         working-directory: rootbit
         run: |
