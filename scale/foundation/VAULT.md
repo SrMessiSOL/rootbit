@@ -24,8 +24,11 @@ There is no allocation CPI and no data write.
 The [runner](vault.py) checks 10 native and 11 Pinocchio cases. Pinocchio
 also accepts a second valid bump. The 21 comparisons use 13 distinct
 transactions. Fifteen succeed and six reject. For a fresh destination the
-Rootbit and native programs use 1,776 and 2,861 CU respectively. The
-explicit-bump Rootbit and Pinocchio pair use 1,781 and 1,780 CU.
+[CI build at 7d6f4d9](https://github.com/SrMessiSOL/rootbit/actions/runs/52207582670/job/161443571509)
+used 1,776 CU for Rootbit and 2,659 for native. The explicit-bump Rootbit
+and Pinocchio pair used 1,781 and 1,748 CU. The same Rootbit images against
+different local native and Pinocchio binaries gave 2,861 and 1,780 CU for
+those references. Compare results within one build.
 
 ## Separate policy observations
 

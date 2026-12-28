@@ -67,7 +67,7 @@ python -B -m scale.foundation.run --source ../examples --build --group "$group" 
 python -B -m scale.foundation.paired --elf-dir ../elf --out ../report-core \
   --inventory ../report-core/foundation.json --sweep
 python -B -m scale.foundation.profiles --elf-dir ../elf --out ../report-core \
-  --inventory ../report-core/foundation.json
+  --inventory ../report-core/foundation.json --baseline ../report-core/foundation-pairs.json
 # After core and anchor, once for each group
 python -B -m scale.foundation.logs --group "$group" --elf-dir ../elf \
   --inventory "../report-$group/foundation.json" --out "../report-$group"

@@ -62,24 +62,47 @@ def compare(before, after):
                 reject_delta=sum(d for d, c in zip(delta, cases) if c["rejected"]), rows=rows)
 
 
-def run(elf_dir, inventory, out):
+def verify_baseline(observed, recorded):
+    """Bind the trial to the previous process, including CU and both ELF hashes."""
+    rows, gaps, policies = observed
+    expected = dict(commit=COMMIT, rows=rows, totals=paired.totals(rows),
+                    differences=gaps, policy_cases=policies)
+    for key, value in expected.items():
+        if key not in recorded or json.loads(json.dumps(value)) != recorded[key]:
+            raise ValueError(("unreproduced paired baseline", key))
+
+
+def run(elf_dir, inventory, out, reference=None):
     baseline = observe(elf_dir, inventory)
+    reference_hash = None
+    if reference is not None:
+        prior = reference.read_bytes()
+        verify_baseline(baseline, json.loads(prior))
+        reference_hash = sha256(prior).hexdigest()
+        print("Reproduced paired baseline", reference_hash)
     results = {}
     lines = ["### Bundle options relative to the paired Rootbit build", "",
+             ("Reproduced the preceding paired report, excluding separate sweeps."
+              if reference_hash else "Standalone run without an earlier paired report."), "",
              "Negative deltas indicate savings. ELF totals count paths, including shared images. "
              "Selector-free controls stay fixed. Excluded probes must retain their outcomes.", "",
-             "| Trial | Smaller / larger | Bytes | Lower / equal / higher CU | Success CU | Reject CU |",
-             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+             "The last column compares each trial directly with the pinned upstream images in this run.", "",
+             "| Trial | Smaller / larger | Bytes | Lower / equal / higher CU | Success CU | Reject CU | vs upstream L / E / H |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for flags in TRIALS:
         name = " + ".join(flags)
-        result = compare(baseline, observe(elf_dir, inventory, flags))
+        trial = observe(elf_dir, inventory, flags)
+        result = compare(baseline, trial)
+        stats = paired.totals(trial[0])
+        result["vs_upstream"] = {k: stats[k] for k in ("less_cu", "equal_cu", "more_cu")}
         results[name] = result
         print(name, without(result, "rows"))
         lines.append(f"| {name} | {result['smaller']} / {result['larger']} | {result['bytes_delta']} | "
                      f"{result['lower']} / {result['equal']} / {result['higher']} | "
-                     f"{result['success_delta']} | {result['reject_delta']} |")
+                     f"{result['success_delta']} | {result['reject_delta']} | "
+                     f"{stats['less_cu']} / {stats['equal_cu']} / {stats['more_cu']} |")
     report = dict(commit=COMMIT, inventory_sha256=sha256(inventory.read_bytes()).hexdigest(),
-                  baseline=paired.OPTIONS, trials=results)
+                  paired_report_sha256=reference_hash, baseline=paired.OPTIONS, trials=results)
     out.mkdir(parents=True, exist_ok=True)
     (out / "foundation-profiles.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     (out / "foundation-profiles.md").write_text("\n".join(lines) + "\n", encoding="utf8")
@@ -87,7 +110,8 @@ def run(elf_dir, inventory, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path, help="require reproduction of an earlier foundation-pairs.json")
     for arg in ("elf-dir", "inventory", "out"):
         parser.add_argument("--" + arg, type=Path, required=True)
     args = parser.parse_args()
-    run(args.elf_dir, args.inventory, args.out)
+    run(args.elf_dir, args.inventory, args.out, args.baseline)

@@ -57,8 +57,9 @@ and `foundation-logs.md` with separate exact and normalized counts.
 
 ## Attribution
 
-[greeting.root](greeting.root) and [park.root](park.root) come from the
-[Rootbit experiments at 748bfb0](https://github.com/SrMessiSOL/rootbit/tree/748bfb056773c6fa2ea279cd126f0c1ef87116bc/experiments/solana-examples).
+[greeting.root](greeting.root) and [park.root](park.root) come from the local
+Rootbit experiments at `748bfb056773c6fa2ea279cd126f0c1ef87116bc`.
+Both sources are included here so replay requires no other Rootbit branch.
 Copyright (c) 2026 Rootbit contributors, [MIT](../../LICENSE).
 [greeting_anchor.root](greeting_anchor.root), [park_native.root](park_native.root)
 and [park_anchor.root](park_anchor.root) adapt those fixtures to the

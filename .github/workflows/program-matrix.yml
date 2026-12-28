@@ -44,7 +44,8 @@ jobs:
         working-directory: rootbit
         run: |
           python -B -m scale.foundation.paired --elf-dir ../elf --inventory ../report/foundation.json --sweep --out ../report
-          python -B -m scale.foundation.profiles --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          python -B -m scale.foundation.profiles --elf-dir ../elf --inventory ../report/foundation.json --out ../report \
+            --baseline ../report/foundation-pairs.json
       - name: Compare exact Park logs and normalized program ID messages
         if: matrix.group != 'asm' && !cancelled()
         working-directory: rootbit

@@ -94,3 +94,21 @@ The path, upstream image, write shape, fees, outcomes and transaction
 identity must stay fixed. The report shows size and CU changes against
 the baseline Rootbit build. Higher costs remain visible at case level.
 Agreement on these inputs alone cannot justify a change in defaults.
+
+### Reproducing the comparison
+
+The workflow runs the paired suite first. A second process must rebuild
+the same baseline, including both ELF hashes, linked fields, transaction
+hashes, exact costs and excluded outcomes. Pass `--baseline` as in the
+[replay commands](README.md). Separate sweeps are outside this check.
+The profile report records the SHA-256 of the input report and inventory.
+
+At [7d6f4d9](https://github.com/SrMessiSOL/rootbit/actions/runs/52207582670/job/161443571509)
+the 17 Rootbit images matched local hashes. The peer images differed.
+Against the CI builds, Rootbit used fewer CU in 120 of 140 cases and more
+in 20. Against the local builds the split was 122 and 18. The two reversals
+were Pinocchio rejections after earlier work. PDA increment rollback used
+141 CU against 120 in CI and 145 locally. A late missing System account on
+vault debit used 1,815 CU against 1,812 in CI and 1,862 locally. The effect
+of changing only Rootbit bundle options was consistent across both runs.
+With both options 103 cases cost less, 37 tied, and 13 paths shrank.

@@ -9,6 +9,24 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders") and find_spec("z3"), "VM and solver required")
 class FoundationEvidence(unittest.TestCase):
+    def test_cross_process_baseline_includes_both_builds_and_each_cost(self):
+        from copy import deepcopy
+        from scale.foundation import paired, profiles
+        case = dict(tx_sha256="signed", error=None, rootbit_cu=8, upstream_cu=10)
+        rows = [dict(status="paired", cases=[case], rootbit_sha256="first", upstream_sha256="second")]
+        observed = rows, [], []
+        recorded = dict(commit=profiles.COMMIT, rows=rows, totals=paired.totals(rows),
+                        differences=[], policy_cases=[], system_sweep=None)
+        profiles.verify_baseline(observed, recorded)
+        for key in ("upstream_sha256", "rootbit_sha256", "rootbit_cu", "upstream_cu", "tx_sha256"):
+            with self.subTest(key=key):
+                changed = deepcopy(recorded)
+                row = changed["rows"][0]
+                target = row if key in row else row["cases"][0]
+                target[key] = 99
+                with self.assertRaisesRegex(ValueError, "unreproduced"):
+                    profiles.verify_baseline(observed, changed)
+
     def test_profile_comparison_preserves_observable_receipts_and_write_shapes(self):
         from copy import deepcopy
         from scale.foundation.profiles import compare
