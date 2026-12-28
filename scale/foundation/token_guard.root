@@ -1,0 +1,9 @@
+program guard
+checked integers
+account source mut token2022
+account mintkey mint2022
+account destination mut token2022
+account owner signer
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+invoke(spl,[write(source),read(mintkey),write(destination),sign(owner)],[u8(12),u64(1),u8(mintkey.decimals)])
+accept

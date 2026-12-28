@@ -98,3 +98,28 @@ additional 128 bytes and 12 CU against 1cab0fa. The 23-selector image
 is 277,408 bytes. Its history uses 181,293 CU. Matcher costs still tie.
 These incremental gains are small. The field report compares against
 the disabled option and includes the earlier improvement.
+
+## Ordering across pure functions
+
+An unsigned subtraction can omit its underflow branch only when the
+operands are ordered at the subtraction. The caller still evaluates the
+original guards and arguments. Rename comparisons between immutable
+operands or a fixed field and an immutable operand to the corresponding
+parameter names. A shared body intersects these comparisons across all
+incoming sites. A site may use stronger local evidence only for its own
+return check. One unknown caller, a reversed comparison or an intervening
+overlapping store invalidates the corresponding assumption.
+
+[Two signed programs](../tests/test_native_orders.py) exercise a nested
+permutation and a join. The positive paths shrink from 1,064 to 992 bytes
+and 824 to 776 bytes, respectively. The tests check boundaries, error
+priority, intervening mutations, rollback and mixed callers in both orders.
+[Wide native calls](WIDE_FLOW.md) use a separate two-limb condition.
+
+Against `1ad011a` the incremental change is confined to Timelock in the
+49-program matrix. It saves 32 bytes, two successful CU and four rejected
+CU in total. With field ranges on, totals are 146,056 bytes, 269,594 CU
+for success and 79,605 for rejection. Against field ranges off, 19 images
+are smaller and 72 of 278 cases cost less. None cost more. The linked
+23-selector workload is unchanged from `1ad011a`. Evidence for the
+isolated examples does not predict the size of a larger program.

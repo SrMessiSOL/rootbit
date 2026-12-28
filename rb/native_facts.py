@@ -48,11 +48,30 @@ def inline_budget(args, shared):
     return call - 2 if shared else call + len(args) + 2
 
 
+def argument_orders(params, args, scope, fields):
+    """Rename proved unsigned comparisons. Never copy caller identifiers."""
+    edges = set()
+    # Native scalar functions have at most four arguments.
+    if len(params) != len(args) or len(args) > 4:
+        return edges
+    for i, left in enumerate(args):
+        for j, right in enumerate(args):
+            if i == j:
+                continue
+            names = (isinstance(left, ast.Name) and isinstance(right, ast.Name)
+                     and left.id in scope and right.id in scope
+                     and (left.id == right.id or ("ge", left.id, right.id) in scope))
+            if names or (fields is not None and fields.ordered(left, right, scope)):
+                edges.add(("ge", params[i], params[j]))
+    return edges
+
+
 class NativeFacts:
     def __init__(self, program):
         self.functions = {k: v for k, v in getattr(program, "functions", {}).items()
                           if k.startswith("__rbi_leaf_")}
         self.incoming = {}
+        self.orders = {}
         self.uses = Counter()
         if self.functions:
             for _, words in program.body:
@@ -66,7 +85,7 @@ class NativeFacts:
         self.uses.update(n.func.id for n in ast.walk(expr)
                          if isinstance(n, ast.Call) and isinstance(n.func, ast.Name))
 
-    def infer(self, expr, facts, *, fields=None):
+    def infer(self, expr, facts, *, fields=None, orders=False):
         """Bound work across the call DAG, including repeated subtrees."""
         budget = 128
 
@@ -93,22 +112,33 @@ class NativeFacts:
                 params, body = self.functions[node.func.id]
                 if len(node.args) == len(params):
                     args = [visit(arg, scope) for arg in node.args]
-                    result = visit(body, dict(zip(params, (a.interval for a in args))))
+                    local = dict(zip(params, (a.interval for a in args)))
+                    if orders:
+                        edges = argument_orders(params, node.args, scope, fields if scope is facts else None)
+                        local.update(dict.fromkeys(edges, True))
+                    result = visit(body, local)
                     return CheckedU64(result.interval, result.total and all(a.total for a in args))
             return CheckedU64()
 
         return visit(expr, facts)
 
-    def record(self, name, args, scope, *, fields=None):
+    def record(self, name, args, scope, *, fields=None, orders=False):
         # Called for every emitted site, in caller-before-callee order.
         # An unknown operand contributes the full word.
-        bounds = tuple(self.infer(arg, scope, fields=fields).interval for arg in args)
+        bounds = tuple(self.infer(arg, scope, fields=fields, orders=orders).interval for arg in args)
+        if orders:
+            params, _ = self.functions[name]
+            # A single unguarded caller rules out the edge for the shared body.
+            site = argument_orders(params, args, scope, fields)
+            self.orders[name] = self.orders.get(name, site) & site
         if name in self.incoming:
             bounds = tuple(hull(a, b) for a, b in zip(bounds, self.incoming[name], strict=True))
         self.incoming[name] = bounds
 
     def parameters(self, name, params):
-        return dict(zip(params, self.incoming.get(name, (WORD,) * len(params)), strict=True))
+        scope = dict(zip(params, self.incoming.get(name, (WORD,) * len(params)), strict=True))
+        scope.update(dict.fromkeys(self.orders.get(name, ()), True))
+        return scope
 
     def expand(self, call, scope):
         """Inline only cheap, total calls with trivial immutable operands."""

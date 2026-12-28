@@ -67,6 +67,13 @@ class FieldRanges:
         start, stop = self.members[key]
         return self.limits.get(key, (0, (1 << (8 * (stop - start))) - 1))
 
+    def ordered(self, left, right, immutable):
+        for field, other, side in ((left, right, True), (right, left, False)):
+            if (isinstance(other, ast.Name) and other.id in immutable
+                    and (self.member(field), other.id, side) in self.orders):
+                return True
+        return False
+
     def bounds(self, node, immutable):
         key = self.member(node)
         if key is not None:
@@ -85,11 +92,9 @@ class FieldRanges:
         left, right = self.bounds(node.left, immutable), self.bounds(node.right, immutable)
         if left is None or right is None:
             return None
-        if isinstance(node.op, ast.Sub):
-            for field, other, side in ((node.left, node.right, True), (node.right, node.left, False)):
-                if (isinstance(other, ast.Name) and other.id in immutable
-                        and (self.member(field), other.id, side) in self.orders and left[1] >= right[0]):
-                    return 0, left[1] - right[0]
+        if (isinstance(node.op, ast.Sub) and left[1] >= right[0]
+                and self.ordered(node.left, node.right, immutable)):
+            return 0, left[1] - right[0]
         return opt.binary_bounds(node, left, right, immutable)
 
     def learn(self, test, immutable):
@@ -119,7 +124,8 @@ class FieldRanges:
         For an assignment we can forget its destination even before computing
         the RHS. Distinct names alone do not prove disjoint account bytes.
         """
-        if row[0] in ("require", "if", "let", "var", "else", "end"):
+        # __rbi_call writes two local limbs of a pure wide arithmetic result.
+        if row[0] in ("require", "if", "let", "var", "else", "end", "__rbi_call"):
             return
         if len(row) == 3 and row[1] == "=" and isinstance(row[0], str) and row[0].isidentifier():
             # A local assignment (including a lowered order flag) cannot

@@ -5,11 +5,10 @@ import re
 
 from .language import SPL, address, check
 from .sbpf import FP
+from .fresh import rent_minimum
 
 
 TOKEN_SPACE = 165
-RENT_BYTES = TOKEN_SPACE + 128
-RENT_SYSVAR = 0xBF7188F6  # sol_get_rent_sysvar
 
 
 def check_source(call, roles, callees, pdas, rows, line):
@@ -114,18 +113,7 @@ def create(c, node):
     c.check("!=", 2, 0, used)
     c.key_constant(base, 40, bytes(32), used)
     saved = c.frame
-    rent = c.reserve(24)
-    c.pointer(1, FP, rent)
-    c.emit(0x85, imm=RENT_SYSVAR, text="call sol_get_rent_sysvar")
-    c.check("!=", 0, 0, 13)
-    # The checked rent model uses a unit multiplier, exactly as rentvar does.
-    c.load(2, FP, rent + 8)
-    c.const(3, 0x3ff0000000000000)
-    c.check("!=", 2, 3, 4 << 32, reg=True)
-    c.load(2, FP, rent)
-    c.const(3, ((1 << 64) - 1) // RENT_BYTES)
-    c.check(">", 2, 3, 24 << 32, reg=True)
-    c.alu("*", 2, RENT_BYTES)
+    rent = rent_minimum(c, TOKEN_SPACE)
     c.load(3, c.base(dst), 72)
     funded = c.label()
     c.branch("<=", 2, 3, funded, reg=True)

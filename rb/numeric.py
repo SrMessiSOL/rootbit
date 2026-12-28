@@ -7,6 +7,7 @@ from .language import check, ident
 from .wide import M, limb_op
 from .codec import MAX_SOURCE
 from .record_views import READ_I128, WRITE_I128
+from .semantics import rent_query
 
 TYPES = {s + str(n) for s in "iu" for n in (8, 16, 32, 64, 128)}
 MARK = "__rbi_"
@@ -454,7 +455,7 @@ class Lower:
                     if self.group and base == self.group[0]:
                         return Value("u64", self.bind("group_count()"))
                     return Value("u64", self.view(base).length)
-                if name in ("wire8", "wire64"):
+                if name in ("wire8", "wire64") or rent_query(name, self.records, bodies):
                     offset = value(expr.children[0], args).lo
                     return Value(kind, self.bind(f"{name}({offset})"))
                 if name in ("owned_by_key", "key_word", "wire_len"):

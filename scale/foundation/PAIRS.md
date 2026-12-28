@@ -1,7 +1,7 @@
 # Signed Foundation comparisons
 
 The [reference tree](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics)
-contains separate Native and Pinocchio implementations. Six original
+contains separate Native and Pinocchio implementations. The first six original
 program paths share three small behavior specifications. The counter uses
 one Rootbit image twice. The table counts each comparison separately.
 
@@ -30,6 +30,32 @@ Logs, malformed layouts, aliasing, overflow and other combinations of
 simultaneous errors are outside these claims. This does not establish a
 full port or a general speed comparison.
 
+## Additional comparisons
+
+| Behavior | Upstream paths | Matching success | Matching rejection | Pinned differences |
+| --- | ---: | ---: | ---: | ---: |
+| Counter, checking accounts and lever | 6 | 15 | 21 | 0 |
+| [PDA creation and increment](PDA.md) | 2 | 12 | 6 | 6 |
+| [Classic token transfers and Token-2022 guard](TOKENS.md) | 3 | 11 | 10 | 1 |
+| [System account creation](SYSTEM.md) | 2 | 16 | 6 | 8 |
+
+These are scoped behaviors, with 74 observed inner instructions per side
+across the matching cases. Identical transactions can appear with different
+initial states or implementations. Logs and full instruction coverage
+remain outside the comparison. Fourteen cases differ in first error with
+unchanged application accounts. One changes the outcome and final state
+because the Pinocchio transfer can create an absent token account.
+The runner replays these 15 differences whenever all references are
+present and requires their exact outcomes until reviewed. They contribute
+no matches or CU to the main table.
+
+The counter, lever and PDA increment use linked direct-field checks on
+the same image passed to the VM. The report records selectors, account,
+offset, width and store PCs. A change to the expected width or the actual
+destination offset [fails verification](../../tests/test_foundation_evidence.py).
+Counts include repeated binaries across implementations. The checks cover
+neither callee writes inside System and SPL nor full program semantics.
+
 ## Reproduce
 
 Place each reference ELF under its source directory path with the suffix
@@ -43,5 +69,8 @@ python -B -m scale.foundation.paired --elf-dir "$ELFS" --out "$REPORT"
 A missing ELF fails the command. With `--allow-missing`, only cases with
 a supplied ELF can become `paired`. Omitting `--elf-dir` runs the Rootbit
 models alone. These rows remain `model-only` with no upstream measurements.
-A mismatch with a supplied program always fails. Use fresh output directories.
+An unexpected mismatch with a supplied program always fails. Use fresh output directories.
+In CI, `--inventory` binds ELF sizes and hashes to the preceding pinned
+build. `--sweep` also tests the full three-signature CreateAccount length
+range separately from the matching cases. See [build steps](README.md).
 The outputs are `foundation-pairs.md` and `foundation-pairs.json`.

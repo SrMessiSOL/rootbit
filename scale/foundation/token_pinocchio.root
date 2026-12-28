@@ -1,0 +1,15 @@
+program send
+checked integers
+input tag:u8 amount:u64
+account mintkey
+account source mut token
+account destination mut token
+account owner signer
+account recipient
+account funding signer mut
+callee system "11111111111111111111111111111111"
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee associated "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+invoke(associated,[write_sign(funding),write(destination),read(recipient),read(mintkey),read(system),read(spl)], [u8(1)])
+invoke(spl,[write(source),write(destination),sign(owner)], [u8(3),u64(amount)])
+accept

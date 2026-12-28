@@ -42,7 +42,7 @@ jobs:
       - name: Compare matching Rootbit subsets against the original ELFs
         if: matrix.group == 'core' && !cancelled()
         working-directory: rootbit
-        run: python -B -m scale.foundation.paired --elf-dir ../elf --out ../report
+        run: python -B -m scale.foundation.paired --elf-dir ../elf --inventory ../report/foundation.json --sweep --out ../report
       - name: Publish Foundation results separately from the local baseline
         if: always()
         run: |

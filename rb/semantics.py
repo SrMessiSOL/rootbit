@@ -46,6 +46,11 @@ def zero_key_literal(node):
             and node.func.id == "zero_key" and not node.args and not node.keywords)
 
 
+def rent_query(name, records, functions):
+    """An existing function or record constructor keeps its meaning."""
+    return name == "rent_minimum" and name not in records and (None, name) not in functions
+
+
 class Analyzer:
     def __init__(self, records, signatures):
         self.records = records
@@ -144,6 +149,8 @@ class Analyzer:
                 return "i64"
             if name in INTS or name in self.records:
                 return name
+            if rent_query(name, self.records, self.signatures):
+                return "u64"
             if name in ("load8", "load16", "load32", "load64", "is_zero", "clock_slot", "data_len"):
                 return "u64"
             if name in ("load128", "mul_div_floor"):
@@ -209,6 +216,10 @@ class Analyzer:
                 check(self.key is None and t == "u8" and len(n.args) == 1
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[2]
                       and not self.context[2][n.args[0].id].external, "expected local PDA")
+            elif rent_query(name, self.records, self.signatures):
+                check(self.key is None and t == "u64" and len(n.args) == 1,
+                      "expected entry rent_minimum(space:u64)")
+                children = (self.expr(n.args[0], "u64"),)
             elif name == "clock_slot":
                 check(t == "u64" and not n.args and self.key is None, "expected entry clock_slot()")
             elif name == "clock_unix_timestamp":
@@ -476,7 +487,8 @@ class Analyzer:
                     action = call.func.id
                     bound_close = action == "close" and len(call.args) == 3
                     token_create = action == "create_pda" and len(call.args) == 6
-                    check((bound_close or token_create or len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action])
+                    check((bound_close or token_create or len(call.args) in
+                           {"create_pda": (3, 4), "close": (2,), "close_pda": (2,), "move_lamports": (3,)}[action])
                           and all(isinstance(a, ast.Name) for a in call.args[:2]), "invalid account effect")
                     src, dst = [a.id for a in call.args[:2]]
                     check(src in roles and dst in roles and src != dst and roles[src].writable
@@ -490,9 +502,10 @@ class Analyzer:
                         check(not scopes and roles[src].signer and dst in self.uncreated and dst in pdas
                               and not pdas[dst].external, "expected fresh local PDA and signer payer")
                         check(all(isinstance(a, ast.Name) for a in call.args[2:]), "expected System and Rent")
-                        system, rent = [a.id for a in call.args[2:]]
-                        check(self.callees.get(system) == bytes(32) and rent in roles
-                              and roles[rent].layout == "rentvar", "expected System and Rent")
+                        check(self.callees.get(call.args[2].id) == bytes(32), "expected System and Rent")
+                        if len(call.args) == 4:
+                            rent = call.args[3].id
+                            check(rent in roles and roles[rent].layout == "rentvar", "expected System and Rent")
                         self.uncreated.remove(dst)
                     else:
                         check(roles[src].owned and dst not in self.uncreated, "expected owned source")

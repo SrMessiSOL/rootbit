@@ -770,6 +770,13 @@ class Compiler(Assembler):
             self.load_input(2, *self.relative_base(a,off), SIZES[kind])
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = node.func.id
+            if self.typed_integers and name == "rent_minimum":
+                from .fresh import dynamic_minimum
+                check(not self.fixed and not node.keywords and len(node.args) == 1 and not env,
+                      "expected entry rent_minimum(space:u64)")
+                self.value(node.args[0], env, depth+1)
+                dynamic_minimum(self)
+                return
             if self.typed_integers and name == "key_word":
                 check(not node.keywords and len(node.args) == 2 and isinstance(node.args[0], ast.Name)
                       and isinstance(node.args[1], ast.Constant) and type(node.args[1].value) is int
@@ -933,7 +940,7 @@ class Compiler(Assembler):
             if not proved and self.field_facts is not None and self.intervals is not None and not env:
                 proved = self.field_facts.bounds(node, self.intervals.ranges) is not None
             if env and self.native_env is not None and env is self.native_env[0]:
-                proved = self.native_facts.infer(node, self.native_env[1]).total
+                proved = self.native_facts.infer(node, self.native_env[1], orders=self.field_ranges).total
             if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
                 return
             # Keep the left operand's evaluation and all of its checked failures.
@@ -1435,7 +1442,9 @@ class Compiler(Assembler):
         if account.target==bytes(32):
             return isinstance(metas,ast.List) and len(metas.elts)==2 and isinstance(data,ast.List) and len(data.elts)==5 and [ast.unparse(x) for x in data.elts[:4]]==["u8(2)","u8(0)","u8(0)","u8(0)"] and isinstance(data.elts[4],ast.Call) and ast.unparse(data.elts[4].func)=="u64"
         target=address(SPL22) if "token_interface" in account.flags else account.target
-        if target not in (address(SPL),address(SPL22)):return False
+        if target not in (address(SPL),address(SPL22)):
+            from .ata import existing_transfer
+            return existing_transfer(self, node)
         if not isinstance(metas,ast.List) or not isinstance(data,ast.List):return False
         if len(data.elts)==3:
             tag,amount,decimals=data.elts

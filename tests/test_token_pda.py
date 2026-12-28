@@ -73,7 +73,7 @@ class TokenPda(unittest.TestCase):
         blob = ir.encode_typed(SOURCE)[0]
         for optimize in (False, True):
             image, _ = compile_program(blob, optimize, register_alloc=optimize, typed_ranges=optimize)
-            for mode in ("new", "partial", "surplus", "bad mint", "foreign", "nonempty"):
+            for mode in ("new", "partial", "surplus", "bad mint", "foreign", "nonempty", "zero rate"):
                 with self.subTest(optimize=optimize, mode=mode):
                     self.exercise(image, mode)
 
@@ -85,9 +85,10 @@ class TokenPda(unittest.TestCase):
         wallet, _ = Pubkey.find_program_address([b"gift", bytes(beneficiary), bytes(asset)], program)
         vm.add_program(program, image)
         vm.airdrop(payer, 10**9)
-        vm.set_rent(vm.get_rent().with_lamports_per_byte(7000))
+        rate = 0 if mode == "zero rate" else 7000
+        vm.set_rent(vm.get_rent().with_lamports_per_byte(rate))
         rent = vm.minimum_balance_for_rent_exemption(165)
-        self.assertEqual(rent, 7000 * 293)
+        self.assertEqual(rent, max(1, rate * 293))
         mint = bytes(44) + bytes([9, int(mode != "bad mint")]) + bytes(36)
         vm.set_account(asset, Account(10**8, mint, TOKEN))
         vm.set_account(beneficiary, Account(10**8, b"", system))
@@ -102,7 +103,9 @@ class TokenPda(unittest.TestCase):
         before = {key: vm.get_account(key) for key in tx.message.account_keys}
         result = vm.send_transaction(tx)
         failed = isinstance(result, FailedTransactionMetadata)
-        self.assertEqual(failed, mode in ("bad mint", "foreign", "nonempty"), str(result))
+        self.assertEqual(failed, mode in ("bad mint", "foreign", "nonempty", "zero rate"), str(result))
+        if mode == "zero rate":
+            self.assertIn("InvalidAccountData", str(result.err()))
         meta = result.meta() if failed else result
         self.assertEqual(meta.fee(), 5000)
         topup = max(0, rent - start)
@@ -115,6 +118,6 @@ class TokenPda(unittest.TestCase):
         payloads = [bytes(entry.instruction().data) for entries in meta.inner_instructions() for entry in entries]
         expected_calls = ([pack("<IQ", 2, topup)] if topup else []) + [
             pack("<IQ", 8, 165), pack("<I", 1) + bytes(TOKEN), b"\x12" + bytes(beneficiary)]
-        self.assertEqual(payloads, [] if mode in ("foreign", "nonempty") else expected_calls)
+        self.assertEqual(payloads, [] if mode in ("foreign", "nonempty", "zero rate") else expected_calls)
         events = [s for s in meta.logs() if s.startswith("Program log: 0x47,")]
         self.assertEqual(len(events), int(not failed))

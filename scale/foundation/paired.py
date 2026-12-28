@@ -33,7 +33,26 @@ OPTIONS = dict(compact_math=True, compact_predicates=True, register_alloc=True,
                typed_ranges=True, private_spills=True, field_ranges=True, decode_first=True)
 
 
-def compile_example(example, variant):
+def load_peer(elf_dir, path, allow_missing):
+    if elf_dir is None:
+        return None
+    file = Path(elf_dir) / (path + ".so")
+    return None if allow_missing and not file.exists() else file.read_bytes()
+
+
+def certify_fields(image, routes, options, expected):
+    """Verify the actual linked stores including split words on the supplied image."""
+    from rb.checks.check_bundle import check_bundle
+    report = check_bundle(routes, image, direct_fields=True, **options)
+    writes = [dict(selectors=h["selectors"], **f)
+              for h in report["handlers"] for f in h["direct_fields"] or ()]
+    observed = [(w["selectors"], w["account"], w["field"], w["offset"], w["width"]) for w in writes]
+    if observed != expected or report["elf_sha256"] != sha256(image).hexdigest():
+        raise ValueError(("unexpected linked write inventory", observed))
+    return writes
+
+
+def compile_example(example, variant, fields=None):
     errors = {"accounts": "NotEnoughAccountKeys"}
     selector = 0
     if example == "counter":
@@ -51,7 +70,14 @@ def compile_example(example, variant):
     else:
         raise ValueError(example)
     source = (HERE / name).read_text(encoding="utf8")
-    return bundle([(selector, source)], errors=errors, **OPTIONS)
+    routes = [(selector, source)]
+    options = dict(OPTIONS, errors=errors)
+    image = bundle(routes, **options)
+    if fields is not None and example in ("counter", "lever"):
+        expected = ([([0], "state", "count", 0, 8)] if example == "counter"
+                    else [([1], "power", "is_on", 0, 1)] * 2)
+        fields.extend(certify_fields(image, routes, options, expected))
+    return image
 
 
 def increments(variant):
@@ -127,19 +153,16 @@ def execute(image, case):
     return dict(name=name, error=error, fee=meta.fee(), tx_sha256=sha256(bytes(tx)).hexdigest()), meta.compute_units_consumed()
 
 
-def run(elf_dir=None, allow_missing=False):
+def run(elf_dir=None, allow_missing=False, *, verify=False):
     rows = []
     for example, folder, cases_for in (("counter", "counter/{}/program", increments),
                                        ("checking-accounts", "checking-accounts/{}/program", validations),
                                        ("lever", "cross-program-invocation/{}/programs/lever", toggles)):
         for variant in ("native", "pinocchio"):
             path = "basics/" + folder.format(variant)
-            rootbit = compile_example(example, variant)
-            peer = None
-            if elf_dir is not None:
-                file = elf_dir / (path + ".so")
-                if file.is_file() or not allow_missing:
-                    peer = file.read_bytes()
+            fields = []
+            rootbit = compile_example(example, variant, fields if verify else None)
+            peer = load_peer(elf_dir, path, allow_missing)
             cases = []
             for case in cases_for(variant):
                 receipt, cost = execute(rootbit, case)
@@ -149,29 +172,100 @@ def run(elf_dir=None, allow_missing=False):
                     if receipt != other:
                         raise ValueError((path, receipt, other))
                 cases.append(dict(**receipt, rootbit_cu=cost, upstream_cu=peer_cost))
-            rows.append(dict(path=path, status="paired" if peer is not None else "model-only",
+            rows.append(dict(path=path, fields=fields, status="paired" if peer is not None else "model-only",
                              rootbit_bytes=len(rootbit), rootbit_sha256=sha256(rootbit).hexdigest(),
                              upstream_bytes=len(peer) if peer is not None else None,
                              upstream_sha256=sha256(peer).hexdigest() if peer is not None else None, cases=cases))
     return rows
 
 
-def save(rows, out):
+def full_suite(elf_dir=None, allow_missing=False, inventory=None):
+    from . import pda, system, token
+    from .catalog import COMMIT
+    rows = (run(elf_dir, allow_missing, verify=True)
+            + pda.run(elf_dir, allow_missing, verify=True) + token.run(elf_dir, allow_missing)
+            + system.run(elf_dir, allow_missing))
+    if len({row["path"] for row in rows}) != len(rows):
+        raise ValueError("duplicate Foundation program")
+    if inventory is not None:
+        probes = json.loads(inventory.read_text(encoding="utf8"))
+        lookup = {row["path"]: row for row in probes["rows"]}
+        if probes["commit"] != COMMIT or len(lookup) != len(probes["rows"]):
+            raise ValueError("unexpected upstream inventory")
+        for row in rows:
+            probe = lookup.get(row["path"], {})
+            if (row["status"] != "paired" or not row["cases"]
+                    or probe.get("elf_sha256") != row["upstream_sha256"]
+                    or probe.get("elf_bytes") != row["upstream_bytes"]):
+                raise ValueError(("unmatched upstream image", row["path"]))
+    return rows
+
+
+def totals(rows):
+    matched = [r for r in rows if r["status"] == "paired"]
+    cases = [c for r in matched for c in r["cases"]]
+    return dict(paths=len(matched), cases=len(cases),
+                distinct_transactions=len({c["tx_sha256"] for c in cases}),
+                success=sum(c["error"] is None for c in cases),
+                rejected=sum(c["error"] is not None for c in cases),
+                cpis=sum(c.get("cpis", 0) for c in cases),
+                less_cu=sum(c["rootbit_cu"] < c["upstream_cu"] for c in cases),
+                equal_cu=sum(c["rootbit_cu"] == c["upstream_cu"] for c in cases),
+                more_cu=sum(c["rootbit_cu"] > c["upstream_cu"] for c in cases))
+
+
+def differences(elf_dir):
+    """Replay pinned disagreements separately. A changed observation fails the run."""
+    from . import pda, system, token
+    return pda.differences(elf_dir) + system.differences(elf_dir) + token.differences(elf_dir)
+
+
+def save(rows, out, gaps=None, sweep=None):
+    from .catalog import COMMIT
     out.mkdir(parents=True, exist_ok=True)
+    stats = totals(rows)
     lines = ["### Solana Foundation signed subsets", "",
-             "Distinct roles, a writable u64 counter without overflow, a one-byte-name lever toggle "
-             "or read-only account validation at a fixed program ID. The Native validator allows "
-             "an unsigned actor. Pinocchio requires a signature. Outcomes include exact account "
-             "state, error index, fees and late rollback. Logs and full equivalence are outside "
-             "scope. The counter uses one Rootbit image for both comparisons. Model-only rows "
-             "have no upstream execution.", "",
-             "| Upstream path | Evidence | Success | Rejected | Rootbit bytes | Upstream bytes |",
-             "| --- | --- | ---: | ---: | ---: | ---: |"]
+             f"{stats['paths']} paired paths, {stats['success']} successes, {stats['rejected']} rejections, "
+             f"{stats['cpis']} inner instructions per side. Rootbit uses fewer CU in {stats['less_cu']}, "
+             f"the same in {stats['equal_cu']} and more in {stats['more_cu']} cases.", "",
+             f"These cases use {stats['distinct_transactions']} distinct signed messages. "
+             "The same transaction may exercise multiple implementations or initial states. "
+             "Bytes and summed CU show Rootbit / upstream for each scoped workload. "
+             "Logs, validation policies and implementation coverage vary. Model-only rows "
+             "have no upstream execution. Field counts cover linked direct assignments only. "
+             "See PAIRS.md, PDA.md, SYSTEM.md and TOKENS.md for exclusions.", "",
+             "| Upstream path | Evidence | OK | Reject | ELF bytes | Success CU | Rejection CU | CPIs | Fields |",
+             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for row in rows:
-        rejected = sum(case["error"] is not None for case in row["cases"])
-        lines.append(f"| {row['path']} | {row['status']} | {len(row['cases'])-rejected} | "
-                     f"{rejected} | {row['rootbit_bytes']} | {row['upstream_bytes'] or '-'} |")
-    (out / "foundation-pairs.json").write_text(json.dumps(dict(rows=rows), indent=2) + "\n", encoding="utf8")
+        def costs(group):
+            rb = sum(c["rootbit_cu"] for c in group)
+            peer = sum(c["upstream_cu"] for c in group) if row["status"] == "paired" else "-"
+            return f"{rb} / {peer}"
+
+        passed = [c for c in row["cases"] if c["error"] is None]
+        failed = [c for c in row["cases"] if c["error"] is not None]
+        cpis = sum(c.get("cpis", 0) for c in row["cases"])
+        lines.append(f"| {row['path']} | {row['status']} | {len(passed)} | {len(failed)} | "
+                     f"{row['rootbit_bytes']} / {row['upstream_bytes'] or '-'} | {costs(passed)} | "
+                     f"{costs(failed)} | {cpis} | {len(row.get('fields', []))} |")
+    if gaps is None:
+        lines.extend(["", "Known differences were not replayed in this partial run."])
+    else:
+        lines.extend(["", f"#### {len(gaps)} differences excluded from the matched CU counts", "",
+                      "| Upstream path | Input | Rootbit error | Upstream error |",
+                      "| --- | --- | --- | --- |"])
+        for gap in gaps:
+            left, right = gap["rootbit_error"], gap["upstream_error"]
+            lines.append(f"| {gap['path']} | {gap['name']} | {left} | {right if right is not None else 'success'} |")
+    if sweep is not None:
+        lines.extend(["", "#### Separate CreateAccount sweep, overlapping the signed cases", "",
+                      "Each reference spans all 836 payload lengths that fit this three-signature layout. "
+                      "Counts compare CU including logging differences.", "",
+                      "| Path | Lower | Equal | Higher |", "| --- | ---: | ---: | ---: |"])
+        for path, counts in sweep.items():
+            lines.append(f"| {path} | {counts['lower']} | {counts['equal']} | {counts['higher']} |")
+    report = dict(commit=COMMIT, totals=stats, rows=rows, differences=gaps, system_sweep=sweep)
+    (out / "foundation-pairs.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     (out / "foundation-pairs.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
@@ -180,5 +274,15 @@ if __name__ == "__main__":
     parser.add_argument("--elf-dir", type=Path, help="pinned upstream ELFs under <path>/program.so")
     parser.add_argument("--allow-missing", action="store_true", help="report missing peers as model-only")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--inventory", type=Path, help="require the hashes and sizes recorded in foundation.json")
+    parser.add_argument("--sweep", action="store_true", help="also replay all fitting CreateAccount payload sizes")
     args = parser.parse_args()
-    save(run(args.elf_dir, args.allow_missing), args.out)
+    result = full_suite(args.elf_dir, args.allow_missing, args.inventory)
+    gaps = differences(args.elf_dir) if all(r["status"] == "paired" for r in result) else None
+    print(dict(**totals(result), differences=len(gaps) if gaps is not None else None))
+    counts = None
+    if args.sweep:
+        from .system import sweep
+        counts = sweep(args.elf_dir)
+        print(counts)
+    save(result, args.out, gaps, counts)

@@ -1,0 +1,10 @@
+program create_visits
+checked integers
+input selector:u8 visits:u32 bump:u8
+account page fresh mut count:u32 stored_bump:u8
+account user
+account payer signer mut
+callee system "11111111111111111111111111111111"
+pda page = ["page_visits", user.key, explicit_bump(bump)]
+create_pda(payer, page, system)
+accept

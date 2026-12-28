@@ -45,8 +45,9 @@ string, while Anchor also prepends its instruction discriminator.
 
 [Paired tests](PAIRS.md) independently check successful changes,
 errors and rollback on selected instructions against Rootbit and a
-model. Only these cases can count as differential evidence. No ratio
-combines a prefix probe with a complete transaction.
+model. The suite covers subsets of 13 upstream targets. Its 97 matching
+cases, 15 pinned differences and overlapping CreateAccount length sweep
+are reported separately. A prefix probe counts only as a probe.
 
 ## Reproduce
 
@@ -59,7 +60,9 @@ group=core  # core, anchor or asm
 source scale/foundation/prepare.sh "$group"
 python -B -m scale.foundation.run --source ../examples --build --group "$group" \
   --elf-dir ../elf --out "../report-$group"
-python -B -m scale.foundation.paired --elf-dir ../elf --out ../report-core  # after core
+# After core
+python -B -m scale.foundation.paired --elf-dir ../elf --out ../report-core \
+  --inventory ../report-core/foundation.json --sweep
 ```
 
 Reports and per-crate logs are available as `foundation-<group>-<sha>`
