@@ -12,6 +12,7 @@ from importlib.metadata import version
 from rb import ir
 from rb.compiler import compile_program
 from scale.matrix.comparison import catalog, paired, ROOT
+from scale.matrix.previous import validate
 from scale.matrix.report import save
 from tools.profile_elf import profile
 
@@ -102,6 +103,10 @@ def summarize(row, previous=None):
     if previous and previous["fixture"] == row["fixture"]:
         row["since"] = {k: row[k] - previous[k] for k in ("test_bytes", "test_ok", "test_fail")}
         if "costs" in previous:
+            for success, key in ((True, "test_ok"), (False, "test_fail")):
+                subtotal = sum(cost for c, cost in zip(cases, previous["costs"], strict=True)
+                               if c["success"] == success)
+                require(subtotal == previous[key], f"previous {key} disagrees with case costs")
             deltas = [c["test_cu"] - prior
                       for c, prior in zip(cases, previous["costs"], strict=True)]
             row["prior_slower"] = sum(d > 0 for d in deltas)
@@ -112,10 +117,15 @@ def summarize(row, previous=None):
 
 
 def check_previous(rows):
-    """Guard comparable public cases even when the range-off control is slower."""
-    slower = sum(r.get("prior_slower", 0) for r in rows)
-    if slower:
-        raise SystemExit(f"{slower} calls exceeded the previous CU cost. See prior_regressions in matrix.json.")
+    """Require comparable evidence before checking every case and each ELF."""
+    missing = [r["number"] for r in rows if "prior_slower" not in r]
+    if not rows or missing:
+        raise SystemExit(f"Missing previous fixture or case costs for workloads {missing}.")
+    slower = sum(r["prior_slower"] for r in rows)
+    larger = [r["number"] for r in rows if r["since"]["test_bytes"] > 0]
+    if slower or larger:
+        raise SystemExit(f"{slower} calls exceeded the previous CU cost. Larger ELF workloads {larger}. "
+                         "See since and prior_regressions in matrix.json.")
 
 
 def selected(spec):
@@ -147,15 +157,23 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "report")
     parser.add_argument("--only", default="1-50")
     parser.add_argument("--previous", type=Path)
-    parser.add_argument("--fail-on-slower", action="store_true")
+    parser.add_argument("--previous-sha", help="expected full revision of the previous snapshot")
+    parser.add_argument("--fail-on-slower", action="store_true",
+                        help="require complete history and reject any per-case CU or ELF increase")
     args = parser.parse_args()
     require(__debug__, "assertions required for the VM harness")
     ids = selected(args.only)
+    if args.previous_sha and not args.previous:
+        parser.error("--previous-sha requires --previous")
+    if args.fail_on_slower and (not args.previous or not args.previous_sha or len(ids) != 50):
+        parser.error("--fail-on-slower requires --previous, --previous-sha and all 50 workloads")
     out = args.out.resolve()
     if 50 in ids:
         require(not out.is_relative_to(args.lean.resolve()), "keep reports outside the pinned checkout")
     out.mkdir(parents=True, exist_ok=True)
     previous = json.loads(args.previous.read_text()) if args.previous else {}
+    if args.previous_sha:
+        validate(previous, args.previous_sha, strict=args.fail_on_slower)
     before = {r["number"]: r for r in previous.get("rows", [])}
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)

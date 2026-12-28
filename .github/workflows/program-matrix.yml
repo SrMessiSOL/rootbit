@@ -154,6 +154,10 @@ jobs:
   evidence:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # The V16 to Lean migration compares all rows with the reviewed Lean
+      # snapshot. Subsequent PRs must match their exact base commit.
+      PRIOR: ${{ github.event.pull_request.base.sha == '49716e2324cba6de6d7d4d36b0e456d018923550' && '91d1ab4a3323453bd887d97bff4ce52947aa7fe2' || github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -174,20 +178,21 @@ jobs:
       - name: Find the matching snapshot before this push or PR
         env:
           GH_TOKEN: ${{ github.token }}
-          # The last 3.5 main commit predates this matrix. For that transition
-          # compare against the exact reviewed development tree instead.
-          PRIOR: ${{ github.event.pull_request.base.sha == 'edb5bdbec46167ffed0070bd94c6560a10797a40' && '1239d2dd10023b8126cb2cb7b46b96c98e39470a' || github.event.before || github.event.pull_request.base.sha }}
         run: |
           python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
-          if test "$GITHUB_EVENT_NAME" = pull_request && test "$PRIOR" = 1239d2dd10023b8126cb2cb7b46b96c98e39470a; then
-            test -s previous.json
+          if test "$GITHUB_EVENT_NAME" = pull_request && ! test -s previous.json; then
+            echo "::error::Required matrix history unavailable for $PRIOR"
+            exit 1
           fi
       - name: Replay 49 local workloads and the pinned Percolator Lean Core subset
         working-directory: rootbit
         run: |
           args=()
-          if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
-          if test -f ../previous.json; then args+=(--previous ../previous.json); fi
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            args+=(--fail-on-slower --previous ../previous.json --previous-sha "$PRIOR")
+          elif test -f ../previous.json; then
+            args+=(--previous ../previous.json)
+          fi
           python -B -m scale.matrix.run --lean ../lean --out ../report "${args[@]}"
           cat ../report/lean-scan.md | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Match explicit promises to measured binaries and check the separate trading model
