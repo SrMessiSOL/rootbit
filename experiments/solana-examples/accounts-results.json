@@ -248,30 +248,30 @@
     "framework": "rootbit",
     "case": "success",
     "match": true,
-    "cu": 1665,
-    "bytes": 3808,
+    "cu": 1663,
+    "bytes": 3792,
     "error": null,
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
-      "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 1665 of 200000 compute units",
+      "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 1663 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE success"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "visits",
     "framework": "rootbit",
     "case": "wrong_pda",
     "match": true,
-    "cu": 1600,
-    "bytes": 3808,
+    "cu": 1598,
+    "bytes": 3792,
     "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
-      "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 1600 of 200000 compute units",
+      "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 1598 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE failed: custom program error: 0xa"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "visits",
@@ -279,14 +279,14 @@
     "case": "readonly",
     "match": true,
     "cu": 49,
-    "bytes": 3808,
+    "bytes": 3792,
     "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 49 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE failed: custom program error: 0x4"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "visits",
@@ -438,7 +438,7 @@
     "case": "success",
     "match": true,
     "cu": 7388,
-    "bytes": 3808,
+    "bytes": 3792,
     "error": null,
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
@@ -447,7 +447,7 @@
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 7388 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE success"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "new_page",
@@ -455,14 +455,14 @@
     "case": "wrong_pda",
     "match": true,
     "cu": 6155,
-    "bytes": 3808,
+    "bytes": 3792,
     "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 6155 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE failed: custom program error: 0xa"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "new_page",
@@ -470,14 +470,14 @@
     "case": "unsigned",
     "match": true,
     "cu": 59,
-    "bytes": 3808,
+    "bytes": 3792,
     "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
     "logs": [
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE invoke [1]",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE consumed 59 of 200000 compute units",
       "Program oCCQRZyAbVxujyd8m57MPmDzZDmy2FoKW4ULS7KofCE failed: custom program error: 0x3"
     ],
-    "sha256": "627439f8af4514dfa47cd6a2e559baeb9c3e651686e7bdbdf2ea5c397f7d2edc"
+    "sha256": "9350276784e4866b447d748f439c5abc3580e5828f325c3bc5a5716d8b4e2d0e"
   },
   {
     "operation": "new_page",

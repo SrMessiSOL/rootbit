@@ -1,0 +1,16 @@
+program send
+checked integers
+input tag:u8 amount:u64 decimals:u8
+account source mut token
+account mint
+account destination mut token
+account authority signer
+account recipient
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require tag == 3
+require source.authority == authority.key
+require destination.authority == recipient.key
+require source.mint == mint.key
+require destination.mint == mint.key
+invoke(spl,[write(source),read(mint),write(destination),sign(authority)],[u8(12),u64(amount),u8(decimals)])
+accept

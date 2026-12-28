@@ -1,0 +1,16 @@
+program close_vault
+checked integers
+input tag:u8 id:u64
+account offer owned id:u64 maker:pubkey mint:pubkey other:pubkey wanted:u64 bump:u8
+account vault mut token
+account maker signer mut
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda offer = ["offer",maker.key,le64(id),explicit_bump(offer.bump)]
+pda vault = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),offer.key,spl.key,offer.mint]
+require tag == 1
+require id == offer.id
+require maker.key == offer.maker
+require vault.balance == 0
+require vault.authority == offer.key
+invoke(spl,[write(vault),write(maker),sign(offer)],[u8(9)])
+accept

@@ -1,0 +1,14 @@
+program issue
+checked integers
+input tag:u8 amount:u64 decimals:u8
+account mint mut
+account wallet mut token
+account authority signer
+account recipient
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require tag == 2
+require mint.owner == spl.key
+require wallet.mint == mint.key
+require wallet.authority == recipient.key
+invoke(spl,[write(mint),write(wallet),sign(authority)],[u8(14),u64(amount),u8(decimals)])
+accept

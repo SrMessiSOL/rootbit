@@ -72,7 +72,7 @@ def report(rows):
      '- Favorites covers creation with four fixed hobbies. The Rootbit profile and favorites layouts use fixed widths. Growth adds twelve bytes and covers a prefunded PDA. Shrink, general dynamic Borsh strings, favorites reads and later updates remain outside these cases.',
      '- The growth handler is measured standalone. The update and close handlers are bundled together. Counter initialization is outside the benchmark. See README.md for the original six workloads.',
      '', '## Catalog','',f'{len(topics)} topics, {len(linked)} linked implementation folders, {len(projects)} including the unlisted projects, and {sum(map(len,projects.values()))} cdylib manifests.',
-     'The 39 Basics ELFs were built separately. The remaining 41 topics have no measurements in this suite.']
+     'The 39 Basics ELFs were built separately. See TOKENS.md for the separate token measurements.']
     Path('BASICS.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
 
 if __name__=='__main__':

@@ -1,0 +1,16 @@
+program delegate
+checked integers
+input amount:u64
+account user owned kind:u64 authority:pubkey external:opaque20 nonce:u64
+account authority signer
+account source mut token
+account destination mut token
+account custody
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda custody = [user.key]
+require user.kind == 9219553132601156051
+require authority.key == user.authority
+require source.authority == custody.key
+require source.mint == destination.mint
+invoke(spl,[write(source),write(destination),sign(custody)],[u8(3),u64(amount)])
+accept

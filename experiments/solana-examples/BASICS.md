@@ -21,8 +21,8 @@ Each cell shows transaction CU / stripped ELF bytes. For Hand the size includes 
 | Close profile | 1660 / 2808 | 3590 / 153664 | 1647 / 14576 | 2647 / 83480 |
 | PDA pays rent | 3153 / 1632 | 6586 / 102008 | 1748 / 13120 | 4117 / 65840 |
 | Set favorites | 4335 / 2272 | 26812 / 145576 | 2964 / 19904 | 15580 / 91248 |
-| Create visits PDA | 7388 / 3808 | 10324 / 122456 | 1394 / 11368 | 3302 / 61016 |
-| Increment visits | 1665 / 3808 | 3158 / 122456 | 40 / 11368 | 552 / 61016 |
+| Create visits PDA | 7388 / 3792 | 10324 / 122456 | 1394 / 11368 | 3302 / 61016 |
+| Increment visits | 1663 / 3792 | 3158 / 122456 | 40 / 11368 | 552 / 61016 |
 | Tilt-a-Whirl | 300 / 13776 | 2198 / 86920 | 1048 / 25536 | 2368 / 51152 |
 | Scrambler | 299 / 13776 | 2162 / 86920 | 1024 / 25536 | 2380 / 51152 |
 | Ferris Wheel | 302 / 13776 | 2236 / 86920 | 1051 / 25536 | 2406 / 51152 |
@@ -58,4 +58,4 @@ Each cell shows transaction CU / stripped ELF bytes. For Hand the size includes 
 ## Catalog
 
 55 topics, 73 linked implementation folders, 76 including the unlisted projects, and 86 cdylib manifests.
-The 39 Basics ELFs were built separately. The remaining 41 topics have no measurements in this suite.
+The 39 Basics ELFs were built separately. See TOKENS.md for the separate token measurements.

@@ -1,0 +1,14 @@
+program mint_one
+checked integers
+input tag:u8
+account mint mut
+account wallet mut token
+account authority owned bump:u8
+account payer signer
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda authority = ["mint_authority",payer.key,explicit_bump(authority.bump)]
+require tag == 5
+require wallet.mint == mint.key
+require wallet.authority == payer.key
+invoke(spl,[write(mint),write(wallet),sign(authority)],[u8(14),u64(1),u8(0)])
+accept

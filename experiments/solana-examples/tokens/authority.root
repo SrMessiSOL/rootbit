@@ -1,0 +1,12 @@
+program init_authority
+checked integers
+input tag:u8
+account authority fresh mut bump:u8
+account payer signer mut
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda authority = ["mint_authority",payer.key]
+require tag == 4
+create_pda(payer,authority,system,rent)
+authority.bump = bump_of(authority)
+accept
