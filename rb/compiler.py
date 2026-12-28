@@ -1645,7 +1645,12 @@ class Compiler(Assembler):
             self.store(y,72,2)
             self.const(2,0)
             for off in range(0,src.size//8*8,8):self.store(x,88+off,2)
-            for off in range(src.size//8*8,src.size):self.store(x,88+off,2,1)
+            # Exact aligned tail stores. Never clear padding beyond account data.
+            off = src.size // 8 * 8
+            for width in (4, 2, 1):
+                if src.size - off >= width:
+                    self.store(x, 88 + off, 2, width)
+                    off += width
             for off in (72,80,40,48,56,64):self.store(x,off,2)
             self.called=True
         elif head == "invoke":

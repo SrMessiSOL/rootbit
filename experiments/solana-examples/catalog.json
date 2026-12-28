@@ -1,0 +1,916 @@
+{
+  "revision": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+  "topics": [
+    {
+      "group": "Basics",
+      "topic": "Hello world",
+      "references": {
+        "anchor": "basics/hello-solana/anchor",
+        "pinocchio": "basics/hello-solana/pinocchio",
+        "native": "basics/hello-solana/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Account-data",
+      "references": {
+        "anchor": "basics/account-lifecycle/anchor",
+        "pinocchio": "basics/account-lifecycle/pinocchio",
+        "native": "basics/account-lifecycle/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Storing global state - Counter",
+      "references": {
+        "anchor": "basics/counter/anchor",
+        "pinocchio": "basics/counter/pinocchio",
+        "native": "basics/counter/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Saving per-user state - Favorites",
+      "references": {
+        "anchor": "basics/favorites/anchor",
+        "pinocchio": "basics/favorites/pinocchio",
+        "native": "basics/favorites/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Checking Instruction Accounts",
+      "references": {
+        "anchor": "basics/checking-accounts/anchor",
+        "pinocchio": "basics/checking-accounts/pinocchio",
+        "native": "basics/checking-accounts/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Closing Accounts",
+      "references": {
+        "anchor": "basics/account-lifecycle/anchor",
+        "pinocchio": "basics/account-lifecycle/pinocchio",
+        "native": "basics/account-lifecycle/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Creating Accounts",
+      "references": {
+        "anchor": "basics/create-account/anchor",
+        "pinocchio": "basics/create-account/pinocchio",
+        "native": "basics/create-account/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Cross program invocations",
+      "references": {
+        "anchor": "basics/cross-program-invocation/anchor",
+        "native": "basics/cross-program-invocation/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "PDA rent-payer",
+      "references": {
+        "anchor": "basics/pda-rent-payer/anchor",
+        "pinocchio": "basics/pda-rent-payer/pinocchio",
+        "native": "basics/pda-rent-payer/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Processing instructions",
+      "references": {
+        "anchor": "basics/processing-instructions/anchor",
+        "pinocchio": "basics/processing-instructions/pinocchio",
+        "native": "basics/processing-instructions/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Storing date in program derived addresses",
+      "references": {
+        "anchor": "basics/program-derived-addresses/anchor",
+        "pinocchio": "basics/program-derived-addresses/pinocchio",
+        "native": "basics/program-derived-addresses/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Handling accounts that expand in size",
+      "references": {
+        "anchor": "basics/account-lifecycle/anchor",
+        "pinocchio": "basics/account-lifecycle/pinocchio",
+        "native": "basics/account-lifecycle/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Laying out larger programs",
+      "references": {
+        "anchor": "basics/repository-layout/anchor",
+        "native": "basics/repository-layout/native"
+      }
+    },
+    {
+      "group": "Basics",
+      "topic": "Transferring SOL",
+      "references": {
+        "anchor": "basics/transfer-sol/anchor",
+        "pinocchio": "basics/transfer-sol/pinocchio",
+        "native": "basics/transfer-sol/native"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Creating tokens",
+      "references": {
+        "anchor": "tokens/token-metadata/anchor",
+        "pinocchio": "tokens/token-metadata/pinocchio",
+        "native": "tokens/token-metadata/native"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "NFT operations",
+      "references": {
+        "anchor": "tokens/token-metadata/anchor",
+        "pinocchio": "tokens/token-metadata/pinocchio"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Transferring Tokens",
+      "references": {
+        "anchor": "tokens/transfer-tokens/anchor",
+        "pinocchio": "tokens/transfer-tokens/pinocchio",
+        "native": "tokens/transfer-tokens/native"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Allowing users to swap digital assets - Escrow",
+      "references": {
+        "anchor": "tokens/escrow/anchor",
+        "pinocchio": "tokens/escrow/pinocchio",
+        "native": "tokens/escrow/native"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Fundraising with SPL Tokens",
+      "references": {
+        "anchor": "tokens/token-fundraiser/anchor"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Distributing tokens with Merkle-proof claims",
+      "references": {
+        "anchor": "tokens/merkle-tree-token-claimer/anchor"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Minting a token from inside a program with a PDA as the mint authority",
+      "references": {
+        "anchor": "tokens/token-metadata/anchor",
+        "native": "tokens/token-metadata/native",
+        "pinocchio": "tokens/token-metadata/pinocchio"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "Creating an Automated Market Maker",
+      "references": {
+        "anchor": "tokens/token-swap/anchor"
+      }
+    },
+    {
+      "group": "Tokens",
+      "topic": "External delegate token master",
+      "references": {
+        "anchor": "tokens/external-delegate-token-master/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Basics - create token mints, mint tokens, and transfer tokens with Token Extensions",
+      "references": {
+        "anchor": "tokens/token-2022/basics/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Preventing CPIs with CPI guard",
+      "references": {
+        "anchor": "tokens/token-2022/cpi-guard/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Using default account state",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "native": "tokens/token-2022/extensions/native",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Grouping tokens",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Creating token accounts whose owner cannot be changed",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Interest bearing tokens",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Requiring transactions to include descriptive memos",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Adding on-chain metadata to the token mint",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Storing NFT metadata using the metadata pointer extension",
+      "references": {
+        "anchor": "tokens/token-2022/nft-meta-data-pointer/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Allow a designated account to close a mint",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "native": "tokens/token-2022/extensions/native",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Using multiple token extensions",
+      "references": {
+        "native": "tokens/token-2022/extensions/native",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Non-transferrable - create tokens that can't be transferred.",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "native": "tokens/token-2022/extensions/native",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Permanent Delegate - Create tokens permanently under the control of a particular account",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Create tokens with a transfer-fee.",
+      "references": {
+        "anchor": "tokens/token-2022/extensions/anchor",
+        "native": "tokens/token-2022/extensions/native",
+        "pinocchio": "tokens/token-2022/extensions/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - hello world",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/hello-world/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - counter",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/counter/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - using account data as seed",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/account-data-as-seed/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - allow/block list",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/allow-block-list-token/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - block list with Codama clients",
+      "references": {
+        "pinocchio": "tokens/token-2022/transfer-hook/block-list/pinocchio"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - transfer cost",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/transfer-cost/anchor"
+      }
+    },
+    {
+      "group": "Token Extensions",
+      "topic": "Transfer hook - transfer switch",
+      "references": {
+        "anchor": "tokens/token-2022/transfer-hook/transfer-switch/anchor"
+      }
+    },
+    {
+      "group": "Compression",
+      "topic": "Cnft-burn",
+      "references": {
+        "anchor": "compression/cnft-burn/anchor"
+      }
+    },
+    {
+      "group": "Compression",
+      "topic": "Cnft-vault",
+      "references": {
+        "anchor": "compression/cnft-vault/anchor"
+      }
+    },
+    {
+      "group": "Compression",
+      "topic": "Cutils",
+      "references": {
+        "anchor": "compression/cutils/anchor"
+      }
+    },
+    {
+      "group": "Cryptography",
+      "topic": "BN254 (alt_bn128) operations",
+      "references": {
+        "pinocchio": "cryptography/bn254/pinocchio"
+      }
+    },
+    {
+      "group": "Cryptography",
+      "topic": "BLS12-381 curve operations",
+      "references": {
+        "pinocchio": "cryptography/bls12-381/pinocchio"
+      }
+    },
+    {
+      "group": "Cryptography",
+      "topic": "Migrating from BN254 to BLS12-381",
+      "references": {
+        "pinocchio": "cryptography/bn254-to-bls12-381"
+      }
+    },
+    {
+      "group": "Security",
+      "topic": "Rate limit",
+      "references": {
+        "anchor": "security/rate-limit/anchor",
+        "pinocchio": "security/rate-limit/pinocchio"
+      }
+    },
+    {
+      "group": "Security",
+      "topic": "Timelock",
+      "references": {
+        "anchor": "security/timelock/anchor",
+        "pinocchio": "security/timelock/pinocchio"
+      }
+    },
+    {
+      "group": "Oracles",
+      "topic": "pyth",
+      "references": {
+        "anchor": "oracles/pyth/anchor"
+      }
+    },
+    {
+      "group": "Games",
+      "topic": "World Cup bracket prediction",
+      "references": {
+        "pinocchio": "games/world-cup/pinocchio"
+      }
+    },
+    {
+      "group": "Games",
+      "topic": "Gacha (provably-fair pack pulls)",
+      "references": {
+        "pinocchio": "games/gacha/pinocchio"
+      }
+    }
+  ],
+  "projects": {
+    "basics/hello-solana/anchor": [
+      {
+        "manifest": "basics/hello-solana/anchor/programs/hello-solana/Cargo.toml",
+        "elf": "hello_solana.so"
+      }
+    ],
+    "basics/hello-solana/pinocchio": [
+      {
+        "manifest": "basics/hello-solana/pinocchio/program/Cargo.toml",
+        "elf": "hello_solana_program_pinocchio.so"
+      }
+    ],
+    "basics/hello-solana/native": [
+      {
+        "manifest": "basics/hello-solana/native/program/Cargo.toml",
+        "elf": "hello_solana_program.so"
+      }
+    ],
+    "basics/account-lifecycle/anchor": [
+      {
+        "manifest": "basics/account-lifecycle/anchor/programs/account-lifecycle/Cargo.toml",
+        "elf": "account_lifecycle.so"
+      }
+    ],
+    "basics/account-lifecycle/pinocchio": [
+      {
+        "manifest": "basics/account-lifecycle/pinocchio/program/Cargo.toml",
+        "elf": "account_lifecycle_pinocchio_program.so"
+      }
+    ],
+    "basics/account-lifecycle/native": [
+      {
+        "manifest": "basics/account-lifecycle/native/program/Cargo.toml",
+        "elf": "account_lifecycle_native_program.so"
+      }
+    ],
+    "basics/counter/anchor": [
+      {
+        "manifest": "basics/counter/anchor/programs/counter_anchor/Cargo.toml",
+        "elf": "counter_anchor.so"
+      }
+    ],
+    "basics/counter/pinocchio": [
+      {
+        "manifest": "basics/counter/pinocchio/program/Cargo.toml",
+        "elf": "counter_solana_pinocchio.so"
+      }
+    ],
+    "basics/counter/native": [
+      {
+        "manifest": "basics/counter/native/program/Cargo.toml",
+        "elf": "counter_solana_native.so"
+      }
+    ],
+    "basics/favorites/anchor": [
+      {
+        "manifest": "basics/favorites/anchor/programs/favorites/Cargo.toml",
+        "elf": "favorites.so"
+      }
+    ],
+    "basics/favorites/pinocchio": [
+      {
+        "manifest": "basics/favorites/pinocchio/program/Cargo.toml",
+        "elf": "favorites_pinocchio.so"
+      }
+    ],
+    "basics/favorites/native": [
+      {
+        "manifest": "basics/favorites/native/program/Cargo.toml",
+        "elf": "favorites_native.so"
+      }
+    ],
+    "basics/checking-accounts/anchor": [
+      {
+        "manifest": "basics/checking-accounts/anchor/programs/anchor-program-example/Cargo.toml",
+        "elf": "checking_account_program.so"
+      }
+    ],
+    "basics/checking-accounts/pinocchio": [
+      {
+        "manifest": "basics/checking-accounts/pinocchio/program/Cargo.toml",
+        "elf": "checking_accounts_pinocchio_program.so"
+      }
+    ],
+    "basics/checking-accounts/native": [
+      {
+        "manifest": "basics/checking-accounts/native/program/Cargo.toml",
+        "elf": "checking_accounts_native_program.so"
+      }
+    ],
+    "basics/create-account/anchor": [
+      {
+        "manifest": "basics/create-account/anchor/programs/create-system-account/Cargo.toml",
+        "elf": "create_system_account.so"
+      }
+    ],
+    "basics/create-account/pinocchio": [
+      {
+        "manifest": "basics/create-account/pinocchio/program/Cargo.toml",
+        "elf": "create_account_pinocchio_program.so"
+      }
+    ],
+    "basics/create-account/native": [
+      {
+        "manifest": "basics/create-account/native/program/Cargo.toml",
+        "elf": "create_account_program.so"
+      }
+    ],
+    "basics/cross-program-invocation/anchor": [
+      {
+        "manifest": "basics/cross-program-invocation/anchor/programs/hand/Cargo.toml",
+        "elf": "hand.so"
+      },
+      {
+        "manifest": "basics/cross-program-invocation/anchor/programs/lever/Cargo.toml",
+        "elf": "lever.so"
+      }
+    ],
+    "basics/cross-program-invocation/native": [
+      {
+        "manifest": "basics/cross-program-invocation/native/programs/hand/Cargo.toml",
+        "elf": "cross_program_invocatio_native_hand.so"
+      },
+      {
+        "manifest": "basics/cross-program-invocation/native/programs/lever/Cargo.toml",
+        "elf": "cross_program_invocatio_native_lever.so"
+      }
+    ],
+    "basics/pda-rent-payer/anchor": [
+      {
+        "manifest": "basics/pda-rent-payer/anchor/programs/anchor-program-example/Cargo.toml",
+        "elf": "pda_rent_payer.so"
+      }
+    ],
+    "basics/pda-rent-payer/pinocchio": [
+      {
+        "manifest": "basics/pda-rent-payer/pinocchio/program/Cargo.toml",
+        "elf": "pda_rent_payer_pinocchio_program.so"
+      }
+    ],
+    "basics/pda-rent-payer/native": [
+      {
+        "manifest": "basics/pda-rent-payer/native/program/Cargo.toml",
+        "elf": "pda_rent_payer_program.so"
+      }
+    ],
+    "basics/processing-instructions/anchor": [
+      {
+        "manifest": "basics/processing-instructions/anchor/programs/processing-instructions/Cargo.toml",
+        "elf": "processing_instructions.so"
+      }
+    ],
+    "basics/processing-instructions/pinocchio": [
+      {
+        "manifest": "basics/processing-instructions/pinocchio/program/Cargo.toml",
+        "elf": "processing_instructions_pinocchio_program.so"
+      }
+    ],
+    "basics/processing-instructions/native": [
+      {
+        "manifest": "basics/processing-instructions/native/program/Cargo.toml",
+        "elf": "processing_instructions_program.so"
+      }
+    ],
+    "basics/program-derived-addresses/anchor": [
+      {
+        "manifest": "basics/program-derived-addresses/anchor/programs/anchor-program-example/Cargo.toml",
+        "elf": "program_derived_addresses_program.so"
+      }
+    ],
+    "basics/program-derived-addresses/pinocchio": [
+      {
+        "manifest": "basics/program-derived-addresses/pinocchio/program/Cargo.toml",
+        "elf": "program_derived_addresses_pinocchio_program.so"
+      }
+    ],
+    "basics/program-derived-addresses/native": [
+      {
+        "manifest": "basics/program-derived-addresses/native/program/Cargo.toml",
+        "elf": "program_derived_addresses_native_program.so"
+      }
+    ],
+    "basics/repository-layout/anchor": [
+      {
+        "manifest": "basics/repository-layout/anchor/programs/carnival/Cargo.toml",
+        "elf": "carnival.so"
+      }
+    ],
+    "basics/repository-layout/native": [
+      {
+        "manifest": "basics/repository-layout/native/program/Cargo.toml",
+        "elf": "repository_layout_program.so"
+      }
+    ],
+    "basics/transfer-sol/anchor": [
+      {
+        "manifest": "basics/transfer-sol/anchor/programs/transfer-sol/Cargo.toml",
+        "elf": "transfer_sol.so"
+      }
+    ],
+    "basics/transfer-sol/pinocchio": [
+      {
+        "manifest": "basics/transfer-sol/pinocchio/program/Cargo.toml",
+        "elf": "transfer_sol_pinocchio_program.so"
+      }
+    ],
+    "basics/transfer-sol/native": [
+      {
+        "manifest": "basics/transfer-sol/native/program/Cargo.toml",
+        "elf": "transfer_sol_program.so"
+      }
+    ],
+    "tokens/token-metadata/anchor": [
+      {
+        "manifest": "tokens/token-metadata/anchor/programs/token-metadata/Cargo.toml",
+        "elf": "token_metadata.so"
+      }
+    ],
+    "tokens/token-metadata/pinocchio": [
+      {
+        "manifest": "tokens/token-metadata/pinocchio/program/Cargo.toml",
+        "elf": "token_metadata_pinocchio_program.so"
+      }
+    ],
+    "tokens/token-metadata/native": [
+      {
+        "manifest": "tokens/token-metadata/native/program/Cargo.toml",
+        "elf": "token_metadata_native_program.so"
+      }
+    ],
+    "tokens/transfer-tokens/anchor": [
+      {
+        "manifest": "tokens/transfer-tokens/anchor/programs/transfer-tokens/Cargo.toml",
+        "elf": "transfer_tokens.so"
+      }
+    ],
+    "tokens/transfer-tokens/pinocchio": [
+      {
+        "manifest": "tokens/transfer-tokens/pinocchio/program/Cargo.toml",
+        "elf": "transfer_tokens_pinocchio_program.so"
+      }
+    ],
+    "tokens/transfer-tokens/native": [
+      {
+        "manifest": "tokens/transfer-tokens/native/program/Cargo.toml",
+        "elf": "transfer_tokens_program.so"
+      }
+    ],
+    "tokens/escrow/anchor": [
+      {
+        "manifest": "tokens/escrow/anchor/programs/escrow/Cargo.toml",
+        "elf": "escrow.so"
+      }
+    ],
+    "tokens/escrow/pinocchio": [
+      {
+        "manifest": "tokens/escrow/pinocchio/program/Cargo.toml",
+        "elf": "escrow_pinocchio_program.so"
+      }
+    ],
+    "tokens/escrow/native": [
+      {
+        "manifest": "tokens/escrow/native/program/Cargo.toml",
+        "elf": "escrow_native_program.so"
+      }
+    ],
+    "tokens/token-fundraiser/anchor": [
+      {
+        "manifest": "tokens/token-fundraiser/anchor/programs/fundraiser/Cargo.toml",
+        "elf": "fundraiser.so"
+      }
+    ],
+    "tokens/merkle-tree-token-claimer/anchor": [
+      {
+        "manifest": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/Cargo.toml",
+        "elf": "merkle_tree_token_claimer.so"
+      }
+    ],
+    "tokens/token-swap/anchor": [
+      {
+        "manifest": "tokens/token-swap/anchor/programs/token-swap/Cargo.toml",
+        "elf": "swap_example.so"
+      }
+    ],
+    "tokens/external-delegate-token-master/anchor": [
+      {
+        "manifest": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master/Cargo.toml",
+        "elf": "external_delegate_token_master.so"
+      }
+    ],
+    "tokens/token-2022/basics/anchor": [
+      {
+        "manifest": "tokens/token-2022/basics/anchor/programs/basics/Cargo.toml",
+        "elf": "anchor.so"
+      }
+    ],
+    "tokens/token-2022/cpi-guard/anchor": [
+      {
+        "manifest": "tokens/token-2022/cpi-guard/anchor/programs/cpi-guard/Cargo.toml",
+        "elf": "cpi_guard.so"
+      }
+    ],
+    "tokens/token-2022/extensions/anchor": [
+      {
+        "manifest": "tokens/token-2022/extensions/anchor/programs/token-extensions/Cargo.toml",
+        "elf": "token_extensions.so"
+      }
+    ],
+    "tokens/token-2022/extensions/native": [
+      {
+        "manifest": "tokens/token-2022/extensions/native/program/Cargo.toml",
+        "elf": "token_2022_extensions_native_program.so"
+      }
+    ],
+    "tokens/token-2022/extensions/pinocchio": [
+      {
+        "manifest": "tokens/token-2022/extensions/pinocchio/program/Cargo.toml",
+        "elf": "token_2022_extensions_pinocchio_program.so"
+      }
+    ],
+    "tokens/token-2022/nft-meta-data-pointer/anchor": [
+      {
+        "manifest": "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/Cargo.toml",
+        "elf": "extension_nft.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/hello-world/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/hello-world/anchor/programs/transfer-hook/Cargo.toml",
+        "elf": "transfer_hook.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/counter/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/counter/anchor/programs/transfer-hook/Cargo.toml",
+        "elf": "transfer_hook.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/account-data-as-seed/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/account-data-as-seed/anchor/programs/transfer-hook/Cargo.toml",
+        "elf": "transfer_hook.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/allow-block-list-token/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/Cargo.toml",
+        "elf": "abl_token.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/block-list/pinocchio": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/block-list/pinocchio/program/Cargo.toml",
+        "elf": "block_list.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/transfer-cost/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/transfer-cost/anchor/programs/transfer-hook/Cargo.toml",
+        "elf": "transfer_hook.so"
+      }
+    ],
+    "tokens/token-2022/transfer-hook/transfer-switch/anchor": [
+      {
+        "manifest": "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/Cargo.toml",
+        "elf": "transfer_switch.so"
+      }
+    ],
+    "compression/cnft-burn/anchor": [
+      {
+        "manifest": "compression/cnft-burn/anchor/programs/cnft-burn/Cargo.toml",
+        "elf": "cnft_burn.so"
+      }
+    ],
+    "compression/cnft-vault/anchor": [
+      {
+        "manifest": "compression/cnft-vault/anchor/programs/cnft-vault/Cargo.toml",
+        "elf": "cnft_vault.so"
+      }
+    ],
+    "compression/cutils/anchor": [
+      {
+        "manifest": "compression/cutils/anchor/programs/cutils/Cargo.toml",
+        "elf": "cutils.so"
+      }
+    ],
+    "cryptography/bn254/pinocchio": [
+      {
+        "manifest": "cryptography/bn254/pinocchio/program/Cargo.toml",
+        "elf": "bn254_pinocchio_program.so"
+      }
+    ],
+    "cryptography/bls12-381/pinocchio": [
+      {
+        "manifest": "cryptography/bls12-381/pinocchio/program/Cargo.toml",
+        "elf": "bls12_381_pinocchio_program.so"
+      }
+    ],
+    "cryptography/bn254-to-bls12-381": [
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/bls-multisig/after/pinocchio/program/Cargo.toml",
+        "elf": "bls_multisig_bls12_381_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/bls-multisig/before/pinocchio/program/Cargo.toml",
+        "elf": "bls_multisig_bn254_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/groth16/after/pinocchio/program/Cargo.toml",
+        "elf": "groth16_bls12_381_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/groth16/before/pinocchio/program/Cargo.toml",
+        "elf": "groth16_bn254_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/poseidon/after/pinocchio/program/Cargo.toml",
+        "elf": "poseidon_bls12_381_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/poseidon/before/pinocchio/program/Cargo.toml",
+        "elf": "poseidon_bn254_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/poseidon-onchain/after/pinocchio/program/Cargo.toml",
+        "elf": "poseidon_onchain_bls12_381_pinocchio_program.so"
+      },
+      {
+        "manifest": "cryptography/bn254-to-bls12-381/poseidon-onchain/before/pinocchio/program/Cargo.toml",
+        "elf": "poseidon_onchain_bn254_pinocchio_program.so"
+      }
+    ],
+    "security/rate-limit/anchor": [
+      {
+        "manifest": "security/rate-limit/anchor/programs/rate-limit/Cargo.toml",
+        "elf": "rate_limit.so"
+      }
+    ],
+    "security/rate-limit/pinocchio": [
+      {
+        "manifest": "security/rate-limit/pinocchio/program/Cargo.toml",
+        "elf": "rate_limit_pinocchio_program.so"
+      }
+    ],
+    "security/timelock/anchor": [
+      {
+        "manifest": "security/timelock/anchor/programs/timelock/Cargo.toml",
+        "elf": "timelock.so"
+      }
+    ],
+    "security/timelock/pinocchio": [
+      {
+        "manifest": "security/timelock/pinocchio/program/Cargo.toml",
+        "elf": "timelock_pinocchio_program.so"
+      }
+    ],
+    "oracles/pyth/anchor": [
+      {
+        "manifest": "oracles/pyth/anchor/programs/pythexample/Cargo.toml",
+        "elf": "pythexample.so"
+      }
+    ],
+    "games/world-cup/pinocchio": [
+      {
+        "manifest": "games/world-cup/pinocchio/program/Cargo.toml",
+        "elf": "world_cup_program.so"
+      }
+    ],
+    "games/gacha/pinocchio": [
+      {
+        "manifest": "games/gacha/pinocchio/program/Cargo.toml",
+        "elf": "gacha_program.so"
+      }
+    ]
+  }
+}

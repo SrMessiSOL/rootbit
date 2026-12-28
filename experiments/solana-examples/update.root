@@ -1,0 +1,19 @@
+program update_profile
+checked integers
+input tag:u8 a:u64 b:u64 number:u8 c:u64 d:u64 e:u64 f:u64
+account profile mut owned prefix name_a:u64 name_b:u64 house:u8 street_a:u64 street_b:u64 city_a:u64 city_b:u64
+account user signer
+callee system "11111111111111111111111111111111"
+pda profile = ["profile", user.key]
+require tag == 1
+if profile.size != 49
+    require profile.size == 61
+end
+profile.name_a = a
+profile.name_b = b
+profile.house = number
+profile.street_a = c
+profile.street_b = d
+profile.city_a = e
+profile.city_b = f
+accept

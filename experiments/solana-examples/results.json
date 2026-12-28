@@ -1,0 +1,1256 @@
+[
+  {
+    "operation": "counter",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 552,
+    "cu": 38,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 38 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A success"
+    ],
+    "sha256": "72e5b86696570bfe9d851e141107605b5c0a85ff780c424c0899e4bc6004503c"
+  },
+  {
+    "operation": "counter",
+    "framework": "rootbit",
+    "case": "readonly",
+    "bytes": 552,
+    "cu": 10,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 10 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A failed: custom program error: 0x4"
+    ],
+    "sha256": "72e5b86696570bfe9d851e141107605b5c0a85ff780c424c0899e4bc6004503c"
+  },
+  {
+    "operation": "counter",
+    "framework": "anchor",
+    "case": "success",
+    "bytes": 118120,
+    "cu": 1241,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 1241 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A success"
+    ],
+    "sha256": "841a5a1d57bdaaee13a8519c95973362ece80f91fb1d9a76efad2136d219db1c"
+  },
+  {
+    "operation": "counter",
+    "framework": "anchor",
+    "case": "readonly",
+    "bytes": 118120,
+    "cu": 2549,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2000))))",
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program log: AnchorError caused by account: counter. Error Code: ConstraintMut. Error Number: 2000. Error Message: A mut constraint was violated.",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 2549 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A failed: custom program error: 0x7d0"
+    ],
+    "sha256": "841a5a1d57bdaaee13a8519c95973362ece80f91fb1d9a76efad2136d219db1c"
+  },
+  {
+    "operation": "counter",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 10656,
+    "cu": 285,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program log: Counter@",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 285 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A success"
+    ],
+    "sha256": "014276f919af4c036c6b812884f7a2f6e2419aeb3d2273c4460b46776a0be7b0"
+  },
+  {
+    "operation": "counter",
+    "framework": "pinocchio",
+    "case": "readonly",
+    "bytes": 10656,
+    "cu": 194,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 194 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A failed: SBF program Panicked in basics\\counter\\pinocchio\\program\\src\\lib.rs at 42:5"
+    ],
+    "sha256": "014276f919af4c036c6b812884f7a2f6e2419aeb3d2273c4460b46776a0be7b0"
+  },
+  {
+    "operation": "counter",
+    "framework": "native",
+    "case": "success",
+    "bytes": 34016,
+    "cu": 945,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program log: Counter state incremented to 42",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 945 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A success"
+    ],
+    "sha256": "eb23b2a3f54ad37f587a27102922b46e59e1279b84ca20473ab65e9b9fa6b2ef"
+  },
+  {
+    "operation": "counter",
+    "framework": "native",
+    "case": "readonly",
+    "bytes": 34016,
+    "cu": 588,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",
+    "logs": [
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A invoke [1]",
+      "Program log: Instruction: Increment",
+      "Program log: Counter account must be writable",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A consumed 588 of 200000 compute units",
+      "Program BmDHboaj1kBUoinJKKSRqKfMeRKJqQqEbUj1VgzeQe4A failed: SBF program Panicked in basics\\counter\\native\\program\\src\\lib.rs at 38:5"
+    ],
+    "sha256": "eb23b2a3f54ad37f587a27102922b46e59e1279b84ca20473ab65e9b9fa6b2ef"
+  },
+  {
+    "operation": "cpi",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 2016,
+    "cu": 1252,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1252 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "cpi",
+    "framework": "rootbit",
+    "case": "readonly",
+    "bytes": 2016,
+    "cu": 52,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 52 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x4"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "cpi",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "bytes": 2016,
+    "cu": 50,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 50 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x3"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "cpi",
+    "framework": "rootbit",
+    "case": "insufficient",
+    "bytes": 2016,
+    "cu": 1249,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Transfer: insufficient lamports 10000000, need 10000001",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1249 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x1"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "cpi",
+    "framework": "anchor",
+    "case": "success",
+    "bytes": 94912,
+    "cu": 2726,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithCpi",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2726 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "cpi",
+    "framework": "anchor",
+    "case": "readonly",
+    "bytes": 94912,
+    "cu": 2597,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2000))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithCpi",
+      "Program log: AnchorError caused by account: payer. Error Code: ConstraintMut. Error Number: 2000. Error Message: A mut constraint was violated.",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2597 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x7d0"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "cpi",
+    "framework": "anchor",
+    "case": "unsigned",
+    "bytes": 94912,
+    "cu": 2533,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithCpi",
+      "Program log: AnchorError caused by account: payer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2533 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0xbc2"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "cpi",
+    "framework": "anchor",
+    "case": "insufficient",
+    "bytes": 94912,
+    "cu": 2533,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithCpi",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Transfer: insufficient lamports 10000000, need 10000001",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2533 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x1"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "cpi",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 10872,
+    "cu": 1219,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1219 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "cpi",
+    "framework": "pinocchio",
+    "case": "readonly",
+    "bytes": 10872,
+    "cu": 1066,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu's writable privilege escalated",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1066 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "cpi",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "bytes": 10872,
+    "cu": 1066,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu's signer privilege escalated",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1066 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "cpi",
+    "framework": "pinocchio",
+    "case": "insufficient",
+    "bytes": 10872,
+    "cu": 1216,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Transfer: insufficient lamports 10000000, need 10000001",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 1216 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x1"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "cpi",
+    "framework": "native",
+    "case": "success",
+    "bytes": 59072,
+    "cu": 2567,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2567 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "cpi",
+    "framework": "native",
+    "case": "readonly",
+    "bytes": 59072,
+    "cu": 2223,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu's writable privilege escalated",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2223 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "cpi",
+    "framework": "native",
+    "case": "unsigned",
+    "bytes": 59072,
+    "cu": 2224,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu's signer privilege escalated",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2224 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "cpi",
+    "framework": "native",
+    "case": "insufficient",
+    "bytes": 59072,
+    "cu": 2372,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Transfer: insufficient lamports 10000000, need 10000001",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2372 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x1"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "direct",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 2016,
+    "cu": 89,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 89 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "direct",
+    "framework": "rootbit",
+    "case": "readonly",
+    "bytes": 2016,
+    "cu": 44,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 44 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x4"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "direct",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "bytes": 2016,
+    "cu": 42,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 42 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x3"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "direct",
+    "framework": "rootbit",
+    "case": "insufficient",
+    "bytes": 2016,
+    "cu": 83,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(11))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 83 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0xb"
+    ],
+    "sha256": "93d602f9f1f6de9998badf67a8d296235f24a2d27b722b428b854388a966b5b2"
+  },
+  {
+    "operation": "direct",
+    "framework": "anchor",
+    "case": "success",
+    "bytes": 94912,
+    "cu": 900,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithProgram",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 900 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "direct",
+    "framework": "anchor",
+    "case": "readonly",
+    "bytes": 94912,
+    "cu": 2297,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2000))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithProgram",
+      "Program log: AnchorError caused by account: payer. Error Code: ConstraintMut. Error Number: 2000. Error Message: A mut constraint was violated.",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2297 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0x7d0"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "direct",
+    "framework": "anchor",
+    "case": "unsigned",
+    "bytes": 94912,
+    "cu": 2265,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithProgram",
+      "Program log: AnchorError caused by account: payer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 2265 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: custom program error: 0xbc2"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "direct",
+    "framework": "anchor",
+    "case": "insufficient",
+    "bytes": 94912,
+    "cu": 941,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: Instruction: TransferSolWithProgram",
+      "Program log: attempt to subtract with overflow",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 941 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: SBF program Panicked in programs\\transfer-sol\\src\\lib.rs at 27:9"
+    ],
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "operation": "direct",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 10872,
+    "cu": 54,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 54 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "direct",
+    "framework": "pinocchio",
+    "case": "readonly",
+    "bytes": 10872,
+    "cu": 54,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ReadonlyLamportChange)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 54 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: instruction changed the balance of a read-only account"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "direct",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "bytes": 10872,
+    "cu": 52,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 52 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: missing required signature for instruction"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "direct",
+    "framework": "pinocchio",
+    "case": "insufficient",
+    "bytes": 10872,
+    "cu": 111,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 111 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: SBF program Panicked in basics\\transfer-sol\\pinocchio\\program\\src\\lib.rs at 46:24"
+    ],
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "operation": "direct",
+    "framework": "native",
+    "case": "success",
+    "bytes": 59072,
+    "cu": 663,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 663 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W success"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "direct",
+    "framework": "native",
+    "case": "readonly",
+    "bytes": 59072,
+    "cu": 664,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ReadonlyLamportChange)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 664 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: instruction changed the balance of a read-only account"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "direct",
+    "framework": "native",
+    "case": "unsigned",
+    "bytes": 59072,
+    "cu": 641,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 641 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: missing required signature for instruction"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "direct",
+    "framework": "native",
+    "case": "insufficient",
+    "bytes": 59072,
+    "cu": 733,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ProgramFailedToComplete)))",
+    "logs": [
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W invoke [1]",
+      "Program log: attempt to subtract with overflow",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W consumed 733 of 200000 compute units",
+      "Program 4fQVnLWKKKYxtxgGn7Haw8v2g2Hzbu8K61JvWKvqAi7W failed: SBF program Panicked in basics\\transfer-sol\\native\\program\\src\\instruction.rs at 32:5"
+    ],
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "operation": "checking",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 776,
+    "cu": 68,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 68 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "593e117e4233e8d5ae7b7fc44851ddbce21590b86cd3a16ddf0eb355cfa0ac63"
+  },
+  {
+    "operation": "checking",
+    "framework": "rootbit",
+    "case": "owner",
+    "bytes": 776,
+    "cu": 55,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(9))))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 55 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: custom program error: 0x9"
+    ],
+    "sha256": "593e117e4233e8d5ae7b7fc44851ddbce21590b86cd3a16ddf0eb355cfa0ac63"
+  },
+  {
+    "operation": "checking",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "bytes": 776,
+    "cu": 8,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 8 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: custom program error: 0x3"
+    ],
+    "sha256": "593e117e4233e8d5ae7b7fc44851ddbce21590b86cd3a16ddf0eb355cfa0ac63"
+  },
+  {
+    "operation": "checking",
+    "framework": "rootbit",
+    "case": "funded",
+    "bytes": 776,
+    "cu": 66,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 66 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: custom program error: 0xd"
+    ],
+    "sha256": "593e117e4233e8d5ae7b7fc44851ddbce21590b86cd3a16ddf0eb355cfa0ac63"
+  },
+  {
+    "operation": "checking",
+    "framework": "anchor",
+    "case": "success",
+    "bytes": 54176,
+    "cu": 1400,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: Instruction: CheckAccounts",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 1400 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "7f953cf3976443e4e3210638323bdede5cec0a760386fb746c2fc23377db85e1"
+  },
+  {
+    "operation": "checking",
+    "framework": "anchor",
+    "case": "owner",
+    "bytes": 54176,
+    "cu": 3356,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2004))))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: Instruction: CheckAccounts",
+      "Program log: AnchorError caused by account: account_to_change. Error Code: ConstraintOwner. Error Number: 2004. Error Message: An owner constraint was violated.",
+      "Program log: Left:",
+      "Program log: 11111111111111111111111111111111",
+      "Program log: Right:",
+      "Program log: ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 3356 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: custom program error: 0x7d4"
+    ],
+    "sha256": "7f953cf3976443e4e3210638323bdede5cec0a760386fb746c2fc23377db85e1"
+  },
+  {
+    "operation": "checking",
+    "framework": "anchor",
+    "case": "unsigned",
+    "bytes": 54176,
+    "cu": 2793,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: Instruction: CheckAccounts",
+      "Program log: AnchorError caused by account: payer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 2793 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: custom program error: 0xbc2"
+    ],
+    "sha256": "7f953cf3976443e4e3210638323bdede5cec0a760386fb746c2fc23377db85e1"
+  },
+  {
+    "operation": "checking",
+    "framework": "anchor",
+    "case": "funded",
+    "bytes": 54176,
+    "cu": 1400,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: Instruction: CheckAccounts",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 1400 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "7f953cf3976443e4e3210638323bdede5cec0a760386fb746c2fc23377db85e1"
+  },
+  {
+    "operation": "checking",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 11856,
+    "cu": 4390,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: [237, 73, 40, 198, 40, 209, 194, 198, 234, 233, 3, 56, 144, 89, 149, 97, 41, 89, 39, 58, 92, 99, 249, 54, 54, 193, 70, 20, 172, 135, 55, 209]",
+      "Program log: Account to change: [202, 147, 172, 23, 5, 24, 112, 113, 214, 123, 131, 199, 255, 14, 254, 129, 8, 232, 236, 69, 48, 87, 93, 119, 38, 135, 147, 51, 219, 218, 190, 124]",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 4390 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "75cd6d23f3cdd972d6a44780a217fbd6ede33ebd041fb488462a00014267572f"
+  },
+  {
+    "operation": "checking",
+    "framework": "pinocchio",
+    "case": "owner",
+    "bytes": 11856,
+    "cu": 4487,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: [237, 73, 40, 198, 40, 209, 194, 198, 234, 233, 3, 56, 144, 89, 149, 97, 41, 89, 39, 58, 92, 99, 249, 54, 54, 193, 70, 20, 172, 135, 55, 209]",
+      "Program log: Account to change: [202, 147, 172, 23, 5, 24, 112, 113, 214, 123, 131, 199, 255, 14, 254, 129, 8, 232, 236, 69, 48, 87, 93, 119, 38, 135, 147, 51, 219, 218, 190, 124]",
+      "Program log: Account to change does not have the correct program id.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 4487 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: incorrect program id for instruction"
+    ],
+    "sha256": "75cd6d23f3cdd972d6a44780a217fbd6ede33ebd041fb488462a00014267572f"
+  },
+  {
+    "operation": "checking",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "bytes": 11856,
+    "cu": 181,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: The program expected the account to be a signer.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 181 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: missing required signature for instruction"
+    ],
+    "sha256": "75cd6d23f3cdd972d6a44780a217fbd6ede33ebd041fb488462a00014267572f"
+  },
+  {
+    "operation": "checking",
+    "framework": "pinocchio",
+    "case": "funded",
+    "bytes": 11856,
+    "cu": 2309,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(AccountAlreadyInitialized)))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: [237, 73, 40, 198, 40, 209, 194, 198, 234, 233, 3, 56, 144, 89, 149, 97, 41, 89, 39, 58, 92, 99, 249, 54, 54, 193, 70, 20, 172, 135, 55, 209]",
+      "Program log: The program expected the account to create to not yet be initialized.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 2309 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: instruction requires an uninitialized account"
+    ],
+    "sha256": "75cd6d23f3cdd972d6a44780a217fbd6ede33ebd041fb488462a00014267572f"
+  },
+  {
+    "operation": "checking",
+    "framework": "native",
+    "case": "success",
+    "bytes": 28872,
+    "cu": 14183,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+      "Program log: Account to change: EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 14183 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "d5afedfe2d5c095a5f6ec776299559d4ed345db1ddd8a93063c8172712915af5"
+  },
+  {
+    "operation": "checking",
+    "framework": "native",
+    "case": "owner",
+    "bytes": 28872,
+    "cu": 14267,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(IncorrectProgramId)))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+      "Program log: Account to change: EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1",
+      "Program log: Account to change does not have the correct program id.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 14267 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: incorrect program id for instruction"
+    ],
+    "sha256": "d5afedfe2d5c095a5f6ec776299559d4ed345db1ddd8a93063c8172712915af5"
+  },
+  {
+    "operation": "checking",
+    "framework": "native",
+    "case": "unsigned",
+    "bytes": 28872,
+    "cu": 14184,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+      "Program log: Account to change: EdmxWPmx2WH6WgFfTdu9xfkYf3k1g5wD1zccTVySEEh1",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 14184 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw success"
+    ],
+    "sha256": "d5afedfe2d5c095a5f6ec776299559d4ed345db1ddd8a93063c8172712915af5"
+  },
+  {
+    "operation": "checking",
+    "framework": "native",
+    "case": "funded",
+    "bytes": 28872,
+    "cu": 7755,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(AccountAlreadyInitialized)))",
+    "logs": [
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw invoke [1]",
+      "Program log: New account: GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+      "Program log: The program expected the account to create to not yet be initialized.",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw consumed 7755 of 200000 compute units",
+      "Program ECWPhR3rJbaPfyNFgphnjxSEexbTArc7vxD8fnW6tgKw failed: instruction requires an uninitialized account"
+    ],
+    "sha256": "d5afedfe2d5c095a5f6ec776299559d4ed345db1ddd8a93063c8172712915af5"
+  },
+  {
+    "operation": "close",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 2808,
+    "cu": 1660,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1660 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "close",
+    "framework": "rootbit",
+    "case": "wrong_pda",
+    "bytes": 2808,
+    "cu": 1627,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1627 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xa"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "close",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "bytes": 2808,
+    "cu": 59,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 59 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x3"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "close",
+    "framework": "anchor",
+    "case": "success",
+    "bytes": 153664,
+    "cu": 3590,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Close",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 3590 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "close",
+    "framework": "anchor",
+    "case": "wrong_pda",
+    "bytes": 153664,
+    "cu": 5285,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2006))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Close",
+      "Program log: AnchorError caused by account: profile. Error Code: ConstraintSeeds. Error Number: 2006. Error Message: A seeds constraint was violated.",
+      "Program log: Left:",
+      "Program log: 2gyPaXeFnTRfVGFguU9yGtJ56yG2qbAVyCfQTW7ygL4g",
+      "Program log: Right:",
+      "Program log: 7GVhW5kBUdk1BLJRYRLzo9dDxAmmMe29yguiKaibESLa",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 5285 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x7d6"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "close",
+    "framework": "anchor",
+    "case": "unsigned",
+    "bytes": 153664,
+    "cu": 2265,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Close",
+      "Program log: AnchorError caused by account: user. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 2265 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xbc2"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "close",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 14576,
+    "cu": 1647,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1647 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "close",
+    "framework": "pinocchio",
+    "case": "wrong_pda",
+    "bytes": 14576,
+    "cu": 1600,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidSeeds)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1600 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Provided seeds do not result in a valid address"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "close",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "bytes": 14576,
+    "cu": 64,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 64 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: missing required signature for instruction"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "close",
+    "framework": "native",
+    "case": "success",
+    "bytes": 83480,
+    "cu": 2647,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 2647 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "close",
+    "framework": "native",
+    "case": "wrong_pda",
+    "bytes": 83480,
+    "cu": 2413,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidSeeds)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 2413 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Provided seeds do not result in a valid address"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "close",
+    "framework": "native",
+    "case": "unsigned",
+    "bytes": 83480,
+    "cu": 886,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 886 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: missing required signature for instruction"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "update",
+    "framework": "rootbit",
+    "case": "success",
+    "bytes": 2808,
+    "cu": 1662,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1662 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "update",
+    "framework": "rootbit",
+    "case": "extended",
+    "bytes": 2808,
+    "cu": 1671,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1671 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "update",
+    "framework": "rootbit",
+    "case": "invalid_size",
+    "bytes": 2808,
+    "cu": 1658,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1658 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xd"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "update",
+    "framework": "rootbit",
+    "case": "wrong_pda",
+    "bytes": 2808,
+    "cu": 1626,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1626 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xa"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "update",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "bytes": 2808,
+    "cu": 60,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 60 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x3"
+    ],
+    "sha256": "d33dffbfb651886a2962891e1e8e8febdaedc820a456092b681f779c71074f86"
+  },
+  {
+    "operation": "update",
+    "framework": "pinocchio",
+    "case": "success",
+    "bytes": 14576,
+    "cu": 1650,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1650 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "update",
+    "framework": "pinocchio",
+    "case": "extended",
+    "bytes": 14576,
+    "cu": 1648,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1648 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "update",
+    "framework": "pinocchio",
+    "case": "invalid_size",
+    "bytes": 14576,
+    "cu": 1637,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1637 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: invalid account data for instruction"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "update",
+    "framework": "pinocchio",
+    "case": "wrong_pda",
+    "bytes": 14576,
+    "cu": 1600,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidSeeds)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 1600 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Provided seeds do not result in a valid address"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "update",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "bytes": 14576,
+    "cu": 64,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 64 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: missing required signature for instruction"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  }
+]

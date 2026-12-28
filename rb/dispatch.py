@@ -252,21 +252,22 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         a.branch(">", 2, 255, "arity")
         a.alu("+", 3, 8)
         a.mov(5, 2)
-        a.mark("scan")
+        # The scan is empty at arity zero. Otherwise each iteration consumes
+        # exactly one record. Factor the common word out of both advances:
+        # align_down(n + 10335, 8) + 8 == align_down(n + 10343, 8).
         a.branch("==", 5, 0, "data")
+        a.mark("scan")
         a.load(4, 3, 0, 1)
         a.branch("!=", 4, 255, "dup")
         a.load(4, 3, 80)
-        a.alu("+", 4, 10343)
+        a.alu("+", 4, 10335)
         a.alu("&", 4, -8)
         a.alu("+", 3, 4, reg=True)
-        a.jump("next")
         a.mark("dup")
         a.alu("+", 3, 8)
-        a.mark("next")
         a.alu("-", 5, 1)
-        a.repeat_bounds[len(a.insns)] = 255
-        a.jump("scan")
+        a.repeat_bounds[len(a.insns)] = 254
+        a.branch("!=", 5, 0, "scan")
     else:
         start = a.label()
         for count in sorted(counts):
