@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers, experiment/checked-profile]
+    branches: [develop, experiment/linked-bounds, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers, experiment/checked-profile]
   pull_request:
     branches: [develop, main]
   workflow_dispatch:

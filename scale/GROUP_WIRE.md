@@ -91,19 +91,21 @@ settlement, asymmetric quantities and payouts require separate work.
 ## Comparisons and release decision
 
 The first control retains fixed routes for zero, one and two markets.
-The second uses the group for two or more markets. A third enables
-[terminal transfer permissions](TRANSFER_ORDER.md) on the second.
-All replay 866 histories. Compare the same 41 count probes, 48 lifecycle
-histories and 25 other signed trades between the first and third
-images. An eight-market four-order transaction exceeds the packet
+The second uses the group for two or more markets. Repeat each route
+with [terminal transfer permissions](TRANSFER_ORDER.md). All four
+images replay the same 866 histories. Compare 41 count probes, 48
+lifecycle histories and 25 other signed trades from fixed entry to
+fixed terminal and shared terminal. The two terminal builds also
+share 91 transfer probes. An eight-market four-order transaction exceeds the packet
 limit. Closing from an open state is a separate trial. See
 [additional probes](matrix/lean_variants.py) for competing capacity
 errors, different slot layouts, wind-down and rollback.
 
 Run the pinned matrix, then `python -B -m scale.matrix.profile_review
---out ../report`. The review binds the intermediate images, compares
+--out ../report --expect "$EXPECTED_SHA"`. The review binds the intermediate images, compares
 costs per case and keeps regressions visible. A cost increase on any
-measured path blocks promotion. Independent review, evidence in
+measured path blocks promotion. The [qualification command](../CONSOLIDATION.md)
+fails on a hold. Independent review, evidence in
 unrelated applications and an explicit decision remain necessary.
 The smaller profile can be considerably more expensive on two-market
 trades. Keep both policies experimental. The frozen score is unchanged.

@@ -4,6 +4,11 @@ on:
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      qualify:
+        description: Require the combined experimental profile to qualify for review
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -157,7 +162,9 @@ jobs:
     env:
       # The V16 to Lean migration compares all rows with the reviewed Lean
       # snapshot. Subsequent PRs must match their exact base commit.
-      PRIOR: ${{ github.event.pull_request.base.sha == '49716e2324cba6de6d7d4d36b0e456d018923550' && '91d1ab4a3323453bd887d97bff4ce52947aa7fe2' || github.event.pull_request.base.sha || github.event.before }}
+      # Qualification has no PR base. Use the same reviewed Lean control.
+      PRIOR: ${{ (inputs.qualify || github.event.pull_request.base.sha == '49716e2324cba6de6d7d4d36b0e456d018923550') && '91d1ab4a3323453bd887d97bff4ce52947aa7fe2' || github.event.pull_request.base.sha || github.event.before }}
+      STRICT_HISTORY: ${{ github.event_name == 'pull_request' || inputs.qualify == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -175,12 +182,17 @@ jobs:
       - name: Install pinned VM and solver
         working-directory: rootbit
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Enforce compiler defaults and exercise the promotion policy
+        working-directory: rootbit
+        run: |
+          python -B -S -m unittest discover -s tests -p test_profile_defaults.py
+          PYTHONPATH=tests python -B -m unittest test_profile_review test_checked_cli test_cpi_receipt_replay
       - name: Find the matching snapshot before this push or PR
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
-          if test "$GITHUB_EVENT_NAME" = pull_request && ! test -s previous.json; then
+          if test "$STRICT_HISTORY" = true && ! test -s previous.json; then
             echo "::error::Required matrix history unavailable for $PRIOR"
             exit 1
           fi
@@ -188,7 +200,7 @@ jobs:
         working-directory: rootbit
         run: |
           args=()
-          if test "$GITHUB_EVENT_NAME" = pull_request; then
+          if test "$STRICT_HISTORY" = true; then
             args+=(--fail-on-slower --previous ../previous.json --previous-sha "$PRIOR")
           elif test -f ../previous.json; then
             args+=(--previous ../previous.json)
@@ -201,7 +213,7 @@ jobs:
           python -B -m scale.matrix.promises --out ../report --lean ../lean
           python -B -m scale.matrix.promise_costs --out ../report
           python -B -m scale.matrix.lean_promises --out ../report
-          python -B -m scale.matrix.profile_review --out ../report
+          python -B -m scale.matrix.profile_review --out ../report --expect "$GITHUB_SHA"
           cat ../report/profile-review.md >> "$GITHUB_STEP_SUMMARY"
           cat ../report/promises.md ../report/promise-costs.md ../report/lean-promises.md >> "$GITHUB_STEP_SUMMARY"
       - name: Compare independent scalar passes across the 49 local programs
@@ -342,6 +354,10 @@ jobs:
           PYTHONPATH=tests python -B -m test_independent_ratio > ../report/independent-ratio.json
           python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
           head -n 32 ../report/equivalence.md
+      - name: Require eligibility for the requested profile review
+        if: github.event_name == 'workflow_dispatch' && inputs.qualify
+        working-directory: rootbit
+        run: python -B -m scale.matrix.profile_review --out ../report --expect "$GITHUB_SHA" --require-eligible
       - name: Show program and language tables
         if: always()
         run: |

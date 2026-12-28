@@ -132,7 +132,7 @@ def measure(check, routes, flags, linked, rows, observed, replay, reference, inv
             and len(additional) == 91 and len(identities) == 105, "incomplete permission replay")
     return dict(sha256=verified["elf_sha256"], prior_sha256=linked["elf_sha256"], size=len(image),
                 exact=len(original_cu), change=delta(costs, original_cu), original_cu=original_cu,
-                readonly=readonly, additional=additional)
+                readonly=readonly, additional=additional), image
 
 
 def markdown(data):

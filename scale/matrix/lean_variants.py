@@ -162,17 +162,22 @@ def measure(check, routes, flags, linked, rows, observed, replay, reference, inv
     copies = [r.copy() for r in rows]
     agreement = compare(copies, observed, replay, [image, reference])
     costs = [r["owner_cu"] for r in copies]
-    permissions = lean_permissions.measure(
+    permissions, strict = lean_permissions.measure(
         check, candidate, config, audit, rows, observed, replay, reference, inventory, costs)
-    strict = check.bundle(candidate, **lean_permissions.options(candidate, config))
-    require(sha256(strict).hexdigest() == permissions["sha256"], "different permission image")
+    # Complete the factorial comparison. Keep the fixed handler and change
+    # only the terminal CPI policy. Reuse the actual verified images.
+    fixed, direct = lean_permissions.measure(
+        check, routes, flags, linked, rows, observed, replay, reference, inventory, control["original_cu"])
 
-    # Charge the size policy for its actual two-market regressions, including
-    # histories excluded from the ranking. Keep the control's CU gate intact.
-    lifecycle = tr.measure_lifecycle(args, replay, strict, reference)
-    arity, oversized = tr.boundary(args, strict, reference, extended=True)
-    additional, excluded = lean_group.histories(args, (opened[1][0], opened[3]), strict, reference)
-    require(oversized == control["oversized"] and excluded == control["excluded"], "packet boundary drift")
+    def trade_probes(elf):
+        lifecycle = tr.measure_lifecycle(args, replay, elf, reference)
+        arity, oversized = tr.boundary(args, elf, reference, extended=True)
+        additional, excluded = lean_group.histories(args, (opened[1][0], opened[3]), elf, reference)
+        require(oversized == control["oversized"] and excluded == control["excluded"], "packet boundary drift")
+        return lifecycle, arity, additional
+
+    fixed["lifecycle"], fixed["arity"], fixed["trades"] = trade_probes(direct)
+    lifecycle, arity, additional = trade_probes(strict)
     changes = {}
     for key, trials in (("lifecycle", lifecycle), ("arity", arity), ("additional", additional)):
         prior = control[key]
@@ -186,7 +191,8 @@ def measure(check, routes, flags, linked, rows, observed, replay, reference, inv
         (r["initial_sha256"], r["tx_sha256"]) for r in extended}) == 36, "missing signed probe")
     return dict(sha256=audit["elf_sha256"], size=len(image), removed=removed, original_cu=costs,
                 change=delta(control["original_cu"], costs), exact=agreement["exact"],
-                permissions=permissions, lifecycle=lifecycle, arity=arity, additional=additional,
+                readonly=agreement["readonly"],
+                permissions=permissions, fixed_permissions=fixed, lifecycle=lifecycle, arity=arity, additional=additional,
                 extended=extended, changes=changes, single=standalone(check, flags, args, wind, reference))
 
 
@@ -195,7 +201,11 @@ def markdown(control):
     data = control["shared"]
     step = data["change"]
     policy = data["permissions"]
+    fixed = data["fixed_permissions"]
     lines = ["### Sharing two-market and variable-market execution", "",
+             f'Keeping the fixed route with terminal permissions gives {fixed["exact"]} exact matches, '
+             f'{fixed["size"]:,} bytes and {sum(fixed["original_cu"]):,} CU. '
+             'See the profile review for comparisons under the same error policy.', "",
              f'The same group code covers two or more markets. The linked image shrinks from '
              f'{control["size"]} to {data["size"]} bytes. In the original 866 histories '
              f'{step["lower"]} cost less and {step["higher"]} cost more ({step["delta"]:+d} CU).',

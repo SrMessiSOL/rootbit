@@ -5,6 +5,8 @@ Rootbit is a Solana language. Its job is to let a developer describe account con
 The [integration guide](INTEGRATION.md) identifies the shared compiler,
 the origin of the scalar and Foundation experiments and the CI evidence
 required to compare revisions. This branch remains experimental.
+The [consolidation review](CONSOLIDATION.md) records the outstanding
+branch decisions and checks required before considering another candidate.
 
 The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed development tree onto the SSH-signed snapshot based on edb5bdbec46167ffed0070bd94c6560a10797a40. The published compiler is 4.0.0 in rootbit-tools. No deployment or account migration is implied.
 
