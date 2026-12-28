@@ -27,6 +27,34 @@ program with the same layout. Separate static ELF size, CU and actual
 functional coverage. Keep experimental choices out of the default
 profile until a change has both portable evidence and independent review.
 
+## Moving from the combined scalar experiment
+
+The [earlier scalar_words experiment](https://github.com/SrMessiSOL/rootbit/pull/97)
+grouped three choices. Replace its experimental `scalar_words=True`
+argument on a typed bundle with the explicit options below. Keep the
+existing wire, dispatch and arithmetic options for that bundle.
+
+```python
+dict(register_alloc=True, typed_ranges=True, compact_predicates=True,
+     signed_word=True, reuse_literals=True)
+```
+
+Literal reuse now runs after selecting shared code when outlining is
+enabled. A migrated program can therefore have a different ELF and
+execution cost from the old experiment. No legacy flag is required.
+
+The [linked scalar test](../tests/test_signed_word.py) replays the six
+operations and nine-by-nine input grid from that experiment. Each pair
+checks the same signed transaction, fee, first error and resulting bytes
+against the default scalar settings and a Python integer oracle. Signed
+multiplication keeps its previous representation. On these 486 trials
+405 use fewer CU and 81 tie. The test rejects an increase on any trial
+or in any of the six images. These counts exclude the matrix below.
+
+```sh
+python -B -m unittest discover -s tests -p test_signed_word.py
+```
+
 ## Representation and scheduling
 
 For an eligible signed i64, flipping bit 63 maps the two's-complement

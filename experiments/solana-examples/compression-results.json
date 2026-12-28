@@ -1,0 +1,222 @@
+[
+  {
+    "operation": "burn",
+    "nonce": 0,
+    "reject": false,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "746e1d386bdb2a5d000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f000000000000000001010000"
+    ]
+  },
+  {
+    "operation": "burn",
+    "nonce": 0,
+    "reject": true,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "746e1d386bdb2a5d000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f000000000000000001010000"
+    ]
+  },
+  {
+    "operation": "burn",
+    "nonce": 123456789,
+    "reject": false,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "746e1d386bdb2a5d000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f15cd5b070000000001010000"
+    ]
+  },
+  {
+    "operation": "burn",
+    "nonce": 123456789,
+    "reject": true,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "F25s3DdjXdCxYBhh2z8FBusVEMT4b9bGNFVKJi3wFoF4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "746e1d386bdb2a5d000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f15cd5b070000000001010000"
+    ]
+  },
+  {
+    "operation": "withdraw_cnft",
+    "nonce": 0,
+    "reject": false,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "4Ss5JMkXAD9Z7cktFEdrqeMuT6jGMF1pVozTyPHZ6zT4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "a334c8e78c0345ba000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f000000000000000001010000"
+    ]
+  },
+  {
+    "operation": "withdraw_cnft",
+    "nonce": 0,
+    "reject": true,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "4Ss5JMkXAD9Z7cktFEdrqeMuT6jGMF1pVozTyPHZ6zT4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "a334c8e78c0345ba000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f000000000000000001010000"
+    ]
+  },
+  {
+    "operation": "withdraw_cnft",
+    "nonce": 123456789,
+    "reject": false,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "4Ss5JMkXAD9Z7cktFEdrqeMuT6jGMF1pVozTyPHZ6zT4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "a334c8e78c0345ba000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f15cd5b070000000001010000"
+    ]
+  },
+  {
+    "operation": "withdraw_cnft",
+    "nonce": 123456789,
+    "reject": true,
+    "cpi": [
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+      [
+        "J5EmFJhYneHq7ksfc9eLLuAVe9NRPz9J4CunSYFCzc3r",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "E2yQ7jSQiKawL2vSQemig9NFtdX7qX4gCchShksfvk64",
+        "4Ss5JMkXAD9Z7cktFEdrqeMuT6jGMF1pVozTyPHZ6zT4",
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4WnNSfDXkWSnFi1PgXxn8X8fhFwU2Jhe4Df82mL9rKmm",
+        "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+        "11111111111111111111111111111111",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "a334c8e78c0345ba000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f15cd5b070000000001010000"
+    ]
+  },
+  {
+    "operation": "verify",
+    "nonce": 0,
+    "reject": false,
+    "cpi": [
+      "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+      [
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "7cdc16df680afae0000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1ffa83d05b5f333084ee29b23b67e3ca1b311a1eb96a08c33fbdf74f520b827a4201010000"
+    ]
+  },
+  {
+    "operation": "verify",
+    "nonce": 0,
+    "reject": true,
+    "cpi": [
+      "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+      [
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "7cdc16df680afae0000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1ffa83d05b5f333084ee29b23b67e3ca1b311a1eb96a08c33fbdf74f520b827a4201010000"
+    ]
+  },
+  {
+    "operation": "verify",
+    "nonce": 123456789,
+    "reject": false,
+    "cpi": [
+      "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+      [
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "7cdc16df680afae0000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f387e31719af512004f98808324f1a87fde5535b8973f0f75151e75bb662f802201010000"
+    ]
+  },
+  {
+    "operation": "verify",
+    "nonce": 123456789,
+    "reject": true,
+    "cpi": [
+      "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK",
+      [
+        "4NwnA4HWZurKyXWNowJwYmb9CwX4gBKzwQKov1ExMf8M",
+        "4ahfaxgYLok1PoFu7qHhRPuRwR9fhNPTcdKn69Nkbf6U",
+        "4ecxjG9Yw73EXtWQZ8cciGgCBaMsNS5HB2zS9XRMLzRB"
+      ],
+      "7cdc16df680afae0000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f387e31719af512004f98808324f1a87fde5535b8973f0f75151e75bb662f802201010000"
+    ]
+  }
+]

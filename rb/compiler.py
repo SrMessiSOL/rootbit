@@ -78,6 +78,8 @@ class Compiler(Assembler):
         self.prefix_loops = False
         self.packed_loads = False
         self.inline_bump = False
+        self.compact_cpi = False
+        self.writable_guard = None
         self.wide_ratio = False
         self.tail_zero = False
         self.zero_windows = {}
@@ -350,6 +352,10 @@ class Compiler(Assembler):
                 continue
             permissions = (("signer", 1), ("mut", 2))
             for flag, offset in (reversed(permissions) if self.header_rules else permissions):
+                if flag == "mut" and self.writable_guard is not None:
+                    # This ABI checks writable constraints after a validated
+                    # read-only prefix. All exits before that point reject.
+                    continue
                 # With runtime_data, Solana checks the final data delta at return.
                 if flag == "mut" and "runtime_data" in a.flags:
                     continue
@@ -1126,6 +1132,40 @@ class Compiler(Assembler):
             self.branch(op, 3, 2, fail, reg=True)
 
 
+    def hash_fields(self, node, destination):
+        """Pack fixed-width values in wire order and call the VM Keccak syscall."""
+        check(self.typed_integers and len(node.args)==1 and not node.keywords
+              and isinstance(node.args[0],ast.List) and 1 <= len(node.args[0].elts) <= 16,
+              "invalid digest payload")
+        saved = self.frame
+        data = self.reserve(32*len(node.args[0].elts))
+        size = 0
+        for item in node.args[0].elts:
+            check(isinstance(item,ast.Call) and len(item.args)==1 and not item.keywords
+                  and ast.unparse(item.func) in ("u8","u64","pubkey"),"invalid digest field")
+            width = SIZES[ast.unparse(item.func)]
+            if width == 32:
+                ref = self.key(item.args[0],5)
+                check(ref,"expected digest key")
+                for j in range(0,32,8):
+                    self.load(2,ref[0],ref[1]+j)
+                    self.store(FP,data+size+j,2)
+            else:
+                self.value(item.args[0])
+                if width==1:self.check(">",2,255,11)
+                self.store(FP,data+size,2,width)
+            size += width
+        span = self.reserve(16)
+        self.frame_ptr(span,FP,data)
+        self.frame_const(span+8,size)
+        self.pointer(1,FP,span)
+        self.const(2,1)
+        self.pointer(3,FP,destination)
+        self.emit(0x85,imm=0xd7793abb,text="call sol_keccak256")
+        self.check("!=",0,0,13)
+        if self.reg_input:self.load(0,FP,self.in_data)
+        self.frame = saved
+
     def invoke(self, node):
         """Build SolInstruction, SolAccountMeta and SolAccountInfo on the VM stack."""
         check(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
@@ -1140,6 +1180,8 @@ class Compiler(Assembler):
         else:
             callee = self.account(target.id)
             check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
+        from . import token_setup
+        retirement = token_setup.retiring(self, node) if self.typed_integers and not bound else None
         saved = self.frame
         metas, used, signers = [], {}, []
         limit=0
@@ -1179,6 +1221,10 @@ class Compiler(Assembler):
         payload = []
         prefix = None
         for arg in data.elts:
+            if isinstance(arg, ast.Call) and ast.unparse(arg.func) == "keccak256":
+                check(not bound, "hash fields require a fixed CPI target")
+                payload.append((32, arg))
+                continue
             prefix = owner_call.prefix_words(arg)
             if prefix:
                 check(bound and arg is data.elts[-1], "expected trailing prefix_words on owner invocation")
@@ -1198,8 +1244,25 @@ class Compiler(Assembler):
         # Adjacent classic transfers share the immutable instruction header,
         # metadata flags and fixed token lengths. Rebuild all account pointers.
         reuse = self.modern and not self.typed_integers and self.payment_pending and self.classic_payment(node)
+        layout, retain, copies = None, False, {}
+        if self.compact_cpi and self.optimize and self.typed_integers:
+            from . import cpi_frame
+            copies = cpi_frame.key_copies(payload, raw)
+            if (not bound and not signers and not self.p.remaining and not self.ata_calls
+                    and not self.loops and self.p.body[self.body_index][1][0] == "invoke"
+                    and callee.target is not None and not callee.alias and not prefix
+                    and len(used) == len(metas) and not any(a.alias for a, _, _ in metas)):
+                layout = cpi_frame.signature(callee, metas, ix, meta, infos)
+                retain = cpi_frame.adjacent(self, layout)
         emitted = set()
         for i, (a, writable, signer) in enumerate(metas):
+            if retain:
+                # Pointers still reference the live accounts. Length is a value.
+                if a.size is None:
+                    base, delta = self.relative_base(a, 0)
+                    self.load(3, base, delta+80)
+                    self.store(FP, infos+56*i+16, 3)
+                continue
             base,delta = self.relative_base(a,0)
             m, info = meta + 16*i, infos + 56*len(emitted)
             self.pointer(2, base, delta+8)
@@ -1260,7 +1323,12 @@ class Compiler(Assembler):
             if (self.optimize and width == 1 and isinstance(expr, ast.Constant)
                     and type(expr.value) is int and 0 <= expr.value <= 255):
                 self.emit(0x72, FP, off=off, imm=expr.value, text=f"st8 [r10{off:+d}], {expr.value}")
+            elif width == 32 and isinstance(expr, ast.Call) and ast.unparse(expr.func) == "keccak256":
+                self.hash_fields(expr, off)
             elif width == 32:
+                if off in copies and copies[off] is None:
+                    off += width
+                    continue
                 if (isinstance(expr,ast.Call) and isinstance(expr.func,ast.Name)
                         and expr.func.id=="program_id" and not expr.args and not expr.keywords):
                     self.load(5,FP,self.pid)
@@ -1270,6 +1338,8 @@ class Compiler(Assembler):
                 for word in range(0, 32, 8):
                     self.load(2, ref[0], ref[1]+word)
                     self.store(FP, off+word, 2)
+                    for dest in copies.get(off, ()):
+                        self.store(FP, dest+word, 2)
             else:
                 self.value(expr)
                 if width == 1:
@@ -1282,7 +1352,11 @@ class Compiler(Assembler):
                 self.frame_const(descriptor + (count-1)*16 + 8, 1)
             self.frame_ptr(seeds+16*i, FP, descriptor)
             self.frame_const(seeds+16*i+8, count)
-        if not reuse:
+        if retain:
+            # The new data slice may have a different width and frame address.
+            self.frame_ptr(ix+24, FP, raw)
+            self.frame_const(ix+32, size)
+        elif not reuse:
             self.frame_ptr(ix, *self.relative_base(callee,8))
             self.frame_ptr(ix+8, FP, meta)
             if limit:
@@ -1321,11 +1395,17 @@ class Compiler(Assembler):
         self.const(5, len(signers))
         self.syscall(INVOKE)
         self.check("!=", 0, 0, 12)
+        if layout and self.next_transfer:
+            self._cpi_frame = (self.body_index, layout, len(self.insns))
         if bound:
             owner_call.resume(self, callee, writer, infos)
+        elif retirement is not None:
+            token_setup.resume_retirement(self, retirement, infos)
         elif self.typed_integers and self.next_transfer:
             from .ata import resume
             self.ata_calls = resume(self, node, infos)
+            if token_setup.resume_allocation(self, node, infos):
+                self._token_allocation = self.body_index, node
         self.frame = saved
         return bool(bound)
 
@@ -1481,6 +1561,9 @@ class Compiler(Assembler):
             self.store(self.base(a), off, 2, SIZES[kind])
 
     def fixed_token_call(self,node):
+        creation = getattr(self, "_token_allocation", None)
+        if creation and creation == (self.body_index, node):
+            return True
         if any(node is call for call in self.ata_calls):
             return True
         # Successful classic SPL Transfer, MintTo and Burn preserve data lengths
@@ -1725,7 +1808,9 @@ class Compiler(Assembler):
             previous = self.p.body[self.body_index-1][1]
             terminal_log = previous[0] == "invoke" or self.stored_key_close(previous)
         if head not in ("else", "end") and not terminal_log:
-            check(not self.called, "invoke must be the final operation on a path")
+            check(not self.called or (head == "close_pda"
+                  and self.body_index == getattr(self, "_retire_after", None)),
+                  "invoke must be the final operation on a path")
         if self.loops:
             if head=="invoke" and getattr(self,"in_group",False):
                 node=expression(words[1:] if len(words)==2 and isinstance(words[1],ast.expr) else words)
@@ -2232,6 +2317,12 @@ class Compiler(Assembler):
                 if self.field_facts is not None:
                     self.field_facts.before(words)
                 self.statement(words)
+                if self.writable_guard == idx:
+                    for a in self.p.accounts.values():
+                        if "mut" in a.flags:
+                            self.load(2, self.base(a), 2, 1)
+                            self.check("!=", 2, 1, self.abi_errors.get("mut."+a.name, 4))
+                    self.writable_guard = None
                 if idx in selection_gates and words[0] == "require":
                     from .selected import forward_guard
                     forward_guard(self, self.sections[section][1])
@@ -2314,6 +2405,7 @@ class Compiler(Assembler):
             # Reuse the existing basic-block pass. It invalidates loads at
             # every join and syscall and remaps labels and loop latches.
             schedule.forward_loads(self)
+        check(self.writable_guard is None, "missing writable checks after guards")
         self.sections.append(("returns", len(self.insns)))
         if self.register_alloc and self.typed_integers and self.optimize:
             from .registers import allocate
@@ -2335,7 +2427,7 @@ class Compiler(Assembler):
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
-                    field_ranges=False, inline_bump=False):
+                    field_ranges=False, inline_bump=False, compact_cpi=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2360,6 +2452,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     compiler.packed_loads = packed_loads
     check(type(inline_bump) is bool, "expected explicit bump policy")
     compiler.inline_bump = inline_bump
+    check(type(compact_cpi) is bool, "expected CPI compaction policy")
+    compiler.compact_cpi = compact_cpi
     check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
           "wide ratio requires typed ranges")
     compiler.wide_ratio = wide_ratio

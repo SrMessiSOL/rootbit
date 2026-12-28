@@ -1,0 +1,17 @@
+program attraction1
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 1
+if tickets >= 3
+if height >= 48
+log_text("You're about to ride the Scrambler!")
+log_text("  Welcome aboard the Scrambler!")
+else
+log_text("You're about to ride the Scrambler!")
+log_ascii8("  Sorry ", visitor, ", you need to be 48\" tall to ride the Scrambler!")
+end
+else
+log_text("You're about to ride the Scrambler!")
+log_ascii8("  Sorry ", visitor, ", you need 3 tickets to ride the Scrambler!")
+end
+accept

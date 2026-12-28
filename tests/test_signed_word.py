@@ -88,6 +88,43 @@ class SignedWord(unittest.TestCase):
                 self.assertEqual(ir.encode_typed(text, signed_word=True)[0], ir.encode(text))
 
     @unittest.skipIf(LiteSVM is None, "requires LiteSVM")
+    def test_migrated_linked_scalar_cases(self):
+        """Replay the 486 trials from #97 using the independent policies."""
+        edges = (LOW, LOW+1, -2, -1, 0, 1, 2, HIGH-1, HIGH)
+        base = dict(typed_ranges=True, register_alloc=True, compact_math=True, decode_first=True)
+        profile = dict(compact_predicates=True, signed_word=True, reuse_literals=True)
+        header = """program Measure
+checked integers
+input tag:u8 x:i64 y:i64
+account state signer mut owned result:{kind}
+"""
+        maximum = "var z:i64 = x\nif z < y\n    z = y\nend\nstate.result = z"
+        for operation, calculate, kind in (
+            ("state.result = x + y", operator.add, "i64"),
+            ("state.result = x - y", operator.sub, "i64"),
+            ("state.result = u64(x - y)", operator.sub, "u64"),
+            ("state.result = u64(x)", lambda x, y: x, "u64"),
+            ("state.result = x * y", operator.mul, "i64"),
+            (maximum, max, "i64"),
+        ):
+            routes = [(0, header.format(kind=kind) + operation + "\naccept\n")]
+            control = bundle(routes, **base)
+            candidate = bundle(routes, **base, **profile)
+            self.assertEqual(control, bundle(routes, **base, **dict.fromkeys(profile, False)))
+            self.assertLessEqual(len(candidate), len(control))
+            if calculate is operator.mul:
+                # Unsupported multiplication must keep the original representation.
+                self.assertEqual(candidate, bundle(routes, **base, **dict(profile, signed_word=False)))
+            for x, y in product(edges, repeat=2):
+                value = calculate(x, y)
+                # The cast cannot undo signed overflow in the inner subtraction.
+                fits = (LOW if kind == "i64" else 0) <= value <= HIGH
+                with self.subTest(operation=operation, x=x, y=y):
+                    self.paired((control, candidate), pack("<Bqq", 0, x, y), bytes(8),
+                                pack("<q", value) if fits else None, None if fits else 11,
+                                compare_cost=True)
+
+    @unittest.skipIf(LiteSVM is None, "requires LiteSVM")
     def test_first_error_and_snapshot_in_linked_handler(self):
         for compact in (False, True):
             for ranges in (False, True):
@@ -102,8 +139,10 @@ class SignedWord(unittest.TestCase):
                         self.paired(programs, pack("<BqB", 2, now, allowed), pack("<qQ", saved, 88),
                                     expected, error)
 
-    def paired(self, programs, message, prior, expected, error=None):
-        first, second = (execute(program, message, prior)[0] for program in programs)
+    def paired(self, programs, message, prior, expected, error=None, *, compare_cost=False):
+        (first, old), (second, new) = (execute(program, message, prior) for program in programs)
+        if compare_cost:
+            self.assertLessEqual(new, old)
         self.assertEqual(first, second)
         code = (None if error is None else
                 f"TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom({error}))))")

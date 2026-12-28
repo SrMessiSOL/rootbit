@@ -1,0 +1,18 @@
+program admin_mint
+checked integers
+input amount:u64 decimals:u8
+account payer signer
+account mint mut
+account config owned kind:u64 admin:pubkey
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda mint = ["mint"]
+pda config = ["mint_config"]
+pda wallet = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),payer.key,spl.key,mint.key]
+require config.kind == 3830256351642713256
+require config.admin == payer.key
+require mint.owner == spl.key
+require wallet.mint == mint.key
+require wallet.authority == payer.key
+invoke(spl,[write(mint),write(wallet),sign_again(mint)],[u8(14),u64(amount),u8(decimals)])
+accept

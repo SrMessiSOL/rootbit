@@ -1,0 +1,324 @@
+[
+  {
+    "operation": "grow",
+    "case": "success",
+    "framework": "rootbit",
+    "bytes": 2496,
+    "cu": 5900,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 5900 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "5bf23e4ad6815a01aa8763745126f99f6ea11530b10fc2c69c85de3348be630c"
+  },
+  {
+    "operation": "grow",
+    "case": "prefunded",
+    "framework": "rootbit",
+    "bytes": 2496,
+    "cu": 4743,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4743 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "5bf23e4ad6815a01aa8763745126f99f6ea11530b10fc2c69c85de3348be630c"
+  },
+  {
+    "operation": "grow",
+    "case": "bad_size",
+    "framework": "rootbit",
+    "bytes": 2496,
+    "cu": 12,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 12 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x6"
+    ],
+    "sha256": "5bf23e4ad6815a01aa8763745126f99f6ea11530b10fc2c69c85de3348be630c"
+  },
+  {
+    "operation": "grow",
+    "case": "wrong_pda",
+    "framework": "rootbit",
+    "bytes": 2496,
+    "cu": 4663,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(10))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4663 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xa"
+    ],
+    "sha256": "5bf23e4ad6815a01aa8763745126f99f6ea11530b10fc2c69c85de3348be630c"
+  },
+  {
+    "operation": "grow",
+    "case": "unsigned",
+    "framework": "rootbit",
+    "bytes": 2496,
+    "cu": 20,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 20 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x3"
+    ],
+    "sha256": "5bf23e4ad6815a01aa8763745126f99f6ea11530b10fc2c69c85de3348be630c"
+  },
+  {
+    "operation": "grow",
+    "case": "success",
+    "framework": "pinocchio",
+    "bytes": 14576,
+    "cu": 5993,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 5993 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "grow",
+    "case": "prefunded",
+    "framework": "pinocchio",
+    "bytes": 14576,
+    "cu": 4833,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4833 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "grow",
+    "case": "bad_size",
+    "framework": "pinocchio",
+    "bytes": 14576,
+    "cu": 4653,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4653 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: invalid account data for instruction"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "grow",
+    "case": "wrong_pda",
+    "framework": "pinocchio",
+    "bytes": 14576,
+    "cu": 4600,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidSeeds)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4600 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Provided seeds do not result in a valid address"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "grow",
+    "case": "unsigned",
+    "framework": "pinocchio",
+    "bytes": 14576,
+    "cu": 64,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 64 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: missing required signature for instruction"
+    ],
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "operation": "grow",
+    "case": "success",
+    "framework": "native",
+    "bytes": 83480,
+    "cu": 8734,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 8734 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "grow",
+    "case": "prefunded",
+    "framework": "native",
+    "bytes": 83480,
+    "cu": 7213,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 7213 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "grow",
+    "case": "bad_size",
+    "framework": "native",
+    "bytes": 83480,
+    "cu": 6647,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 6647 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Failed to serialize or deserialize account data"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "grow",
+    "case": "wrong_pda",
+    "framework": "native",
+    "bytes": 83480,
+    "cu": 5413,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidSeeds)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 5413 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: Provided seeds do not result in a valid address"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "grow",
+    "case": "unsigned",
+    "framework": "native",
+    "bytes": 83480,
+    "cu": 886,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 886 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: missing required signature for instruction"
+    ],
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "operation": "grow",
+    "case": "success",
+    "framework": "anchor",
+    "bytes": 153664,
+    "cu": 10739,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Realloc",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 10739 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "grow",
+    "case": "prefunded",
+    "framework": "anchor",
+    "bytes": 153664,
+    "cu": 9132,
+    "match": true,
+    "error": null,
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Realloc",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 9132 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q success"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "grow",
+    "case": "bad_size",
+    "framework": "anchor",
+    "bytes": 153664,
+    "cu": 4193,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3003))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Realloc",
+      "Program log: AnchorError caused by account: profile. Error Code: AccountDidNotDeserialize. Error Number: 3003. Error Message: Failed to deserialize the account.",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 4193 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xbbb"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "grow",
+    "case": "wrong_pda",
+    "framework": "anchor",
+    "bytes": 153664,
+    "cu": 12100,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2006))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Realloc",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: AnchorError caused by account: profile. Error Code: ConstraintSeeds. Error Number: 2006. Error Message: A seeds constraint was violated.",
+      "Program log: Left:",
+      "Program log: 2Z8oHviEbrqDD5kg2sW8h8kYceqdVTnrrPL6Lk2nBfRG",
+      "Program log: Right:",
+      "Program log: 2XobGjQnM6knLNmd7FcxJxTiWihwf2eex55a5cJLyEQn",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 12100 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0x7d6"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "operation": "grow",
+    "case": "unsigned",
+    "framework": "anchor",
+    "bytes": 153664,
+    "cu": 3134,
+    "match": true,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q invoke [1]",
+      "Program log: Instruction: Realloc",
+      "Program log: AnchorError caused by account: user. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q consumed 3134 of 200000 compute units",
+      "Program BHBPyVoMppXAFcJDiuZ4Pr7J6fq4Si6ihAJ1omvFkd6Q failed: custom program error: 0xbc2"
+    ],
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  }
+]

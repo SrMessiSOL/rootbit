@@ -1,0 +1,9 @@
+program transfer_direct
+checked integers
+input selector:u8 rest:u8[7] amount:u64
+account payer signer mut owned
+account recipient mut
+require wire64(0) == 15056003381902163802 else 101
+require owned_by_key(recipient, "11111111111111111111111111111111") == 1
+move_lamports(payer, recipient, amount)
+accept

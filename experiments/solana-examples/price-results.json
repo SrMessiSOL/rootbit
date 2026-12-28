@@ -1,0 +1,166 @@
+[
+  {
+    "framework": "rootbit",
+    "case": "full",
+    "cu": 249,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: 0x1e240, 0x3b, 0xfffffff8, 0x65, 0x1",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 249 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 success"
+    ],
+    "bytes": 1488,
+    "sha256": "390b0b4067ac917dd2b8093e11914a681b3ae27cf5e4de7c75102a14cada9818",
+    "tx_bytes": 202,
+    "error": null
+  },
+  {
+    "framework": "rootbit",
+    "case": "partial",
+    "cu": 247,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: 0x1e240, 0x3b, 0xfffffff8, 0x65, 0x0",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 247 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 success"
+    ],
+    "bytes": 1488,
+    "sha256": "390b0b4067ac917dd2b8093e11914a681b3ae27cf5e4de7c75102a14cada9818",
+    "tx_bytes": 202,
+    "error": null
+  },
+  {
+    "framework": "rootbit",
+    "case": "short",
+    "cu": 42,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 42 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: custom program error: 0xd"
+    ],
+    "bytes": 1488,
+    "sha256": "390b0b4067ac917dd2b8093e11914a681b3ae27cf5e4de7c75102a14cada9818",
+    "tx_bytes": 202,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))"
+  },
+  {
+    "framework": "rootbit",
+    "case": "owner",
+    "cu": 22,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 22 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: invalid account data for instruction"
+    ],
+    "bytes": 1488,
+    "sha256": "390b0b4067ac917dd2b8093e11914a681b3ae27cf5e4de7c75102a14cada9818",
+    "tx_bytes": 202,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidAccountData)))"
+  },
+  {
+    "framework": "rootbit",
+    "case": "invalid",
+    "cu": 53,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 53 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: custom program error: 0xd"
+    ],
+    "bytes": 1488,
+    "sha256": "390b0b4067ac917dd2b8093e11914a681b3ae27cf5e4de7c75102a14cada9818",
+    "tx_bytes": 202,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))"
+  },
+  {
+    "framework": "anchor",
+    "case": "full",
+    "cu": 9541,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: Instruction: ReadPrice",
+      "Program log: Price feed id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+      "Program log: Price: 123456",
+      "Program log: Confidence: 59",
+      "Program log: Exponent: -8",
+      "Program log: Publish Time: 101",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 9541 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 success"
+    ],
+    "bytes": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa",
+    "tx_bytes": 210,
+    "error": null
+  },
+  {
+    "framework": "anchor",
+    "case": "partial",
+    "cu": 9546,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: Instruction: ReadPrice",
+      "Program log: Price feed id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]",
+      "Program log: Price: 123456",
+      "Program log: Confidence: 59",
+      "Program log: Exponent: -8",
+      "Program log: Publish Time: 101",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 9546 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 success"
+    ],
+    "bytes": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa",
+    "tx_bytes": 210,
+    "error": null
+  },
+  {
+    "framework": "anchor",
+    "case": "short",
+    "cu": 2281,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: Instruction: ReadPrice",
+      "Program log: AnchorError caused by account: price_update. Error Code: AccountDidNotDeserialize. Error Number: 3003. Error Message: Failed to deserialize the account.",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 2281 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: custom program error: 0xbbb"
+    ],
+    "bytes": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa",
+    "tx_bytes": 210,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3003))))"
+  },
+  {
+    "framework": "anchor",
+    "case": "owner",
+    "cu": 2640,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: Instruction: ReadPrice",
+      "Program log: AnchorError caused by account: price_update. Error Code: AccountOwnedByWrongProgram. Error Number: 3007. Error Message: The given account is owned by a different program than expected.",
+      "Program log: Left:",
+      "Program log: 11111111111111111111111111111111",
+      "Program log: Right:",
+      "Program log: rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 2640 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: custom program error: 0xbbf"
+    ],
+    "bytes": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa",
+    "tx_bytes": 210,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3007))))"
+  },
+  {
+    "framework": "anchor",
+    "case": "invalid",
+    "cu": 2313,
+    "logs": [
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 invoke [1]",
+      "Program log: Instruction: ReadPrice",
+      "Program log: AnchorError caused by account: price_update. Error Code: AccountDiscriminatorMismatch. Error Number: 3002. Error Message: Account discriminator did not match what was expected.",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 consumed 2313 of 200000 compute units",
+      "Program GUkjQmrLPFXXNK1bFLKt8XQi6g3TjxcHVspbjDoHvMG2 failed: custom program error: 0xbba"
+    ],
+    "bytes": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa",
+    "tx_bytes": 210,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3002))))"
+  }
+]

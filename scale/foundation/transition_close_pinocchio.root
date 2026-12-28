@@ -1,0 +1,10 @@
+program retire_profile
+checked integers
+input tag:u8
+account profile mut owned name:u64[2] house:u8 street:u64[2] city:u64[2]
+account user signer mut
+callee system "11111111111111111111111111111111"
+pda profile = ["profile", user.key]
+require tag == 4
+close_pda(profile, user)
+accept

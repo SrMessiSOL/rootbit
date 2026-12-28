@@ -35,9 +35,9 @@ keys and data. Repeated CU must agree. Only one run contributes to totals.
 | --- | --- | ---: | ---: | ---: |
 | core | Native transfer-sol | 6 | 8 | 1 |
 | core | Pinocchio transfer-sol | 6 | 8 | 1 |
-| anchor | Counter increment | 3 | 9 | 2 |
-| anchor | Lever switch | 3 | 12 | 2 |
-| anchor | Checking accounts | 2 | 7 | 1 |
+| anchor | Counter increment | 3 | 11 | 0 |
+| anchor | Lever switch | 3 | 14 | 0 |
+| anchor | Checking accounts | 2 | 8 | 0 |
 
 The two transfer routes share one executable for each framework. The
 dispatcher checks the leading byte once. An unknown operation must still
@@ -69,14 +69,17 @@ in either error, even a new agreement, requires review.
 | Fault | Rootbit | Original |
 | --- | --- | --- |
 | Unsigned System transfer, Native and Pinocchio | MissingRequiredSignature | PrivilegeEscalation |
-| Read-only and wrong owner, counter and lever | Custom(2000) | Custom(3007) |
-| Read-only and wrong discriminator, counter and lever | Custom(2000) | Custom(3002) |
-| Read-only changed account and wrong System target, checking accounts | Custom(2000) | Custom(3008) |
 
 Rootbit checks the funding signature before CPI. Both originals request
 the signer privilege from the runtime, which rejects the request before
-an inner instruction is recorded. For the combined Anchor faults, Rootbit
-checks writability earlier. The fixtures retain every permission check.
+an inner instruction is recorded.
+
+For the three Anchor handlers the explicit `writable_after_guards` ABI
+policy checks the owner, discriminator and pinned targets before the
+writable constraints. Five dual-fault cases that used to return 2000 now
+match 3007, 3002 or 3008. A valid read-only account still fails with 2000.
+The compiler requires a straight-line prefix of checked guards and emits
+all writable checks before any update or success. The default ABI is unchanged.
 
 Initialization, arbitrary name lengths, aliased roles, trailing accounts,
 overflowing arithmetic, compute exhaustion and exhaustive error precedence

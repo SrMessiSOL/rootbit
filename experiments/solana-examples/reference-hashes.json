@@ -1,0 +1,432 @@
+[
+  {
+    "manifest": "basics/hello-solana/anchor/programs/hello-solana/Cargo.toml",
+    "size": 61888,
+    "sha256": "fa851db74a9ad8aca8cb5ee9f2dd540689151e6029cc10d7b0a2b755249ef922"
+  },
+  {
+    "manifest": "basics/hello-solana/pinocchio/program/Cargo.toml",
+    "size": 4952,
+    "sha256": "39415fd351cb7a4a32fe30f2d943b42f0a9dac220174b3dca4b1afd0c68d9cbf"
+  },
+  {
+    "manifest": "basics/hello-solana/native/program/Cargo.toml",
+    "size": 27568,
+    "sha256": "2f8a43a5da792a8eca7fa5ad7233b31b68403f88ba04f9fb3b7ae4d816c32ccb"
+  },
+  {
+    "manifest": "basics/account-lifecycle/anchor/programs/account-lifecycle/Cargo.toml",
+    "size": 153664,
+    "sha256": "55cfecc398567eba9aad55763f7c7d81ea4f62728d5759974b099ac63c0dd141"
+  },
+  {
+    "manifest": "basics/account-lifecycle/pinocchio/program/Cargo.toml",
+    "size": 14576,
+    "sha256": "16e9385f938840bbff75ab7df3a914cb86eac7ce5fc2ddaa5d6c5d9bc1e5a7f8"
+  },
+  {
+    "manifest": "basics/account-lifecycle/native/program/Cargo.toml",
+    "size": 83480,
+    "sha256": "56c623db39499c78c240a4f2fbfd0f49f1483eeb0c9af9146e064225f3cd91a4"
+  },
+  {
+    "manifest": "basics/counter/anchor/programs/counter_anchor/Cargo.toml",
+    "size": 118120,
+    "sha256": "841a5a1d57bdaaee13a8519c95973362ece80f91fb1d9a76efad2136d219db1c"
+  },
+  {
+    "manifest": "basics/counter/pinocchio/program/Cargo.toml",
+    "size": 10656,
+    "sha256": "014276f919af4c036c6b812884f7a2f6e2419aeb3d2273c4460b46776a0be7b0"
+  },
+  {
+    "manifest": "basics/counter/native/program/Cargo.toml",
+    "size": 34016,
+    "sha256": "eb23b2a3f54ad37f587a27102922b46e59e1279b84ca20473ab65e9b9fa6b2ef"
+  },
+  {
+    "manifest": "basics/favorites/anchor/programs/favorites/Cargo.toml",
+    "size": 145576,
+    "sha256": "15805323f60f498848abeaf570d1b1296ac533e5a0646a01b5afeb1fda6fba65"
+  },
+  {
+    "manifest": "basics/favorites/pinocchio/program/Cargo.toml",
+    "size": 19904,
+    "sha256": "bb450b1fbf4ec44b0a4d0eb6fc1a472c0bdb3225e9105918b52fca25b5d5ae69"
+  },
+  {
+    "manifest": "basics/favorites/native/program/Cargo.toml",
+    "size": 91248,
+    "sha256": "af0055510adaacb788b5f36738feb0da59cf40761189039d58bc0e9f2c83f7cd"
+  },
+  {
+    "manifest": "basics/checking-accounts/anchor/programs/anchor-program-example/Cargo.toml",
+    "size": 54176,
+    "sha256": "7f953cf3976443e4e3210638323bdede5cec0a760386fb746c2fc23377db85e1"
+  },
+  {
+    "manifest": "basics/checking-accounts/pinocchio/program/Cargo.toml",
+    "size": 11856,
+    "sha256": "75cd6d23f3cdd972d6a44780a217fbd6ede33ebd041fb488462a00014267572f"
+  },
+  {
+    "manifest": "basics/checking-accounts/native/program/Cargo.toml",
+    "size": 28872,
+    "sha256": "d5afedfe2d5c095a5f6ec776299559d4ed345db1ddd8a93063c8172712915af5"
+  },
+  {
+    "manifest": "basics/create-account/anchor/programs/create-system-account/Cargo.toml",
+    "size": 117448,
+    "sha256": "399c8999fe21d78b29399cbf8a320b5363c7b5573defbc8f50896bda7b2bb0e0"
+  },
+  {
+    "manifest": "basics/create-account/pinocchio/program/Cargo.toml",
+    "size": 10000,
+    "sha256": "138d3187e4bd9f08b8037592130ad270e558d1146eb498cf6401e53e4700e509"
+  },
+  {
+    "manifest": "basics/create-account/native/program/Cargo.toml",
+    "size": 74624,
+    "sha256": "8282b9afce9f9ea2dc872b2c5952702797b20c62b5100ab3aa2ee2145b1094ba"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/anchor/programs/hand/Cargo.toml",
+    "size": 95912,
+    "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/anchor/programs/lever/Cargo.toml",
+    "size": 124504,
+    "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/native/programs/hand/Cargo.toml",
+    "size": 49264,
+    "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/native/programs/lever/Cargo.toml",
+    "size": 72392,
+    "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+  },
+  {
+    "manifest": "basics/pda-rent-payer/anchor/programs/anchor-program-example/Cargo.toml",
+    "size": 102008,
+    "sha256": "289df95f02362fb3062b398f32b88b06f68a7f4e1c4de18322243f293b1a37cd"
+  },
+  {
+    "manifest": "basics/pda-rent-payer/pinocchio/program/Cargo.toml",
+    "size": 13120,
+    "sha256": "ad23068a292ce5e654a3d814a37ab236ebe25a85c3017cd8c62f5184bf5d1fbe"
+  },
+  {
+    "manifest": "basics/pda-rent-payer/native/program/Cargo.toml",
+    "size": 65840,
+    "sha256": "afdec2e139220bcfc46742afd72804ed5244da218195314b977495a63c1e6629"
+  },
+  {
+    "manifest": "basics/processing-instructions/anchor/programs/processing-instructions/Cargo.toml",
+    "size": 74112,
+    "sha256": "2ee3a481328cb5e5353aa8fb5c2b686a347c7cebfb5aecdea31650cff41771e3"
+  },
+  {
+    "manifest": "basics/processing-instructions/pinocchio/program/Cargo.toml",
+    "size": 12376,
+    "sha256": "47c8b1a1c797e0539deeedcb9cb50cd628231f245be17a0671d5db868ef3cb88"
+  },
+  {
+    "manifest": "basics/processing-instructions/native/program/Cargo.toml",
+    "size": 40808,
+    "sha256": "505e7b62aacae3045c1f4447bd665738d42ba362abceb6120a80154a01615974"
+  },
+  {
+    "manifest": "basics/program-derived-addresses/anchor/programs/anchor-program-example/Cargo.toml",
+    "size": 122456,
+    "sha256": "8145598f002750240f133ea075cfc9f7ee741d56cc91ee9a1a7dae6ad0edf7b9"
+  },
+  {
+    "manifest": "basics/program-derived-addresses/pinocchio/program/Cargo.toml",
+    "size": 11368,
+    "sha256": "d096e08dc6070920294fecbe220cad100ee2dc2f433a810e38d88827107f0a6d"
+  },
+  {
+    "manifest": "basics/program-derived-addresses/native/program/Cargo.toml",
+    "size": 61016,
+    "sha256": "59d3bd2193acad5a3ca9cdbb753c9c5508fd82cad3c162737533f68c6fb809c1"
+  },
+  {
+    "manifest": "basics/repository-layout/anchor/programs/carnival/Cargo.toml",
+    "size": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "manifest": "basics/repository-layout/native/program/Cargo.toml",
+    "size": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "manifest": "basics/transfer-sol/anchor/programs/transfer-sol/Cargo.toml",
+    "size": 94912,
+    "sha256": "85e8d979579f0c62769b2101ca9886ba305adecd050f73a71e472da09fcec115"
+  },
+  {
+    "manifest": "basics/transfer-sol/pinocchio/program/Cargo.toml",
+    "size": 10872,
+    "sha256": "8fbef7135c39fd0975e5d10c9f72e0446d110bb52cf7d3d125d2f09cfd3c71f8"
+  },
+  {
+    "manifest": "basics/transfer-sol/native/program/Cargo.toml",
+    "size": 59072,
+    "sha256": "9a862310b2f92dd12eec2764d7588da9ebd2d588cd17a41eb1a069dc91846351"
+  },
+  {
+    "manifest": "tokens/token-metadata/anchor/programs/token-metadata/Cargo.toml",
+    "size": 302064,
+    "sha256": "041c548b362c9f74a8e2d125f0e128e0accf1d388883852197d5e6fb6dc705f5"
+  },
+  {
+    "manifest": "tokens/token-metadata/pinocchio/program/Cargo.toml",
+    "size": 30000,
+    "sha256": "9a4f10c9016ce3593053d81472fda20e2e7d97705ea08b5d4a40d447c4760967"
+  },
+  {
+    "manifest": "tokens/token-metadata/native/program/Cargo.toml",
+    "size": 89656,
+    "sha256": "5c35b50c6cbbf44ab9b05a432b5b768c43270277530f38521a109e7c3ca9245c"
+  },
+  {
+    "manifest": "tokens/transfer-tokens/anchor/programs/transfer-tokens/Cargo.toml",
+    "size": 206768,
+    "sha256": "8e05326a84e388c587cf047f59ceacabc0400cd042acfc035ef69e6a4a130658"
+  },
+  {
+    "manifest": "tokens/transfer-tokens/pinocchio/program/Cargo.toml",
+    "size": 11560,
+    "sha256": "51b4a4c1219724d35ad2f3ae0c052422dd87c56b0d0e1f6ecdc4e21bfb4daa9f"
+  },
+  {
+    "manifest": "tokens/transfer-tokens/native/program/Cargo.toml",
+    "size": 107512,
+    "sha256": "8891ba85663a374bf172d729b0b29c36b041f3f6491ed73da03603eb0a698f88"
+  },
+  {
+    "manifest": "tokens/escrow/anchor/programs/escrow/Cargo.toml",
+    "size": 210936,
+    "sha256": "72ae43488febbdc2d7914dfded361fdeec0141bcf394c409d2d0f7c302d5904e"
+  },
+  {
+    "manifest": "tokens/escrow/pinocchio/program/Cargo.toml",
+    "size": 19864,
+    "sha256": "f95164a5a8fbea8f1d05a265e1a51601b2d097e037d413a15f896c1e186dade7"
+  },
+  {
+    "manifest": "tokens/escrow/native/program/Cargo.toml",
+    "size": 109848,
+    "sha256": "722226b1ff6522f48dba40ae6f65731d5d60a850ca4a4788104890ec4cbe22d1"
+  },
+  {
+    "manifest": "tokens/token-fundraiser/anchor/programs/fundraiser/Cargo.toml",
+    "size": 212800,
+    "sha256": "c513b47c8ac878c853d29a1e5932b54401e148344513152a45d1328dfd6f8a08"
+  },
+  {
+    "manifest": "tokens/merkle-tree-token-claimer/anchor/programs/merkle-tree-token-claimer/Cargo.toml",
+    "size": 267264,
+    "sha256": "79c4f781a41ce645b839bb729c0f5766044618db7b81b2b10bf2884984f04915"
+  },
+  {
+    "manifest": "tokens/token-swap/anchor/programs/token-swap/Cargo.toml",
+    "size": 289936,
+    "sha256": "c1bcf139b9f9297ec336778ac5266dab1732f64e13bad252531db8b4fb43ef95"
+  },
+  {
+    "manifest": "tokens/external-delegate-token-master/anchor/programs/external-delegate-token-master/Cargo.toml",
+    "size": 158040,
+    "sha256": "a9f572fc483449440eb05d0d420c0a4e201f11db2154ce7fc108c6f41a298a59"
+  },
+  {
+    "manifest": "tokens/token-2022/basics/anchor/programs/basics/Cargo.toml",
+    "size": 208968,
+    "sha256": "72bb51b4b817e10361809299cffe0bc866bc5838115a478fd9eda7de7bcac0c8"
+  },
+  {
+    "manifest": "tokens/token-2022/cpi-guard/anchor/programs/cpi-guard/Cargo.toml",
+    "size": 156128,
+    "sha256": "db57afa0a5850299c2ca89a7f58379d70d977b381e4de470291e80bfed8f6c9d"
+  },
+  {
+    "manifest": "tokens/token-2022/extensions/anchor/programs/token-extensions/Cargo.toml",
+    "size": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f"
+  },
+  {
+    "manifest": "tokens/token-2022/extensions/native/program/Cargo.toml",
+    "size": 77728,
+    "sha256": "e5a38d9b03372e7b54e0ecaeb1510449a16a1117adae6219671b32b2dfe23a9d"
+  },
+  {
+    "manifest": "tokens/token-2022/extensions/pinocchio/program/Cargo.toml",
+    "size": 17320,
+    "sha256": "aeb302ee22151eb9ef8115ab49be925f030c98ae837f2d6cbea53d9bed20c32f"
+  },
+  {
+    "manifest": "tokens/token-2022/nft-meta-data-pointer/anchor/programs/extension_nft/Cargo.toml",
+    "size": 256960,
+    "sha256": "d550c82a98b9b6a2ed0bad6802e925c0099622b8b33688856670eaa36027b48c"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/hello-world/anchor/programs/transfer-hook/Cargo.toml",
+    "size": 187656,
+    "sha256": "c70e5fbb7b99c494a23ab804f7c16cebc0584c7902038d61a1f3131dfb4208f0"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/counter/anchor/programs/transfer-hook/Cargo.toml",
+    "size": 157128,
+    "sha256": "6a6cb111bdae003b63762ec3895417160b26a81fedf576916753612be10b3d9f"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/account-data-as-seed/anchor/programs/transfer-hook/Cargo.toml",
+    "size": 156552,
+    "sha256": "1058fd2adecf0d4f2a2a876dc6619773d6f1e8e3e7b4b08fc01997fd91e63919"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/allow-block-list-token/anchor/programs/abl-token/Cargo.toml",
+    "size": 361784,
+    "sha256": "f5edf8d3f9feb1cc0ec47f051cf93e66c582ecd4dcd644e0709438b2f98f7c32"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/block-list/pinocchio/program/Cargo.toml",
+    "size": 21640,
+    "sha256": "1fb0ec22ba44fd1c8174828a16d95f36d8283ec1ecb3bde6d012da45878047ab"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/transfer-cost/anchor/programs/transfer-hook/Cargo.toml",
+    "size": 187536,
+    "sha256": "94c470992a295e8b0c07592adb2d26e13c8112ef7de559ca3fa7ab44a805c213"
+  },
+  {
+    "manifest": "tokens/token-2022/transfer-hook/transfer-switch/anchor/programs/transfer-switch/Cargo.toml",
+    "size": 178368,
+    "sha256": "f2fe2dcb1a3bb1bd734b9db6967a69f7e9eb58ca5be9b160b273f6482247f55c"
+  },
+  {
+    "manifest": "compression/cnft-burn/anchor/programs/cnft-burn/Cargo.toml",
+    "size": 83936,
+    "sha256": "d474a97f04e15d0eed61334d0e1dce73b8822e02041f0e2ccedf31360498608e"
+  },
+  {
+    "manifest": "compression/cnft-vault/anchor/programs/cnft-vault/Cargo.toml",
+    "size": 116664,
+    "sha256": "31c34a23c32024add6cc7bad760306cdcfae9f718a19de0aa6a57d189bda9744"
+  },
+  {
+    "manifest": "compression/cutils/anchor/programs/cutils/Cargo.toml",
+    "size": 172416,
+    "sha256": "aa2cad3313390250dc10ae098cd8895e80523e1522a56ef4a77119a058539eb8"
+  },
+  {
+    "manifest": "cryptography/bn254/pinocchio/program/Cargo.toml",
+    "size": 12016,
+    "sha256": "ac971dc67d73f78a789015a185792af5752c51edbede33d3adc2aae119cf44af"
+  },
+  {
+    "manifest": "cryptography/bls12-381/pinocchio/program/Cargo.toml",
+    "size": 5888,
+    "sha256": "052103d3ee7b3a21cadaf42d80e2621bebaaa1899c1374836cd131a405515fb5"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/bls-multisig/after/pinocchio/program/Cargo.toml",
+    "size": 7240,
+    "sha256": "85c8a1c8d602fa26f22a63b2bc281fe03902df541ae7ed7143bdfa932cfe3337"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/bls-multisig/before/pinocchio/program/Cargo.toml",
+    "size": 6536,
+    "sha256": "58554c395044625f7a134aa80fd042d91858b76f323abf2c38729d438fc4d20d"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/groth16/after/pinocchio/program/Cargo.toml",
+    "size": 9312,
+    "sha256": "c5a08df148e92d9cadc0ed7c8cdd53708eadc342f7967e5abb0f2abc5fe9de1c"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/groth16/before/pinocchio/program/Cargo.toml",
+    "size": 7808,
+    "sha256": "a7042acaf6a74d1c16fad2cfa0190e79d377944d5bda78dc5dab0f5b1577b95a"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/poseidon/after/pinocchio/program/Cargo.toml",
+    "size": 11224,
+    "sha256": "b9cc74bd2db180bc78c3f2eda73df09dd7d47326163133fec8aebb28417ed0ed"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/poseidon/before/pinocchio/program/Cargo.toml",
+    "size": 14312,
+    "sha256": "181ff3a027bbab6d5e48dc170d65a1ce6bd0dca1c3e1a7cc05f12c5970161d53"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/poseidon-onchain/after/pinocchio/program/Cargo.toml",
+    "size": 30944,
+    "sha256": "53b1fa306f06db4c971da09556125db243801ce21b99824fd61a7a4223b943f2"
+  },
+  {
+    "manifest": "cryptography/bn254-to-bls12-381/poseidon-onchain/before/pinocchio/program/Cargo.toml",
+    "size": 12536,
+    "sha256": "cea74959968f8ac163eec1c7328d3c0f66bfd30920b8c005e51ef9404f793dba"
+  },
+  {
+    "manifest": "security/rate-limit/anchor/programs/rate-limit/Cargo.toml",
+    "size": 170008,
+    "sha256": "3d74fde3e6838da1769e6b69fb542925d0bfd5f7aff66a7492645ee1fc07a5f0"
+  },
+  {
+    "manifest": "security/rate-limit/pinocchio/program/Cargo.toml",
+    "size": 19568,
+    "sha256": "306fdba36f9d78bb8ca2a8bea814fa5d3bbcf8762f80a070a042e9492dea60ff"
+  },
+  {
+    "manifest": "security/timelock/anchor/programs/timelock/Cargo.toml",
+    "size": 171800,
+    "sha256": "a1be74b802de5ddd1e9d281559d60b51ef6418794bccd6d660bcb8e907d03ac5"
+  },
+  {
+    "manifest": "security/timelock/pinocchio/program/Cargo.toml",
+    "size": 14552,
+    "sha256": "581832c37d68146eb4943359f55cf84031faf5849bf5724e34458b07e36560b5"
+  },
+  {
+    "manifest": "oracles/pyth/anchor/programs/pythexample/Cargo.toml",
+    "size": 82032,
+    "sha256": "829e2cb34a44fecd35f395f47e54d1e24789be8e567cbdb872fa16ba1bcfb0fa"
+  },
+  {
+    "manifest": "games/world-cup/pinocchio/program/Cargo.toml",
+    "size": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23"
+  },
+  {
+    "manifest": "games/gacha/pinocchio/program/Cargo.toml",
+    "size": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/pinocchio/programs/hand/Cargo.toml",
+    "size": 5472,
+    "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+  },
+  {
+    "manifest": "basics/cross-program-invocation/pinocchio/programs/lever/Cargo.toml",
+    "size": 13000,
+    "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+  },
+  {
+    "manifest": "basics/repository-layout/pinocchio/program/Cargo.toml",
+    "size": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "manifest": "tokens/token-2022/cpi-guard/pinocchio/program/Cargo.toml",
+    "size": 6496,
+    "sha256": "99d0e2e249c26c8305caf5208c947c8debae7ba66b621ed5a806665c8b303052"
+  }
+]

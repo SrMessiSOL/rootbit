@@ -1,0 +1,13 @@
+program attraction4
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 4
+if tickets >= 3
+log_text("You're about to play Ring Toss!")
+log_text("  Let's see what you got!")
+log_text("  You get 5 attempts and the prize is a teddy bear!")
+else
+log_text("You're about to play Ring Toss!")
+log_ascii8("  Sorry ", visitor, ", you need 3 tickets to play Ring Toss!")
+end
+accept

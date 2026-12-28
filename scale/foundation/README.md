@@ -51,9 +51,11 @@ CreateAccount and Hand sweeps are reported separately. [Log tests](LOGS.md)
 exercise six more targets with 36 exact Park traces and five greetings
 with equivalent IDs in different formats. [Transfers and Anchor accounts](EXTRA.md)
 add five paths. [Token-2022](TOKEN22.md) adds two direct ABI comparisons
-and three extension programs with adapted workflows. Across the 90 targets,
-24 have a signed ABI subset, six have log comparisons, three have adapted
-workflows and 57 remain reference only. A prefix probe counts only as a probe.
+and three extension programs with adapted workflows. [Profile and transfer
+operations](transition.md) add five signed ABI subsets. [Timelock cancellation](cancel.md)
+and [escrow refunds](refund.md) add five adapted workflows. Across the 90 targets,
+29 have a signed ABI subset, six have log comparisons, eight have adapted
+workflows and 47 remain reference only. A prefix probe counts only as a probe.
 These are executable counts, not a percentage of instructions ported.
 
 ## Reproduce
@@ -68,6 +70,8 @@ source scale/foundation/prepare.sh "$group"
 python -B -m scale.foundation.run --source ../examples --build --group "$group" \
   --elf-dir ../elf --out "../report-$group"
 # After core
+python -B -m scale.foundation.pda_cost --elf-dir ../elf --out ../report-core \
+  --inventory ../report-core/foundation.json
 python -B -m scale.foundation.paired --elf-dir ../elf --out ../report-core \
   --inventory ../report-core/foundation.json --sweep
 python -B -m scale.foundation.profiles --elf-dir ../elf --out ../report-core \
@@ -79,6 +83,10 @@ python -B -m scale.foundation.extra --group "$group" --elf-dir ../elf \
   --inventory "../report-$group/foundation.json" --out "../report-$group"
 python -B -m scale.foundation.token22 --group "$group" --elf-dir ../elf \
   --inventory "../report-$group/foundation.json" --out "../report-$group"
+for suite in transition cancel refund; do
+  python -B -m "scale.foundation.$suite" --group "$group" --elf-dir ../elf \
+    --inventory "../report-$group/foundation.json" --out "../report-$group"
+done
 # For each group, including asm
 python -B -m scale.foundation.coverage --group "$group" --out "../report-$group"
 ```

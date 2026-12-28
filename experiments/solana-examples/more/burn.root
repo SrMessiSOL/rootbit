@@ -1,0 +1,16 @@
+program burn
+checked integers
+input root:pubkey data_hash:pubkey creator_hash:pubkey nonce:u64 ix0:u8 ix1:u8 ix2:u8 ix3:u8
+account leaf signer
+account tree_authority
+account tree mut
+account wrapper
+callee compression "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK"
+callee bubblegum "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY"
+callee system "11111111111111111111111111111111"
+account proof0
+account proof1
+
+pda tree_authority = [program_id("BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY"),tree.key]
+invoke(bubblegum,[read(tree_authority),sign(leaf),read_again(leaf),write(tree),read(wrapper),read(compression),read(system),read(proof0),read(proof1)],[u64(6713419448098582132),pubkey(root),pubkey(data_hash),pubkey(creator_hash),u64(nonce),u8(ix0),u8(ix1),u8(ix2),u8(ix3)])
+accept

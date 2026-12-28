@@ -47,3 +47,23 @@ ELFs grow by 528 bytes in total. The [profile comparison](foundation/PAIRS.md)
 also replays the 60 excluded probes. Keep the option experimental.
 A larger handler may exceed resource limits, and behavior near compute
 exhaustion can differ. No new instructions are required from developers.
+
+## Accounting for the remaining gap
+
+[The meter experiment](foundation/pda_cost.py) first reproduces one
+signed creation with the standard LiteSVM prices. The explicit bump
+profile uses 1,810 CU. Compact scanning reduces that to 1,802 CU.
+The local Pinocchio build used 1,397 CU and the prior CI build used
+1,395 CU. Compare both images in the same run.
+
+The diagnostic changes only the local meter. The curve validation price
+accounts for 159 CU of the gap. Removing the SHA base and byte prices
+next accounts for 97 CU. Removing the memory minimum last accounts for
+another 40 CU of the gap. This last number includes interactions with
+other memory operations. The report leaves the residual unattributed.
+These are sensitivities to prices, not a lower bound or a recommendation
+to omit validation. The measured receipt and CPI must stay unchanged.
+
+An experiment combining the final hash slices saved six CU on this case
+but added 24 bytes and retained more stack space. The compiler retains
+the original descriptor layout.

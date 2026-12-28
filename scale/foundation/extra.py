@@ -54,7 +54,8 @@ def build(example):
     else:
         errors.update({"owner.state": 3007, "size.state": 3003, "mut.state": 2000})
     tag = {"counter": 11, "lever": 226, "checking": 183}[example]
-    return bundle([(tag, source(example))], errors=errors, owner_before_size=True, **OPTIONS)
+    return bundle([(tag, source(example))], errors=errors, owner_before_size=True,
+                  writable_after_guards=True, **OPTIONS)
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,13 @@ class Case:
     error: int | str | None = None
     peer_error: int | str | None = None
     transfers: tuple = ()
+    inner: tuple = ()
+
+    def expected_trace(self):
+        if self.inner and self.transfers:
+            raise ValueError("ambiguous inner instruction model")
+        return self.inner or tuple((i, 2, SYSTEM, (FUND, STATE), pack("<IQ", 2, amount))
+                                   for i, amount in enumerate(self.transfers))
 
 
 def transfers(example, program):
@@ -140,8 +148,8 @@ def state_cases(example, program):
     yield case("owner and short state", 3007, wrong_owner=True, short=True)
     yield case("instruction discriminator", 101, invalid_call=True)
     yield case("rollback wrong instruction", 101, count=2, invalid_call=True)
-    yield case("readonly and wrong owner", 2000, 3007, readonly=True, wrong_owner=True)
-    yield case("readonly and wrong discriminator", 2000, 3002, readonly=True, bad_id=True)
+    yield case("readonly and wrong owner", 3007, readonly=True, wrong_owner=True)
+    yield case("readonly and wrong discriminator", 3002, readonly=True, bad_id=True)
     if not counter:
         yield case("invalid boolean", 3003, start=2)
         yield case("invalid UTF-8", 102, invalid_utf8=True)
@@ -154,7 +162,7 @@ def checks(program):
         ("valid", None, None), ("funded candidate", None, None), ("unsigned", 3010, None),
         ("readonly candidate", 2000, None), ("readonly changed", 2000, None), ("owner", 2004, None),
         ("missing system", 3005, None), ("wrong system", 3008, None),
-        ("unsigned and readonly", 3010, None), ("readonly and wrong system", 2000, 3008),
+        ("unsigned and readonly", 3010, None), ("readonly and wrong system", 3008, None),
     ):
         accounts = {FUND: Account(CASH, b"", SYSTEM),
                     CHANGED: Account(CASH, b"unchanged", SYSTEM if name == "owner" else program)}
@@ -185,7 +193,7 @@ def signed(case):
 def state_hash(accounts):
     # The same message can run against different initial account states.
     # Keep a separate digest of the fixture accounts, excluding the ELF and fee.
-    entries = sorted((str(k), bytes(v).hex()) for k, v in accounts.items())
+    entries = sorted((str(k), None if v is None else bytes(v).hex()) for k, v in accounts.items())
     return sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -221,41 +229,60 @@ def replay(image, case, tx, error):
             ix = item.instruction()
             trace.append((outer, item.stack_height(), keys[ix.program_id_index],
                           tuple(keys[i] for i in ix.accounts), bytes(ix.data)))
-    if trace != [(i, 2, SYSTEM, (FUND, STATE), pack("<IQ", 2, amount)) for i, amount in enumerate(case.transfers)]:
+    if tuple(trace) != case.expected_trace():
         raise ValueError((case.name, "unexpected transfer trace", trace))
     return meta.compute_units_consumed()
 
 
 def compare(example, peer):
     path, _, program = target(example)
-    image = build(example)
+    return compare_cases(path, program, build(example), peer, cases(example))
+
+
+def compare_cases(path, program, image, peer, trials, *, compact=None):
+    """Replay the same signed input and model twice per build, including optional scan trials."""
     matched, differences = [], []
-    for case in cases(example):
+    for case in trials:
         tx = signed(case)
         peer_error = case.error if case.peer_error is None else case.peer_error
         costs = []
-        for binary, error in ((image, case.error), (peer, peer_error)):
+        variants = [(image, case.error), (peer, peer_error)]
+        if compact is not None:
+            variants.append((compact, case.error))
+        for binary, error in variants:
             cost = replay(binary, case, tx, error)
             if cost != replay(binary, case, tx, error):
                 raise ValueError((path, case.name, "compute drift"))
             costs.append(cost)
         row = dict(name=case.name, tx_sha256=sha256(bytes(tx)).hexdigest(), fee=5000 * len(tx.signatures),
                    before_sha256=state_hash(case.accounts), after_sha256=state_hash(case.accounts | case.changes),
-                   input_hex=[ix.data.hex() for ix in case.calls], cpis=len(case.transfers),
+                   input_hex=[ix.data.hex() for ix in case.calls], cpis=len(case.expected_trace()),
                    transfers=list(case.transfers), error_index=len(case.calls)-1 if case.error is not None else None,
                    rootbit_error=case.error, upstream_error=peer_error, rootbit_cu=costs[0], upstream_cu=costs[1])
+        if case.inner:
+            row["inner"] = [[i, height, str(pid), list(map(str, keys)), data.hex()]
+                            for i, height, pid, keys, data in case.inner]
+        if compact is not None:
+            row["compact_cu"] = costs[2]
         (matched if case.error == peer_error else differences).append(row)
-    return dict(path=path, program_id=str(program), rootbit_bytes=len(image), rootbit_sha256=sha256(image).hexdigest(),
-                upstream_bytes=len(peer), upstream_sha256=sha256(peer).hexdigest(), cases=matched, differences=differences)
+    result = dict(path=path, program_id=str(program), rootbit_bytes=len(image), rootbit_sha256=sha256(image).hexdigest(),
+                  upstream_bytes=len(peer), upstream_sha256=sha256(peer).hexdigest(), cases=matched, differences=differences)
+    if compact is not None:
+        result.update(compact_bytes=len(compact), compact_sha256=sha256(compact).hexdigest())
+    return result
 
 
 def run(group, inventory, elf_dir):
+    return run_examples(GROUPS[group], target, compare, inventory, elf_dir)
+
+
+def run_examples(examples, target, compare, inventory, elf_dir):
     data = json.loads(inventory.read_text(encoding="utf8"))
     probes = {row["path"]: row for row in data["rows"]}
     if data["commit"] != COMMIT or len(probes) != len(data["rows"]):
         raise ValueError("unexpected upstream inventory")
     rows = []
-    for example in GROUPS[group]:
+    for example in examples:
         path, framework, program = target(example)
         probe = probes.get(path, {})
         peer = (elf_dir / (path + ".so")).read_bytes()
@@ -267,7 +294,7 @@ def run(group, inventory, elf_dir):
     return rows
 
 
-def save(group, rows, out):
+def save(group, rows, out, *, report="extra", description=None):
     out.mkdir(parents=True, exist_ok=True)
     cases = [c for row in rows for c in row["cases"]]
     differences = [c for row in rows for c in row["differences"]]
@@ -283,7 +310,7 @@ def save(group, rows, out):
     scope = ("System and direct SOL transfers on funded, distinct accounts. "
              "Native and Pinocchio reuse signed messages." if group == "core" else
              "Increment, switch with one-byte names and account validation. Initialization is excluded.")
-    lines = [f"### Foundation account operations ({group})", "", scope, "",
+    lines = [f"### Foundation account operations ({group})", "", description or scope, "",
              f"{len(cases)} matched comparisons across {totals['distinct_transactions']} distinct signed messages. "
              f"{totals['success']} successful and {totals['rejected']} rejected. "
              f"{totals['cpis']} inner calls on each side. Each side ran twice in fresh LiteSVM banks. "
@@ -306,8 +333,17 @@ def save(group, rows, out):
     for row in rows:
         for case in row["differences"]:
             lines.append(f"| {row['path']} | {case['name']} | {case['rootbit_error']} | {case['upstream_error']} |")
-    (out / "foundation-extra.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf8")
-    (out / "foundation-extra.md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    if rows and all("compact_bytes" in row for row in rows):
+        costs = [c["compact_cu"] - c["rootbit_cu"] for c in cases]
+        totals.update(compact_lower=sum(c < 0 for c in costs), compact_equal=costs.count(0),
+                      compact_higher=sum(c > 0 for c in costs), compact_cu_delta=sum(costs),
+                      compact_bytes_delta=sum(r["compact_bytes"] - r["rootbit_bytes"] for r in rows))
+        lines.extend(["", "#### Compact scan against the same Rootbit builds", "",
+                      f"{totals['compact_lower']} lower, {totals['compact_equal']} equal, "
+                      f"{totals['compact_higher']} higher. Net change {sum(costs):+} CU and "
+                      f"{totals['compact_bytes_delta']:+} ELF bytes. Only matched cases enter the totals."])
+    (out / f"foundation-{report}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf8")
+    (out / f"foundation-{report}.md").write_text("\n".join(lines) + "\n", encoding="utf8")
     print(group, totals)
 
 

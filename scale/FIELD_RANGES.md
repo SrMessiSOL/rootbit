@@ -146,7 +146,8 @@ it imports the current compiler and checks two additional pinned images.
 | Current, field ranges off | 277,520 | 7,076 | 181,462 | 244,537 |
 | 4691ebb, field ranges on | 277,400 | 7,076 | 181,292 | 244,537 |
 | 45a12ea, field ranges on | 277,160 | 7,076 | 181,166 | 244,537 |
-| Current, field ranges on | 273,392 | 7,076 | 174,141 | 244,537 |
+| 015987d, field ranges on | 273,392 | 7,076 | 174,141 | 244,537 |
+| Current, field ranges on | 273,144 | 7,076 | 174,141 | 244,537 |
 
 Against `4691ebb`, the [bounded high product](WIDE_FINANCE.md) saves 240
 bytes and 126 CU in three of the 84 steps. Three of 927 matcher cases
@@ -162,7 +163,7 @@ successful CU and 79,573 rejected CU. Compared with field ranges off,
 20 images shrink, 52 successes and 25 rejections cost less and no case
 costs more. This profile differs from the isolated multiplication tests.
 
-## Division after 45a12ea
+## Division at 015987d
 
 [Bounded division](BOUNDED_DIVISION.md) removes four temporary slots for
 eligible unsigned magnitudes. Against the previous field-enabled build,
@@ -176,3 +177,7 @@ ranges off. The totals are 145,416 bytes, 269,009 successful CU and
 79,368 rejected CU. There are 55 cheaper successes, 25 cheaper rejections
 and 198 ties. Measure the division decision alone with
 `PYTHONPATH=tests python -B -m test_bounded_division`.
+
+The wider divisor path saves another 248 bytes on the same Core build.
+It does not lower aggregate compute on the continuous history or InitDex.
+The image still exceeds the pinned Lean subset by 7,232 bytes.

@@ -1,0 +1,16 @@
+program setup_group
+checked integers
+input tag:u8
+account payer signer mut
+account mint mut
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda mint = ["group"]
+require tag == 40
+require mint.lamports == 0
+let funds:u64 = 362 * rent.per_byte
+invoke(system,[write_sign(payer),write_sign(mint)],[u8(0),u8(0),u8(0),u8(0),u64(funds),u64(234),pubkey(spl.key)])
+invoke(spl,[write(mint)],[u8(40),u8(0),pubkey(mint.key),pubkey(mint.key)])
+invoke(spl,[write(mint)],[u8(20),u8(2),pubkey(mint.key),u8(1),pubkey(mint.key)])
+accept

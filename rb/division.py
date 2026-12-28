@@ -128,7 +128,7 @@ def direct(c, node, env, depth):
     return True
 
 
-def stage(c, arg, reg):
+def stage(c, arg, reg, *, keep_input=False):
     """Retain source validation and any account pointer reload."""
     pc = len(c.insns)
     c.value(arg, depth=1)
@@ -140,12 +140,62 @@ def stage(c, arg, reg):
     check(dst == 2 and ((op in (0x71, 0x69, 0x61, 0x79, 0xb7) and len(c.insns) == pc+1)
                         or (op == 0x18 and len(c.insns) == pc+2 and c.insns[pc+1][0] == 0)),
           "unexpected division argument load")
+    original = c.insns[pc]
     c.insns[pc] = op, reg, src, off, imm, text.replace(" r2,", f" r{reg},")
+    # Only the destination changed. A marked read still has the same
+    # source register, offset and width, even across a preceding loop.
+    if keep_input and c.input_loads.get(id(original)) is original:
+        replacement = c.insns[pc]
+        c.input_loads[id(replacement)] = replacement
 
 
 def shift(c, reg, bits):
     c.emit(0x67 if bits > 0 else 0x77, reg, imm=abs(bits),
            text=f"r{reg} {'<<' if bits > 0 else '>>'}= {abs(bits)}")
+
+
+def digit_shift(c, reg, bits):
+    """Use positive immediate operands with known register effects."""
+    distance = abs(bits)
+    while distance:
+        step = min(distance, 30)
+        c.alu("*" if bits > 0 else "/", reg, 1 << step)
+        distance -= step
+
+
+def bounded_digits(c, quotient, bits, done):
+    """Finish r3:r2 / r5 with at most two full digits or 64/bits narrow ones."""
+    # Keep the cheap two-digit path for a small running remainder, even
+    # when the declared divisor bound is large. A full digit that would
+    # overflow switches to narrower digits before consuming any input.
+    narrow = c.label()
+    c.const(1, 2)
+    for width in (32, bits):
+        if width != 32:
+            c.mark(narrow)
+            c.alu("*", 1, 32 // width)
+        again = c.label()
+        c.mark(again)
+        if width == 32:
+            c.const(4, 1 << 32)
+            c.branch(">=", 3, 4, narrow, reg=True)
+        c.mov(4, 2)
+        digit_shift(c, 4, width - 64)
+        digit_shift(c, 2, width)
+        digit_shift(c, 3, width)
+        c.alu("+", 3, 4, reg=True)
+        if quotient:
+            c.mov(4, 3)
+            c.alu("/", 4, 5, reg=True)
+            c.alu("+", 2, 4, reg=True)
+        c.alu("%", 3, 5, reg=True)
+        c.alu("-", 1, 1)
+        c.repeat_bounds[len(c.insns)] = 64 // width - 1
+        c.branch("!=", 1, 0, again)
+        if not quotient:
+            c.mov(2, 3)
+        if width == 32:
+            c.jump(done)
 
 
 def bounded_division(c, node, env, depth):
@@ -160,15 +210,18 @@ def bounded_division(c, node, env, depth):
             or not direct(c, node, env, depth)):
         return False
     limits = c.field_facts.bounds(divisor, c.intervals.ranges)
-    if limits is None or not 0 <= limits[0] <= limits[1] <= 1 << 48:
+    if limits is None or not 0 <= limits[0] <= limits[1] <= 1 << 62:
         return False
     # Preserve quotient reuse on already-specialized immutable sites.
     if isinstance(divisor, ast.Name) and c.word_proofs:
         known = opt.bounds(divisor, c.intervals.ranges)
         if known is not None and known[1] <= 1 << 32:
             return False
+    # The loop backedge invalidates register-based input provenance.
+    # Preserve the emitter's independent read classification at these sites.
+    loop = limits[1] > 1 << 48
     for arg, reg in zip(node.args[:3], (2, 3, 5), strict=True):
-        stage(c, arg, reg)
+        stage(c, arg, reg, keep_input=loop)
     if limits[0] == 0:
         c.check("==", 5, 0, 13)
     quotient = node.func.id == "__rb17quot"
@@ -178,6 +231,11 @@ def bounded_division(c, node, env, depth):
     c.alu("/" if quotient else "%", 2, 5, reg=True)
     c.jump(done)
     c.mark(wide)
+    if loop:
+        bits = 8 if limits[1] <= 1 << 56 else 4 if limits[1] <= 1 << 60 else 2
+        bounded_digits(c, quotient, bits, done)
+        c.mark(done)
+        return True
     # R < D. Choose k so that R*2**k + digit <= D*2**k - 1 < 2**64.
     # Each quotient digit fits k bits and replaces consumed input bits.
     # r1 extracts the next digit. The wrapping shift of r2 is intentional.

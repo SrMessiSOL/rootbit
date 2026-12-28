@@ -7,7 +7,7 @@ import unittest
 
 
 CURRENT_SHA = "b8842af5da9675df525a3380aab39e301c2a354434e3e4bda0d6fb630f099fcc"
-FIELD_SHA = "30d4855b73d6ddcf9eac207677cad47621162d6b0aec216941f880fa6cdf88f0"
+FIELD_SHA = "e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 
 
 def main(port, report):

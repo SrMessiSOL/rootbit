@@ -1,0 +1,16 @@
+program lever
+checked integers
+input length:u32 b0:u8 b1:u8 b2:u8 b3:u8 b4:u8 b5:u8 b6:u8 b7:u8
+account power mut owned enabled:u8
+require length == 8
+require b0 < 128
+require b1 < 128
+require b2 < 128
+require b3 < 128
+require b4 < 128
+require b5 < 128
+require b6 < 128
+require b7 < 128
+require power.enabled <= 1
+power.enabled = 1 - power.enabled
+accept

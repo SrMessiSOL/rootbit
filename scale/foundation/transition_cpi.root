@@ -1,0 +1,10 @@
+program transfer_system
+checked integers
+input selector:u8 rest:u8[7] amount:u64
+account payer signer mut
+account recipient mut
+callee system "11111111111111111111111111111111"
+require wire64(0) == 10363303186374552785 else 101
+require owned_by_key(recipient, "11111111111111111111111111111111") == 1
+invoke(system, [write_sign(payer), write(recipient)], [u8(2), u8(0), u8(0), u8(0), u64(amount)])
+accept

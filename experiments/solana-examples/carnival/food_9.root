@@ -1,0 +1,12 @@
+program attraction9
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 9
+if tickets >= 1
+log_text("Welcome to Dough Boy's! What can I get you?")
+log_text("  Enjoy your fried dough!")
+else
+log_text("Welcome to Dough Boy's! What can I get you?")
+log_ascii8("  Sorry ", visitor, ", our fried dough is 1 tickets!")
+end
+accept

@@ -1,0 +1,13 @@
+program verify
+checked integers
+input root:pubkey data_hash:pubkey creator_hash:pubkey nonce:u64 ix0:u8 ix1:u8 ix2:u8 ix3:u8
+account leaf signer
+account delegate
+account tree
+callee compression "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK"
+account asset
+account proof0
+account proof1
+pda asset = [program_id("BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY"),"asset",tree.key,le64(nonce)]
+invoke(compression,[read(tree),read(proof0),read(proof1)],[u64(16211281254209215612),pubkey(root),keccak256([u8(1),pubkey(asset.key),pubkey(leaf.key),pubkey(delegate.key),u64(nonce),pubkey(data_hash),pubkey(creator_hash)]),u8(ix0),u8(ix1),u8(ix2),u8(ix3)])
+accept

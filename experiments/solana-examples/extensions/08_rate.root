@@ -1,0 +1,10 @@
+program rate
+checked integers
+input tag:u8
+account mint signer mut
+account payer signer
+callee token_program "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+require tag == 8
+require mint.owner == token_program.key
+invoke(token_program,[write(mint),sign(payer)],[u8(33),u8(1),u8(100),u8(0)])
+accept

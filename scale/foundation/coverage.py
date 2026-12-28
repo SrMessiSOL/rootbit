@@ -13,15 +13,15 @@ def classify(report, row):
         raise ValueError("empty comparison")
     if report == "pairs" and row["status"] != "paired":
         raise ValueError("model-only path")
-    if report in ("pairs", "extra"):
+    if report in ("pairs", "extra", "transition"):
         return "signed ABI"
     if report == "logs":
         return {"exact": "exact logs", "normalized ID": "normalized ID"}[row["comparison"]]
-    if report == "token22":
+    if report in ("token22", "cancel", "refund"):
         kinds = {c["comparison"] for c in row["cases"]}
-        if "strict" in kinds:
+        if kinds == {"strict"} and report == "token22":
             return "signed ABI"
-        if "adapted success" in kinds:
+        if "adapted success" in kinds and kinds <= {"adapted success", "adapted rejection"}:
             return "adapted workflow"
     raise ValueError(("no comparable behavior", row["path"]))
 
@@ -51,7 +51,7 @@ def inventory(group, probes, reports):
 def save(group, out):
     def read(stem):
         return json.loads((out / (stem + ".json")).read_text(encoding="utf8"))
-    names = [] if group == "asm" else ["extra", "logs", "token22"]
+    names = [] if group == "asm" else ["extra", "logs", "token22", "transition", "cancel", "refund"]
     if group == "core":
         names.append("pairs")
     rows = inventory(group, read("foundation"), {key: read("foundation-" + key) for key in names})

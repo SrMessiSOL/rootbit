@@ -54,6 +54,12 @@ jobs:
         run: |
           python -B -m scale.foundation.extra --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
           python -B -m scale.foundation.token22 --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          for suite in transition cancel refund; do
+            python -B -m "scale.foundation.$suite" --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          done
+          if test "$GROUP" = core; then
+            python -B -m scale.foundation.pda_cost --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          fi
       - name: Compare exact Park logs and normalized program ID messages
         if: matrix.group != 'asm' && !cancelled()
         working-directory: rootbit
@@ -288,6 +294,8 @@ jobs:
         run: |
           PYTHONPATH=tests python -B -m test_wide_finance > ../report/wide-finance.txt
           PYTHONPATH=tests python -B -m test_bounded_division > ../report/bounded-division.txt
+            PYTHONPATH=tests python -B -m test_compact_cpi > ../report/compact-cpi.txt
+            python -I -B tools/compiler_line.py --expect "$GITHUB_SHA" --out ../report/compiler-line.json
       - name: Check fixed record writes and replay signed transactions
         working-directory: rootbit
         run: |

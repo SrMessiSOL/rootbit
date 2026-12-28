@@ -7,7 +7,7 @@ options, with typed ranges enabled.
 
 - **OnlyIf**. Require a top-level binding with available scratch registers,
   a literal zero upper divisor word and a current upper bound of at most
-  `2**48`. A zero divisor still fails before the first division. An unknown
+  `2**62`. A zero divisor still fails before the first division. An unknown
   or invalidated bound uses the prior lowering. The compiler preserves the
   existing path for small immutable names eligible for quotient reuse.
 - **Works**. For dividend `H * 2**64 + L` and divisor `D > 0`, start
@@ -24,14 +24,34 @@ options, with typed ranges enabled.
 
 | Proved bound on D | Digit widths in processing order |
 | --- | --- |
-| Up to 2³² | 32, 32 |
-| Up to 2⁴² | 22, 21, 21 |
-| Up to 2⁴⁸ | 16, 16, 16, 16 |
+| Up to `2**32` | 32, 32 |
+| Up to `2**42` | 22, 21, 21 |
+| Up to `2**48` | 16, 16, 16, 16 |
+| Up to `2**56` | Try 32, 32. Finish with 8-bit digits if necessary. |
+| Up to `2**60` | Try 32, 32. Finish with 4-bit digits if necessary. |
+| Up to `2**62` | Try 32, 32. Finish with 2-bit digits if necessary. |
+
+For the last three rows the compiler emits two bounded loops. A 32-bit
+digit is safe precisely when the current remainder is below `2**32`.
+If that check fails before either digit, exactly 64 or 32 bits remain.
+Multiply the remaining digit count by `32 / k` and process all remaining
+bits in groups of `k`. The same remainder invariant holds across this
+transition. The narrow loop takes at most 8, 16 or 32 iterations. Its
+maximum backedge counts are 7, 15 and 31 respectively. Beyond the last
+bound a one-bit loop would lose the advantage of processing several
+bits together. Retain the prior implementation there.
 
 The emitter uses division and multiplication by powers of two.
 An earlier version used raw shift instructions that the register allocator
 treated as barriers. That version increased the cost of seven rejections
 in the same workload.
+
+Backedges also invalidate pointer facts. On the wider path the first
+prototype added two CU to three invoice rejections. When staging a
+marked input load in another destination register, the emitter now
+records the new instruction identity with the unchanged base, offset
+and width. An unmarked load cannot acquire this fact. This preserves
+the private spill optimization before the loop.
 
 ## Reproduction
 
@@ -40,6 +60,25 @@ account field for quotient and remainder and a separate rounded invoice.
 It exercises zero, exact limits, carry, random full-width dividends,
 stale bounds, overflow, a late rejection and rollback. The control
 disables only `bounded_division`.
+
+The wider tests cover both entries into the narrow loop, two successful
+32-bit digits, zero divisors, an invalidating write and a late rejection
+after both outputs change. Each measured case must stay within the
+compiler's static instruction bound for the account-field example.
+The decimal invoice rounds up before converting to a single word.
+Both examples compare account bytes and errors to integer arithmetic.
+
+| Wider example, amount and divisor | ELF bytes before / after | CU before / after |
+| --- | ---: | ---: |
+| Yield, `2**128 - 1` and `2**56` | 2,112 / 1,568 | 2,061 / 265 |
+| Yield, `2**128 - 1` and `2**60` | 2,112 / 1,568 | 2,061 / 433 |
+| Yield, `2**128 - 1` and `2**62` | 2,112 / 1,584 | 2,061 / 833 |
+| Invoice, `(2**64 - 1) * 10**18` and `10**18` | 2,048 / 1,480 | 2,001 / 413 |
+| Invoice, one unit more (rejected) | 2,048 / 1,480 | 60 / 60 |
+
+These are selected examples with sufficient compute. The additional
+widths do not change any of the 49 local model images relative to the
+previous bounded implementation.
 
 ```sh
 python -B -m unittest discover -s tests -p test_bounded_division.py

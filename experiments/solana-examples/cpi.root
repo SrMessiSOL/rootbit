@@ -1,0 +1,9 @@
+program transfer_cpi
+checked integers
+input op:u8 amount:u64
+account payer signer mut
+account recipient mut
+callee system "11111111111111111111111111111111"
+require op == 0
+invoke(system,[write_sign(payer),write(recipient)],[u8(2),u8(0),u8(0),u8(0),u64(amount)])
+accept

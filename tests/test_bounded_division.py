@@ -5,7 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from rb import division, ir
-from rb.compiler import compile_program
+from rb.compiler import Compiler, compile_program
+from rb.language import Program
+from rb.profile import analyze
 from test_compact_families import LiteSVM, execute, word
 
 
@@ -46,7 +48,8 @@ class Policies(unittest.TestCase):
     def test_fallback_for_unknown_or_stale_bounds_and_legacy_profiles(self):
         changed = CHARGE.replace("revision:u8", "revision:u8 replacement:u64").replace(
             "pool.version = revision", "pool.version = revision\npool.period = replacement")
-        for source in (CHARGE.replace(str(1 << 42), str((1 << 48)+1)), changed):
+        for source in (CHARGE.replace(str(1 << 42), str((1 << 62)+1)), changed,
+                       changed.replace(str(1 << 42), str(1 << 62))):
             self.assertEqual(*images(source))
         for flags in (dict(compact_math=False), dict(field_ranges=False)):
             self.assertEqual(*images(INVOICE, **flags))
@@ -54,10 +57,12 @@ class Policies(unittest.TestCase):
 
 @unittest.skipIf(LiteSVM is None, "solders required")
 class BoundedDivision(unittest.TestCase):
-    def verify(self, pair, data, initial, expected):
+    def verify(self, pair, data, initial, expected, budget=None):
         (a, old), (b, new) = (execute(image, data, initial) for image in pair)
         self.assertEqual(a, b)
         self.assertLessEqual(new, old)
+        if budget is not None:
+            self.assertLessEqual(new, budget)
         if isinstance(expected, int):
             self.assertIn(f"Custom({expected})", b[0])
             self.assertEqual(b[1], initial)
@@ -67,32 +72,47 @@ class BoundedDivision(unittest.TestCase):
 
     def test_all_digit_counts_divisor_zero_carry_and_late_failure(self):
         rng = Random(197)
-        for bits in (32, 42, 48):
+        for bits in (32, 42, 48, 56, 60, 62):
             bound = 1 << bits
-            pair = images(CHARGE.replace(str(1 << 42), str(bound)))
+            source = CHARGE.replace(str(1 << 42), str(bound))
+            pair = images(source)
             self.assertLess(len(pair[1]), len(pair[0]))
+            compiler = Compiler(Program(ir.encode(source)), True)
+            for key, value in OPTIONS.items():
+                setattr(compiler, key, value)
+            self.assertEqual(compiler.build()[0], pair[1])
+            budget = analyze(compiler)["max_instructions"]
             cases = [(x, d, 2) for x in (0, MAX, 1 << 64, TOP)
                      for d in (0, 1, bound-1, bound)]
             # Largest possible partial dividend, just below D * 2**64.
             cases.extend([((bound << 64)-1, bound, 2), (TOP, bound+1, 9),
                           (TOP, bound, 9), (TOP, 0, 9)])
+            if bits > 48:
+                # The narrow loop can start before either full digit.
+                # Include the fast route even under a wide static bound.
+                cases.extend(((h << 64) + MAX, d, 2) for d in (3, bound)
+                             for h in (1, (1 << 32)-1, 1 << 32))
             cases.extend((rng.getrandbits(128), rng.randrange(1, bound), 3) for _ in range(8))
             for amount, divisor, revision in cases:
                 before = pack("<QB", divisor, 1) + word(7) + word(8)
                 data = word(amount) + bytes([revision])
                 error = 752 if divisor > bound else 11 if not divisor else 753 if revision == 9 else None
                 expected = error or pack("<QB", divisor, revision) + word(amount//divisor) + word(amount%divisor)
-                saved = self.verify(pair, data, before, expected)
+                saved = self.verify(pair, data, before, expected, budget)
                 if amount == TOP and divisor == bound:
                     self.assertGreater(saved, 0)
 
     def test_rounded_invoice_with_addition_and_narrowing_overflow(self):
-        pair = images(INVOICE)
-        self.assertLess(len(pair[1]), len(pair[0]))
-        for amount in (0, 1, 9999, 10000, 10001, 1 << 71, MAX*10000, MAX*10000+1, TOP-9999, TOP):
-            fee = (amount + 9999) // 10000
-            expected = 11 if fee > MAX else pack("<Q", fee) + word(amount % 10000)
-            self.verify(pair, word(amount), bytes(24), expected)
+        for unit in (10000, 10**18):
+            source = INVOICE.replace("9999", str(unit-1)).replace("10000", str(unit))
+            pair = images(source)
+            self.assertLess(len(pair[1]), len(pair[0]))
+            for amount in (0, 1, unit-1, unit, unit+1, 1 << 71, MAX*unit, MAX*unit+1, TOP-unit+1, TOP):
+                fee = (amount + unit-1) // unit
+                expected = 11 if fee > MAX else pack("<Q", fee) + word(amount % unit)
+                saved = self.verify(pair, word(amount), bytes(24), expected)
+                if amount == MAX*unit:
+                    self.assertGreater(saved, 0)
 
 
 if __name__ == "__main__":

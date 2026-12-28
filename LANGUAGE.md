@@ -1,5 +1,19 @@
 # Rootbit 3.5 language guide
 
+See the [integration guide](INTEGRATION.md) for supported experimental
+profiles. Checked fixed CPI lists can use `read_again(role)` to repeat
+a previously supplied account as a read-only meta. It requests no new
+privileges. Solana may combine privileges for repeated keys. The original
+role still determines the account information and any signer check.
+Variable tails and implicit duplicates remain unsupported for this form.
+
+For fixed CPI payloads `keccak256([u8(...), u64(...), pubkey(...)])`
+serializes one to sixteen exact-width fields in order, without padding,
+using little-endian integers. The VM syscall writes the 32-byte digest
+to the instruction data. It does not validate any application proof.
+See [checked CPI transitions](scale/CPI_TRANSITIONS.md) for the admitted
+allocation and retirement sequences.
+
 See [verification](verified/README.md) for invariant, ensures, old, safe and the verify command.
 Rootbit compiles trusted .root source into binary IR and direct sBPFv3 ELF. No interpreter or project runtime is deployed. See [binary architecture](BINARY.md).
 

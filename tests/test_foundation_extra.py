@@ -9,10 +9,30 @@ import unittest
 
 @unittest.skipUnless(find_spec("solders"), "solders required")
 class Extra(unittest.TestCase):
+    def test_writable_order_is_explicit_and_cannot_cross_a_write(self):
+        from scale.foundation import extra as e
+        from rb.dispatch import bundle
+        source = (e.HERE / "extra_counter.root").read_text(encoding="utf8")
+        roles = {"mut.state": 2000, "owner.state": 3007}
+        default = bundle([(11, source)], errors=roles, **e.OPTIONS)
+        cases = {c.name: c for c in e.cases("counter")}
+        both = cases["readonly and wrong owner"]
+        e.replay(default, both, e.signed(both), 2000)
+        e.replay(e.build("counter"), both, e.signed(both), 3007)
+        readonly = cases["readonly"]
+        for image in (default, e.build("counter")):
+            e.replay(image, readonly, e.signed(readonly), 2000)
+        update = "state.count = state.count + 1"
+        early = source.replace(update+"\n", "").replace("require wire64", update+"\nrequire wire64")
+        with self.assertRaisesRegex(ValueError, "leading read-only"):
+            bundle([(11, early)], writable_after_guards=True, **e.OPTIONS)
+        with self.assertRaisesRegex(ValueError, "writable constraints"):
+            bundle([(11, source)], writable_after_guards=True)
+
     def test_signed_models_cover_success_rejection_and_order(self):
         from scale.foundation import extra as e
         for example, expected in (("native", (6, 8, 1)), ("pinocchio", (6, 8, 1)),
-                                  ("counter", (3, 9, 2)), ("lever", (3, 12, 2)), ("checking", (2, 7, 1))):
+                                  ("counter", (3, 11, 0)), ("lever", (3, 14, 0)), ("checking", (2, 8, 0))):
             image = e.build(example)
             cases = list(e.cases(example))
             self.assertEqual(len(cases), len({c.name for c in cases}))

@@ -1,0 +1,16 @@
+program amm
+checked integers
+input id:pubkey fee:u16
+account pool fresh mut kind:u64 id:pubkey admin:pubkey fee:u16
+account admin
+account payer signer mut
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda pool = [id]
+require fee < 10000
+create_pda(payer,pool,system,rent)
+pool.kind = 9783179904169866639
+pool.id = id
+pool.admin = admin.key
+pool.fee = fee
+accept

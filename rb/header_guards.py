@@ -5,6 +5,32 @@ from .checked_wide import extents
 from .language import check
 
 
+def writable_boundary(program, typed):
+    """Permit only fixed ordinary accounts and a straight-line decoding prefix."""
+    check(typed and typed.analysis.entry and not typed.analysis.fallback,
+          "writable constraints require a checked entry")
+    roles = list(program.accounts.values())
+    check(not program.remaining and not program.pdas and any("mut" in a.flags for a in roles)
+          and all(not (a.alias or a.interface or a.pinned)
+                  and a.flags <= {"owned", "mut", "signer"} for a in roles),
+          "expected ordinary roles for writable constraints")
+    count = 0
+    for s in typed.analysis.entry.statements:
+        if s.op != "require":
+            break
+        count += 1
+    check(count > 0, "expected leading read-only guards")
+    for idx, (_, row) in enumerate(program.body):
+        if row[0] == "require":
+            count -= 1
+            if not count:
+                return idx
+        else:
+            check(row[0] == "let" and row[1].startswith("__rbi_"),
+                  "unexpected operation before writable constraints")
+    check(False, "missing writable constraint boundary")
+
+
 def prepare(program, typed, count):
     from .typed_ranges import comparison, literal
 

@@ -104,8 +104,13 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
-           private_spills=False, field_ranges=False, inline_bump=False, _trace=None, _layout=None):
+           private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
+           writable_after_guards=False, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
+    check(type(compact_cpi) is bool, "expected CPI compaction policy")
+    check(type(writable_after_guards) is bool and (not writable_after_guards or
+          (decode_first and not allow_extra_accounts and not header_guards and not runtime_cpi_writes)),
+          "writable constraints require ordinary decode-first roles")
     check(type(field_ranges) is bool and (not field_ranges or typed_ranges),
           "field ranges require typed ranges")
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges and not outline),
@@ -278,6 +283,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.prefix_loops = prefix_loops
         compiler.packed_loads = packed_loads
         compiler.inline_bump = inline_bump
+        compiler.compact_cpi = compact_cpi
+        if writable_after_guards:
+            from .header_guards import writable_boundary
+            compiler.writable_guard = writable_boundary(p, typed)
         compiler.wide_ratio = wide_ratio
         compiler.tail_zero = tail_zero
         compiler.reuse_literals = reuse_literals

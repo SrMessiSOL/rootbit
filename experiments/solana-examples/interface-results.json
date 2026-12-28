@@ -1,0 +1,363 @@
+[
+  {
+    "operation": "guard",
+    "framework": "rootbit",
+    "case": "disabled",
+    "match": true,
+    "cu": 4707,
+    "error": null,
+    "bytes": 3328,
+    "sha256": "f71018ecc0dd0ea88cb616dc36bf54430994dd2de8410e5cb8fe8ffbe310df98",
+    "instructions": 1,
+    "tx_bytes": 406,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1943 of 197239 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 4707 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid success"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "rootbit",
+    "case": "enabled",
+    "match": true,
+    "cu": 4725,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(42))))",
+    "bytes": 3328,
+    "sha256": "f71018ecc0dd0ea88cb616dc36bf54430994dd2de8410e5cb8fe8ffbe310df98",
+    "instructions": 1,
+    "tx_bytes": 406,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program log: CPI Guard is enabled, and a program attempted to transfer user funds without using a delegate",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1964 of 197239 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb failed: custom program error: 0x2a",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 4725 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: custom program error: 0x2a"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 69,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "bytes": 3328,
+    "sha256": "f71018ecc0dd0ea88cb616dc36bf54430994dd2de8410e5cb8fe8ffbe310df98",
+    "instructions": 1,
+    "tx_bytes": 342,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 69 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "anchor",
+    "case": "disabled",
+    "match": true,
+    "cu": 10186,
+    "error": null,
+    "bytes": 156128,
+    "sha256": "db57afa0a5850299c2ca89a7f58379d70d977b381e4de470291e80bfed8f6c9d",
+    "instructions": 1,
+    "tx_bytes": 439,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1943 of 192129 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 10186 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid success"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "anchor",
+    "case": "enabled",
+    "match": true,
+    "cu": 9835,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(42))))",
+    "bytes": 156128,
+    "sha256": "db57afa0a5850299c2ca89a7f58379d70d977b381e4de470291e80bfed8f6c9d",
+    "instructions": 1,
+    "tx_bytes": 439,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program log: CPI Guard is enabled, and a program attempted to transfer user funds without using a delegate",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1964 of 192129 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb failed: custom program error: 0x2a",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 9835 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: custom program error: 0x2a"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "anchor",
+    "case": "unsigned",
+    "match": true,
+    "cu": 3322,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "bytes": 156128,
+    "sha256": "db57afa0a5850299c2ca89a7f58379d70d977b381e4de470291e80bfed8f6c9d",
+    "instructions": 1,
+    "tx_bytes": 375,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program log: AnchorError caused by account: sender. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 3322 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: custom program error: 0xbc2"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "pinocchio",
+    "case": "disabled",
+    "match": true,
+    "cu": 3569,
+    "error": null,
+    "bytes": 6496,
+    "sha256": "99d0e2e249c26c8305caf5208c947c8debae7ba66b621ed5a806665c8b303052",
+    "instructions": 1,
+    "tx_bytes": 398,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program log: Transferring via CPI",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1943 of 198489 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program log: Transfer complete",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 3569 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid success"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "pinocchio",
+    "case": "enabled",
+    "match": true,
+    "cu": 3475,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(42))))",
+    "bytes": 6496,
+    "sha256": "99d0e2e249c26c8305caf5208c947c8debae7ba66b621ed5a806665c8b303052",
+    "instructions": 1,
+    "tx_bytes": 398,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program log: Transferring via CPI",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: TransferChecked",
+      "Program log: CPI Guard is enabled, and a program attempted to transfer user funds without using a delegate",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1964 of 198489 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb failed: custom program error: 0x2a",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 3475 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: custom program error: 0x2a"
+    ]
+  },
+  {
+    "operation": "guard",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "match": true,
+    "cu": 1510,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "bytes": 6496,
+    "sha256": "99d0e2e249c26c8305caf5208c947c8debae7ba66b621ed5a806665c8b303052",
+    "instructions": 1,
+    "tx_bytes": 334,
+    "logs": [
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid invoke [1]",
+      "Program log: Instruction: CpiTransfer",
+      "Program log: Transferring via CPI",
+      "AzXW61LgzhJTXN1so7rBR5auU2oCSzRyNEqFxPkZct3G's signer privilege escalated",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid consumed 1510 of 200000 compute units",
+      "Program 6tU3MEowU6oxxeDZLSxEwzcEZsZrhBJsfUR6xECvShid failed: Cross-program invocation with unauthorized signer or writable account"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 2426,
+    "error": null,
+    "bytes": 2272,
+    "sha256": "2d90e81bbfae76db8bb2914fc145d2a56fb4b3da244bb989fc712dc464aefd44",
+    "instructions": 1,
+    "tx_bytes": 373,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintToChecked",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1289 of 198866 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 2426 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 success"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "rootbit",
+    "case": "zero",
+    "match": true,
+    "cu": 2426,
+    "error": null,
+    "bytes": 2272,
+    "sha256": "2d90e81bbfae76db8bb2914fc145d2a56fb4b3da244bb989fc712dc464aefd44",
+    "instructions": 1,
+    "tx_bytes": 373,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintToChecked",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1289 of 198866 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 2426 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 success"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "bytes": 2272,
+    "sha256": "2d90e81bbfae76db8bb2914fc145d2a56fb4b3da244bb989fc712dc464aefd44",
+    "instructions": 1,
+    "tx_bytes": 309,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 10 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "rootbit",
+    "case": "wrong_authority",
+    "match": true,
+    "cu": 2519,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "bytes": 2272,
+    "sha256": "2d90e81bbfae76db8bb2914fc145d2a56fb4b3da244bb989fc712dc464aefd44",
+    "instructions": 1,
+    "tx_bytes": 373,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintToChecked",
+      "Program log: Error: owner does not match",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1385 of 198866 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb failed: custom program error: 0x4",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 2519 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 failed: custom program error: 0x4"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "anchor",
+    "case": "success",
+    "match": true,
+    "cu": 6267,
+    "error": null,
+    "bytes": 208968,
+    "sha256": "72bb51b4b817e10361809299cffe0bc866bc5838115a478fd9eda7de7bcac0c8",
+    "instructions": 1,
+    "tx_bytes": 381,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program log: Instruction: MintToken",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintTo",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1282 of 195401 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program log: Mint Token",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 6267 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 success"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "anchor",
+    "case": "zero",
+    "match": true,
+    "cu": 6267,
+    "error": null,
+    "bytes": 208968,
+    "sha256": "72bb51b4b817e10361809299cffe0bc866bc5838115a478fd9eda7de7bcac0c8",
+    "instructions": 1,
+    "tx_bytes": 381,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program log: Instruction: MintToken",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintTo",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1282 of 195401 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program log: Mint Token",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 6267 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 success"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "anchor",
+    "case": "unsigned",
+    "match": true,
+    "cu": 2797,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "bytes": 208968,
+    "sha256": "72bb51b4b817e10361809299cffe0bc866bc5838115a478fd9eda7de7bcac0c8",
+    "instructions": 1,
+    "tx_bytes": 317,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program log: Instruction: MintToken",
+      "Program log: AnchorError caused by account: signer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 2797 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 failed: custom program error: 0xbc2"
+    ]
+  },
+  {
+    "operation": "issue_interface",
+    "framework": "anchor",
+    "case": "wrong_authority",
+    "match": true,
+    "cu": 5977,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "bytes": 208968,
+    "sha256": "72bb51b4b817e10361809299cffe0bc866bc5838115a478fd9eda7de7bcac0c8",
+    "instructions": 1,
+    "tx_bytes": 381,
+    "logs": [
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 invoke [1]",
+      "Program log: Instruction: MintToken",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: MintTo",
+      "Program log: Error: owner does not match",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1378 of 195401 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb failed: custom program error: 0x4",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 consumed 5977 of 200000 compute units",
+      "Program 6qNqxkRF791FXFeQwqYQLEzAbGiqDULC5SSHVsfRoG89 failed: custom program error: 0x4"
+    ]
+  }
+]

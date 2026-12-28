@@ -1,0 +1,17 @@
+program attraction2
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 2
+if tickets >= 5
+if height >= 55
+log_text("You're about to ride the Ferris Wheel!")
+log_text("  Welcome aboard the Ferris Wheel!")
+else
+log_text("You're about to ride the Ferris Wheel!")
+log_ascii8("  Sorry ", visitor, ", you need to be 55\" tall to ride the Ferris Wheel!")
+end
+else
+log_text("You're about to ride the Ferris Wheel!")
+log_ascii8("  Sorry ", visitor, ", you need 5 tickets to ride the Ferris Wheel!")
+end
+accept

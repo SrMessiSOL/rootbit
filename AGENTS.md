@@ -2,6 +2,15 @@
 
 Read CONTRIBUTING.md, SECURITY.md and [the current status](STATUS.md) before beginning work. Keep changes on development branches until reviewed and explicitly approved for integration.
 
+## Compiler integration
+
+Follow the [shared development line](INTEGRATION.md). While draft #95
+is open, base overlapping compiler work on `experiment/linked-bounds`.
+Compare the local and remote revisions before editing. Coordinate ownership
+of shared files, use short-lived branches for parallel edits, and rerun
+the affected suites together on the actual integration commit. Preserve
+the signed history, old controls and unrelated local work.
+
 ## Standing language rules for every Rootbit task
 
 1. Rootbit is the primary product.

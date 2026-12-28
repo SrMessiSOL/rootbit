@@ -1,0 +1,13 @@
+program attraction6
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 6
+if tickets >= 3
+log_text("You're about to play Ladder Climb!")
+log_text("  Let's see what you got!")
+log_text("  You get 1 attempts and the prize is a popcorn bucket!")
+else
+log_text("You're about to play Ladder Climb!")
+log_ascii8("  Sorry ", visitor, ", you need 3 tickets to play Ladder Climb!")
+end
+accept

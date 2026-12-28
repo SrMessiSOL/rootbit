@@ -901,7 +901,7 @@ def analyze(source, strict=True):
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while", "lookup", "endlookup")
-                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
+                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with|read_again|keccak256)\s*\(", s)
                            or re.match(r"close\s*\(\s*\w+\s*,\s*\w+\s*,", s)
                            or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)

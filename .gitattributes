@@ -1,0 +1,5 @@
+# Preserve content-addressed package bytes on every platform.
+**/vendor/*.root -text
+# Keep generated experiment data out of the default source review.
+experiments/solana-examples/*.lock linguist-generated=true
+experiments/solana-examples/*.json linguist-generated=true

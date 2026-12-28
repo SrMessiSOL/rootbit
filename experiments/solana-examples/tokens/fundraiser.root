@@ -1,0 +1,34 @@
+program fundraiser
+checked integers
+input amount:u64 duration:u16
+account maker signer mut
+account mint mint_any spl
+account campaign fresh mut kind:u64 maker:pubkey mint:pubkey goal:u64 current:u64 started:i64 duration:u16 bump:u8
+account vault token
+callee system "11111111111111111111111111111111"
+callee spl token_interface
+account rent rentvar
+account clock clockvar
+pda campaign = ["fundraiser",maker.key]
+pda vault = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),campaign.key,spl.key,mint.key]
+require mint.owner == spl.key
+require mint.size == 82
+require vault.mint == mint.key
+require vault.authority == campaign.key
+require vault.balance == 0
+let count:u8 = mint.decimals
+var minimum:u64 = 1
+for i in 0..count limit 40
+    minimum = minimum * 3
+done
+require amount >= minimum
+create_pda(maker,campaign,system,rent)
+campaign.kind = 14180853945925069479
+campaign.maker = maker.key
+campaign.mint = mint.key
+campaign.goal = amount
+campaign.current = 0
+campaign.started = clock.unix_timestamp
+campaign.duration = duration
+campaign.bump = bump_of(campaign)
+accept

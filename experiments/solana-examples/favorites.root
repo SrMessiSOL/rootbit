@@ -1,0 +1,21 @@
+program favorites
+checked integers
+input tag:u8 number:u64 color:u64 a:u64 b:u64 c:u64 d:u64 e:u64 f:u64 g:u64 h:u64
+account user signer mut
+account favorite fresh mut number:u64 color:u64 a:u64 b:u64 c:u64 d:u64 e:u64 f:u64 g:u64 h:u64
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda favorite = ["favorite",user.key]
+require tag == 1
+create_pda(user,favorite,system,rent)
+favorite.number = number
+favorite.color = color
+favorite.a = a
+favorite.b = b
+favorite.c = c
+favorite.d = d
+favorite.e = e
+favorite.f = f
+favorite.g = g
+favorite.h = h
+accept

@@ -1,0 +1,21 @@
+program issue
+checked integers
+input selector:u8 rest:u8[7] amount:u64
+account sender signer mut
+account recipient
+account mint mut opt:u32 issuer:pubkey supply:u64 decimals:u8 live:u8 freeze:u32 freezer:pubkey
+account destination mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee associated "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+callee system "11111111111111111111111111111111"
+pda destination = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"), recipient.key, spl.key, mint.key]
+require wire64(0) == 4101212246258452908 else 101
+require recipient.owner == system.key else 3011
+require mint.owner == spl.key else 3007
+require mint.live == 1
+require mint.decimals == 2
+require destination.mint == mint.key
+require destination.authority == recipient.key
+let units:u64 = amount * 100
+invoke(spl, [write(mint), write(destination), sign(sender)], [u8(7), u64(units)])
+accept

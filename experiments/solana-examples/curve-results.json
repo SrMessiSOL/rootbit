@@ -1,0 +1,118 @@
+[
+  {
+    "operation": "bn254",
+    "case": "success",
+    "pinocchio": {
+      "cu": 693,
+      "error": null,
+      "output": "203e205db4f19b37b60121b83a7333706db86431c6d835849957ed8c3928ad7927dc7234fd11d3e8c36c59277c3e6f149d5cd3cfa9a62aee49f8130962b4b3b9195e8aa5b7827463722b8c153931579d3505566b4edf48d498e185f0509de15204bb53b8977e5f92a0bc372742c4830944a59b4fe6b1c0466e2a6dad122b5d2e",
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 693 of 200000 compute units",
+        "Program return: FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw ID4gXbTxmze2ASG4OnMzcG24ZDHG2DWEmVftjDkorXkn3HI0/RHT6MNsWSd8Pm8UnVzTz6mmKu5J+BMJYrSzuRleiqW3gnRjciuMFTkxV501BVZrTt9I1JjhhfBQneFSBLtTuJd+X5KgvDcnQsSDCUSlm0/mscBGbiptrRIrXS4=",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw success"
+      ],
+      "sha256": "ac971dc67d73f78a789015a185792af5752c51edbede33d3adc2aae119cf44af",
+      "bytes": 12016
+    },
+    "adapter": {
+      "cu": 670,
+      "error": null,
+      "output": "203e205db4f19b37b60121b83a7333706db86431c6d835849957ed8c3928ad7927dc7234fd11d3e8c36c59277c3e6f149d5cd3cfa9a62aee49f8130962b4b3b9195e8aa5b7827463722b8c153931579d3505566b4edf48d498e185f0509de15204bb53b8977e5f92a0bc372742c4830944a59b4fe6b1c0466e2a6dad122b5d2e",
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 670 of 200000 compute units",
+        "Program return: FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw ID4gXbTxmze2ASG4OnMzcG24ZDHG2DWEmVftjDkorXkn3HI0/RHT6MNsWSd8Pm8UnVzTz6mmKu5J+BMJYrSzuRleiqW3gnRjciuMFTkxV501BVZrTt9I1JjhhfBQneFSBLtTuJd+X5KgvDcnQsSDCUSlm0/mscBGbiptrRIrXS4=",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw success"
+      ],
+      "sha256": "d21195609e085b72e05ffe0e94736f9a078de075673ded0866530588cc49bdc5",
+      "bytes": 488
+    }
+  },
+  {
+    "operation": "bn254",
+    "case": "short",
+    "pinocchio": {
+      "cu": 33,
+      "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))",
+      "output": null,
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 33 of 200000 compute units",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw failed: custom program error: 0x0"
+      ],
+      "sha256": "ac971dc67d73f78a789015a185792af5752c51edbede33d3adc2aae119cf44af",
+      "bytes": 12016
+    },
+    "adapter": {
+      "cu": 7,
+      "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",
+      "output": null,
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 7 of 200000 compute units",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw failed: custom program error: 0x8"
+      ],
+      "sha256": "d21195609e085b72e05ffe0e94736f9a078de075673ded0866530588cc49bdc5",
+      "bytes": 488
+    }
+  },
+  {
+    "operation": "bls12-381",
+    "case": "success",
+    "pinocchio": {
+      "cu": 369,
+      "error": null,
+      "output": "0a4edef9c1ed7f729f520e47730a124fd70662a904ba1074728114d1031e1572c6c886f6b57ec72a6178288c47c335771638533957d540a9d2370f17cc7ed5863bc0b995b8825e0ee1ea1e1e4d00dbae81f14b0bf3611b78c952aacab827a0530f6d4552fa65dd2638b361543f887136a43253d9c66c411697003f7a13c308f5422e1aa0a59c8967acdefd8b6e36ccf30468fb440d82b0630aeb8dca2b5256789a66da69bf91009cbfe6bd221e47aa8ae88dece9764bf3bd999d95d71e4c9899",
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 369 of 200000 compute units",
+        "Program return: FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw Ck7e+cHtf3KfUg5HcwoST9cGYqkEuhB0coEU0QMeFXLGyIb2tX7HKmF4KIxHwzV3FjhTOVfVQKnSNw8XzH7VhjvAuZW4gl4O4eoeHk0A266B8UsL82EbeMlSqsq4J6BTD21FUvpl3SY4s2FUP4hxNqQyU9nGbEEWlwA/ehPDCPVCLhqgpZyJZ6ze/YtuNszzBGj7RA2CsGMK643KK1JWeJpm2mm/kQCcv+a9Ih5HqorojezpdkvzvZmdldceTJiZ",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw success"
+      ],
+      "sha256": "052103d3ee7b3a21cadaf42d80e2621bebaaa1899c1374836cd131a405515fb5",
+      "bytes": 5888
+    },
+    "adapter": {
+      "cu": 340,
+      "error": null,
+      "output": "0a4edef9c1ed7f729f520e47730a124fd70662a904ba1074728114d1031e1572c6c886f6b57ec72a6178288c47c335771638533957d540a9d2370f17cc7ed5863bc0b995b8825e0ee1ea1e1e4d00dbae81f14b0bf3611b78c952aacab827a0530f6d4552fa65dd2638b361543f887136a43253d9c66c411697003f7a13c308f5422e1aa0a59c8967acdefd8b6e36ccf30468fb440d82b0630aeb8dca2b5256789a66da69bf91009cbfe6bd221e47aa8ae88dece9764bf3bd999d95d71e4c9899",
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 340 of 200000 compute units",
+        "Program return: FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw Ck7e+cHtf3KfUg5HcwoST9cGYqkEuhB0coEU0QMeFXLGyIb2tX7HKmF4KIxHwzV3FjhTOVfVQKnSNw8XzH7VhjvAuZW4gl4O4eoeHk0A266B8UsL82EbeMlSqsq4J6BTD21FUvpl3SY4s2FUP4hxNqQyU9nGbEEWlwA/ehPDCPVCLhqgpZyJZ6ze/YtuNszzBGj7RA2CsGMK643KK1JWeJpm2mm/kQCcv+a9Ih5HqorojezpdkvzvZmdldceTJiZ",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw success"
+      ],
+      "sha256": "b2083d02c214ce0e9c8d29f40bccf1f12bb61ab47a3ad30bed41b6867467e761",
+      "bytes": 504
+    }
+  },
+  {
+    "operation": "bls12-381",
+    "case": "short",
+    "pinocchio": {
+      "cu": 45,
+      "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))",
+      "output": null,
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 45 of 200000 compute units",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw failed: custom program error: 0x0"
+      ],
+      "sha256": "052103d3ee7b3a21cadaf42d80e2621bebaaa1899c1374836cd131a405515fb5",
+      "bytes": 5888
+    },
+    "adapter": {
+      "cu": 7,
+      "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(8))))",
+      "output": null,
+      "logs": [
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw invoke [1]",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw consumed 7 of 200000 compute units",
+        "Program FzzcmrPGHCwHy6XfqKQybLLMCFhgX7R33axfwNwzrxbw failed: custom program error: 0x8"
+      ],
+      "sha256": "b2083d02c214ce0e9c8d29f40bccf1f12bb61ab47a3ad30bed41b6867467e761",
+      "bytes": 504
+    }
+  }
+]

@@ -1,0 +1,14 @@
+program amend
+checked integers
+input root:pubkey
+account state mut owned kind:u64 root:pubkey authority:pubkey mint:pubkey amount:u64 claimed:u64 bump:u8
+account mint mint_any spl
+account authority signer
+callee spl token_interface
+pda state = ["merkle_tree",mint.key,explicit_bump(state.bump)]
+require state.kind == 11945385393243697409
+require state.authority == authority.key
+require state.mint == mint.key
+require state.claimed == 0
+state.root = root
+accept
