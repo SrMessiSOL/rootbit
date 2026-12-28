@@ -1,6 +1,6 @@
 # Solana Foundation comparison
 
-[Basics results](BASICS.md) cover selected operations in all 14 Basics topics. [Tokens results](TOKENS.md) cover selected paths in nine more topics. See [the original six workloads](REPORT.md) for a narrower regression baseline. These are experimental local measurements. Remaining work includes the rest of the 55-topic catalog and broader ABI coverage.
+[Basics results](BASICS.md) cover selected operations in all 14 Basics topics. [Tokens results](TOKENS.md) cover selected paths in nine more topics. [Token-2022 results](TOKEN22.md) cover nine additional topics. See [the original six workloads](REPORT.md) for a narrower regression baseline. These are experimental local measurements. Remaining work includes the rest of the 55-topic catalog and broader ABI coverage.
 
 The README links 73 implementation folders. Three additional Pinocchio implementations exist in the tracked manifests for cross-program invocation, repository layout and Token-2022 CPI guard. The full inventory has 76 implementation folders and 86 cdylib manifests. A manifest is not a successful build. All 39 Basics ELF files were compiled. No mainnet or devnet transactions are sent.
 

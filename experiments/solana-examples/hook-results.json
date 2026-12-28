@@ -1,0 +1,117 @@
+[
+  {
+    "operation": "hello-world",
+    "amount": 1,
+    "framework": "anchor",
+    "cu": 18596,
+    "bytes": 187656,
+    "sha256": "c70e5fbb7b99c494a23ab804f7c16cebc0584c7902038d61a1f3131dfb4208f0",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: Hello Transfer Hook!",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba consumed 7787 of 189767 compute units",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 18596 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "hello-world",
+    "amount": 50,
+    "framework": "anchor",
+    "cu": 18596,
+    "bytes": 187656,
+    "sha256": "c70e5fbb7b99c494a23ab804f7c16cebc0584c7902038d61a1f3131dfb4208f0",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: Hello Transfer Hook!",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba consumed 7787 of 189767 compute units",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 18596 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "hello-world",
+    "amount": 51,
+    "framework": "anchor",
+    "cu": 18596,
+    "bytes": 187656,
+    "sha256": "c70e5fbb7b99c494a23ab804f7c16cebc0584c7902038d61a1f3131dfb4208f0",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: Hello Transfer Hook!",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba consumed 7787 of 189767 compute units",
+      "Program jY5DfVksJT8Le38LCaQhz5USeiGu4rUeVSS8QRAMoba success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 18596 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "counter",
+    "amount": 1,
+    "framework": "anchor",
+    "cu": 21005,
+    "bytes": 157128,
+    "sha256": "6a6cb111bdae003b63762ec3895417160b26a81fedf576916753612be10b3d9f",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: This token has been transferred 8 times",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK consumed 8550 of 188175 compute units",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 21005 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "counter",
+    "amount": 50,
+    "framework": "anchor",
+    "cu": 21005,
+    "bytes": 157128,
+    "sha256": "6a6cb111bdae003b63762ec3895417160b26a81fedf576916753612be10b3d9f",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: This token has been transferred 8 times",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK consumed 8550 of 188175 compute units",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 21005 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "counter",
+    "amount": 51,
+    "framework": "anchor",
+    "cu": 21450,
+    "bytes": 157128,
+    "sha256": "6a6cb111bdae003b63762ec3895417160b26a81fedf576916753612be10b3d9f",
+    "logs": [
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: Instruction: TransferChecked",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK invoke [2]",
+      "Program log: Instruction: TransferHook",
+      "Program log: The amount is too big: 51",
+      "Program log: This token has been transferred 8 times",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK consumed 8995 of 188175 compute units",
+      "Program 1qahDxKHeCLZhbBU2NyMU6vQCQmEUmdeSEBrG5drffK success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 21450 of 200000 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  }
+]
