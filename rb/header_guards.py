@@ -14,21 +14,26 @@ def writable_boundary(program, typed):
           and all(not (a.alias or a.interface or a.pinned)
                   and a.flags <= {"owned", "mut", "signer"} for a in roles),
           "expected ordinary roles for writable constraints")
-    count = 0
-    for s in typed.analysis.entry.statements:
-        if s.op != "require":
-            break
-        count += 1
-    check(count > 0, "expected leading read-only guards")
-    for idx, (_, row) in enumerate(program.body):
-        if row[0] == "require":
-            count -= 1
-            if not count:
-                return idx
+    prefix = typed.guard_prefix
+    check(prefix, "expected leading read-only guards")
+    check(len(prefix) < len(program.body) and prefix[-1].startswith("require "),
+          "missing writable constraint boundary")
+    # Verify that the straight-line prefix survived subsequent lowering.
+    # A source guard can expand to multiple requires, even before its result.
+    for line, (_, row) in zip(prefix, program.body):
+        if line.startswith("require "):
+            expr, sep, error = line[8:].partition(" else ")
+            check(row[0] == "require" and row[2:] == (["else", error] if sep else []),
+                  "mismatched writable guard")
+            actual = row[1]
         else:
-            check(row[0] == "let" and row[1].startswith("__rbi_"),
+            head, sep, expr = line.partition(" = ")
+            check(head.startswith("let __rbi_") and sep and len(row) == 4 and row[:3] == [*head.split(), "="],
                   "unexpected operation before writable constraints")
-    check(False, "missing writable constraint boundary")
+            actual = row[3]
+        check(ast.dump(actual) == ast.dump(ast.parse(expr, mode="eval").body),
+              "mismatched writable guard expression")
+    return len(prefix) - 1
 
 
 def prepare(program, typed, count):
