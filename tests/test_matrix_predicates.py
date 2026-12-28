@@ -18,6 +18,51 @@ def samples():
 
 @unittest.skipUnless(find_spec("solders"), "matrix requires solders")
 class Predicates(unittest.TestCase):
+    def test_field_range_control_keeps_private_spills_and_the_same_ir(self):
+        from scale.matrix import predicates
+        from scale.matrix.simple import programs
+        p = list(programs())[7]
+        control = predicates.measure_spills(p)
+        with patch.object(predicates, "compile_program", wraps=predicates.compile_program) as compile_pair:
+            pair = predicates.measure_field_ranges(p)
+        before, after = compile_pair.call_args_list
+        self.assertEqual(before.args, after.args)
+        self.assertEqual(before.kwargs, dict(predicates.OPTIONS, reuse_literals=True,
+                                            private_spills=True, field_ranges=False))
+        self.assertEqual(after.kwargs, dict(before.kwargs, field_ranges=True))
+        self.assertEqual(pair["verification"], control["verification"])
+        self.assertEqual(pair["base_sha256"], control["test_sha256"])
+        self.assertEqual([(c["tx_sha256"], c["base_cu"]) for c in pair["cases"]],
+                         [(c["tx_sha256"], c["test_cu"]) for c in control["cases"]])
+
+    def test_field_range_report_exposes_each_regression_and_rejects_changed_ir(self):
+        from scale.matrix import predicates
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            rows = samples()
+            for row in rows:
+                row["verification"] = dict(base_ir_sha256="a"*64, test_ir_sha256="a"*64)
+            with self.assertRaisesRegex(ValueError, "only one"):
+                predicates.save(out, rows, spills=True, field_ranges=True)
+            rows[-1]["verification"]["test_ir_sha256"] = "b"*64
+            with self.assertRaisesRegex(ValueError, "identical IR"):
+                predicates.save(out, rows, field_ranges=True)
+            rows[-1]["verification"]["test_ir_sha256"] = "a"*64
+            for issue in ("larger", "slower_ok", "slower_fail"):
+                with self.subTest(issue=issue):
+                    row = rows[0]
+                    row["test_bytes"] = 101 if issue == "larger" else 90
+                    row["cases"][0]["test_cu"] = 9 if issue == "slower_ok" else 3
+                    row["cases"][1]["test_cu"] = 7 if issue == "slower_fail" else 6
+                    with self.assertRaisesRegex(SystemExit, "field-ranges.json"):
+                        predicates.save(out, rows, field_ranges=True)
+                    report = json.loads((out / "field-ranges.json").read_text(encoding="utf8"))
+                    self.assertEqual(report["options"], dict(predicates.SPILL_CONTROL, private_spills=True))
+                    self.assertEqual(report["field_ranges"], [False, True])
+                    self.assertEqual(report["totals"][issue], 1)
+                    self.assertIn("`field_ranges`", (out / "field-ranges.md").read_text(encoding="utf8"))
+                    self.assertEqual(sorted(p.name for p in out.iterdir()), ["field-ranges.json", "field-ranges.md"])
+
     def test_private_spills_compare_to_the_full_scalar_control(self):
         from scale.matrix import predicates
         from scale.matrix.simple import programs

@@ -56,6 +56,11 @@ jobs:
             --costs report/costs.csv --output report/core.elf | tee report/core.md
           python -I core/tests/test_matcher_slots.py --image report/core.elf
           cat report/core.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check field ranges against the unchanged integrated Core image
+        run: |
+          set -euo pipefail
+          python -I rootbit/scale/matrix/field_core.py core report | tee report/field-core.md
+          cat report/field-core.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -112,7 +117,7 @@ jobs:
         working-directory: rootbit
         run: |
           python -B -m scale.matrix.predicates --profiles --out ../report
-          cat ../report/predicates.md ../report/scalars.md ../report/private-spills.md >> "$GITHUB_STEP_SUMMARY"
+          cat ../report/predicates.md ../report/scalars.md ../report/private-spills.md ../report/field-ranges.md >> "$GITHUB_STEP_SUMMARY"
       - name: Repeat the pinned Lean Core control with fresh local test wallets
         working-directory: rootbit
         run: |

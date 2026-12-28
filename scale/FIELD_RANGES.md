@@ -1,0 +1,84 @@
+# Reusing account bounds in checked arithmetic
+
+The following code should report 6203 for an excessive request. After that
+comparison succeeds, subtracting the same quantity from the unchanged field
+cannot underflow. Writing a different, disjoint field does not change this.
+
+```text
+require qty <= state.source else 6203
+state.sent = qty
+state.source = state.source - qty
+```
+
+## What a reviewer needs to check
+
+- **OnlyIf**. The pass may remove a compiler arithmetic check only when
+  the operands' bounds or a dominating comparison imply that the operation
+  is defined. The existing typed analysis alone treats field reads as
+  unknown. A declared destination type does not constrain the bytes read.
+- **Works**. Given sufficient compute, both versions should accept the same
+  inputs. If a premise is missing, keep the original arithmetic check.
+- **Effect**. Preserve account reads, source guards, the first error code,
+  resulting bytes and rollback. The implementation has no new permission to
+  skip a memory check or reuse a value loaded from an account. CU can differ.
+  Outcomes with a budget between the two costs can also differ.
+
+`field_ranges=True` is an experimental Python compiler and bundle option.
+It requires `typed_ranges=True` and runs in optimized checked integer code.
+Defaults and the source language are unchanged.
+
+[FieldRanges](../rb/field_ranges.py) starts from physical u8 or u64 loads
+on fixed, owned, non-aliased accounts outside groups. It recognizes a
+successful scalar comparison with a literal or immutable word, including
+the existing unsigned order lowering. The non-strict relation suffices
+for subtraction. For example, if `a >= b` then `0 <= a - b <= max(a) - min(b)`.
+The proof on a branch applies only along its true edge.
+
+Before a scalar store, only comparisons for byte-disjoint fields of that
+same account can survive. Joins, loop boundaries, external calls and
+unknown effects discard account comparisons. A successful immutable let
+can retain a bound on the captured value across a store. Its bound is
+separate from the current field, expires at scope boundaries and is
+consulted only during arithmetic analysis.
+
+We tried feeding captured bounds into the general typed facts. That could
+also change explicit guard removal and expression reuse. The narrower
+version gives up some savings to keep these decisions separate. A prototype
+also produced an empty interval from contradictory guards. The shared
+intersection routine falls back to the prior interval and keeps unreachable
+division compilable. [Tests](../tests/test_field_arithmetic.py) exercise both
+error paths, mutations, callbacks, branch scope, backedges and late rollback.
+
+## Initial measurements
+
+Run `python -B -m scale.matrix.predicates --profiles --out ../report` with
+the pinned VM dependencies. The field comparison uses one typed IR per
+local fixture and fixes the scalar profile with private spills enabled.
+See `field-ranges.json` for individual cases and hashes.
+
+| Local fixtures | Disabled | Enabled | Lower | Higher |
+| --- | ---: | ---: | ---: | ---: |
+| Sum of 49 ELF sizes in bytes | 147,984 | 146,216 | 18 | 0 |
+| 151 successful transactions in CU | 270,114 | 269,604 | 46 | 0 |
+| 127 rejected transactions in CU | 79,848 | 79,613 | 23 | 0 |
+
+The remaining 31 images have identical hashes. Examples include the
+staking epoch fixture (2,536 to 2,504 bytes), the lending fixture (14,384
+to 13,960) and portfolio stress (35,456 to 35,192). These are separate
+local fixtures. Their aggregate size cannot predict deployment cost.
+
+For workload 50 the [matrix workflow](../.github/workflows/program-matrix.yml)
+first rebuilds the [pinned control](https://github.com/SrMessiSOL/percolator-rootbit/tree/f751be7944f89d2f388af8ffc865ff0a96c91820/lean_core).
+With `ROOTBIT_HOME` pointing at this checkout, run
+`python -I rootbit/scale/matrix/field_core.py core report` in that workflow
+layout, with the original `report/core.elf` and a fresh CSV destination.
+The new image retains the linked check inventory. It shrinks from 277,528
+to 277,416 bytes. The 84-transaction history across 23 selectors uses
+181,295 CU versus 181,463. Of these 84, 62 cost less and 22 tie. All
+927 matcher cases tie, including 17 historical VM-only transactions above
+the wire limit. Suites can overlap. The harness gates individual size
+and CU regressions and writes `field-core.csv`.
+
+This is bounded execution evidence and a linked memory inventory.
+General proof of compiler equivalence, full protocol coverage, arbitrary
+CPI environments and improvements for every program remain open.

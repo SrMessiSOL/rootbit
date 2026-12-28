@@ -27,14 +27,24 @@ def measure(program):
 
 
 SPILL_CONTROL = dict(OPTIONS, compact_predicates=True, signed_word=True, reuse_literals=True)
+FIELD_CONTROL = dict(SPILL_CONTROL, private_spills=True)
 
 
 def measure_spills(program):
     """Hold the full scalar lowering and IR fixed. Change only frame allocation."""
+    return scalar_pair(program, "private_spills")
+
+
+def measure_field_ranges(program):
+    """Compare both field policies on one IR with private spills enabled."""
+    return scalar_pair(program, "field_ranges", private_spills=True)
+
+
+def scalar_pair(program, flag, **fixed):
     require(__debug__, "enable assertions for signed account checks")
     source = (ROOT / program.path).read_bytes()
     blob = ir.encode_typed(source.decode("utf8"), compact_predicates=True, signed_word=True)[0]
-    images = [compile_program(blob, reuse_literals=True, private_spills=enabled, **OPTIONS)[0]
+    images = [compile_program(blob, reuse_literals=True, **OPTIONS, **fixed, **{flag: enabled})[0]
               for enabled in (False, True)]
     return measure_pair(program, source, images, dict(base_ir_sha256=digest(blob),
                                                       test_ir_sha256=digest(blob)))
@@ -89,9 +99,8 @@ def totals(rows):
 
 def markdown(report):
     total = report["totals"]
-    spills = "private_spills" in report
-    name = "Private spills" if spills else "Compact predicates"
-    flag = "private_spills" if spills else "compact_predicates"
+    flag, = (k for k in ("field_ranges", "private_spills", "compact_predicates") if k in report)
+    name = flag.replace("_", " ").capitalize()
     options = ", ".join(f"`{k}`" for k in report["options"])
     lines = [f"### {name} on local single-account workloads", "",
              f"Each pair changes only `{flag}` from off to on with {options} enabled. "
@@ -124,14 +133,23 @@ def check_inventory(rows):
             "need all 49 distinct local workloads in order")
 
 
-def save(out, rows, *, spills=False):
+def save(out, rows, *, spills=False, field_ranges=False):
     check_inventory(rows)
+    require(not (spills and field_ranges), "change only one compiler option per comparison")
+    if field_ranges:
+        require(all(v.get("base_ir_sha256") and v["base_ir_sha256"] == v.get("test_ir_sha256")
+                    for v in (r["verification"] for r in rows)), "field ranges require identical IR")
     rows = [summarize(r) for r in rows]
     cohorts = {f"{lo}-{hi}": totals(rows[lo-1:hi]) for lo, hi in ((1, 20), (21, 40), (41, 49))}
     total = totals(rows)
-    stem = "private-spills" if spills else "predicates"
-    report = dict(options=SPILL_CONTROL if spills else OPTIONS, totals=total, cohorts=cohorts, rows=rows)
-    report["private_spills" if spills else "compact_predicates"] = [False, True]
+    if field_ranges:
+        stem, options, flag = "field-ranges", FIELD_CONTROL, "field_ranges"
+    elif spills:
+        stem, options, flag = "private-spills", SPILL_CONTROL, "private_spills"
+    else:
+        stem, options, flag = "predicates", OPTIONS, "compact_predicates"
+    report = dict(options=options, totals=total, cohorts=cohorts, rows=rows)
+    report[flag] = [False, True]
     out.mkdir(exist_ok=True, parents=True)
     (out / f"{stem}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     (out / f"{stem}.md").write_text(markdown(report), encoding="utf8")
@@ -175,10 +193,11 @@ def save_profiles(out, samples):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--profiles", action="store_true", help="also compare all eight scalar profiles")
+    parser.add_argument("--profiles", action="store_true", help="also compare scalar profiles, private spills and field ranges")
     args = parser.parse_args()
     if args.profiles:
         save_profiles(args.out, [measure_profiles(p) for p in inputs(set(IDS))])
         save(args.out, [measure_spills(p) for p in inputs(set(IDS))], spills=True)
+        save(args.out, [measure_field_ranges(p) for p in inputs(set(IDS))], field_ranges=True)
     else:
         save(args.out, [measure(p) for p in inputs(set(IDS))])

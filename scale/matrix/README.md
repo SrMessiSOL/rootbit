@@ -13,6 +13,11 @@ size or case CU fails this comparison. Of 49 local images on the
 initial run, 20 shrink and 29 retain their hashes. Among 278 cases,
 55 successes and 31 rejections use less compute.
 
+The same command produces `field-ranges.json` and `field-ranges.md` with
+private spills enabled on both sides. It varies only `field_ranges`.
+The [arithmetic checks and limits](../FIELD_RANGES.md) include a separate
+linked comparison in `field-core.csv` against the pinned Core executable.
+
 The matrix workflow also replays [the 23-selector integrated Core](https://github.com/SrMessiSOL/percolator-rootbit/blob/f751be7944f89d2f388af8ffc865ff0a96c91820/lean_core/INTEGRATED.md)
 using this checkout of Rootbit. It keeps the historical subset in the
 original ranking to preserve comparisons. The separate `integrated-core`

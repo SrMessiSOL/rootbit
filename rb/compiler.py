@@ -70,6 +70,8 @@ class Compiler(Assembler):
         self.compact_math = False
         self.register_alloc = False
         self.private_spills = False
+        self.field_ranges = False
+        self.field_facts = None
         self.input_loads = {}
         self.typed_ranges = False
         self.word_proofs = False
@@ -928,6 +930,8 @@ class Compiler(Assembler):
             self.value(node.left, env, depth+1)
             compact = self.compact_math and self.typed_integers
             proved = self.intervals is not None and not env and self.intervals.safe(node)
+            if not proved and self.field_facts is not None and self.intervals is not None and not env:
+                proved = self.field_facts.bounds(node, self.intervals.ranges) is not None
             if env and self.native_env is not None and env is self.native_env[0]:
                 proved = self.native_facts.infer(node, self.native_env[1]).total
             if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
@@ -1709,6 +1713,8 @@ class Compiler(Assembler):
                     self.load(2, *self.relative_base(role, offset), width)
             if self.intervals is not None and head == "let":
                 self.intervals.bind(name, expr)
+                if self.field_facts is not None:
+                    self.field_facts.bind(name, expr, self.intervals.ranges)
                 if key is not None:
                     self.intervals.values[key] = name
             if self.modern and head=="let" and isinstance(expr,(ast.Name,ast.Constant,ast.Attribute)) and name not in self.uses:
@@ -1761,6 +1767,10 @@ class Compiler(Assembler):
                 self.condition(test, self.error(self.abi_errors.get("custom."+str(code),code)))
             if self.intervals is not None:
                 self.intervals.learn(self.p.body, self.body_index, test)
+                if self.field_facts is not None:
+                    from .typed_ranges import comparison, ordered_guard
+                    original = ordered_guard(self.p.body, self.body_index, test) if comparison(test) else None
+                    self.field_facts.learn(original if original is not None else test, self.intervals.ranges)
             if not self.blocks:
                 opt.learn(test,set(self.proof_facts),self.proof_facts)
             if self.modern and (not self.blocks or self.fixed):
@@ -2062,6 +2072,9 @@ class Compiler(Assembler):
                 from .typed_ranges import Facts
                 facts = Facts(self.p)
                 self.native_facts = facts.native
+                if self.field_ranges:
+                    from .field_ranges import FieldRanges
+                    self.field_facts = FieldRanges(self.p)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2102,6 +2115,8 @@ class Compiler(Assembler):
                 # Check each dynamic write using its original full interval.
                 self.intervals = (None if line in writes or words[0] in
                                   ("__rbi_zero_tail", "__rbi_close_owned") else facts)
+                if self.field_facts is not None:
+                    self.field_facts.before(words)
                 self.statement(words)
                 if idx in selection_gates and words[0] == "require":
                     from .selected import forward_guard
@@ -2111,7 +2126,10 @@ class Compiler(Assembler):
                         from .typed_ranges import comparison, ordered_guard
                         test = expression(words[1:])
                         guard = ordered_guard(self.p.body, idx, test) if comparison(test) else None
-                        facts.enter(guard if guard is not None else test)
+                        condition = guard if guard is not None else test
+                        facts.enter(condition)
+                        if self.field_facts is not None:
+                            self.field_facts.learn(condition, facts.ranges)
                     elif words[0] in ("for", "while") and idx+2 not in self.scan_skips:
                         facts.enter()
                         if idx in record_loops:
@@ -2134,6 +2152,7 @@ class Compiler(Assembler):
         finally:
             # Native bodies emitted by link() have independent temporaries.
             self.intervals = None
+            self.field_facts = None
             self.p.body=saved_body
         if self.ratios:
             from .localopt import optimize
@@ -2196,7 +2215,8 @@ class Compiler(Assembler):
 
 def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
-                    packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False):
+                    packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
+                    field_ranges=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2205,6 +2225,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges),
           "private spills require registers and typed ranges")
     compiler.private_spills = private_spills
+    check(type(field_ranges) is bool and (not field_ranges or typed_ranges),
+          "field ranges require typed ranges")
+    compiler.field_ranges = field_ranges
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
     compiler.typed_ranges = typed_ranges
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
