@@ -12,6 +12,11 @@ The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed devel
 
 ## What changed
 
+* [Entry name checks](scale/survey/ENTRY_NAMES.md) compare generated
+  programs with an independent integer model across two compiler profiles.
+  They test whether a local declaration retains its meaning after a rename.
+  Coverage is limited to the documented expressions and account layout.
+
 * [Scalar path bounds](scale/PATH_BOUNDS.md) and [PDA frame addresses](scale/PDA_ADDRESSES.md) remain experimental. Independent model results and the historical finance sample are separate controls.
 
 * [Compact ratios](scale/COMPACT_RATIOS.md) measures a general low-word optimization on the financial control, independent models and linked programs. It remains opt-in.

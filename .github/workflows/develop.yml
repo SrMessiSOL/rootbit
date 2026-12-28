@@ -122,6 +122,8 @@ jobs:
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
           git show "$HEAD_SHA:tests/test_rc_arithmetic.py" > "$RUNNER_TEMP/checks/test_rc_arithmetic.py"
           git archive "$HEAD_SHA" rootbit.py tests/test_checked_cli.py tests/test_opaque_client.py \
+            scale/survey/entry_model.py scale/survey/check_entries.py \
+            tests/test_entry_names.py tests/test_entry_equivalence.py \
             tests/test_effects_cli.py tools/effect_cli.py scale/effects \
             tests/test_certify.py scale/promises scale/matrix/simple scale/matrix/medium scale/matrix/advanced \
             tests/test_client_accounts.py scale/matrix/equivalence.py scale/matrix/frames.py \
