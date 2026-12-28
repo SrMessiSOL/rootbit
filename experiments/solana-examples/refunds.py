@@ -35,6 +35,8 @@ def trial_refund(k,case,blob):
             Instruction(PID,b'\1'+order,[ro(offer),rw(vault),actor,ro(SPL)]),
             Instruction(PID,b'\2'+(u(102) if case=='rollback' else order),[rw(offer),ro(vault),actor,ro(SPL)])]
         if k=='chained':ix.pop(1)
+    elif k=='once':
+        ix=[Instruction(PID,bytes(1)+order+bytes([6]),[rw(offer),ro(mint),rw(dest),rw(vault),actor,ro(SPL)])]
     elif k=='anchor':
         ix=[Instruction(PID,disc('global:refund_offer'),[actor,ro(mint),rw(dest),rw(offer),rw(vault),ro(SPL)])]
     else:

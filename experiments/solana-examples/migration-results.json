@@ -1,0 +1,52 @@
+[
+  {
+    "side": "before",
+    "direct": true,
+    "cu": 50407,
+    "tx_bytes": 682,
+    "logs": [
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf invoke [1]",
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf consumed 50407 of 200000 compute units",
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf success"
+    ]
+  },
+  {
+    "side": "before",
+    "direct": false,
+    "cu": 51538,
+    "tx_bytes": 715,
+    "logs": [
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE invoke [1]",
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf invoke [2]",
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf consumed 50407 of 198872 compute units",
+      "Program GFyDg3B1y68wFvER71iazSTmC64pEmGsuaih6H3B7yMf success",
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE consumed 51538 of 200000 compute units",
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE success"
+    ]
+  },
+  {
+    "side": "after",
+    "direct": true,
+    "cu": 39248,
+    "tx_bytes": 938,
+    "logs": [
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP invoke [1]",
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP consumed 39248 of 200000 compute units",
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP success"
+    ]
+  },
+  {
+    "side": "after",
+    "direct": false,
+    "cu": 40444,
+    "tx_bytes": 971,
+    "logs": [
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE invoke [1]",
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP invoke [2]",
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP consumed 39248 of 198807 compute units",
+      "Program 9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP success",
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE consumed 40444 of 200000 compute units",
+      "Program 4BBtj9tUo1xeZFkrW3LBg9GrUTtTezGYGBKqjs7A7fAE success"
+    ]
+  }
+]

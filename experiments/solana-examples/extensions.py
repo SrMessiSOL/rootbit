@@ -22,14 +22,19 @@ def expected(tag,payer,clock,decimals):
         tlv(12,key),tlv(1,key*2+u(0)+schedule(clock.epoch,100)+schedule(clock.epoch+2,1000))]
     return mint_data(payer,0,decimals)+bytes(83)+b'\1'+fields[tag]
 
-def chained_program():
+def chained_program(once=False):
     sources=[p.read_text() for p in sorted(Path('extensions').glob('*.root'))]
-    routes=[(10,sources[10])]
+    routes=[] if once else [(10,sources[10])]
     for tag,ops in enumerate(ROUTES):
         fields=' role:pubkey' if tag in (2,3,5) else ' cap:u64' if tag==6 else ''
         head=sources[6].split('invoke(')[0].replace('program initialize','program mint_'+str(tag))
         head=head.replace('decimals:u8','decimals:u8'+fields).replace('tag == 6','tag == '+str(tag))
         calls=[line for op in ops for line in sources[op].splitlines() if line.startswith('invoke(')]
+        if once:
+            space=(171,222,202,206,170,202,278)[tag]
+            head=head.replace('account payer signer','account payer signer mut').replace('require tag', 'callee system "11111111111111111111111111111111"\naccount rent rentvar\nrequire tag')
+            head=head.replace('require mint.owner == token_program.key',f'require mint.lamports == 0\nlet funds:u64 = {128+space} * rent.per_byte')
+            calls.insert(0,f'invoke(system,[write_sign(payer),write_sign(mint)],[u8(0),u8(0),u8(0),u8(0),u64(funds),u64({space}),pubkey(token_program.key)])')
         routes.append((tag,head+'\n'.join(calls+['accept',''])))
     return bundle(routes,decode_first=True,register_alloc=True,typed_ranges=True,compact_math=True)
 
@@ -51,7 +56,10 @@ def trial(tag,k,case,blob):
     token=ro(TOKEN)
     ix=[]
     def add(metas,args):ix.append(Instruction(PID,args,metas))
-    if k=='chained':
+    if k=='once':
+        extra=bytes(payer) if tag in (2,3,5) else u(5*10**decimals) if tag==6 else b''
+        add([fresh,actor,token,ro(SYSTEM),ro(RENT)],bytes([tag,decimals])+extra)
+    elif k=='chained':
         add([actor,fresh,ro(SYSTEM),token,ro(RENT)],bytes([10])+u(len(data)))
         extra=bytes(payer) if tag in (2,3,5) else u(5*10**decimals) if tag==6 else b''
         add([fresh,actor,token],b'' if case=='rollback' else bytes([tag,decimals])+extra)

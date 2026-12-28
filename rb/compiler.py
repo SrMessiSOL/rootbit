@@ -937,6 +937,40 @@ class Compiler(Assembler):
             self.branch(op, 3, 2, fail, reg=True)
 
 
+    def hash_fields(self, node, destination):
+        """Pack fixed-width values in wire order and call the VM Keccak syscall."""
+        check(self.typed_integers and len(node.args)==1 and not node.keywords
+              and isinstance(node.args[0],ast.List) and 1 <= len(node.args[0].elts) <= 16,
+              "invalid digest payload")
+        saved = self.frame
+        data = self.reserve(32*len(node.args[0].elts))
+        size = 0
+        for item in node.args[0].elts:
+            check(isinstance(item,ast.Call) and len(item.args)==1 and not item.keywords
+                  and ast.unparse(item.func) in ("u8","u64","pubkey"),"invalid digest field")
+            width = SIZES[ast.unparse(item.func)]
+            if width == 32:
+                ref = self.key(item.args[0],5)
+                check(ref,"expected digest key")
+                for j in range(0,32,8):
+                    self.load(2,ref[0],ref[1]+j)
+                    self.store(FP,data+size+j,2)
+            else:
+                self.value(item.args[0])
+                if width==1:self.check(">",2,255,11)
+                self.store(FP,data+size,2,width)
+            size += width
+        span = self.reserve(16)
+        self.frame_ptr(span,FP,data)
+        self.frame_const(span+8,size)
+        self.pointer(1,FP,span)
+        self.const(2,1)
+        self.pointer(3,FP,destination)
+        self.emit(0x85,imm=0xd7793abb,text="call sol_keccak256")
+        self.check("!=",0,0,13)
+        if self.reg_input:self.load(0,FP,self.in_data)
+        self.frame = saved
+
     def invoke(self, node):
         """Build SolInstruction, SolAccountMeta and SolAccountInfo on the VM stack."""
         check(isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
@@ -947,6 +981,17 @@ class Compiler(Assembler):
               and isinstance(data, ast.List), "expected a named target and two lists")
         callee = self.account(target.id)
         check(callee.target is not None or "token_interface" in callee.flags, "CPI requires a pinned callee")
+        # The terminal close-and-retire sequence requires an empty vault,
+        # including wrapped-native accounts. Read the live post-transfer bytes.
+        if (self.typed_integers and self.body_index+1 < len(self.p.body)
+                and self.p.body[self.body_index+1][1][0] == "close_pda"
+                and callee.target == address(SPL) and ast.unparse(data) == "[u8(9)]"
+                and args.elts):
+            _, closed_name, _ = cpi_role(args.elts[0])
+            closed_account = self.account(closed_name)
+            check("token" in closed_account.flags, "retirement requires a classic token account")
+            self.load(2,self.base(closed_account),closed_account.fields["balance"][0])
+            self.check("!=",2,0,13)
         saved = self.frame
         metas, used, signers = [], {}, []
         limit=0
@@ -985,6 +1030,9 @@ class Compiler(Assembler):
         check(len(signers) <= 16, "too many PDA signers")
         payload = []
         for arg in data.elts:
+            if isinstance(arg,ast.Call) and ast.unparse(arg.func)=="keccak256":
+                payload.append((32,arg))
+                continue
             check(isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name)
                   and arg.func.id in SIZES and arg.func.id != "u32" and len(arg.args) == 1 and not arg.keywords,
                   "encode data with u8, u64 or pubkey")
@@ -1061,6 +1109,8 @@ class Compiler(Assembler):
             if (self.optimize and width == 1 and isinstance(expr, ast.Constant)
                     and type(expr.value) is int and 0 <= expr.value <= 255):
                 self.emit(0x72, FP, off=off, imm=expr.value, text=f"st8 [r10{off:+d}], {expr.value}")
+            elif width==32 and isinstance(expr,ast.Call) and ast.unparse(expr.func)=="keccak256":
+                self.hash_fields(expr,off)
             elif width == 32:
                 if (isinstance(expr,ast.Call) and isinstance(expr.func,ast.Name)
                         and expr.func.id=="program_id" and not expr.args and not expr.keywords):
@@ -1273,6 +1323,7 @@ class Compiler(Assembler):
         roles = tuple(x.func.id for x in metas)
         if roles == ("write",):
             layouts = (
+                (40, 0, "pubkey", "pubkey"),        # group pointer
                 (39, 0, "pubkey", "pubkey"),        # metadata pointer
                 (20, "u8", "pubkey", 0),           # no freeze authority
                 (22,),                              # immutable owner
@@ -1297,6 +1348,80 @@ class Compiler(Assembler):
             else x.func.id == field for x, field in zip(data, layout))
             for layout in layouts)
 
+    def created_token_storage(self, node):
+        """A System CreateAccount can precede setup on freshly allocated storage.
+
+        Only an untyped signer can change size. Its outer ABI base is retained
+        and each invocation reloads the dynamic data length. Check the owner
+        and post-allocation length before passing it to the next CPI.
+        """
+        if self.payment_pending or not self.next_transfer or self.blocks or self.loops:
+            return False
+        _, metas, data = node.args
+        if len(metas.elts) != 2 or len(data.elts) != 7:
+            return False
+        if not all(isinstance(x, ast.Call) and len(x.args)==1
+                   and isinstance(x.args[0], ast.Name) and ast.unparse(x.func)=="write_sign"
+                   for x in metas.elts):
+            return False
+        payer, state = (self.account(x.args[0].id) for x in metas.elts)
+        authorized = state.flags == {"mut", "signer"} or (state.flags == {"mut"} and state.name in self.signed)
+        if (payer.name == state.name or not authorized
+                or state.size is not None or state.alias):
+            return False
+        if [ast.unparse(x) for x in data.elts[:4]] != ["u8(0)"]*4:
+            return False
+        funds, space, owner = data.elts[4:]
+        if not (ast.unparse(funds.func) == ast.unparse(space.func) == "u64"
+                and isinstance(space.args[0], ast.Constant)
+                and type(space.args[0].value) is int and 0 < space.args[0].value <= 10240):
+            return False
+        row = self.p.body[self.body_index+1][1]
+        nxt = expression(row[1:] if len(row)==2 and isinstance(row[1],ast.expr) else row)
+        if not isinstance(nxt, ast.Call) or len(nxt.args)!=3:
+            return False
+        target, roles, payload = nxt.args
+        if not (isinstance(target,ast.Name) and isinstance(roles,ast.List)
+                and isinstance(payload,ast.List) and self.account(target.id).target==address(SPL22)
+                and ast.unparse(owner)==f"pubkey({target.id}.key)"
+                and self.fixed_token_setup(roles.elts,payload.elts)
+                and ast.unparse(roles.elts[0])==f"write({state.name})"):
+            return False
+        base = self.base(state)
+        self.load(2,base,80)
+        self.check("!=",2,space.args[0].value,7)
+        self.cached_key = None
+        self.key_constant(base,40,address(SPL22),7)
+        return True
+
+    def after_token_close(self, words):
+        """Retire a distinct owned authority after classic SPL CloseAccount."""
+        if (not self.typed_integers or self.blocks or self.loops or self.body_index < 1
+                or self.body_index != len(self.p.body)-2 or len(words)!=2
+                or not isinstance(words[1],ast.Call) or len(words[1].args)!=2):
+            return False
+        row = self.p.body[self.body_index-1][1]
+        if row[0] != "invoke":
+            return False
+        node = expression(row[1:] if len(row)==2 and isinstance(row[1],ast.expr) else row)
+        target, roles, payload = node.args
+        if (self.account(target.id).target != address(SPL) or ast.unparse(payload)!="[u8(9)]"
+                or len(roles.elts)!=3):
+            return False
+        src, dst = map(ast.unparse,words[1].args)
+        vault, receive, authority = roles.elts
+        if not (ast.unparse(receive)==f"write({dst})" and ast.unparse(authority)==f"sign({src})"
+                and ast.unparse(vault.func)=="write" and isinstance(vault.args[0],ast.Name)):
+            return False
+        closed = self.account(vault.args[0].id)
+        if closed.name in (src,dst) or "token" not in closed.flags or closed.alias:
+            return False
+        base = self.base(closed)
+        for offset in (72,80):
+            self.load(2,base,offset)
+            self.check("!=",2,0,13)
+        return True
+
     def fixed_token_call(self,node):
         # Successful classic SPL Transfer, MintTo and Burn preserve data lengths
         # and account owners. Only allow layout-changing closure as the terminal leg.
@@ -1306,6 +1431,7 @@ class Compiler(Assembler):
         if not isinstance(prog,ast.Name):return False
         account=self.account(prog.id)
         if account.target==bytes(32):
+            if self.created_token_storage(node):return True
             return isinstance(metas,ast.List) and len(metas.elts)==2 and isinstance(data,ast.List) and len(data.elts)==5 and [ast.unparse(x) for x in data.elts[:4]]==["u8(2)","u8(0)","u8(0)","u8(0)"] and isinstance(data.elts[4],ast.Call) and ast.unparse(data.elts[4].func)=="u64"
         target=address(SPL22) if "token_interface" in account.flags else account.target
         if target not in (address(SPL),address(SPL22)):return False
@@ -1490,7 +1616,8 @@ class Compiler(Assembler):
         after_invoke = (head == "__rbi_log64" and self.body_index > 0
                         and self.p.body[self.body_index-1][1][0] == "invoke")
         if head not in ("else", "end") and not after_invoke:
-            check(not self.called, "invoke must be the final operation on a path")
+            check(not self.called or (head=="close_pda" and self.after_token_close(words)),
+                  "invoke must be the final operation on a path")
         if self.loops:
             if head=="invoke" and getattr(self,"in_group",False):
                 node=expression(words[1:] if len(words)==2 and isinstance(words[1],ast.expr) else words)

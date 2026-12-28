@@ -30,7 +30,9 @@ def setup(tag,k,case,blob):
     name={7:'immutable_owner',8:'memo_transfer',1:'pointer'}[tag]
     ix=[]
     def add(metas,args):ix.append(Instruction(pid,args,metas))
-    if k=='rootbit':
+    if k=='once':
+        add([fresh,ro(mint),actor,token,ro(SYSTEM),ro(RENT)],bytes([tag]))
+    elif k=='rootbit':
         size={1:234,7:170,8:171}[tag]
         add([actor,fresh,ro(SYSTEM),token,ro(RENT)],bytes([10])+u(size))
         if nft:

@@ -14,6 +14,9 @@ for snapshot in Path('.').glob('*.Cargo.lock'):
  if name.startswith('token-2022-'):
   folder='token-2022/'+name.removeprefix('token-2022-').replace('__','/')
  flavor='native' if name=='cpi-native' else 'pinocchio' if folder=='token-2022/transfer-hook/block-list' else 'anchor'
+ if name.startswith('workspace-'):
+  domain,folder,flavor=name.removeprefix('workspace-').split('__')
+  if '/'.join((domain,folder,flavor)) not in projects:sys.exit('Unknown workspace lock '+name)
  if not any((domain+'/'+folder+'/'+flavor).startswith(prefix) for prefix in sys.argv[1:]):continue
  lock=base/domain/folder/flavor/'Cargo.lock'
  if lock.exists() and lock.read_text()!=snapshot.read_text():sys.exit('Unexpected local lock file '+str(lock))
