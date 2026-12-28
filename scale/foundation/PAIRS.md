@@ -102,7 +102,14 @@ The workflow runs the paired suite first. A second process must rebuild
 the same baseline, including both ELF hashes, linked fields, transaction
 hashes, exact costs and excluded outcomes. Pass `--baseline` as in the
 [replay commands](README.md). Separate sweeps are outside this check.
-The profile report records the SHA-256 of the input report and inventory.
+A fresh interpreter then rebuilds and replays all candidate profiles
+in reverse order. Require the same SHA-256 over the ordered option
+names, pinned commit and complete candidate observations, including
+the excluded probes. Missing candidates or changed results fail the
+run. The profile report records the input report and inventory hashes
+and each reproduced candidate digest. A standalone run without a
+baseline cannot qualify for broader review. Both runs use the same
+code and inputs, so reproducibility alone cannot establish correctness.
 
 At [7d6f4d9](https://github.com/SrMessiSOL/rootbit/actions/runs/52207582670/job/161443571509)
 the 17 Rootbit images matched local hashes. The peer images differed.

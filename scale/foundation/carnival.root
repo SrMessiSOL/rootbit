@@ -1,0 +1,20 @@
+program ring_toss
+checked integers
+input length:u32 visitor:u64 height:u32 tickets:u32 category_length:u32 category:u32 game_length:u32 title:u64 last:u8
+require length == 8 else 711
+require category_length == 4 else 712
+require category == 1701667175 else 713
+require game_length == 9 else 714
+require title == 8317959534927571282 else 715
+require last == 115 else 715
+if tickets >= 3
+    log_ascii8("Welcome to the carnival, ", visitor, "!")
+    log_text("You're about to play Ring Toss!")
+    log_text("  Let's see what you got!")
+    log_text("  You get 5 attempts and the prize is a teddy bear!")
+else
+    log_ascii8("Welcome to the carnival, ", visitor, "!")
+    log_text("You're about to play Ring Toss!")
+    log_ascii8("  Sorry ", visitor, ", you need 3 tickets to play Ring Toss!")
+end
+accept

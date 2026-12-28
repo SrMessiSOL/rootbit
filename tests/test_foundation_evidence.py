@@ -91,6 +91,36 @@ class FoundationEvidence(unittest.TestCase):
                 profiles.observe(None, None, ("compact_scan",))
         self.assertEqual(profiles.paired.OPTIONS, saved)
 
+    def test_candidate_digest_includes_profile_and_excluded_costs(self):
+        from scale.foundation import profiles
+        obs = ([], [dict(rootbit_cu=100)], [dict(rootbit_cu=123)])
+        digest = profiles.trial_digest(("packed_loads",), obs)
+        self.assertNotEqual(digest, profiles.trial_digest(("compact_scan",), obs))
+        for group in obs[1:]:
+            group[0]["rootbit_cu"] += 1
+            self.assertNotEqual(digest, profiles.trial_digest(("packed_loads",), obs))
+            group[0]["rootbit_cu"] -= 1
+
+    def test_incomplete_or_changed_candidate_replay_cannot_qualify(self):
+        from unittest.mock import patch
+        from scale.foundation import profiles
+        case = dict(name="write", tx_sha256="signed", error=None, rootbit_cu=8, upstream_cu=10)
+        rows = [dict(status="paired", path="basics/a/native/program", cases=[case],
+                     rootbit_sha256="first", upstream_sha256="second", rootbit_bytes=600)]
+        record = dict(commit=profiles.COMMIT, rows=rows, totals=profiles.paired.totals(rows),
+                      differences=[], policy_cases=[])
+        with TemporaryDirectory() as tmp, patch.object(profiles, "observe", return_value=(rows, [], [])), \
+                patch.object(profiles.subprocess, "check_output", return_value="{}") as worker:
+            out = Path(tmp)
+            ref = out / "pairs.json"
+            ref.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "incomplete candidate replay"):
+                profiles.run(out, ref, out, ref)
+            worker.return_value = json.dumps({" + ".join(flags): "0"*64 for flags in profiles.TRIALS})
+            with self.assertRaisesRegex(ValueError, "unreproduced candidate"):
+                profiles.run(out, ref, out, ref)
+            self.assertFalse((out / "foundation-profiles.json").exists())
+
     def test_linked_store_offset_and_expected_width_are_binding(self):
         from scale.foundation import paired as p
         fields = []
