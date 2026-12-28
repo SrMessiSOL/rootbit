@@ -1,0 +1,14 @@
+program fund
+checked integers
+input tag:u8 funding:u64
+account recipient mut
+account vault mut owned
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda vault = ["rent_vault"]
+require tag == 1
+require recipient.size == 0
+require recipient.lamports == 0
+require funding == 128 * rent.per_byte
+move_lamports(vault, recipient, funding)
+accept

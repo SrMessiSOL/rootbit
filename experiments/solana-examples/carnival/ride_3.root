@@ -1,0 +1,18 @@
+program attraction3
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 3
+if tickets >= 5
+if height >= 60
+log_text("You're about to ride the Zero Gravity!")
+log_text("  Welcome aboard the Zero Gravity!")
+log_text("  Btw, this ride goes upside down. Hold on tight!")
+else
+log_text("You're about to ride the Zero Gravity!")
+log_ascii8("  Sorry ", visitor, ", you need to be 60\" tall to ride the Zero Gravity!")
+end
+else
+log_text("You're about to ride the Zero Gravity!")
+log_ascii8("  Sorry ", visitor, ", you need 5 tickets to ride the Zero Gravity!")
+end
+accept

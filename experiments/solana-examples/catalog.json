@@ -1,5 +1,10 @@
 {
   "revision": "dbda10716155e8a00ca2023d8660c32035bf17c4",
+  "unlisted": [
+    "basics/cross-program-invocation/pinocchio",
+    "basics/repository-layout/pinocchio",
+    "tokens/token-2022/cpi-guard/pinocchio"
+  ],
   "topics": [
     {
       "group": "Basics",
@@ -910,6 +915,28 @@
       {
         "manifest": "games/gacha/pinocchio/program/Cargo.toml",
         "elf": "gacha_program.so"
+      }
+    ],
+    "basics/cross-program-invocation/pinocchio": [
+      {
+        "manifest": "basics/cross-program-invocation/pinocchio/programs/hand/Cargo.toml",
+        "elf": "cross_program_invocation_pinocchio_hand.so"
+      },
+      {
+        "manifest": "basics/cross-program-invocation/pinocchio/programs/lever/Cargo.toml",
+        "elf": "cross_program_invocation_pinocchio_lever.so"
+      }
+    ],
+    "basics/repository-layout/pinocchio": [
+      {
+        "manifest": "basics/repository-layout/pinocchio/program/Cargo.toml",
+        "elf": "repository_layout_pinocchio_program.so"
+      }
+    ],
+    "tokens/token-2022/cpi-guard/pinocchio": [
+      {
+        "manifest": "tokens/token-2022/cpi-guard/pinocchio/program/Cargo.toml",
+        "elf": "token_2022_cpi_guard_pinocchio_program.so"
       }
     ]
   }

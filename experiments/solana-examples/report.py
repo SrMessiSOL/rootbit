@@ -1,10 +1,8 @@
 from catalog import topics,projects,Path,json
-from collections import Counter
 import sys
 from importlib.metadata import version
 results=json.loads(Path('results.json').read_text())
 names=['rootbit','anchor','pinocchio','native']
-print({k:len(set(t['references'][k] for t in topics if k in t['references'])) for k in names})
 lines=['# Solana example measurements','','Local LiteSVM / solders '+version('solders')+' / sBPFv3','',
 'Cells show successful transaction CU / stripped program bytes. The two transfer rows share one binary. Close and update also share a binary. Reference programs can include additional instructions. Do not add sizes or rank frameworks. A dash means no measurement.','','| Operation | '+' | '.join(names)+' |','|---|---:|---:|---:|---:|']
 missing=[]

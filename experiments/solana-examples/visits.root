@@ -1,0 +1,9 @@
+program visits
+checked integers
+input tag:u8
+account user
+account page mut owned visits:u32 bump:u8
+pda page = ["page_visits", user.key, explicit_bump(page.bump)]
+require tag == 1
+page.visits = page.visits + 1
+accept

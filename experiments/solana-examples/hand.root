@@ -1,0 +1,8 @@
+program hand
+checked integers
+input length:u32 b0:u8 b1:u8 b2:u8 b3:u8 b4:u8 b5:u8 b6:u8 b7:u8
+account power mut
+callee lever "A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV"
+require length == 8
+invoke(lever,[write(power)],[u8(8),u8(0),u8(0),u8(0),u8(b0),u8(b1),u8(b2),u8(b3),u8(b4),u8(b5),u8(b6),u8(b7)])
+accept

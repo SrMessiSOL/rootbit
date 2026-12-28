@@ -1,0 +1,13 @@
+program attraction5
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 5
+if tickets >= 3
+log_text("You're about to play I Got It!!")
+log_text("  Let's see what you got!")
+log_text("  You get 12 attempts and the prize is a goldfish!")
+else
+log_text("You're about to play I Got It!!")
+log_ascii8("  Sorry ", visitor, ", you need 3 tickets to play I Got It!!")
+end
+accept

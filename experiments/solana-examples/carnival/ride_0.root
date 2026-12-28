@@ -1,0 +1,17 @@
+program attraction0
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 0
+if tickets >= 3
+if height >= 48
+log_text("You're about to ride the Tilt-a-Whirl!")
+log_text("  Welcome aboard the Tilt-a-Whirl!")
+else
+log_text("You're about to ride the Tilt-a-Whirl!")
+log_ascii8("  Sorry ", visitor, ", you need to be 48\" tall to ride the Tilt-a-Whirl!")
+end
+else
+log_text("You're about to ride the Tilt-a-Whirl!")
+log_ascii8("  Sorry ", visitor, ", you need 3 tickets to ride the Tilt-a-Whirl!")
+end
+accept

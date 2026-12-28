@@ -5,10 +5,12 @@ env=dict(os.environ,RUSTC=str(tools/'rust/bin/rustc.exe'),RUSTFLAGS='-Zremap-cwd
 target='sbpfv3-solana-solana'
 failures=[]
 if not sys.argv[1:]:sys.exit('Supply at least one catalog project prefix')
-for name,folder in [('checking','checking-accounts'),('lifecycle','account-lifecycle')]:
- if not any(('basics/'+folder+'/anchor').startswith(prefix) for prefix in sys.argv[1:]):continue
- lock=base/'basics'/folder/'anchor'/'Cargo.lock'
- snapshot=Path(name+'.Cargo.lock')
+for snapshot in Path('.').glob('*.Cargo.lock'):
+ name=snapshot.name.split('.')[0]
+ folder={'checking':'checking-accounts','lifecycle':'account-lifecycle','cpi-native':'cross-program-invocation'}.get(name,name)
+ flavor='native' if name=='cpi-native' else 'anchor'
+ if not any(('basics/'+folder+'/'+flavor).startswith(prefix) for prefix in sys.argv[1:]):continue
+ lock=base/'basics'/folder/flavor/'Cargo.lock'
  if lock.exists() and lock.read_text()!=snapshot.read_text():sys.exit('Unexpected local lock file '+str(lock))
  if not lock.exists():lock.write_bytes(snapshot.read_bytes())
 for p,items in projects.items():

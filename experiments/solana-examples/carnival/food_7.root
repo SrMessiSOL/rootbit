@@ -1,0 +1,12 @@
+program attraction7
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 7
+if tickets >= 3
+log_text("Welcome to Larry's Pizza! What can I get you?")
+log_text("  Enjoy your pizza!")
+else
+log_text("Welcome to Larry's Pizza! What can I get you?")
+log_ascii8("  Sorry ", visitor, ", our pizza is 3 tickets!")
+end
+accept

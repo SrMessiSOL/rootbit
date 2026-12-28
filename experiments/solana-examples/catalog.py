@@ -21,7 +21,19 @@ for topic in topics:
    lib=data.get('lib',{})
    if 'cdylib' in lib.get('crate-type',[]):
     projects[p].append(dict(manifest=m.relative_to(base).as_posix(),elf=lib.get('name',data['package']['name']).replace('-','_')+'.so'))
+# The index omits some crates. Discover them from tracked manifest files.
+linked=set(projects)
+known={item['manifest'] for group in projects.values() for item in group}
+for item in subprocess.check_output(['git','-c','safe.directory='+base.as_posix(),'-C',str(base),'ls-files','*/Cargo.toml'],text=True).splitlines():
+ if item in known:continue
+ data=tomllib.loads((base/item).read_text(encoding='utf8'))
+ lib=data.get('lib',{})
+ if 'cdylib' not in lib.get('crate-type',[]):continue
+ parts=item.split('/')
+ index=next(i for i,x in enumerate(parts) if x in ('anchor','native','pinocchio'))
+ folder='/'.join(parts[:index+1])
+ projects.setdefault(folder,[]).append(dict(manifest=item,elf=lib.get('name',data['package']['name']).replace('-','_')+'.so'))
 if __name__=='__main__':
- assert len(topics)==55 and len(projects)==73 and all(projects.values())
+ assert len(topics)==55 and len(linked)==73 and len(projects)==76 and all(projects.values())
  print(len(topics),len(projects),[p for p,v in projects.items() if not v])
- Path('catalog.json').write_text(json.dumps(dict(revision=revision,topics=topics,projects=projects),indent=2))
+ Path('catalog.json').write_text(json.dumps(dict(revision=revision,unlisted=sorted(set(projects)-linked),topics=topics,projects=projects),indent=2))

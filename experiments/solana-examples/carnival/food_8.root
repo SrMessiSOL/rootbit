@@ -1,0 +1,12 @@
+program attraction8
+checked integers
+input tag:u8 visitor:u64 height:u32 tickets:u32
+require tag == 8
+if tickets >= 2
+log_text("Welcome to Taco Shack! What can I get you?")
+log_text("  Enjoy your taco!")
+else
+log_text("Welcome to Taco Shack! What can I get you?")
+log_ascii8("  Sorry ", visitor, ", our taco is 2 tickets!")
+end
+accept

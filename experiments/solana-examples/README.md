@@ -1,8 +1,22 @@
 # Solana Foundation comparison
 
-Experimental, local and incomplete. Start with [the measurements](REPORT.md). The catalog has 55 topics and 73 distinct linked implementation paths. A catalog link is not evidence of a working port.
+[Basics results](BASICS.md) cover selected operations in all 14 Basics topics. See [the original six workloads](REPORT.md) for a narrower regression baseline. These are experimental local measurements. Remaining work includes the rest of the 55-topic catalog and broader ABI coverage.
 
-## Behavior under test
+The README links 73 implementation folders. Three additional Pinocchio implementations exist in the tracked manifests for cross-program invocation, repository layout and Token-2022 CPI guard. The full inventory has 76 implementation folders and 86 cdylib manifests. A manifest is not a successful build. All 39 Basics ELF files were compiled. No mainnet or devnet transactions are sent.
+
+## Reproduce Basics
+
+Use the environment below and run from this folder. The build step only writes to the configured scratch checkout, artifacts and Cargo directories. Limit compilation to the Basics prefix.
+
+    python catalog.py
+    python build.py basics/
+    python basics.py
+
+The last command executes 346 fixture runs. It requires the exact reference artifacts for the historical six-operation regression check. Use python basics.py --check-only to recheck existing results against the installed reference ELFs. The pinned revision plus a clean scratch checkout prevents unrelated local manifest changes. The scripts never request wallet credentials.
+
+The cases in accounts.py cover system account creation, rent payouts, visits and favorites. toggle.py invokes Hand and Lever on isolated Solana VMs. log_cases.py checks the greeting and the height boundary. carnival.py generates ten Rootbit routes and compares individual application messages. growth.py checks that the original profile data survives reallocation, that only the rent shortfall changes hands and that malformed cases roll back.
+
+## Original six workloads
 
 | Topic | Expected behavior | Remaining limitations |
 |---|---|---|
@@ -12,7 +26,7 @@ Experimental, local and incomplete. Start with [the measurements](REPORT.md). Th
 | Account data | Update a fixed 49-byte profile and preserve a 12-byte suffix. Reject wrong PDA, invalid length and unsigned updates. | Only the Pinocchio update operation. Creation and dynamic strings are missing. |
 | Closing accounts | Refund the profile PDA and remove it. Reject unsigned and wrong-PDA closes. | One profile layout. Anchor and native use their own empty Borsh profile fixtures. Other layouts and reallocations are missing. |
 
-The 50 other catalog topics have no port in this experiment. Do not count these five as complete. No mainnet, devnet, keys, fees, rent prediction or external review are involved. The profiles use different encodings. Program IDs are fixture IDs, not deployment targets.
+These five topics have additional unmeasured paths. No mainnet, devnet, keys, fees, rent prediction or external review are involved. The profiles use different encodings. Program IDs are fixture IDs, not deployment targets.
 
 ## Reproduction
 
@@ -25,9 +39,9 @@ Use Python 3.13, solders 0.29.0, the dependencies of this checkout and Anza plat
     python regress.py
     python close_diff.py
 
-References are release builds for sbpfv3-solana-solana with llvm-objcopy --strip-all. Build one manifest at a time to avoid unifying std and no_std features. Cargo.lock comes from upstream except for two missing Anchor locks, resolved offline and saved here as checking.Cargo.lock and lifecycle.Cargo.lock. The build helper copies those into the disposable checkout if absent. It refuses conflicting local locks. The catalog records available frameworks, not build status. A missing artifact is never a zero CU row.
+References are release builds for sbpfv3-solana-solana with llvm-objcopy --strip-all. Build one manifest at a time to avoid unifying std and no_std features. Cargo.lock comes from upstream except for missing workspace locks, resolved offline and saved here as *.Cargo.lock including cpi-native.Cargo.lock for the native Hand and Lever workspace. The build helper copies those into the disposable checkout if absent. It refuses conflicting local locks. The catalog records available frameworks, not build status. A missing artifact is never a zero CU row.
 
-The report uses transaction CU in isolated LiteSVM instances with separate fee payers. Data, ownership, account ordering and selectors are adapted to each ABI. Success CU includes logging and CPIs. Binary sizes include all operations of each artifact. The Pinocchio lifecycle example has more handlers. Full raw logs, errors and ELF hashes are in results.json. Match means a fixture met the documented expectations for that implementation. Logs and exact error values may differ across frameworks. Use regress.py for same-implementation error, CU and size checks against baseline.json from compiler 49716e2324cba6de6d7d4d36b0e456d018923550. The stricter report requires the 22 expected operation/framework pairs, not all 55 topics.
+The report uses transaction CU in isolated LiteSVM instances with separate fee payers. Data, ownership, account ordering and selectors are adapted to each ABI. Success CU includes logging and CPIs. Binary sizes include all operations of each artifact. The Pinocchio lifecycle example has more handlers. Full raw logs, errors and ELF hashes are in results.json. Match means a fixture met the documented expectations for that implementation. Logs and exact error values may differ across frameworks. Use regress.py for same-implementation error, CU and size checks against baseline.json from compiler 49716e2324cba6de6d7d4d36b0e456d018923550. The original strict report checks 22 operation/framework pairs. Use basics.py for expanded coverage.
 
 ## Compiler experiments
 
