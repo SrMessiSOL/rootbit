@@ -94,6 +94,8 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
     routes = list(routes)
     require(reads or not options.get("group_wire_bounds"), "group bounds require linked read checks")
     require(reads or not options.get("record_bounds"), "record bounds require linked read checks")
+    require((records and fixed_regions) or not options.get("byte_stores"),
+            "byte stores require fixed record checks")
     require(fixed_regions or not options.get("store_bounds"), "store bounds require fixed region checks")
     require(isinstance(image, bytes) and "_trace" not in options, "expected a linked image")
     trace = _Layout(reads, fixed_regions, records and fixed_regions)
@@ -150,6 +152,8 @@ def check_bundle(routes, image, *, records=False, reads=False, numeric=False, fi
                               scalar_reads=loads)
                 assignments = inspect_records(source, blob, typed, frames,
                                               fixed_regions=fixed_regions)["assignments"]
+            else:
+                require(not any(s.get("store_bytes") == 1 for s in sites), "unclaimed byte store")
         direct = None
         if direct_fields and close is None:
             from .check_fields import inspect_fields

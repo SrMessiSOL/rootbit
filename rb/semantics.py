@@ -9,7 +9,7 @@ from .language import (
 )
 from .typed_calls import Signature
 from .effects import AccountRole, derive, invocation
-from .record_views import READ_I128, WRITE_I128
+from .record_views import READ_I128, WRITE_I128, STORE_U8
 
 INTS = {s + str(w) for s in "iu" for w in (8, 16, 32, 64, 128, 256)}
 OPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod)
@@ -445,12 +445,13 @@ class Analyzer:
                           and name in mutable, "zero_tail requires a writable owned prefix or grow layout")
                     statements.append(Statement(line, "zero_tail", name))
                     writes.append(name)
-                elif s.startswith("store64("):
+                elif s.startswith(("store64(", STORE_U8 + "(")):
+                    byte = s.startswith(STORE_U8)
                     node = parse(s)
                     check(
                         signature is None
                         and isinstance(node, ast.Call)
-                        and ast.unparse(node.func) == "store64"
+                        and ast.unparse(node.func) == (STORE_U8 if byte else "store64")
                         and not node.keywords
                         and len(node.args) == 3,
                         "expected store64(region, offset, value)",
@@ -458,6 +459,8 @@ class Analyzer:
                     destination = node.args[0]
                     path = ast.unparse(destination)
                     suffix = isinstance(destination, ast.Call)
+                    if byte:
+                        check(not suffix, "expected a fixed byte destination")
                     if suffix:
                         check(isinstance(destination.func, ast.Name) and destination.func.id == "tail"
                               and not destination.keywords and len(destination.args) == 1
@@ -473,8 +476,8 @@ class Analyzer:
                     else:
                         check(re.fullmatch("opaque[0-9]+", self.lookup(path)),
                               "expected writable owned opaque region")
-                    args = tuple(self.expr(a, "u64") for a in node.args[1:])
-                    statements.append(Statement(line, "store64", path, Expr("region", node, args)))
+                    args = (self.expr(node.args[1], "u64"), self.expr(node.args[2], "u8" if byte else "u64"))
+                    statements.append(Statement(line, "store8" if byte else "store64", path, Expr("region", node, args)))
                     writes.append(root if suffix else path)
                 elif re.match(r"close_owned\s*\(", s):
                     call = parse(s)
@@ -739,7 +742,7 @@ class Analyzer:
                     check(signature is None and not scopes and name in self.context[2]
                           and not any((t.op == "store" and "." in t.target)
                                       or (t.op == op and t.target == name)
-                                      or t.op in ("zero_tail", "store64", "indexed", "push", "truncate", "invoke",
+                                      or t.op in ("zero_tail", "store64", "store8", "indexed", "push", "truncate", "invoke",
                                                   "create_pda", "move_lamports", "close", "close_pda", "method", "with") for t in statements),
                           "validate_pda needs a declared PDA, once at entry scope before writes or calls")
                     statements.append(Statement(line, op, name))
@@ -891,14 +894,14 @@ def account_role(root, flags, declared, roles):
     )
 
 
-def analyze(source, strict=True):
+def analyze(source, strict=True, *, byte_stores=False):
     from .codec import MAX_SOURCE
 
     check(len(source) <= MAX_SOURCE, "source too large")
     if "__rbi_view_" in source:
         check("__rbi_view_" not in re.sub(r"#.*", "", source), "reserved record expression")
     from .record_views import expand
-    expanded=expand(source)
+    expanded = expand(source, byte_stores=byte_stores)
     strict = strict or expanded != source or bool(re.search(r"(?m)^\s*validate_pda\s+\w", source))
     source=expanded
     rows = [(i, s.partition("#")[0].strip()) for i, s in enumerate(source.splitlines(), 1)]
@@ -1141,7 +1144,7 @@ def analyze(source, strict=True):
                     )
                 check(
                     not re.search(
-                        r"\b(?:invoke|zero_tail|store64|push|truncate|create_pda|close_pda|close|close_owned|move_lamports)\s*\(",
+                        r"\b(?:invoke|zero_tail|store64|__rbi_view_store8|push|truncate|create_pda|close_pda|close|close_owned|move_lamports)\s*\(",
                         rows[end][1],
                     ),
                     "effect during exclusive borrow",

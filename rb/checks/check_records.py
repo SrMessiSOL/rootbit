@@ -274,6 +274,18 @@ def typed_field(statements, index, line, view, field, position):
             and statements[slot].value.kind == field.kind,
             "wrong field capture")
     cursor = slot + 1
+    if cursor < len(statements) and statements[cursor].op == "store8":
+        # No merge expression or old-word load is needed. Bind the entire
+        # byte to the captured u8 and prove the exact one-byte window.
+        stmt = statements[cursor]
+        require(view.region and field.kind == "u8" and field.size == 1
+                and stmt.target == view.destination, "wrong byte member")
+        address, value = stmt.value.children
+        require(value.kind == "u8", "expected checked byte value")
+        match_tree(value.node, tmp)
+        displacement(address.node, position, field.offset)
+        prove_range(view.header, view.stride, field.offset, 1, view.width)
+        return field.offset, range(cursor, cursor+1)
     start = min(field.offset, view.stride-8)
     if field.size < 8 or field.kind == "i128":
         require(cursor < len(statements), "missing packed temporary")
@@ -305,7 +317,7 @@ def physical_fields(program, frames, statements, fixed_regions):
     """Align typed effects with decoded IR definitions and checked ELF sites."""
     from rb.language import expression
     typed = [n for n, stmt in enumerate(statements) if stmt.op in ("zero_tail", "close_owned")
-             or (stmt.op == "store64" and (fixed_regions or stmt.target.startswith("tail(")))]
+             or (stmt.op in ("store64", "store8") and (fixed_regions or stmt.target.startswith("tail(")))]
     physical = [(i, line, row) for i, (line, row) in enumerate(program.body)
                 if target(row, fixed_regions) is not None]
     require(len(typed) == len(physical) == len(frames), "missing dynamic writes")
@@ -325,6 +337,9 @@ def physical_fields(program, frames, statements, fixed_regions):
             continue
         lhs = expression(row[:row.index("=")])
         if site["kind"] == "region":
+            size = 1 if stmt.op == "store8" else 8
+            require(row[0] == f"__rbi_store{8 * size}" and site.get("store_bytes", 8) == size,
+                    "incorrect physical store width")
             destination = f"{site['account']}.{site['field']}"
         else:
             require(site["kind"] == "word", "incorrect physical store")
@@ -423,6 +438,9 @@ def physical_field(program, definitions, mapping, bases, view, line, field, star
                 lo, hi = body[at-2][1][1], body[at-1][1][1]
             helper = "__rb17remlo" if limb == 0 else "__rb17quot"
             match_tree(body[definitions[value.id]][1][-1], f"{helper}({lo}, {hi}, 0, 1)")
+        elif typed[n].op == "store8":
+            require(view.region and field.kind == "u8" and at >= 1
+                    and definitions[value.id] == at-1, "wrong physical byte")
         elif field.size == 8:
             require(definitions[value.id] == at-1, "wrong physical word")
         else:
@@ -511,7 +529,8 @@ def inspect_records(text, blob, model, frames, *, fixed_regions=False):
         covered.update(pcs)
     for n, (_, _, _, site, _) in mapping.items():
         if site["pc"] not in covered:
-            require("rbpackedtmp" not in ast.unparse(statements[n].value.node),
+            require(statements[n].op != "store8"
+                    and "rbpackedtmp" not in ast.unparse(statements[n].value.node),
                     "unmatched record store")
     return dict(scope="typed record frames" if fixed_regions else "typed dynamic record frames",
                 optimized=frames["optimized"],

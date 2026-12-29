@@ -635,9 +635,9 @@ class Lower:
         elif op == "close_owned":
             src, dst, signer, field = expr.node.args
             self.out.append(f"__rbi_close_owned {src.id} {dst.id} {signer.id} {field.attr}")
-        elif op=="store64":
+        elif op in ("store64", "store8"):
             off,rhs=(value(x).lo for x in expr.children)
-            self.out.append(f"__rbi_store64({key}, {off}) = {rhs}")
+            self.out.append(f"__rbi_{op}({key}, {off}) = {rhs}")
         elif op in ("push","truncate"):
             self.resize(op,key,lambda kind:value(expr),lambda:self.bind(self.fitted("u64",*value(expr)[1:]).lo))
         elif op == "move_lamports" and isinstance(expr.node.args[2], ast.Name) and expr.node.args[2].id in self.locals:
@@ -949,7 +949,7 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_wo
     return "\n".join(c.out),c.layouts
 
 
-def lower(source, *, models=None, compact_predicates=False, signed_word=False):
+def lower(source, *, models=None, compact_predicates=False, signed_word=False, byte_stores=False):
     # The explicit mode gives old u8/u64/u128 programs byte stability.
     check(type(signed_word) is bool, "expected explicit signed word policy")
     code = re.sub(r"#.*", "", source)
@@ -961,7 +961,7 @@ def lower(source, *, models=None, compact_predicates=False, signed_word=False):
         "invalid checked integer source",
     )
     from .semantics import analyze
-    analysis = analyze(source, strict=False)
+    analysis = analyze(source, strict=False, byte_stores=byte_stores)
     if analysis.entry:
         return lower_analyzed(analysis, models, compact_predicates=compact_predicates, signed_word=signed_word)
     leaves = {}

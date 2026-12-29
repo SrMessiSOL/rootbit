@@ -2,7 +2,8 @@
 
 A loan selects a single record. The index is evaluated once and the region
 bounds are checked before member access. Unaligned short fields use a
-read-modify-write window wholly contained in that record.
+read-modify-write window wholly contained in that record. An optional
+fixed u8 store addresses the member directly.
 """
 
 import ast
@@ -15,6 +16,7 @@ from .language import MAX_ACCOUNT_DATA, check, ident
 # Private typed expressions. These disappear before physical IR encoding.
 READ_I128 = "__rbi_view_read_i128"
 WRITE_I128 = "__rbi_view_write_i128"
+STORE_U8 = "__rbi_view_store8"
 _NUMERIC = {"u8", "u16", "u32", "u64", "u128", "i128"}
 
 
@@ -63,6 +65,7 @@ class Loan:
     pos: str
     layout: Layout
     mutable: bool
+    byte_stores: bool = False
 
     def member(self, key):
         check(key in self.layout.fields, "unknown record field " + key)
@@ -104,6 +107,10 @@ class Loan:
         f, start, shift = self.window(key)
         lines = [f"let {tmp}:{f.kind} = {rhs}"]
         region = f"tail({self.account})" if self.region is None else f"{self.account}.{self.region}"
+        if self.byte_stores and f.kind == "u8":
+            # Keep the checked RHS capture. Never narrow an unchecked expression.
+            lines.append(f"{STORE_U8}({region}, {self.pos} + {f.offset}, {tmp})")
+            return lines
         target = f"store64({region}, {self.pos} + "
         if f.width == 16:
             if f.kind == "i128":
@@ -168,7 +175,7 @@ def _read(text, loans):
     return _MEMBER.sub(member, _EMPTY.sub(empty, _ZERO_RANGE.sub(zero_range, text)))
 
 
-def expand(source):
+def expand(source, *, byte_stores=False):
     """Normalize typed records to checked primitives for the entry analyzer."""
     if not re.search(
         r"(?m)^\s*(?:record\s+\w+|view\s+(?:mut\s+)?\w+\s*=|endview\s*(?:#.*)?$)", source
@@ -324,7 +331,8 @@ def expand(source):
                 if not suffix and re.fullmatch(r"0|[1-9][0-9]{0,9}", index) and int(index) < capacity:
                     pos = str(int(index) * layout.width)
                     expansion = []
-                loans[name] = Loan(root, region, origin, pos, layout, bool(mut))
+                direct = byte_stores and not suffix and not {"prefix", "grow"}.intersection(parts)
+                loans[name] = Loan(root, region, origin, pos, layout, bool(mut), direct)
                 blocks.append(("view", name))
                 executable = True
             elif s == "endview":

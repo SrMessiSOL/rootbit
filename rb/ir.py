@@ -19,6 +19,8 @@ WORD_LOG = 512
 LOOKUP = 1024
 OWNED_GROUP = 2048
 TEXT_LOG = 4096
+BYTE_STORE = 8192
+WIDE_FLAGS = CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP | TEXT_LOG | BYTE_STORE
 FAMILIES = (b"RB\x06", b"RB\x07")
 
 
@@ -33,9 +35,9 @@ def header(blob):
         if len(blob) < size:
             raise ValueError("truncated IR header")
         flags = int.from_bytes(blob[4:size], "little")
-        if (wide != bool(flags & (CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP | TEXT_LOG))
+        if (wide != bool(flags & WIDE_FLAGS)
                 or flags & ~(CHECKED | TAIL_STORE | ORDERED_PDAS | RUNTIME_DATA | LOOP_BREAK
-                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP | TEXT_LOG)
+                             | BOUNDED_WHILE | WIDE_CALLS | ZERO_TAIL | WIDE_FLAGS)
                 or flags and not flags & CHECKED):
             raise ValueError("unsupported IR capabilities")
         if flags & BOUNDED_WHILE and not flags & LOOP_BREAK:
@@ -97,14 +99,15 @@ def encode(source,metadata=None,*,native_loops=False):
     return encode_typed(source, metadata, native_loops=native_loops)[0]
 
 
-def encode_typed(source, metadata=None, *, native_loops=False, compact_predicates=False, signed_word=False):
+def encode_typed(source, metadata=None, *, native_loops=False, compact_predicates=False, signed_word=False,
+                 byte_stores=False):
     from .language import expression
     from .frontend import lower
     from .wide import lower as lower_wide
     from .numeric import lower as lower_numeric
     models = []
     source, integer_layout = lower_numeric(source, models=models, compact_predicates=compact_predicates,
-                                          signed_word=signed_word)
+                                          signed_word=signed_word, byte_stores=byte_stores)
     source=lower_wide(lower(source,metadata,native_loops=native_loops or integer_layout is not None,
                           typed_spans=integer_layout is not None))
     if metadata is not None and integer_layout is not None:
@@ -174,6 +177,10 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
                 raise ValueError("log64 requires checked integers")
             flags |= WORD_LOG
             head = row[0]
+        if head == "STORE" and row[0] == "__rbi_store8":
+            if not (byte_stores and flags & CHECKED):
+                raise ValueError("byte store requires a checked record build")
+            flags |= BYTE_STORE
         if head == "STORE" and is_tail_store(row):
             if not flags & CHECKED:
                 raise ValueError("tail store requires checked integers")
@@ -210,7 +217,7 @@ def encode_typed(source, metadata=None, *, native_loops=False, compact_predicate
         records.extend(pack("<BIHHB",HEADS.index(head),line,len(pre),len(post),bool(expr)))
         records.extend(b''.join(map(sym,pre+post)))
         if expr:records.extend(tree(expression(expr)))
-    if flags & (CLOSE_OWNED | WORD_LOG | LOOKUP | OWNED_GROUP | TEXT_LOG):
+    if flags & WIDE_FLAGS:
         prefix = EXTENDED_71 + pack("<H", flags)
     else:
         prefix = EXTENDED + bytes([flags]) if extended else MAGIC
@@ -361,6 +368,8 @@ def decode(blob):
         raise ValueError("inconsistent lookup capability")
     if any(_owned_group(row) for row in rows) != bool(flags & OWNED_GROUP):
         raise ValueError("inconsistent owned group capability")
+    if any(row and row[0] == "__rbi_store8" for row in rows) != bool(flags & BYTE_STORE):
+        raise ValueError("inconsistent byte store capability")
     if has_tail_store != bool(flags & TAIL_STORE):
         raise ValueError("inconsistent tail store capability")
     if (any(r and r[0] == "__rbi_call" for r in rows) and not flags & CHECKED

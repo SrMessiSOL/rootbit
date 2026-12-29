@@ -1,4 +1,4 @@
-"""Remove a fixed eight-byte window test only on a proven fallthrough path."""
+"""Remove a fixed byte or word window test only on a proven fallthrough path."""
 
 from .registers import ARITH, BRANCH, READ, word
 from .sbpf import FP

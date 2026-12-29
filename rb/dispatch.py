@@ -101,7 +101,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
            compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
+           nested=False, store_bounds=False, byte_stores=False, owner_before_size=False, word_proofs=False,
            header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
            wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
            private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
@@ -150,6 +150,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "nested regions require outlining and typed ranges")
     check(type(record_bounds) is bool and (not record_bounds or typed_ranges),
           "record bounds require typed ranges")
+    check(type(byte_stores) is bool and (not byte_stores or typed_ranges),
+          "byte stores require typed ranges")
     check(type(store_bounds) is bool and (not store_bounds or typed_ranges),
           "store bounds require typed ranges")
     check(type(match_by_content) is bool and (not match_by_content or outline),
@@ -253,13 +255,14 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
-                                      signed_word=signed_word)
+                                      signed_word=signed_word, byte_stores=byte_stores)
         # Preserve the automatic frame-pressure fallback independently
         # of the signed representation requested by the caller.
         if (not compact_predicates and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
-            blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word)
+            blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word,
+                                          byte_stores=byte_stores)
         p = Program(blob)
         if unused_targets:
             seen_targets = set()
@@ -319,6 +322,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
         compiler.store_bounds = store_bounds
+        compiler.byte_stores = byte_stores
         if source in counted_inputs:
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input
