@@ -1,0 +1,32 @@
+{
+  "matches": 31,
+  "malformed": 8,
+  "detected": {
+    "reverse updates": [
+      "Q01",
+      "Q02",
+      "Q03",
+      "Q04"
+    ],
+    "omit authority": [
+      "Q05"
+    ],
+    "leak partial write": [
+      "M11",
+      "Q03",
+      "Q04"
+    ],
+    "restore instruction input": [
+      "M11",
+      "Q04"
+    ],
+    "require header": [
+      "M01",
+      "M02",
+      "M04",
+      "M08",
+      "M09",
+      "M11"
+    ]
+  }
+}
