@@ -17,9 +17,13 @@ def arguments(c, call, nested):
         limits = tuple(opt.bounds(arg, parameters) for arg in source.args)
     elif c.intervals is not None:
         ranges = c.intervals.ranges
-        if any(opt.bounds(hi, ranges) != (0, 0) for hi in call.args[1::2]):
+        # These arguments still execute in order before the native call.
+        # On success, both kinds are nonnegative words iff every high
+        # limb is zero. Caller field facts never enter a callee's scope.
+        bounds = c.field_facts.bounds if c.field_facts is not None else opt.bounds
+        if any(bounds(hi, ranges) != (0, 0) for hi in call.args[1::2]):
             return None
-        limits = tuple(opt.bounds(lo, ranges) for lo in call.args[::2])
+        limits = tuple(bounds(lo, ranges) for lo in call.args[::2])
     else:
         return None
     return None if None in limits else limits

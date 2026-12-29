@@ -1,0 +1,17 @@
+program extend_profile
+checked integers
+input tag:u8 region:u64 postal:u32
+account profile mut owned grow from 49 address:u64[6] last:u8 region:u64 postal:u32
+account user signer mut
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda profile = ["profile", user.key]
+require tag == 2
+profile.region = region
+profile.postal = postal
+let minimum:u64 = 189 * rent.per_byte
+if profile.lamports < minimum
+    let needed:u64 = minimum - profile.lamports
+    invoke(system,[write_sign(user),write(profile)],[u8(2),u8(0),u8(0),u8(0),u64(needed)])
+end
+accept

@@ -91,6 +91,7 @@ class Account:
     interface: str | None = None
     alias: str | None = None
     minimum: int = 0
+    grow_from: int | None = None
     pinned: bytes | None = None
 
     def lookup(self, key):
@@ -149,7 +150,7 @@ class Program:
                 and a.flags <= PLAIN_DATA_FLAGS
                 for a in self.accounts.values()
             ), "runtime_data requires plain checked accounts")
-            forbidden = {"invoke", "__rbi_log64", "move_lamports", "close", "close_pda", "__rbi_close_owned", "create_pda", "prove"}
+            forbidden = {"invoke", "__rbi_text", "__rbi_log64", "move_lamports", "close", "close_pda", "__rbi_close_owned", "create_pda", "prove"}
             check(not self.contracts and not any(row[0] in forbidden for _, row in self.body),
                   "runtime_data permits data-only effects without proofs")
         for a in self.accounts.values():
@@ -216,6 +217,11 @@ class Program:
                 flag = tail.pop(0)
                 check(flag not in a.flags, f"duplicate modifier {flag}")
                 a.flags.add(flag)
+                if flag == "grow" and tail[:1] == ["from"] and tail[1:2] != [":"]:
+                    check(self.checked_integers and len(tail)>1 and tail[1].isdecimal(),
+                          "grow from requires a checked byte length")
+                    a.grow_from = int(tail[1])
+                    del tail[:2]
             check_runtime_data(a.flags, tail)
             if "grow" in a.flags:
                 check(tail and {"owned","mut"} <= a.flags <= {"grow","mut","owned","signer"},"grow needs owned mutable layout")
@@ -253,6 +259,8 @@ class Program:
                                           a.flags <= {"owned", "mut", "signer"})
                 if "prefix" in a.flags or "grow" in a.flags:
                     a.minimum,a.size=a.size,None
+                    if a.grow_from is not None:
+                        check(0 <= a.grow_from < a.minimum, "grow from must increase the data length")
                 check(not (a.fields.keys() & META.keys()), "field shadows account metadata")
             self.accounts[a.name] = a
         elif head == "callee":

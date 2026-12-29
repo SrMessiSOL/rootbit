@@ -7,6 +7,7 @@ from .language import check, ident
 from .wide import M, limb_op
 from .codec import MAX_SOURCE
 from .record_views import READ_I128, WRITE_I128
+from .semantics import entry_query
 
 TYPES = {s + str(n) for s in "iu" for n in (8, 16, 32, 64, 128)}
 MARK = "__rbi_"
@@ -25,8 +26,41 @@ def width(t):
     return int(t[1:])
 
 
+SIGN = 1 << 63
+
+
+def _word_entry(analysis):
+    """Use one representation throughout a direct, typed scalar handler."""
+    if analysis.functions or analysis.records:
+        return False
+
+    def supported(expr):
+        if expr is None:
+            return True
+        node = expr.node
+        if expr.kind == "i64":
+            if isinstance(node, ast.BinOp):
+                return isinstance(node.op, (ast.Add, ast.Sub)) and all(map(supported, expr.children))
+            # A negative literal already has a checked signed value. Negating a
+            # runtime operand requires a separate MIN check and stays generic.
+            return not expr.children and isinstance(node, (ast.Name, ast.Attribute, ast.Constant, ast.UnaryOp))
+        if any(child.kind == "i64" for child in expr.children):
+            if not (isinstance(node, ast.Compare) or
+                    isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "u64"):
+                return False
+        return all(map(supported, expr.children))
+
+    # Effects have no numeric operands here. The semantic checker restricts
+    # each invocation payload to exact-width u8, u64 and pubkey values.
+    allowed = {"require", "if", "else", "end", "let", "var", "store", "accept",
+               "create_pda", "close_pda", "invoke"}
+    return all(s.op in allowed and s.index is None and supported(s.value)
+               for s in analysis.entry.statements)
+
+
 class Lower:
     def __init__(self):
+        self.signed_word = False
         self.out = []
         self.serial = 0
         self.types = {}
@@ -117,6 +151,9 @@ class Lower:
         return self.unpack(t, parts)
 
     def unpack(self, t, parts):
+        if self.signed_word and t == "i64":
+            # Flipping the high bit maps wire x to x + 2**63 in signed order.
+            return Value(t, f"({parts[0]} ^ {SIGN})")
         n = width(t)
         if n == 128:
             lo, hi = parts
@@ -144,6 +181,9 @@ class Lower:
         self.pack(self.field(key, v.kind), v)
 
     def pack(self, parts, v):
+        if self.signed_word and v.kind == "i64":
+            self.out.append(f"{parts[0][0]} = {v.lo} ^ {SIGN}")
+            return
         lo, hi = self.twos(*v)
         if width(v.kind) == 128:
             a, b = self.bind(lo), self.bind(hi)
@@ -189,6 +229,17 @@ class Lower:
         t = a.kind
         check(t == b.kind, "mixed integers require a checked conversion")
         check(type(op) in OPS, "expected + - * / or %")
+        if self.signed_word and t == "i64":
+            # E(x +/- y) = E(x) +/- (E(y) - SIGN). Both magnitudes fit,
+            # including abs(MIN). The final unsigned operation is checked
+            # over exactly the encoded signed range.
+            check(type(op) in (ast.Add, ast.Sub), "unsupported signed word operation")
+            result = self.bind("0", True)
+            other = "-" if isinstance(op, ast.Add) else "+"
+            self.out.extend([f"if {b.lo} >= {SIGN}",
+                             f"{result} = {a.lo} {OPS[type(op)]} ({b.lo} - {SIGN})",
+                             "else", f"{result} = {a.lo} {other} ({SIGN} - {b.lo})", "end"])
+            return Value(t, result)
         if isinstance(op, (ast.Div, ast.Mod)):
             self.guard(f"({b.lo} | {b.hi}) != 0")
         if t[0] == "u":
@@ -404,7 +455,11 @@ class Lower:
                     if self.group and base == self.group[0]:
                         return Value("u64", self.bind("group_count()"))
                     return Value("u64", self.view(base).length)
-                if name == "owned_by_key":
+                query = entry_query(name, self.records, bodies)
+                if query in ("wire8", "wire64", "rent_minimum"):
+                    offset = value(expr.children[0], args).lo
+                    return Value(kind, self.bind(f"{name}({offset})"))
+                if name == "owned_by_key" or query in ("key_word", "wire_len"):
                     return Value(kind, self.bind(ast.unparse(node).replace("'", '"')))
                 if name in ("key_at", "key_matches"):
                     offset = value(expr.children[0], args).lo
@@ -429,6 +484,16 @@ class Lower:
                 if name in ("load8", "load16", "load32", "load64", "data_len"):
                     offset=", "+value(expr.children[0],args).lo if expr.children else ""
                     return Value(kind,self.bind(f"{name}({node.args[0].id}{offset})"))
+                if self.signed_word and name == "u64" and expr.children[0].kind == "i64":
+                    operand, = expr.children
+                    if isinstance(operand.node, ast.BinOp) and isinstance(operand.node.op, ast.Sub):
+                        # Both biases cancel. Negative differences underflow.
+                        # A nonnegative difference must still fit the inner i64.
+                        a, b = (value(child, args) for child in operand.children)
+                        delta = self.bind(f"{a.lo} - {b.lo}")
+                        self.guard(f"{delta} < {SIGN}")
+                        return Value(kind, delta)
+                    return Value(kind, self.bind(f"{value(operand, args).lo} - {SIGN}"))
                 operands=[value(child,args) for child in expr.children]
                 if name == READ_I128:
                     v = operands[0]
@@ -484,6 +549,8 @@ class Lower:
                 v=value(expr.children[0],args)
                 return self.fitted(kind,v.lo,v.hi,self.bind(f"1 - {v.neg}"))
             x=-node.operand.value if isinstance(node,ast.UnaryOp) else node.value
+            if self.signed_word and kind == "i64":
+                return Value(kind, str(SIGN + x))
             return Value(kind,str(abs(x)&M),str(abs(x)>>64),str(int(x<0)))
 
         def key_text(item):
@@ -530,6 +597,13 @@ class Lower:
                 a, b = self.order(left, right), "1"
             self.out.extend([f"if {a} {inverse} {b}", "break", "end",
                              f"require {counter} < {stmt.limit}"])
+        elif op == "terminal_log":
+            payload = expr.node.args[0].value.encode().hex() if expr.node.args else ""
+            if len(expr.node.args) == 3:
+                suffix = expr.node.args[2].value.encode().hex()
+                self.out.append(f'__rbi_text("{payload}", {expr.node.args[1].id}, "{suffix}")')
+            else:
+                self.out.append(f'__rbi_text("{payload}")')
         elif op == "log64":
             # After CPI only pre-captured, infallible words can be observed.
             # Keep consecutive payments adjacent. Never hoist field reads,
@@ -537,9 +611,17 @@ class Lower:
             pos = len(self.out)
             while pos and self.out[pos-1].startswith("invoke("):
                 pos -= 1
+            # Snapshot immutable words before the source layout disappears.
+            closing = (pos and self.out[pos-1].startswith("close(")
+                       and len(ast.parse(self.out[pos-1], mode="eval").body.args) == 3)
+            creating = (pos and self.out[pos-1].startswith("create_pda(")
+                        and len(ast.parse(self.out[pos-1], mode="eval").body.args) == 6)
+            if closing or creating:
+                pos -= 1
             calls = self.out[pos:]
             if calls:
                 check(all(isinstance(x.node, (ast.Name, ast.Constant)) for x in expr.children),
+                      "log64 after close needs scalar names or literals" if closing else
                       "log64 after invoke needs scalar names or literals")
                 del self.out[pos:]
             words = []
@@ -558,6 +640,11 @@ class Lower:
             self.out.append(f"__rbi_store64({key}, {off}) = {rhs}")
         elif op in ("push","truncate"):
             self.resize(op,key,lambda kind:value(expr),lambda:self.bind(self.fitted("u64",*value(expr)[1:]).lo))
+        elif op == "move_lamports" and isinstance(expr.node.args[2], ast.Name) and expr.node.args[2].id in self.locals:
+            src, dst, amount = expr.node.args
+            check(amount.id not in self.mutable and self.locals[amount.id].kind == "u64",
+                  "expected immutable u64")
+            self.out.append(f"move_lamports({src.id}, {dst.id}, {self.locals[amount.id].lo})")
         elif op in ("create_pda", "close", "close_pda", "move_lamports"):
             self.out.append(ast.unparse(expr.node))
         elif op=="invoke":
@@ -565,8 +652,14 @@ class Lower:
             from .effects import render_invocation
             tree=copy.deepcopy(expr.node)
             for arg in tree.args[2].elts:
-                k=ast.unparse(arg.args[0])
-                if k in self.locals:arg.args[0]=ast.Name(self.locals[k].lo,ast.Load())
+                # The checked digest contains the same exact-width fields as
+                # a direct payload. Keep the callee, roles and field tags intact.
+                fields = arg.args[0].elts if ast.unparse(arg.func) == "keccak256" else (arg,)
+                for field in fields:
+                    for i, word in enumerate(field.args):
+                        local = self.locals.get(ast.unparse(word))
+                        if local is not None:
+                            field.args[i] = ast.Name(local.lo, ast.Load())
             self.out.append(render_invocation(tree))
         elif expr and expr.kind=="keytest":
             if op=="if":enter(op)
@@ -688,7 +781,9 @@ class Lower:
             memory = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
                          and n.func.id in ("load8", "load16", "load32", "load64", "load128", "is_zero", "data_len")
                          for n in ast.walk(expr.node))
-            if (memory or self.large_body) and left.kind.startswith("u") and width(left.kind) <= 64:
+            if self.signed_word and left.kind == "i64":
+                a, b = left.lo, right.lo
+            elif (memory or self.large_body) and left.kind.startswith("u") and width(left.kind) <= 64:
                 a, b = left.lo, right.lo
             elif (memory or self.large_body) and left.kind == "u128" and isinstance(expr.node.ops[0], (ast.Eq, ast.NotEq)):
                 a = f"(({left.lo} ^ {right.lo}) | ({left.hi} ^ {right.hi}))"
@@ -714,9 +809,10 @@ class Lower:
             mutable=op=="var"
             if mutable:self.mutable.add(key)
             self.types[key]=v.kind
+            separate_sign = v.kind.startswith("i") and not (self.signed_word and v.kind == "i64")
             self.locals[key]=Value(v.kind,self.bind(v.lo,mutable),
                 self.bind(v.hi,mutable) if width(v.kind)==128 else "0",
-                self.bind(v.neg,mutable) if v.kind[0]=="i" else "0")
+                self.bind(v.neg,mutable) if separate_sign else "0")
 
     def statement(self, line):
         def parse(s):
@@ -797,7 +893,7 @@ class Lower:
         self.write(key, self.expr(parse(expr.strip()), self.types[key]))
 
 
-def lower_analyzed(analysis, models=None, *, compact_predicates=False):
+def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_word=False):
     """Physical scalar lowering. No source parser or function type inference."""
     from .typed_calls import CheckedProgram
     check(analysis.entry is not None and not analysis.fallback, "incomplete semantic model")
@@ -812,6 +908,8 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False):
     c.members={}
     c.backing=0
     c.record_arrays={}
+    check(type(signed_word) is bool, "expected explicit signed word policy")
+    c.signed_word = signed_word and _word_entry(analysis)
     # Structured code with more statements than a frame has word slots
     # benefits from avoiding materialized three-way comparisons.
     c.large_body = compact_predicates or len(analysis.entry.statements) > 4096 // 8
@@ -833,18 +931,27 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False):
     for decl in analysis.declarations[1:]:
         if decl.prefix[0] in ("callee","pda"):c.out.append(" ".join(decl.prefix))
         else:c.record_layout(decl)
+    marker = len(c.out)
     c.out.append("let __rbi_marker = 0")
     for v in c.views.values():
         if not v.length.isdecimal():c.out.append(f"require {v.length} <= {v.capacity}")
     bodies={(b.signature.owner,b.signature.name):b for b in analysis.functions}
-    c.emit_sequence(analysis.entry.statements,bodies)
+    # Include every implicit check from views, casts and arithmetic. Checks
+    # generated by the *next* statement must stay after writable validation.
+    statements = analysis.entry.statements
+    end = next((i for i, s in enumerate(statements) if s.op != "require"), len(statements))
+    c.emit_sequence(statements[:end], bodies)
+    prefix = tuple(c.out[marker:]) if end and models is not None else ()
+    c.emit_sequence(statements[end:], bodies)
     if models is not None:
-        models.append(CheckedProgram(tuple(b.signature for b in analysis.functions),tuple(c.typed_calls),False,analysis))
+        models.append(CheckedProgram(tuple(b.signature for b in analysis.functions),tuple(c.typed_calls),
+                                     False,analysis,prefix))
     return "\n".join(c.out),c.layouts
 
 
-def lower(source, *, models=None, compact_predicates=False):
+def lower(source, *, models=None, compact_predicates=False, signed_word=False):
     # The explicit mode gives old u8/u64/u128 programs byte stability.
+    check(type(signed_word) is bool, "expected explicit signed word policy")
     code = re.sub(r"#.*", "", source)
     if not re.search(r"(?m)^\s*checked integers\s*$", code):
         check("__rbi_marker" not in code.split(), "reserved integer marker")
@@ -856,7 +963,7 @@ def lower(source, *, models=None, compact_predicates=False):
     from .semantics import analyze
     analysis = analyze(source, strict=False)
     if analysis.entry:
-        return lower_analyzed(analysis, models, compact_predicates=compact_predicates)
+        return lower_analyzed(analysis, models, compact_predicates=compact_predicates, signed_word=signed_word)
     leaves = {}
     original_source = source
     if re.search(r"(?m)^\s*(?:native fn |endfn\b|with mut )", code):

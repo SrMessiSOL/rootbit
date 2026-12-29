@@ -1,0 +1,9 @@
+program create_system
+checked integers
+account funding signer mut
+account dest signer mut
+callee system "11111111111111111111111111111111"
+let span:u64 = wire_len()
+let rent:u64 = rent_minimum(span)
+invoke(system, [write_sign(funding),write_sign(dest)], [u8(0),u8(0),u8(0),u8(0),u64(rent),u64(span),pubkey(system.key)])
+accept

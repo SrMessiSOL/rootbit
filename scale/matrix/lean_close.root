@@ -1,0 +1,22 @@
+program retire_portfolio
+checked integers
+input tag:u8
+account portfolio mut owned magic:u32 reserved:u32 exchange:pubkey trader:pubkey matcher:pubkey capital:u64 locked:u64 maintenance:u64 initial:u64 positions:opaque768
+account beneficiary signer mut
+require portfolio.lamports != 0 else 31
+require portfolio.magic == 1330398800 else 100
+# Check the signer before reporting a nonempty record. The terminal effect
+# also checks the complete stored beneficiary key at the point of transfer.
+require portfolio.trader == beneficiary.key else 111
+require portfolio.capital == 0 else 119
+require portfolio.locked == 0 else 119
+require portfolio.maintenance == 0 else 119
+require portfolio.initial == 0 else 119
+for i in 0..8
+    require load8(portfolio, 136 + i * 96) == 0 else 119
+done
+require beneficiary.lamports <= 18446744073709551615 - portfolio.lamports else 34
+let now:u64 = clock_slot()
+close(portfolio, beneficiary, portfolio.trader)
+log64(tag, now, 0, 0, 0)
+accept

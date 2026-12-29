@@ -1,0 +1,13 @@
+program pull_lever
+checked integers
+input selector:u8 rest:u8[7] length:u32 visitor:u8
+account power mut discriminator:u64 enabled:u8 padding:u8[7]
+callee lever "A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV"
+require wire64(0) == 7004931432259616649 else 101
+require length == 1 else 102
+require visitor <= 127 else 102
+require owned_by_key(power, "A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV") == 1 else 3007
+require power.discriminator == 1938630302507635601 else 3002
+require power.enabled <= 1 else 3003
+invoke(lever, [write(power)], [u64(6303400929709846242), u8(1), u8(0), u8(0), u8(0), u8(visitor)])
+accept

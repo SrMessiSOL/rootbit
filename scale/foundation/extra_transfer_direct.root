@@ -1,0 +1,7 @@
+program transfer_direct
+checked integers
+input op:u8 amount:u64
+account payer signer mut owned
+account recipient mut
+move_lamports(payer, recipient, amount)
+accept

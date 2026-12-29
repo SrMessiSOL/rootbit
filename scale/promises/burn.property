@@ -1,0 +1,6 @@
+source ../matrix/medium/burn_checked.root
+input mint:u64 qty:u64 decimals:u8
+account state signer mut owned mintId:u64 precision:u8 held:u64 supply:u64
+when qty == state.supply
+set state.supply = 0
+example mint=1 qty=10 decimals=6 state.mintId=1 state.precision=6 state.held=10 state.supply=10

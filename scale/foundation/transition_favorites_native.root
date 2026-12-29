@@ -1,0 +1,14 @@
+program favorites_native
+checked integers
+input tag:u8 number:u64 color_length:u32 count:u32
+account user signer mut
+account favorite fresh mut number:u64 color_length:u32 count:u32
+callee system "11111111111111111111111111111111"
+pda favorite = ["favorite", user.key]
+require color_length == 0
+require count == 0
+create_pda(user, favorite, system)
+favorite.number = number
+favorite.color_length = color_length
+favorite.count = count
+accept

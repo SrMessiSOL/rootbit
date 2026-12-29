@@ -46,6 +46,14 @@ def zero_key_literal(node):
             and node.func.id == "zero_key" and not node.args and not node.keywords)
 
 
+def entry_query(name, records, functions):
+    """Resolve an entry read only in the absence of a source declaration."""
+    if (name in ("rent_minimum", "wire8", "wire64", "wire_len", "key_word")
+            and name not in records and (None, name) not in functions):
+        return name
+    return None
+
+
 class Analyzer:
     def __init__(self, records, signatures):
         self.records = records
@@ -144,6 +152,8 @@ class Analyzer:
                 return "i64"
             if name in INTS or name in self.records:
                 return name
+            if entry_query(name, self.records, self.signatures):
+                return "u64"
             if name in ("load8", "load16", "load32", "load64", "is_zero", "clock_slot", "data_len"):
                 return "u64"
             if name in ("load128", "mul_div_floor"):
@@ -182,7 +192,19 @@ class Analyzer:
         elif isinstance(n, ast.Call):
             name = ast.unparse(n.func)
             check(not n.keywords, "expected positional arguments")
-            if name in ("key_at", "key_matches", "owned_by_key"):
+            query = entry_query(name, self.records, self.signatures)
+            if query in ("wire_len", "wire8", "wire64"):
+                check(self.key is None and t == "u64" and len(n.args) == int(name != "wire_len"),
+                      "invalid instruction read")
+                children = tuple(self.expr(arg, "u64") for arg in n.args)
+            elif query == "key_word":
+                check(self.key is None and t == "u64" and len(n.args) == 2
+                      and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[0]
+                      and self.env.get(n.args[0].id) == "@" + n.args[0].id
+                      and self.lookup(n.args[0].id + ".key") == "pubkey"
+                      and isinstance(n.args[1], ast.Constant) and type(n.args[1].value) is int
+                      and 0 <= n.args[1].value < 4, "expected account and literal key word 0..3")
+            elif name in ("key_at", "key_matches", "owned_by_key"):
                 check(self.key is None and t == "u64" and len(n.args) == (2 if name == "owned_by_key" else 3)
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[0]
                       and self.env.get(n.args[0].id) == "@" + n.args[0].id, "invalid account read")
@@ -198,6 +220,10 @@ class Analyzer:
                 check(self.key is None and t == "u8" and len(n.args) == 1
                       and isinstance(n.args[0], ast.Name) and n.args[0].id in self.context[2]
                       and not self.context[2][n.args[0].id].external, "expected local PDA")
+            elif query == "rent_minimum":
+                check(self.key is None and t == "u64" and len(n.args) == 1,
+                      "expected entry rent_minimum(space:u64)")
+                children = (self.expr(n.args[0], "u64"),)
             elif name == "clock_slot":
                 check(t == "u64" and not n.args and self.key is None, "expected entry clock_slot()")
             elif name == "clock_unix_timestamp":
@@ -263,7 +289,6 @@ class Analyzer:
         mutable = set(writable)
         roles, targets, pdas = self.context
         self.uncreated = set() if signature else {k for k, role in roles.items() if role.layout == "fresh"}
-        inputs_u64 = {k for k, t in self.env.items() if t == "u64"}
         if method:
             mutable.add("self")
         scopes = []
@@ -378,6 +403,24 @@ class Analyzer:
                     )
                     statements.append(Statement(line, action, base, arg))
                     writes.append(base)
+                elif re.match(r"(?:log_text|log_program_id|log_ascii8)\s*\(", s):
+                    node = parse(s)
+                    check(not signature and not bounds and not selected and isinstance(node, ast.Call)
+                          and isinstance(node.func, ast.Name) and not node.keywords,
+                          "expected terminal logging call")
+                    if node.func.id == "log_ascii8":
+                        check(len(node.args) == 3 and isinstance(node.args[1], ast.Name)
+                              and all(isinstance(x, ast.Constant) and isinstance(x.value, str)
+                                      and len(x.value.encode()) <= 120 for x in node.args[::2])
+                              and self.expr(node.args[1]).kind == "u64", "expected literal, u64 input, literal")
+                    elif node.func.id == "log_text":
+                        check(len(node.args) == 1 and isinstance(node.args[0], ast.Constant)
+                              and isinstance(node.args[0].value, str)
+                              and 0 < len(node.args[0].value.encode()) <= 120,
+                              "expected 1 to 120 literal UTF-8 bytes")
+                    else:
+                        check(node.func.id == "log_program_id" and not node.args, "expected log_program_id()")
+                    statements.append(Statement(line, "terminal_log", value=Expr("effect", node)))
                 elif re.match(r"log64\s*\(", s):
                     node = parse(s)
                     check(not signature and not scopes and not bounds and len(rows) >= 2
@@ -463,28 +506,59 @@ class Analyzer:
                     check(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
                           and not call.keywords, "expected account effect")
                     action = call.func.id
-                    check(len(call.args) == {"create_pda":4, "close":2, "close_pda":2, "move_lamports":3}[action]
+                    bound_close = action == "close" and len(call.args) == 3
+                    token_create = action == "create_pda" and len(call.args) == 6
+                    check((bound_close or token_create or len(call.args) in
+                           {"create_pda": (3, 4), "close": (2,), "close_pda": (2,), "move_lamports": (3,)}[action])
                           and all(isinstance(a, ast.Name) for a in call.args[:2]), "invalid account effect")
                     src, dst = [a.id for a in call.args[:2]]
                     check(src in roles and dst in roles and src != dst and roles[src].writable
                           and roles[dst].writable, "expected distinct writable accounts")
                     children = ()
-                    if action == "create_pda":
+                    if token_create:
+                        from .token_pda import check_source
+                        check(not scopes and not self.uncreated, "token creation requires entry scope")
+                        check_source(call, roles, self.callees, pdas, rows, line)
+                    elif action == "create_pda":
                         check(not scopes and roles[src].signer and dst in self.uncreated and dst in pdas
                               and not pdas[dst].external, "expected fresh local PDA and signer payer")
                         check(all(isinstance(a, ast.Name) for a in call.args[2:]), "expected System and Rent")
-                        system, rent = [a.id for a in call.args[2:]]
-                        check(self.callees.get(system) == bytes(32) and rent in roles
-                              and roles[rent].layout == "rentvar", "expected System and Rent")
+                        check(self.callees.get(call.args[2].id) == bytes(32), "expected System and Rent")
+                        if len(call.args) == 4:
+                            rent = call.args[3].id
+                            check(rent in roles and roles[rent].layout == "rentvar", "expected System and Rent")
                         self.uncreated.remove(dst)
                     else:
                         check(roles[src].owned and dst not in self.uncreated, "expected owned source")
                         if action == "move_lamports":
                             amount = call.args[2]
-                            check((isinstance(amount, ast.Name) and amount.id in inputs_u64)
+                            check((isinstance(amount, ast.Name) and self.env.get(amount.id) == "u64"
+                                   and amount.id not in mutable)
                                   or (isinstance(amount, ast.Attribute) and isinstance(amount.value, ast.Name)
-                                      and amount.value.id in roles), "expected u64 input or account field")
+                                      and amount.value.id in roles), "expected immutable u64 or account field")
                             children = (self.expr(amount, "u64"),)
+                        elif bound_close:
+                            key = call.args[2]
+                            public = isinstance(key, ast.Call)
+                            if public:
+                                check(isinstance(key.func, ast.Name) and key.func.id == "public_refund"
+                                      and not key.keywords and len(key.args) == 1,
+                                      "expected public_refund(source.field)")
+                                key = key.args[0]
+                            check(not scopes and rows[-1][1] == "accept" and
+                                  (line == rows[-2][0] or (len(rows) >= 3 and line == rows[-3][0]
+                                                           and re.match(r"log64\s*\(", rows[-2][1]))),
+                                  "stored-key close must be terminal at entry")
+                            check(not roles[src].layout and not roles[src].runtime_data
+                                  and (roles[dst].signer or public) and not roles[dst].layout,
+                                  "stored-key close requires fixed source and signed recipient or public_refund")
+                            check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
+                                  and key.value.id == src and key.attr not in ("key", "owner")
+                                  and self.lookup(ast.unparse(key)) == "pubkey",
+                                  "close requires a stored source pubkey field")
+                            check(not writes and not any(t.op == "invoke" for t in statements)
+                                  and not any(role.layout == "grow" for role in roles.values()),
+                                  "effect before stored-key close")
                         else:
                             check(roles[src].signer if action == "close" else
                                   (src in pdas and not pdas[src].external), "missing close authority")
@@ -831,7 +905,8 @@ def analyze(source, strict=True):
     rows = [(i, s) for i, s in rows if s]
     # Do not let block expansion move an exit into a caller's loop.
     strict = strict or any(s.split()[0] in ("break", "while", "lookup", "endlookup")
-                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with)\s*\(", s)
+                           or re.match(r"invoke\s*\(.*\b(?:sign_again|sign_with|read_again|keccak256)\s*\(", s)
+                           or re.match(r"close\s*\(\s*\w+\s*,\s*\w+\s*,", s)
                            or re.match(r"(?:(?:close_owned|zero_tail|log64)\s*\(|store64\s*\(\s*tail\s*\()", s)
                            for _, s in rows)
     check(any(s == "checked integers" for _, s in rows), "expected checked integers")
@@ -973,6 +1048,12 @@ def analyze(source, strict=True):
                 check(len(words) > 1, "missing account name")
                 root = ident(words[1])
                 flags = prefix[2:]
+                if "grow" in flags:
+                    grow_at = flags.index("grow")+1
+                    if flags[grow_at:grow_at+1] == ("from",):
+                        check(grow_at+1 < len(flags) and flags[grow_at+1].isdecimal()
+                              and int(flags[grow_at+1]) < 10240, "expected original byte length")
+                        flags = flags[:grow_at]+flags[grow_at+2:]
                 runtime_data = runtime_data_modifier(flags)
                 if runtime_data:
                     check_runtime_data(set(flags), declared)

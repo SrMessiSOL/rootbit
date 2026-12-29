@@ -1,0 +1,60 @@
+program enroll
+checked integers
+record Position cash:u64 shares:u64 marker:opaque8
+input tag:u8 revision:u64 idx:u64 amount:u64 minimum:u64
+account desk mut owned reserve:pubkey election:pubkey x:u64 y:u64 backing:u64 supply:u64 manager:u64 trade_bps:u16 mint_bps:u16 marker:opaque12
+account proposal mut owned version:u64 end_slot:u64 power:u64 yes:u64 deny:u64 threshold:u8 status:u8 required:u64 padding:opaque14
+account ballot mut owned target:pubkey voter:pubkey weight:u64 cast:u8 padding:opaque7
+account book mut owned prefix target:pubkey holder:pubkey
+account actor signer
+require revision == proposal.version else 6410
+require proposal.status == 0 else 6411
+require clock_slot() <= proposal.end_slot else 6415
+require desk.election == proposal.key else 6500
+require desk.reserve == book.target else 6501
+require ballot.target == proposal.key else 6416
+require ballot.voter == actor.key else 6417
+require book.holder == actor.key else 6462
+require proposal.yes == 0 else 6502
+require proposal.deny == 0 else 6502
+require ballot.cast == 0 else 6418
+require amount > 0 else 6503
+view mut position = tail(book)[idx] as Position
+    let cash:u64 = position.cash
+    require cash >= amount else 6468
+    position.cash = cash - amount
+endview
+var output:u64 = 0
+if tag == 1
+    require desk.x > 0 else 6504
+    require desk.y > 0 else 6504
+    require desk.trade_bps < 10000 else 6505
+    var fee:u64 = u64(u128(amount) * u128(desk.trade_bps) / 10000)
+    if fee == 0
+        if desk.trade_bps > 0
+            fee = 1
+        end
+    end
+    let net:u64 = amount - fee
+    let next_x:u64 = desk.x + amount
+    output = u64(u128(net) * u128(desk.y) / u128(next_x - fee))
+    desk.x = next_x
+    desk.y = desk.y - output
+else
+    require tag == 2 else 6506
+    require desk.backing > 0 else 6504
+    require desk.supply > 0 else 6504
+    require desk.mint_bps < 10000 else 6505
+    let minted:u64 = u64(u128(amount) * u128(desk.supply) / u128(desk.backing))
+    let manager:u64 = u64((u128(minted) * u128(desk.mint_bps) + 9999) / 10000)
+    output = minted - manager
+    desk.backing = desk.backing + amount
+    desk.supply = desk.supply + minted
+    desk.manager = desk.manager + manager
+end
+require output > 0 else 6507
+ballot.weight = ballot.weight + output
+proposal.power = proposal.power + output
+proposal.version = proposal.version + 1
+require output >= minimum else 6508
+accept

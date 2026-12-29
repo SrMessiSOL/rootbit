@@ -1,0 +1,11 @@
+program create_system
+checked integers
+input span:u64
+account payer signer mut
+account freshaccount signer mut
+callee system "11111111111111111111111111111111"
+account rent rentvar
+require span <= 10240
+let funding:u64 = (span + 128) * rent.per_byte
+invoke(system,[write_sign(payer),write_sign(freshaccount)],[u8(0),u8(0),u8(0),u8(0),u64(funding),u64(span),pubkey(system.key)])
+accept

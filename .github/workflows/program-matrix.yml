@@ -4,13 +4,167 @@ on:
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      qualify:
+        description: Require the combined experimental profile to qualify for review
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
 jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, anchor, asm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: solana-foundation/program-examples
+          ref: dbda10716155e8a00ca2023d8660c32035bf17c4
+          path: examples
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Rebuild and replay every upstream program in this group
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          source scale/foundation/prepare.sh "$GROUP"
+          python -B -m scale.foundation.run --source ../examples --build --group "$GROUP" --elf-dir ../elf --out ../report
+      - name: Compare matching Rootbit subsets against the original ELFs
+        if: matrix.group == 'core' && !cancelled()
+        working-directory: rootbit
+        run: |
+          python -B -m scale.foundation.paired --elf-dir ../elf --inventory ../report/foundation.json --sweep --out ../report
+          python -B -m scale.foundation.profiles --elf-dir ../elf --inventory ../report/foundation.json --out ../report \
+            --baseline ../report/foundation-pairs.json
+      - name: Compare transfers, Anchor account handlers and Token-2022 workflows
+        if: matrix.group != 'asm' && !cancelled()
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          python -B -m scale.foundation.extra --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          python -B -m scale.foundation.token22 --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          for suite in transition cancel refund; do
+            python -B -m "scale.foundation.$suite" --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          done
+          if test "$GROUP" = core; then
+            python -B -m scale.foundation.pda_cost --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          fi
+      - name: Compare exact Park logs and normalized program ID messages
+        if: matrix.group != 'asm' && !cancelled()
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: python -B -m scale.foundation.logs --group "$GROUP" --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+      - name: Identify unpaired programs without double counting shared targets
+        working-directory: rootbit
+        env:
+          GROUP: ${{ matrix.group }}
+        run: python -B -m scale.foundation.coverage --group "$GROUP" --out ../report
+      - name: Publish Foundation results separately from the local baseline
+        if: always()
+        run: |
+          for f in report/*.md; do
+            if test -f "$f"; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: foundation-${{ matrix.group }}-${{ github.sha }}
+          path: report/
+          if-no-files-found: error
+  integrated-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1ad011a072759d62c075f1038efbe9330b6c0a3b
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: f751be7944f89d2f388af8ffc865ff0a96c91820
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 7e89ef30fc145c05bf813ab591c0c40cfb3e4e16
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned VM and solver
+        working-directory: rootbit
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Require the previous ELF under the original compiler options
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
+        working-directory: control/lean_core
+        run: |
+          python -I - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated
+          Path(os.environ["RUNNER_TEMP"], "baseline.elf").write_bytes(integrated.build())
+          PY
+      - name: Verify both frozen ELF hashes, all 23 selectors and continuous state
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
+        run: |
+          set -euo pipefail
+          mkdir report
+          python -I core/lean_core/integrated.py --baseline "$RUNNER_TEMP/baseline.elf" \
+            --costs report/costs.csv --output report/core.elf | tee report/core.md
+          python -I core/tests/test_matcher_slots.py --image report/core.elf
+          cat report/core.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check current codegen against frozen Core, then isolate field ranges
+        run: |
+          set -euo pipefail
+          python -I rootbit/scale/matrix/field_core.py core report | tee report/field-core.md
+          cat report/field-core.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: integrated-core-${{ github.sha }}
+          path: report/
+          if-no-files-found: error
   evidence:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # The V16 to Lean migration compares all rows with the reviewed Lean
+      # snapshot. Subsequent PRs must match their exact base commit.
+      # Qualification has no PR base. Use the same reviewed Lean control.
+      PRIOR: ${{ (inputs.qualify || github.event.pull_request.base.sha == '49716e2324cba6de6d7d4d36b0e456d018923550') && '91d1ab4a3323453bd887d97bff4ce52947aa7fe2' || github.event.pull_request.base.sha || github.event.before }}
+      STRICT_HISTORY: ${{ github.event_name == 'pull_request' || inputs.qualify == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -19,8 +173,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: SrMessiSOL/percolator-rootbit
-          ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
-          path: port
+          ref: 16bd9ce6a71fe35dffa620a9dc89e2e1394b1f0c
+          path: lean
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -28,24 +182,105 @@ jobs:
       - name: Install pinned VM and solver
         working-directory: rootbit
         run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Enforce compiler defaults and exercise the promotion policy
+        working-directory: rootbit
+        run: |
+          python -B -S -m unittest discover -s tests -p test_profile_defaults.py
+          PYTHONPATH=tests python -B -m unittest test_profile_review test_checked_cli test_cpi_receipt_replay
       - name: Find the matching snapshot before this push or PR
         env:
           GH_TOKEN: ${{ github.token }}
-          # The last 3.5 main commit predates this matrix. For that transition
-          # compare against the exact reviewed development tree instead.
-          PRIOR: ${{ github.event.pull_request.base.sha == 'edb5bdbec46167ffed0070bd94c6560a10797a40' && '1239d2dd10023b8126cb2cb7b46b96c98e39470a' || github.event.before || github.event.pull_request.base.sha }}
         run: |
           python -I -B rootbit/scale/matrix/previous.py "$GITHUB_REPOSITORY" "$PRIOR" previous.json
-          if test "$GITHUB_EVENT_NAME" = pull_request && test "$PRIOR" = 1239d2dd10023b8126cb2cb7b46b96c98e39470a; then
-            test -s previous.json
+          if test "$STRICT_HISTORY" = true && ! test -s previous.json; then
+            echo "::error::Required matrix history unavailable for $PRIOR"
+            exit 1
           fi
-      - name: Replay both profiles on identical inputs
+      - name: Replay 49 local workloads and the pinned Percolator Lean Core subset
         working-directory: rootbit
         run: |
           args=()
-          if test "$GITHUB_EVENT_NAME" = pull_request; then args+=(--fail-on-slower); fi
-          if test -f ../previous.json; then args+=(--previous ../previous.json); fi
-          python -B -m scale.matrix.run --port ../port --out ../report "${args[@]}"
+          if test "$STRICT_HISTORY" = true; then
+            args+=(--fail-on-slower --previous ../previous.json --previous-sha "$PRIOR")
+          elif test -f ../previous.json; then
+            args+=(--previous ../previous.json)
+          fi
+          python -B -m scale.matrix.run --lean ../lean --out ../report "${args[@]}"
+          cat ../report/lean-scan.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Match explicit promises to measured binaries and check the separate trading model
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.promises --out ../report --lean ../lean
+          python -B -m scale.matrix.promise_costs --out ../report
+          python -B -m scale.matrix.lean_promises --out ../report
+          python -B -m scale.matrix.profile_review --out ../report --expect "$GITHUB_SHA"
+          cat ../report/profile-review.md >> "$GITHUB_STEP_SUMMARY"
+          cat ../report/promises.md ../report/promise-costs.md ../report/lean-promises.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare independent scalar passes across the 49 local programs
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.predicates --profiles --out ../report
+          cat ../report/predicates.md ../report/scalars.md ../report/private-spills.md ../report/field-ranges.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Repeat the pinned Lean Core control with fresh local test wallets
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean --port ../lean --out ../report
+          cat ../report/lean.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Reuse the transfer and fee oracles on packed account records
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.packed --out ../report
+          cat ../report/packed.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare the four-account TransferChecked subset with the pinned SPL Token program
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.token_transfer --out ../report
+          cat ../report/token-transfer.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare BurnChecked histories and late rollbacks with classic SPL
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.token_burn --out ../report
+          cat ../report/token-burn.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify close effects and error order against Lean Core
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean_close --port ../lean --out ../report
+          cat ../report/lean-close.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Rebuild and compare the declared linked effects
+        working-directory: rootbit
+        run: |
+          python -B rootbit.py effects scale/effects/example.json -o "$RUNNER_TEMP/effects.so" > ../report/effects.json
+          python -B rootbit.py effects scale/effects/example.json --against "$RUNNER_TEMP/effects.so" > "$RUNNER_TEMP/checked.json"
+          cmp ../report/effects.json "$RUNNER_TEMP/checked.json"
+      - name: Check the InitDex acceptance oracle on the pinned Lean image
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lean_init --port ../lean --out ../report
+          cat ../report/lean-init.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check public market refunds against Lean Core
+        working-directory: rootbit
+        run: python -B -m scale.matrix.lean_market --port ../lean > ../report/lean-market.json
+      - name: Isolate packed loads and bounded loop exits on each local workload
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.portable --out ../report
+          cat ../report/portable.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check multi-account lending histories and transaction limits
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.lending --out ../report
+          cat ../report/lending.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare the CLI contract to a signed five-route lifecycle
+        working-directory: rootbit
+        run: |
+          python -B rootbit.py effects scale/matrix/composed.json > ../report/composed-effects.json
+          python -B -m scale.matrix.composed --out ../report
+          cat ../report/composed.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check governance histories with nonzero untouched state
+        working-directory: rootbit
+        run: |
+          python -B -m scale.matrix.governance --out ../report
+          cat ../report/governance.md >> "$GITHUB_STEP_SUMMARY"
       - name: Verify linked key operations and replay signed first-error and rollback cases
         working-directory: rootbit
         run: python -B -m scale.collections.linked > ../report/linked-keys.json
@@ -73,12 +308,56 @@ jobs:
         run: |
           PYTHONPATH=tests python -B -m test_paired_ratios > ../report/paired-ratios.json
           PYTHONPATH=tests python -B -m test_shared_calls > ../report/shared-calls.txt
+      - name: Isolate bounded multiplication and division on the 49 local fixtures
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_wide_finance > ../report/wide-finance.txt
+          PYTHONPATH=tests python -B -m test_bounded_division > ../report/bounded-division.txt
+          PYTHONPATH=tests python -B -m test_compact_ratios > ../report/compact-ratios.txt
+          python -B compare/proof34.py --range-opt --compact-ratios > ../report/ratio-proof.json
+          PYTHONPATH=tests python -B -m test_compact_cpi > ../report/compact-cpi.txt
+          python -I -B tools/compiler_line.py --expect "$GITHUB_SHA" --out ../report/compiler-line.json
+      - name: Check fixed record writes and replay signed transactions
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_fixed_record_vm > ../report/fixed-records.jsonl
+          jq -es 'length == 12 and all(.verification_delta_bytes == 0 and .max_abs_verification_delta_cu == 0)' ../report/fixed-records.jsonl
+          {
+            echo '### Fixed record updates'
+            echo
+            echo '| Rows | Register allocation | ELF bytes | Distance CU | Status CU | Two-call rollback CU |'
+            echo '| ---: | :--- | ---: | ---: | ---: | ---: |'
+            jq -r '"| \(.rows) | \(.register_alloc) | \(.elf_bytes) | \(.cu.success.fleet_last) | \(.cu.success.weather_last) | \(.cu.rejected.undo_both) |"' ../report/fixed-records.jsonl
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Measure proven store bounds on signed updates and full batches
+        working-directory: rootbit
+        run: |
+          PYTHONPATH=tests python -B -m test_proven_store_vm > ../report/store-bounds.jsonl
+          PYTHONPATH=tests python -B -m test_store_batch > ../report/store-batch.jsonl
+          jq -es 'length == 12 and all(.proofs > 0 and .candidate.elf_bytes < .baseline.elf_bytes)' ../report/store-bounds.jsonl
+          jq -es 'length == 2 and all(.baseline.cu["1000"] - .candidate.cu["1000"] == 1000)' ../report/store-batch.jsonl
+          {
+            echo '### Fixed stores with a prior bound'
+            echo
+            echo '| Capacity | ELF before | ELF after | CU before, 1000 updates | CU after, 1000 updates | CU after, late rollback |'
+            echo '| ---: | ---: | ---: | ---: | ---: | ---: |'
+            jq -r '"| \(.rows) | \(.baseline.elf_bytes) | \(.candidate.elf_bytes) | \(.baseline.cu["1000"]) | \(.candidate.cu["1000"]) | \(.candidate.cu.late) |"' ../report/store-batch.jsonl
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Regenerate the pinned arithmetic corpus and compare matched inputs
         working-directory: rootbit
         run: |
           bash scale/matrix/generate-finance.sh
+          python -I -B compare/replay_ratios.py ../rattle ../report/path-finance | tee ../report/path-finance.json
+          python -I -B compare/path_controls.py > ../report/path-controls.jsonl
+          PYTHONPATH=tests python -B -m test_path_bounds > ../report/path-models.txt
+          PYTHONPATH=tests python -B -m unittest test_path_bounds test_pda_addresses test_group_strides test_split_ratio test_independent_ratio test_full_width_division test_cpi_writes
+          PYTHONPATH=tests python -B -m test_independent_ratio > ../report/independent-ratio.json
           python -B -m scale.matrix.equivalence --vectors ../full.csv --out ../report
           head -n 32 ../report/equivalence.md
+      - name: Require eligibility for the requested profile review
+        if: github.event_name == 'workflow_dispatch' && inputs.qualify
+        working-directory: rootbit
+        run: python -B -m scale.matrix.profile_review --out ../report --expect "$GITHUB_SHA" --require-eligible
       - name: Show program and language tables
         if: always()
         run: |
@@ -100,6 +379,38 @@ jobs:
         with:
           name: matrix-snapshot-${{ github.sha }}
           path: report/snapshot.json
+          if-no-files-found: error
+  historical-v16:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 2f77744dd54f8b11ef3b79c36e434d5adb8b5179
+          path: port
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Replay the frozen historical control outside the matrix
+        working-directory: rootbit
+        run: |
+          python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          mkdir -p ../history
+          python -B -m scale.matrix.percolator --port ../port --out ../history/v16.json --scalar-report ../history
+          cat ../history/v16-scalars.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rootbit-historical-v16-${{ github.sha }}
+          path: history/
           if-no-files-found: error
   peers:
     runs-on: ubuntu-24.04

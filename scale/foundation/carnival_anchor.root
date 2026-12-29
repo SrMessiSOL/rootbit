@@ -1,0 +1,20 @@
+program anchor_ring_toss
+checked integers
+input discriminator:u64 length:u32 visitor:u64 tickets:u32 game_length:u32 title:u64 last:u8
+account payer signer mut
+require discriminator == 14229844484133181477 else 710
+require length == 8 else 711
+require game_length == 9 else 714
+require title == 8317959534927571282 else 715
+require last == 115 else 715
+if tickets >= 3
+    log_text("Instruction: PlayGame")
+    log_text("You're about to play Ring Toss!")
+    log_text("  Let's see what you got!")
+    log_text("  You get 5 attempts and the prize is a teddy bear!")
+else
+    log_text("Instruction: PlayGame")
+    log_text("You're about to play Ring Toss!")
+    log_ascii8("  Sorry ", visitor, ", you need 3 tickets to play Ring Toss!")
+end
+accept

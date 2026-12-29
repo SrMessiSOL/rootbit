@@ -1,0 +1,1303 @@
+[
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "turn_on",
+    "match": true,
+    "cu": 1158,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 83 of 198928 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1158 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "turn_off",
+    "match": true,
+    "cu": 1156,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 81 of 198928 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1156 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 1149,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 77 of 198928 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1149 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 65,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 65 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "truncated",
+    "match": true,
+    "cu": 65,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 65 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "readonly",
+    "match": true,
+    "cu": 10,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 10 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0x4"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "hand",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 1126,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 54 of 198928 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1126 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "turn_on",
+    "match": true,
+    "cu": 83,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 83 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "turn_off",
+    "match": true,
+    "cu": 81,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 81 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 77,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 77 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 52,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 52 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "truncated",
+    "match": true,
+    "cu": 52,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 52 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "readonly",
+    "match": true,
+    "cu": 10,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(4))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 10 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0x4"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "rootbit",
+    "operation": "lever",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 54,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 54 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xd"
+    ],
+    "elf": [
+      {
+        "bytes": 1312,
+        "sha256": "08e9ab5d6c6c1c0b0319c24730f751cb17ba41e65affe00d7f237b75a5337620"
+      },
+      {
+        "bytes": 936,
+        "sha256": "d661e509817fa4ebd030ba4cd954551b035c04ea1a93f00d5111f119907c4c89"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "turn_on",
+    "match": true,
+    "cu": 5226,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1975 of 196905 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 5226 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "turn_off",
+    "match": true,
+    "cu": 5227,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1976 of 196905 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 5227 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 2975,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3003))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program log: AnchorError caused by account: power. Error Code: AccountDidNotDeserialize. Error Number: 3003. Error Message: Failed to deserialize the account.",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 2975 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0xbbb"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 5268,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1996 of 196884 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 5268 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "truncated",
+    "match": true,
+    "cu": 2390,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(102))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program log: AnchorError occurred. Error Code: InstructionDidNotDeserialize. Error Number: 102. Error Message: The program could not deserialize the given instruction.",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 2390 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0x66"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "readonly",
+    "match": true,
+    "cu": 3086,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2000))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program log: AnchorError caused by account: power. Error Code: ConstraintMut. Error Number: 2000. Error Message: A mut constraint was violated.",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 3086 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0x7d0"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "hand",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 3071,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(102))))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program log: Instruction: PullLever",
+      "Program log: AnchorError occurred. Error Code: InstructionDidNotDeserialize. Error Number: 102. Error Message: The program could not deserialize the given instruction.",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 3071 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: custom program error: 0x66"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "turn_on",
+    "match": true,
+    "cu": 1975,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1975 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "turn_off",
+    "match": true,
+    "cu": 1976,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1976 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 2714,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3003))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: AnchorError caused by account: power. Error Code: AccountDidNotDeserialize. Error Number: 3003. Error Message: Failed to deserialize the account.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 2714 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0xbbb"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 1996,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: Rootbit is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1996 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "truncated",
+    "match": true,
+    "cu": 2130,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(102))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: AnchorError occurred. Error Code: InstructionDidNotDeserialize. Error Number: 102. Error Message: The program could not deserialize the given instruction.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 2130 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0x66"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "readonly",
+    "match": true,
+    "cu": 2788,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(2000))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: AnchorError caused by account: power. Error Code: ConstraintMut. Error Number: 2000. Error Message: A mut constraint was violated.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 2788 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0x7d0"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "anchor",
+    "operation": "lever",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 2811,
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(102))))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Instruction: SwitchPower",
+      "Program log: AnchorError occurred. Error Code: InstructionDidNotDeserialize. Error Number: 102. Error Message: The program could not deserialize the given instruction.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 2811 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: custom program error: 0x66"
+    ],
+    "elf": [
+      {
+        "bytes": 95912,
+        "sha256": "c801f7a712d8e8c0864916a6155a0b101ab48a5d8f9847d087d620f261cf82e0"
+      },
+      {
+        "bytes": 124504,
+        "sha256": "64cb8417a0e4ee46bb71f33c862cf8946b739e05d99833aa66c70151ef5bd0c7"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "turn_on",
+    "match": true,
+    "cu": 3472,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1459 of 198108 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 3472 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "turn_off",
+    "match": true,
+    "cu": 3473,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1460 of 198108 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 3473 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 3296,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1404 of 198108 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: Failed to serialize or deserialize account data",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 3296 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Failed to serialize or deserialize account data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 899,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 899 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Failed to serialize or deserialize account data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "truncated",
+    "match": true,
+    "cu": 791,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 791 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Failed to serialize or deserialize account data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "readonly",
+    "match": true,
+    "cu": 1892,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "p2Yicb86aZig616Eav2VWG9vuXR5mEqhtzshZYBxzsV's writable privilege escalated",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1892 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "hand",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 1361,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1361 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Failed to serialize or deserialize account data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "turn_on",
+    "match": true,
+    "cu": 1459,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1459 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "turn_off",
+    "match": true,
+    "cu": 1460,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1460 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 1404,
+    "error": "TransactionErrorInstructionError((0, Fieldless(BorshIoError)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1404 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: Failed to serialize or deserialize account data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "trailing_byte",
+    "match": true,
+    "cu": 1108,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidInstructionData)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1108 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: invalid instruction data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "truncated",
+    "match": true,
+    "cu": 1000,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidInstructionData)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1000 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: invalid instruction data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "readonly",
+    "match": true,
+    "cu": 1459,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ReadonlyDataModified)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1459 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: instruction modified data of a read-only account"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "native",
+    "operation": "lever",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 1555,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidInstructionData)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 1555 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: invalid instruction data"
+    ],
+    "elf": [
+      {
+        "bytes": 49264,
+        "sha256": "534250e75dc3cf8eb766b3207da863c4f8e03cc6487fedf1f971b197be87dfc8"
+      },
+      {
+        "bytes": 72392,
+        "sha256": "08c86929e69c9be1bb198f3065cf5f53c909386520c8b337fe69e38236bac327"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "hand",
+    "case": "turn_on",
+    "match": true,
+    "cu": 1530,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 469 of 198942 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1530 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "hand",
+    "case": "turn_off",
+    "match": true,
+    "cu": 1531,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 470 of 198942 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1531 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "hand",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 1531,
+    "error": null,
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 470 of 198942 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1531 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "hand",
+    "case": "readonly",
+    "match": true,
+    "cu": 1058,
+    "error": "TransactionErrorInstructionError((0, Fieldless(PrivilegeEscalation)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "p2Yicb86aZig616Eav2VWG9vuXR5mEqhtzshZYBxzsV's writable privilege escalated",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1058 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: Cross-program invocation with unauthorized signer or writable account"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "hand",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 1155,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidInstructionData)))",
+    "logs": [
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [2]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 97 of 198942 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: invalid instruction data",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 consumed 1155 of 200000 compute units",
+      "Program 59c3ER1YrnnnezUVH7ix4WDUw9TQ9k7xH6wQyAmWvc52 failed: invalid instruction data"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "lever",
+    "case": "turn_on",
+    "match": true,
+    "cu": 469,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 469 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "lever",
+    "case": "turn_off",
+    "match": true,
+    "cu": 470,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 470 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "lever",
+    "case": "invalid_bool",
+    "match": true,
+    "cu": 470,
+    "error": null,
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now off!",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 470 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV success"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "lever",
+    "case": "readonly",
+    "match": true,
+    "cu": 469,
+    "error": "TransactionErrorInstructionError((0, Fieldless(ReadonlyDataModified)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program log: Rootbit! is pulling the power switch!",
+      "Program log: The power is now on.",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 469 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: instruction modified data of a read-only account"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  },
+  {
+    "framework": "pinocchio",
+    "operation": "lever",
+    "case": "invalid_utf8",
+    "match": true,
+    "cu": 97,
+    "error": "TransactionErrorInstructionError((0, Fieldless(InvalidInstructionData)))",
+    "logs": [
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV invoke [1]",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV consumed 97 of 200000 compute units",
+      "Program A6GUsa5Ej8iWzMMP3B6otFVB5aaUckVm8a31Y5TMLYRV failed: invalid instruction data"
+    ],
+    "elf": [
+      {
+        "bytes": 5472,
+        "sha256": "c27e83a67a02420e9ac7e3b5102b38d093d3372c92bfd5cae3da21e9e16c5e15"
+      },
+      {
+        "bytes": 13000,
+        "sha256": "7a5409e9f06e103dfc3163455dfb77dda044c57b617c9b25c6607d3d389befaf"
+      }
+    ]
+  }
+]

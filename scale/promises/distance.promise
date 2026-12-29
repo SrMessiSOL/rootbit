@@ -1,0 +1,6 @@
+source ../matrix/simple/distance.root
+input point:u64
+account state signer mut owned anchor:u64 gap:u64
+allow point != state.anchor
+set state.gap = state.anchor - point if point < state.anchor else point - state.anchor
+keep state.anchor

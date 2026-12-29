@@ -1,0 +1,13 @@
+program tournament_lock
+checked integers
+input tag:u8
+account admin signer
+account config mut owned kind:u8 bump:u8 state:u8 admin:pubkey deadline:i64 rest:opaque60
+account clock clockvar
+require tag == 2
+require config.kind == 0
+require config.admin == admin.key
+require config.state == 0
+require clock.unix_timestamp >= config.deadline
+config.state = 1
+accept

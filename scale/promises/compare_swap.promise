@@ -1,0 +1,5 @@
+source ../matrix/simple/compare_swap.root
+input expected:u64 replacement:u64
+account state signer mut owned word:u64
+allow expected == state.word
+set state.word = replacement

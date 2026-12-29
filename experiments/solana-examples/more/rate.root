@@ -1,0 +1,41 @@
+program rate
+checked integers
+input tag:u8 id:u64 first:u8 cap:u64 window:u64 second:u8 limit2:u64 period:u64
+account admin signer mut
+account vault fresh mut kind:u8 version:u8 bump:u8 id:u64 admin:pubkey mint:pubkey last:i64 first:u8 cap:u64 window:u64 available:u64 carry:u64 second:u8 limit2:u64 period:u64 remaining:u64 rest:u64
+account mint mint_any spl
+account wallet token
+callee spl token_interface
+callee system "11111111111111111111111111111111"
+account rent rentvar
+account clock clockvar
+pda vault = ["vault",admin.key,le64(id)]
+pda wallet = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),vault.key,spl.key,mint.key]
+require tag == 0
+require wallet.authority == vault.key
+require wallet.mint == mint.key
+require first <= 1
+require second <= 1
+require cap > 0
+require limit2 > 0
+require window > 0
+require period > 0
+create_pda(admin,vault,system,rent)
+vault.kind = 1
+vault.version = 1
+vault.bump = bump_of(vault)
+vault.id = id
+vault.admin = admin.key
+vault.mint = mint.key
+vault.last = clock.unix_timestamp
+vault.first = first
+vault.cap = cap
+vault.window = window
+vault.available = cap
+vault.carry = 0
+vault.second = second
+vault.limit2 = limit2
+vault.period = period
+vault.remaining = limit2
+vault.rest = 0
+accept

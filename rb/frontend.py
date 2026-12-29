@@ -156,7 +156,7 @@ def lower(text,metadata=None,*,native_loops=False,typed_spans=False):
                 enums[t]=vals
                 if checked:guards.enums[t]=len(vals)
             continue
-        if words[0]=='callee' and len(words)==3:callees[words[1]]=ast.literal_eval(words[2])
+        if words[0]=='callee' and len(words)==3:callees[words[1]]=None if words[2]=='token_interface' else ast.literal_eval(words[2])
         if words[0] in ('account','input'):
             acc=words[0]=='account'
             check(len(words)>1,'empty declaration')

@@ -1,0 +1,6 @@
+source ../matrix/simple/retry_log.root
+input attempts:u64 failures:u64
+account state signer mut owned attempts:u64 perFailure:u64
+allow failures != 0 and attempts >= failures
+set state.attempts = attempts
+set state.perFailure = attempts // failures

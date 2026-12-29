@@ -19,8 +19,16 @@ except ModuleNotFoundError as exc:
 
 @unittest.skipIf(LiteSVM is None, "solders required")
 class OwnerStatus(unittest.TestCase):
+    def test_immediate_boundary_checks_each_owner_word_after_a_write(self):
+        data = pack("<QQQQ", 0, 2**31-1, 2**31, 2**64-1)
+        self.replay(Pubkey.from_bytes(data), tuple(
+            Pubkey.from_bytes(data[:i] + bytes([data[i] ^ 1]) + data[i+1:]) for i in (0, 8, 16, 24)))
+
     def test_certificate(self):
-        pid, registry, cert, issuer = (Pubkey.from_bytes(bytes([i]) * 32) for i in range(30, 34))
+        self.replay(Pubkey.from_bytes(bytes([33])*32), (Pubkey.from_bytes(bytes([30])*32),))
+
+    def replay(self, issuer, others):
+        pid, registry, cert = (Pubkey.from_bytes(bytes([i]) * 32) for i in range(30, 33))
         payer = Keypair.from_seed(bytes([34]) * 32)
         source = f"""program certificate
 checked integers
@@ -36,13 +44,14 @@ accept
                                ({"owner.certificate": 37}, "Custom(37)"),
                                ({"owner.certificate": "IncorrectProgramId"}, "IncorrectProgramId")):
             code = bundle([(24, source)], decode_first=True, errors=errors)
-            for correct in (False, True):
-                with self.subTest(errors=errors, correct=correct):
+            for owner in (issuer, *others):
+                correct = owner == issuer
+                with self.subTest(errors=errors, owner=owner):
                     vm = LiteSVM()
                     vm.add_program(pid, code)
                     vm.set_account(payer.pubkey(), Account(10**9, b"", Pubkey.default()))
                     vm.set_account(registry, Account(10**8, pack("<Q", 5), pid))
-                    evidence = Account(10**8, b"test", issuer if correct else pid)
+                    evidence = Account(10**8, b"test", owner)
                     vm.set_account(cert, evidence)
                     ix = Instruction(pid, bytes([24]), [AccountMeta(registry, False, True),
                                                        AccountMeta(cert, False, False)])

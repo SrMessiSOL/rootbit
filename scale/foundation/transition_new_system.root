@@ -1,0 +1,12 @@
+program address_account
+checked integers
+input selector:u8 rest:u8[7] name_length:u32 address_length:u32
+account payer signer mut
+account destination signer mut
+callee system "11111111111111111111111111111111"
+require wire64(0) == 5890682508278028611 else 101
+require name_length == 0 else 102
+require address_length == 0 else 102
+let rent:u64 = rent_minimum(8)
+invoke(system, [write_sign(payer), write_sign(destination)], [u8(0),u8(0),u8(0),u8(0),u64(rent),u64(8),pubkey(system.key)])
+accept

@@ -52,3 +52,6 @@ class CheckedProgram:
     calls: tuple[Call, ...]
     expanded_lines: bool
     analysis: 'Analysis'
+    # Physical rows through the last leading source guard, before frontend
+    # expansion. This evidence is local to lowering and never enters the ABI.
+    guard_prefix: tuple[str, ...] = ()

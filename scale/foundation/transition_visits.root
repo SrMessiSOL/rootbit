@@ -1,0 +1,11 @@
+program increment_page
+checked integers
+input selector:u8 rest:u8[7]
+account user
+account page mut owned discriminator:u64 count:u32 bump:u8
+pda page = ["page_visits", user.key, explicit_bump(page.bump)]
+require wire64(0) == 6213460645196910372 else 101
+require owned_by_key(user, "11111111111111111111111111111111") == 1 else 3011
+require page.discriminator == 14115042946155741813 else 3002
+page.count = page.count + 1
+accept

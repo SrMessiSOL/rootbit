@@ -1,0 +1,962 @@
+[
+  {
+    "operation": "lock",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 125,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 1688,
+    "sha256": "8274df4af822237e973fbe6c8314db81e97a7946a67dd74775d79525ffa8c5ea",
+    "error": null,
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 125 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA success"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 269,
+    "instructions": 1,
+    "bytes": 1688,
+    "sha256": "8274df4af822237e973fbe6c8314db81e97a7946a67dd74775d79525ffa8c5ea",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 10 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "rootbit",
+    "case": "early",
+    "match": true,
+    "cu": 122,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 1688,
+    "sha256": "8274df4af822237e973fbe6c8314db81e97a7946a67dd74775d79525ffa8c5ea",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 122 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "rootbit",
+    "case": "locked",
+    "match": true,
+    "cu": 91,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 1688,
+    "sha256": "8274df4af822237e973fbe6c8314db81e97a7946a67dd74775d79525ffa8c5ea",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 91 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "rootbit",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 73,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 1688,
+    "sha256": "8274df4af822237e973fbe6c8314db81e97a7946a67dd74775d79525ffa8c5ea",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 73 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "pinocchio",
+    "case": "success",
+    "match": true,
+    "cu": 1354,
+    "tx_bytes": 334,
+    "instructions": 1,
+    "bytes": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23",
+    "error": null,
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [2]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 54 of 198715 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA success",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 1354 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA success"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "match": true,
+    "cu": 100,
+    "tx_bytes": 270,
+    "instructions": 1,
+    "bytes": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(100))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 100 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0x64"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "pinocchio",
+    "case": "early",
+    "match": true,
+    "cu": 274,
+    "tx_bytes": 334,
+    "instructions": 1,
+    "bytes": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(205))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 274 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xcd"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "pinocchio",
+    "case": "locked",
+    "match": true,
+    "cu": 271,
+    "tx_bytes": 334,
+    "instructions": 1,
+    "bytes": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(203))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 271 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xcb"
+    ]
+  },
+  {
+    "operation": "lock",
+    "framework": "pinocchio",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 259,
+    "tx_bytes": 334,
+    "instructions": 1,
+    "bytes": 34960,
+    "sha256": "96e4d2d73e9f62a858e2bc8e673e779418995a25b239b6334a0fcd6dff2d0c23",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(202))))",
+    "logs": [
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA invoke [1]",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA consumed 259 of 200000 compute units",
+      "Program wCupoZtR1g1NXRRVELe5KqFgayyEteVKKxEerxugvxA failed: custom program error: 0xca"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 4699,
+    "tx_bytes": 374,
+    "instructions": 1,
+    "bytes": 2000,
+    "sha256": "c04afc2421543328a94c80b4028eb7b70e2f90ec33d8c8fa1b6ffb63c3ef8e11",
+    "error": null,
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 4699 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS success"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 310,
+    "instructions": 1,
+    "bytes": 2000,
+    "sha256": "c04afc2421543328a94c80b4028eb7b70e2f90ec33d8c8fa1b6ffb63c3ef8e11",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 10 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "rootbit",
+    "case": "zero",
+    "match": true,
+    "cu": 4621,
+    "tx_bytes": 374,
+    "instructions": 1,
+    "bytes": 2000,
+    "sha256": "c04afc2421543328a94c80b4028eb7b70e2f90ec33d8c8fa1b6ffb63c3ef8e11",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 4621 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "rootbit",
+    "case": "excess",
+    "match": true,
+    "cu": 4690,
+    "tx_bytes": 374,
+    "instructions": 1,
+    "bytes": 2000,
+    "sha256": "c04afc2421543328a94c80b4028eb7b70e2f90ec33d8c8fa1b6ffb63c3ef8e11",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 4690 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "rootbit",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 4631,
+    "tx_bytes": 374,
+    "instructions": 1,
+    "bytes": 2000,
+    "sha256": "c04afc2421543328a94c80b4028eb7b70e2f90ec33d8c8fa1b6ffb63c3ef8e11",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 4631 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "pinocchio",
+    "case": "success",
+    "match": true,
+    "cu": 6095,
+    "tx_bytes": 375,
+    "instructions": 1,
+    "bytes": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d",
+    "error": null,
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [2]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 56 of 193981 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS success",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 6095 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS success"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "match": true,
+    "cu": 122,
+    "tx_bytes": 311,
+    "instructions": 1,
+    "bytes": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(100))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 122 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0x64"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "pinocchio",
+    "case": "zero",
+    "match": true,
+    "cu": 154,
+    "tx_bytes": 375,
+    "instructions": 1,
+    "bytes": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(501))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 154 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0x1f5"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "pinocchio",
+    "case": "excess",
+    "match": true,
+    "cu": 4925,
+    "tx_bytes": 375,
+    "instructions": 1,
+    "bytes": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(501))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 4925 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0x1f5"
+    ]
+  },
+  {
+    "operation": "withdraw",
+    "framework": "pinocchio",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 161,
+    "tx_bytes": 375,
+    "instructions": 1,
+    "bytes": 57328,
+    "sha256": "4eefa87f744883ebfab78ef198dc69395510932ac9d3ab7b9c4297f02a527b8d",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(202))))",
+    "logs": [
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS invoke [1]",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS consumed 161 of 200000 compute units",
+      "Program Bv65bJKK9kwTERuyHdCrXqWf2gKBFwkTx2rnscXaBZsS failed: custom program error: 0xca"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 3180,
+    "tx_bytes": 341,
+    "instructions": 1,
+    "bytes": 1888,
+    "sha256": "b96925964043e80bb886ab1e8197eac50a368358774043e22c78f03b1490a411",
+    "error": null,
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 3180 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 success"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 277,
+    "instructions": 1,
+    "bytes": 1888,
+    "sha256": "b96925964043e80bb886ab1e8197eac50a368358774043e22c78f03b1490a411",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 10 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "rootbit",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 3121,
+    "tx_bytes": 341,
+    "instructions": 1,
+    "bytes": 1888,
+    "sha256": "b96925964043e80bb886ab1e8197eac50a368358774043e22c78f03b1490a411",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 3121 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "rootbit",
+    "case": "wrong_vault",
+    "match": true,
+    "cu": 3147,
+    "tx_bytes": 341,
+    "instructions": 1,
+    "bytes": 1888,
+    "sha256": "b96925964043e80bb886ab1e8197eac50a368358774043e22c78f03b1490a411",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 3147 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "pinocchio",
+    "case": "success",
+    "match": true,
+    "cu": 184,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 14552,
+    "sha256": "581832c37d68146eb4943359f55cf84031faf5849bf5724e34458b07e36560b5",
+    "error": null,
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 184 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 success"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "match": true,
+    "cu": 84,
+    "tx_bytes": 269,
+    "instructions": 1,
+    "bytes": 14552,
+    "sha256": "581832c37d68146eb4943359f55cf84031faf5849bf5724e34458b07e36560b5",
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 84 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: missing required signature for instruction"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "pinocchio",
+    "case": "wrong_admin",
+    "match": true,
+    "cu": 114,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 14552,
+    "sha256": "581832c37d68146eb4943359f55cf84031faf5849bf5724e34458b07e36560b5",
+    "error": "TransactionErrorInstructionError((0, Fieldless(IncorrectAuthority)))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 114 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: Incorrect authority provided"
+    ]
+  },
+  {
+    "operation": "cancel",
+    "framework": "pinocchio",
+    "case": "wrong_vault",
+    "match": true,
+    "cu": 171,
+    "tx_bytes": 333,
+    "instructions": 1,
+    "bytes": 14552,
+    "sha256": "581832c37d68146eb4943359f55cf84031faf5849bf5724e34458b07e36560b5",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(6))))",
+    "logs": [
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 invoke [1]",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 consumed 171 of 200000 compute units",
+      "Program 21ocGLz9gwTrRDFHpYrBJQiEnCGsGtCHcUUPVnjPvLn8 failed: custom program error: 0x6"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 21083,
+    "tx_bytes": 582,
+    "instructions": 2,
+    "bytes": 4656,
+    "sha256": "e7c75555a8f1307b68f28c8c612cb1f707dfd3447e69769002391efcb327680c",
+    "error": null,
+    "logs": [
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]",
+      "Program log: CreateIdempotent",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 183 of 393072 compute units",
+      "Program return: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA pQAAAAAAAAA=",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: Initialize the associated token account",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 38 of 387979 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 235 of 385516 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 15023 of 400000 compute units",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 6060 of 384977 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr success"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 476,
+    "instructions": 1,
+    "bytes": 4656,
+    "sha256": "e7c75555a8f1307b68f28c8c612cb1f707dfd3447e69769002391efcb327680c",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 10 of 200000 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "rootbit",
+    "case": "zero",
+    "match": true,
+    "cu": 19813,
+    "tx_bytes": 582,
+    "instructions": 2,
+    "bytes": 4656,
+    "sha256": "e7c75555a8f1307b68f28c8c612cb1f707dfd3447e69769002391efcb327680c",
+    "error": "TransactionErrorInstructionError((1, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]",
+      "Program log: CreateIdempotent",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 183 of 393072 compute units",
+      "Program return: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA pQAAAAAAAAA=",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: Initialize the associated token account",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 38 of 387979 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 235 of 385516 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 15023 of 400000 compute units",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 4790 of 384977 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "rootbit",
+    "case": "period",
+    "match": true,
+    "cu": 19819,
+    "tx_bytes": 582,
+    "instructions": 2,
+    "bytes": 4656,
+    "sha256": "e7c75555a8f1307b68f28c8c612cb1f707dfd3447e69769002391efcb327680c",
+    "error": "TransactionErrorInstructionError((1, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [1]",
+      "Program log: CreateIdempotent",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 183 of 393072 compute units",
+      "Program return: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA pQAAAAAAAAA=",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: Initialize the associated token account",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 38 of 387979 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [2]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 235 of 385516 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 15023 of 400000 compute units",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 4796 of 384977 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "pinocchio",
+    "case": "success",
+    "match": true,
+    "cu": 19610,
+    "tx_bytes": 507,
+    "instructions": 1,
+    "bytes": 19568,
+    "sha256": "306fdba36f9d78bb8ca2a8bea814fa5d3bbcf8762f80a070a042e9492dea60ff",
+    "error": null,
+    "logs": [
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL invoke [2]",
+      "Program log: CreateIdempotent",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [3]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 183 of 188668 compute units",
+      "Program return: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA pQAAAAAAAAA=",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program 11111111111111111111111111111111 invoke [3]",
+      "Program 11111111111111111111111111111111 success",
+      "Program log: Initialize the associated token account",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [3]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 38 of 183575 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA invoke [3]",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA consumed 235 of 181111 compute units",
+      "Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA success",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL consumed 15025 of 195597 compute units",
+      "Program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL success",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 19610 of 200000 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr success"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "pinocchio",
+    "case": "unsigned",
+    "match": true,
+    "cu": 148,
+    "tx_bytes": 443,
+    "instructions": 1,
+    "bytes": 19568,
+    "sha256": "306fdba36f9d78bb8ca2a8bea814fa5d3bbcf8762f80a070a042e9492dea60ff",
+    "error": "TransactionErrorInstructionError((0, Fieldless(MissingRequiredSignature)))",
+    "logs": [
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 148 of 200000 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: missing required signature for instruction"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "pinocchio",
+    "case": "zero",
+    "match": true,
+    "cu": 190,
+    "tx_bytes": 507,
+    "instructions": 1,
+    "bytes": 19568,
+    "sha256": "306fdba36f9d78bb8ca2a8bea814fa5d3bbcf8762f80a070a042e9492dea60ff",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 190 of 200000 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: custom program error: 0x1"
+    ]
+  },
+  {
+    "operation": "rate",
+    "framework": "pinocchio",
+    "case": "period",
+    "match": true,
+    "cu": 196,
+    "tx_bytes": 507,
+    "instructions": 1,
+    "bytes": 19568,
+    "sha256": "306fdba36f9d78bb8ca2a8bea814fa5d3bbcf8762f80a070a042e9492dea60ff",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(1))))",
+    "logs": [
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr invoke [1]",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr consumed 196 of 200000 compute units",
+      "Program 8uuAoanxj1GtA2fS1fpkA4qA79w7se4cmuMvGH2zkWKr failed: custom program error: 0x1"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 7514,
+    "tx_bytes": 399,
+    "instructions": 1,
+    "bytes": 3232,
+    "sha256": "1f086599a730009d33dd0128f723bcd83a54d62c15f893516500bbcc4319359e",
+    "error": null,
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: GroupPointerInstruction::Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 904 of 196171 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: InitializeMint2",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1776 of 194265 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 7514 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ success"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 335,
+    "instructions": 1,
+    "bytes": 3232,
+    "sha256": "1f086599a730009d33dd0128f723bcd83a54d62c15f893516500bbcc4319359e",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 10 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "rootbit",
+    "case": "occupied",
+    "match": true,
+    "cu": 1636,
+    "tx_bytes": 399,
+    "instructions": 1,
+    "bytes": 3232,
+    "sha256": "1f086599a730009d33dd0128f723bcd83a54d62c15f893516500bbcc4319359e",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 1636 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "anchor",
+    "case": "success",
+    "match": true,
+    "cu": 55035,
+    "tx_bytes": 373,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": null,
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeGroup",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: GroupPointerInstruction::Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 904 of 192968 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: InitializeMint2",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1776 of 190662 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program log: StateWithExtensions { base: Mint { mint_authority: Some(8smYPDV8ubu8Fc6pFugDW1KJT5U7kLFz7FwXA8QFeHHo), supply: 0, decimals: 2, is_initialized: true, freeze_authority: Some(8smYPDV8ubu8Fc6pFugDW1KJT5U7kLFz7FwXA8QFeHHo) }, tlv_data: [20, 0, 64, 0, 117, 3, 54, 50, 82, 208, 177, 30, 7, 171, 76, 114, 142, 158, 185, 98, 96, 64, 137, 185, 236, 139, 64, 215, 100, 32, 104, 44, 200, 117, 98, 86, 117, 3, 54, 50, 82, 208, 177, 30, 7, 171, 76, 114, 142, 158, 185, 98, 96, 64, 137, 185, 236, 139, 64, 215, 100, 32, 104, 44, 200, 117, 98, 86] }",
+      "Program log: GroupPointer { authority: OptionalNonZeroPubkey(8smYPDV8ubu8Fc6pFugDW1KJT5U7kLFz7FwXA8QFeHHo), group_address: OptionalNonZeroPubkey(8smYPDV8ubu8Fc6pFugDW1KJT5U7kLFz7FwXA8QFeHHo) }",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 55035 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ success"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "anchor",
+    "case": "unsigned",
+    "match": true,
+    "cu": 2802,
+    "tx_bytes": 309,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeGroup",
+      "Program log: AnchorError caused by account: payer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 2802 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0xbc2"
+    ]
+  },
+  {
+    "operation": "group",
+    "framework": "anchor",
+    "case": "occupied",
+    "match": true,
+    "cu": 5869,
+    "tx_bytes": 373,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeGroup",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Allocate: account Address { address: 8smYPDV8ubu8Fc6pFugDW1KJT5U7kLFz7FwXA8QFeHHo, base: None } already in use",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x0",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 5869 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0x0"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "rootbit",
+    "case": "success",
+    "match": true,
+    "cu": 9307,
+    "tx_bytes": 505,
+    "instructions": 2,
+    "bytes": 2872,
+    "sha256": "809f30f0fceae3a4c05ef4a00520fb730283280097e0fee1eddafbd3c3817a69",
+    "error": null,
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: MetadataPointerInstruction::Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 908 of 397705 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: InitializeMint2",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1770 of 395803 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 5970 of 400000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [1]",
+      "Program log: TokenMetadataInstruction: Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 3337 of 394030 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "rootbit",
+    "case": "unsigned",
+    "match": true,
+    "cu": 10,
+    "tx_bytes": 441,
+    "instructions": 2,
+    "bytes": 2872,
+    "sha256": "809f30f0fceae3a4c05ef4a00520fb730283280097e0fee1eddafbd3c3817a69",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 10 of 400000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0x3"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "rootbit",
+    "case": "occupied",
+    "match": true,
+    "cu": 110,
+    "tx_bytes": 505,
+    "instructions": 2,
+    "bytes": 2872,
+    "sha256": "809f30f0fceae3a4c05ef4a00520fb730283280097e0fee1eddafbd3c3817a69",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(13))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 110 of 400000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0xd"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "anchor",
+    "case": "success",
+    "match": true,
+    "cu": 19269,
+    "tx_bytes": 464,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": null,
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeMetadata",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: MetadataPointerInstruction::Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 908 of 193788 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: Instruction: InitializeMint2",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 1770 of 191502 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Program 11111111111111111111111111111111 success",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb invoke [2]",
+      "Program log: TokenMetadataInstruction: Initialize",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb consumed 3340 of 184360 compute units",
+      "Program TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb success",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 19269 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ success"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "anchor",
+    "case": "unsigned",
+    "match": true,
+    "cu": 3530,
+    "tx_bytes": 400,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(3010))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeMetadata",
+      "Program log: AnchorError caused by account: payer. Error Code: AccountNotSigner. Error Number: 3010. Error Message: The given account did not sign.",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 3530 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0xbc2"
+    ]
+  },
+  {
+    "operation": "metadata",
+    "framework": "anchor",
+    "case": "occupied",
+    "match": true,
+    "cu": 5046,
+    "tx_bytes": 464,
+    "instructions": 1,
+    "bytes": 434048,
+    "sha256": "6f2c66c20e74fdb37a88e64d70c1ec9b64072375101f21a2315a85263082101f",
+    "error": "TransactionErrorInstructionError((0, Tagged(InstructionErrorCustom(0))))",
+    "logs": [
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ invoke [1]",
+      "Program log: Instruction: InitializeMetadata",
+      "Program 11111111111111111111111111111111 invoke [2]",
+      "Allocate: account Address { address: 3MZskhKUdNRkeMQ6zyNVSJcCx38o79ohwmSgZ2d5a4cu, base: None } already in use",
+      "Program 11111111111111111111111111111111 failed: custom program error: 0x0",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ consumed 5046 of 200000 compute units",
+      "Program 2azoL1eEGd2yRM2Dxa6Rmt3JcHn4bDVokeRNFiHEGYEZ failed: custom program error: 0x0"
+    ]
+  }
+]

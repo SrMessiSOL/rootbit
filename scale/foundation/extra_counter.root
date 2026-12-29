@@ -1,0 +1,8 @@
+program increment
+checked integers
+input selector:u8 rest:u8[7]
+account state mut owned discriminator:u64 count:u64
+require wire64(0) == 2394699388735197707 else 101
+require state.discriminator == 1836621736066724095 else 3002
+state.count = state.count + 1
+accept

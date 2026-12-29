@@ -8,14 +8,15 @@ version = json.loads(Path("editor/package.json").read_bytes())["version"]
 dist=Path('dist')
 dist.mkdir(exist_ok=True)
 def put(z,name,data):
-    item=ZipInfo(name)
+    item=ZipInfo(Path(name).as_posix())
+    item.create_system=3
     item.external_attr=0o100644<<16
     z.writestr(item,data,compress_type=ZIP_DEFLATED)
 app=dist/'rootbit'
 app.write_bytes(b'#!/usr/bin/env python3\n')
 with ZipFile(app,'a') as z:
     put(z,'rb/play.html',Path('rb/play.html').read_bytes())
-    for p in [Path('rootbit.py'),*sorted(Path('rb').glob('*.py'))]:
+    for p in [Path('rootbit.py'),*sorted(Path('rb').glob('*.py')), *sorted(Path('rb/checks').glob('*.py'))]:
         put(z,str(p),p.read_bytes())
     for p in sorted(Path('rb/stdlib').glob('*')):put(z,str(p),p.read_bytes())
     for p in sorted(Path('rb/templates').glob('*.root')):put(z,str(p),p.read_bytes())

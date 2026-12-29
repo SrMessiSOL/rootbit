@@ -1,0 +1,14 @@
+program lever
+checked integers
+input tag:u8 middle:u8 upper:u8 high:u8 name:u8
+account power mut owned is_on:u8
+require middle == 0 else 18
+require upper == 0 else 18
+require high == 0 else 18
+require name <= 127 else 18
+if power.is_on == 0
+    power.is_on = 1
+else
+    power.is_on = 0
+end
+accept

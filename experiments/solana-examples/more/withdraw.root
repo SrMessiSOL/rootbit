@@ -1,0 +1,19 @@
+program withdraw
+checked integers
+input tag:u8 amount:u64
+account admin signer mut
+account pool owned kind:u8 bump:u8 tiers:u8 admin:pubkey operator:pubkey label:opaque32 fee:u64 pulls:u64 pending:u64 tail:opaque40
+account vault mut owned
+account rent rentvar
+pda vault = ["vault",admin.key]
+require tag == 4
+require amount > 0
+require pool.kind == 0
+require pool.admin == admin.key
+let liability:u64 = pool.pending * pool.fee
+let floor:u64 = 128 * rent.per_byte
+let reserve:u64 = liability + floor
+require vault.lamports >= reserve
+require amount <= vault.lamports - reserve
+move_lamports(vault,admin,amount)
+accept

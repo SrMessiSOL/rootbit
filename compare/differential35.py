@@ -12,11 +12,12 @@ from rb.language import Program
 from rb.language import check
 
 
-def build(program, optimized):
+def build(program, optimized, *, compact_ratios=False):
     c = Compiler(program)
     c.fused = c.compact_wide = c.precision = c.tuned = c.global_alloc = True
     c.adaptive = c.paired = c.live_alloc = c.compact_errors = True
     c.range_opt = optimized
+    c.compact_ratios = compact_ratios
     binary = c.build()[0]
     targets = {c.labels[k]: k for k in ('power', 'ratio')}
     targets['preserves_base'] = True

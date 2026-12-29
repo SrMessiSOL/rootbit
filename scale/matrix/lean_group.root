@@ -1,0 +1,421 @@
+program trade_group
+checked integers
+input tag:u8
+account dex owned marker:u32 unused:opaque76
+account bid mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64
+account ask mut owned prefix marker:u32 reserved:u32 exchange:pubkey holder:pubkey matcher:pubkey cash:u64 locked:u64 mm:u64 im:u64
+account buyer signer
+account seller signer
+account legs remaining group 16 market owned marker:u32 status:u8 pad:u8 lending:u16 number:u64 exchange:pubkey authorities:opaque160 im:u64 mm:u64 liquidation:u64 fee:u64 movement:u64 cap:u64 minimum:u64 age:u64 funding:u64 mark:u64 last:u64 premium:u64 long_index:u64 short_index:u64 longs:u64 shorts:u64 long_basis:u64 short_basis:u64 active:u64 pool:u64 insurance:u64 gains:u64 fronted:u64 rest:opaque64
+require tag == 11 else 50
+require dex.marker == 1480934480 else 32
+require data_len(bid) == 904 else 32
+require data_len(ask) == 904 else 32
+require bid.marker == 1330398800 else 32
+require ask.marker == 1330398800 else 32
+require bid.exchange == dex.key else 32
+require ask.exchange == dex.key else 32
+require bid.holder == buyer.key else 51
+require ask.holder == seller.key else 51
+# Opposing positions can occupy different physical slots. The number of market accounts is independent
+# of the number of occupied slots. Reserve old slots until the call ends.
+var occupied:u64 = 0
+var reserve:u64 = 0
+var ask_reserve:u64 = 0
+var ask_occupied:u64 = 0
+var weight:u64 = 1
+for s in 0..8
+    let start:u64 = 136+s*96
+    if load64(bid,start) != 0
+        occupied = occupied+1
+        reserve = reserve+weight
+    else
+        require is_zero(bid,start,96) == 1 else 201
+    end
+    if load64(ask,start) != 0
+        ask_occupied = ask_occupied+1
+        ask_reserve = ask_reserve+weight
+    else
+        require is_zero(ask,start,96) == 1 else 201
+    end
+    weight = weight*2
+done
+var last_id:u64 = 0
+var requested:u64 = 0
+for k in 0..len(legs)
+    let leg_size:u64 = wire64(3+k*18)
+    require market.marker == 1347701581 else 32
+    require market.exchange == dex.key else 32
+    require market.number > last_id else 35
+    last_id = market.number
+    # Zero-size legs must validate their cached margins before any fill.
+    # Restrict the arithmetic here to the same settled, symmetric domain.
+    if leg_size == 0
+        if market.active != 0
+            requested = requested+1
+            let q:u64 = market.longs
+            let px:u64 = market.mark
+            require q > 0 else 201
+            require q <= 1000000000 else 201
+            require px > 0 else 32
+            require px <= 10000000000 else 201
+            require market.mm <= market.im else 201
+            require market.im <= 10000 else 201
+            require market.minimum <= 100000000000000 else 201
+            let value_before:u64 = (q*px+999999)/1000000
+            var cached_mm:u64 = (value_before*market.mm+9999)/10000
+            var cached_im:u64 = (value_before*market.im+9999)/10000
+            if cached_mm < market.minimum
+                cached_mm = market.minimum
+            end
+            if cached_im < market.minimum
+                cached_im = market.minimum
+            end
+            for h in 0..8
+                let p:u64 = 136+h*96
+                if load64(bid,p+8) == market.number
+                    require load64(bid,p+72) == cached_mm else 32
+                    require load64(bid,p+80) == cached_im else 32
+                    require load64(bid,p+88) == cached_mm else 32
+                end
+                if load64(ask,p+8) == market.number
+                    require load64(ask,p+72) == cached_mm else 32
+                    require load64(ask,p+80) == cached_im else 32
+                    require load64(ask,p+88) == cached_mm else 32
+                end
+            done
+        end
+    else
+        requested = requested+1
+    end
+done
+# A traded market needs a slot even when the order will close it.
+# Finish checking account headers first, then reject before the fills.
+require requested <= 8 else 35
+let now:u64 = clock_slot()
+var stale:u64 = 0
+var needs_initial:u64 = 0
+var old_lock:u64 = 0
+var old_initial:u64 = 0
+var upkeep:u64 = 0
+var initial:u64 = 0
+var matched:u64 = 0
+for i in 0..len(legs)
+    let wire:u64 = i*18+1
+    let buying_only:u64 = wire8(wire)
+    let selling_only:u64 = wire8(wire+1)
+    let amount:u64 = wire64(wire+2)
+    let limit_price:u64 = wire64(wire+10)
+    require market.fee == 0 else 201
+    require market.lending == 0 else 201
+    var place:u64 = 8
+    var other:u64 = 8
+    var previous:u64 = 0
+    var old:u64 = 0
+    var bid_gain:u64 = 0
+    var ask_gain:u64 = 0
+    if market.active == 0
+        if amount != 0
+            var bit:u64 = 1
+            for j in 0..8
+                if place == 8
+                    if (reserve / bit) % 2 == 0
+                        place = j
+                        reserve = reserve + bit
+                    end
+                end
+                if other == 8
+                    if (ask_reserve / bit) % 2 == 0
+                        other = j
+                        ask_reserve = ask_reserve + bit
+                    end
+                end
+                if place < 8
+                    if other < 8
+                        break
+                    end
+                end
+                bit = bit*2
+            done
+            require place < 8 else 35
+            require other < 8 else 35
+        end
+    else
+        for j in 0..8
+            let offset:u64 = 136+j*96
+            if load64(bid,offset+8) == market.number
+                require place == 8 else 35
+                place = j
+            end
+            if load64(ask,offset+8) == market.number
+                require other == 8 else 35
+                other = j
+            end
+        done
+        require place < 8 else 35
+        require other < 8 else 35
+        let pos:u64 = 136+place*96
+        let peer:u64 = 136+other*96
+        previous = load64(bid,pos) % 65536
+        old = load64(bid,pos+48)
+        require old > 0 else 201
+        require key_matches(bid,pos+16,market) == 1 else 35
+        require key_matches(ask,peer+16,market) == 1 else 35
+        require load64(ask,peer+48) == old else 201
+        require load64(bid,pos+64) == 0 else 201
+        require load64(ask,peer+64) == 0 else 201
+        require market.active == 2 else 201
+        if previous == 257
+            require load64(ask,peer) % 65536 == 513 else 201
+            require load64(bid,pos+56) == market.long_index else 201
+            require load64(ask,peer+56) == market.short_index else 201
+        else
+            require previous == 513 else 201
+            require load64(ask,peer) % 65536 == 257 else 201
+            let prior_short:u64 = load64(bid,pos+56)
+            let prior_long:u64 = load64(ask,peer+56)
+            if market.status == 1
+                # Wind-down full close. No outstanding pool credit or losses.
+                require amount == old else 201
+                require old <= 1000000000 else 201
+                require market.pool == 0 else 201
+                require market.gains == 0 else 201
+                require market.fronted == 0 else 201
+                require prior_short <= market.short_index else 201
+                require prior_long <= market.long_index else 201
+                let ds:u64 = market.short_index - prior_short
+                let dl:u64 = market.long_index - prior_long
+                require ds <= 10000000000 else 201
+                require dl <= 10000000000 else 201
+                bid_gain = old * ds / 10000000000
+                ask_gain = old * dl / 10000000000
+            else
+                require prior_short == market.short_index else 201
+                require prior_long == market.long_index else 201
+            end
+        end
+        matched = matched+1
+    end
+    if market.status != 0
+        require market.status == 1 else 201
+        require previous == 513 else 201
+    end
+    require market.longs == old else 201
+    require market.shorts == old else 201
+    require market.long_basis == old else 201
+    require market.short_basis == old else 201
+    let rate_mm:u64 = market.mm
+    let rate_im:u64 = market.im
+    let mark:u64 = market.mark
+    let minimum:u64 = market.minimum
+    let last:u64 = market.last
+    let age:u64 = market.age
+    let cap:u64 = market.cap
+    let long_index:u64 = market.long_index
+    let short_index:u64 = market.short_index
+    require rate_mm <= rate_im else 201
+    require rate_im <= 10000 else 201
+    require mark != 0 else 32
+    require mark <= 10000000000 else 201
+    require minimum <= 100000000000000 else 201
+    require old <= 1000000000 else 201
+    if amount != 0
+        require limit_price <= 1000000000000 else 50
+        if limit_price != 0
+            require limit_price == mark else 201
+        end
+    end
+    var exposed:u64 = old
+    if amount > 0
+        exposed = amount
+    end
+    if exposed != 0
+        if now > last
+            if now - last > age
+                stale = 1
+            end
+        end
+    end
+    var opposite:u64 = 0
+    if previous == 513
+        opposite = old
+    end
+    if buying_only != 0
+        require amount <= opposite else 35
+    end
+    if selling_only != 0
+        require amount <= opposite else 35
+    end
+    require amount <= 2000000000 else 201
+    var units:u64 = 0
+    var buyer_word:u64 = 257
+    var seller_word:u64 = 513
+    var buyer_index:u64 = long_index
+    var seller_index:u64 = short_index
+    var active:u64 = 2
+    if amount < opposite
+        units = opposite - amount
+        buyer_word = 513
+        seller_word = 257
+        buyer_index = short_index
+        seller_index = long_index
+    else
+        units = old - opposite + (amount - opposite)
+        if amount > opposite
+            needs_initial = 1
+            require units <= cap else 114
+        end
+    end
+    require units <= 1000000000 else 201
+    # The product is below 10^19 + 10^6. Each notional is at most 10^13.
+    var prior_mm:u64 = 0
+    var prior_im:u64 = 0
+    if old != 0
+        let prior:u64 = (old * mark + 999999) / 1000000
+        prior_mm = (prior * rate_mm + 9999) / 10000
+        prior_im = (prior * rate_im + 9999) / 10000
+        if prior_mm < minimum
+            prior_mm = minimum
+        end
+        if prior_im < minimum
+            prior_im = minimum
+        end
+    end
+    old_lock = old_lock + prior_mm
+    old_initial = old_initial + prior_im
+    var mm:u64 = 0
+    var im:u64 = 0
+    if units == 0
+        buyer_word = 0
+        seller_word = 0
+        buyer_index = 0
+        seller_index = 0
+        active = 0
+    else
+        let value:u64 = (units * mark + 999999) / 1000000
+        mm = (value * rate_mm + 9999) / 10000
+        im = (value * rate_im + 9999) / 10000
+        if mm < minimum
+            mm = minimum
+        end
+        if im < minimum
+            im = minimum
+        end
+    end
+    upkeep = upkeep + mm
+    initial = initial + im
+    if place < 8
+        let at:u64 = place*96
+        let absolute:u64 = at+136
+        let side_at:u64 = other*96
+        let ask_abs:u64 = side_at+136
+        require load64(bid,absolute+88) == prior_mm else 201
+        require load64(ask,ask_abs+88) == prior_mm else 201
+        require load64(bid,absolute+72) == prior_mm else 32
+        require load64(ask,ask_abs+72) == prior_mm else 32
+        require load64(bid,absolute+80) == prior_im else 32
+        require load64(ask,ask_abs+80) == prior_im else 32
+        if amount > 0
+            # Preserve market identity for unpaid gains. An empty position
+            # with no unpaid credit clears the entire record.
+            var bid_id:u64 = 0
+            var ask_id:u64 = 0
+            if units > 0
+                bid_id = market.number
+                ask_id = market.number
+            end
+            if bid_gain > 0
+                buyer_word = 1
+                bid_id = market.number
+            end
+            if ask_gain > 0
+                seller_word = 1
+                ask_id = market.number
+            end
+            var b0:u64 = 0
+            var b1:u64 = 0
+            var b2:u64 = 0
+            var b3:u64 = 0
+            if bid_id != 0
+                b0 = key_word(market,0)
+                b1 = key_word(market,1)
+                b2 = key_word(market,2)
+                b3 = key_word(market,3)
+            end
+            store64(tail(bid),at+0,buyer_word)
+            store64(tail(bid),at+8,bid_id)
+            store64(tail(bid),at+16,b0)
+            store64(tail(bid),at+24,b1)
+            store64(tail(bid),at+32,b2)
+            store64(tail(bid),at+40,b3)
+            store64(tail(bid),at+48,units)
+            store64(tail(bid),at+56,buyer_index)
+            store64(tail(bid),at+64,bid_gain)
+            store64(tail(bid),at+72,mm)
+            store64(tail(bid),at+80,im)
+            store64(tail(bid),at+88,mm)
+            var a0:u64 = 0
+            var a1:u64 = 0
+            var a2:u64 = 0
+            var a3:u64 = 0
+            if ask_id != 0
+                a0 = key_word(market,0)
+                a1 = key_word(market,1)
+                a2 = key_word(market,2)
+                a3 = key_word(market,3)
+            end
+            store64(tail(ask),side_at+0,seller_word)
+            store64(tail(ask),side_at+8,ask_id)
+            store64(tail(ask),side_at+16,a0)
+            store64(tail(ask),side_at+24,a1)
+            store64(tail(ask),side_at+32,a2)
+            store64(tail(ask),side_at+40,a3)
+            store64(tail(ask),side_at+48,units)
+            store64(tail(ask),side_at+56,seller_index)
+            store64(tail(ask),side_at+64,ask_gain)
+            store64(tail(ask),side_at+72,mm)
+            store64(tail(ask),side_at+80,im)
+            store64(tail(ask),side_at+88,mm)
+            if market.status == 1
+                market.gains = bid_gain + ask_gain
+            end
+            market.longs = units
+            market.shorts = units
+            market.long_basis = units
+            market.short_basis = units
+            market.active = active
+        end
+    end
+done
+require matched == occupied else 35
+require matched == ask_occupied else 35
+require bid.locked == old_lock else 201
+require ask.locked == old_lock else 201
+require bid.mm == old_lock else 32
+require ask.mm == old_lock else 32
+require bid.im == old_initial else 32
+require ask.im == old_initial else 32
+let most:u64 = 18446744073709551615
+require bid.cash <= most - old_lock else 34
+let bid_total:u64 = bid.cash + old_lock
+if needs_initial != 0
+    require stale == 0 else 106
+    require bid_total >= initial else 107
+end
+require bid_total >= upkeep else 201
+bid.cash = bid_total - upkeep
+bid.locked = upkeep
+bid.mm = upkeep
+bid.im = initial
+require ask.cash <= most - old_lock else 34
+let ask_total:u64 = ask.cash + old_lock
+if needs_initial != 0
+    require stale == 0 else 106
+    require ask_total >= initial else 107
+end
+require ask_total >= upkeep else 201
+ask.cash = ask_total - upkeep
+ask.locked = upkeep
+ask.mm = upkeep
+ask.im = initial
+accept

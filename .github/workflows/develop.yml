@@ -1,7 +1,7 @@
 name: Rootbit v4 regression tests
 on:
   push:
-    branches: [develop, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers, experiment/checked-profile]
+    branches: [develop, experiment/linked-bounds, experiment/v4-independent-dispatch, experiment/v4-dynamic-tail, experiment/v4-write-invariants, experiment/v4-linked-record-frames, experiment/v4-wire-variants, experiment/v4-long-dispatch, experiment/v4-verified-outlining, experiment/v4-wide-sharing-close, experiment/v4-compact-families, experiment/v4-register-lifetimes, experiment/typed-ranges-matrix, experiment/native-facts, experiment/checked-wide, experiment/indexed-keys, experiment/bounded-index, experiment/linked-memory, experiment/typed-lookup, experiment/record-bounds, experiment/selected-indices, experiment/fixed-powers, experiment/checked-profile]
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
@@ -28,6 +28,11 @@ jobs:
           python3 -I -c 'from solders.litesvm import LiteSVM; LiteSVM()'
       - name: Run compiler, signed transaction and binary regressions
         run: bash tools/regressions.sh
+      - name: Install the wheel offline and compare source, zipapp and CLI effects
+        run: |
+          python3 -m pip download --no-deps --only-binary=:all: --require-hashes -r tools/security/distribution.lock -d "$RUNNER_TEMP/effects-wheels"
+          python3 -I -B tools/check_effects_package.py "$RUNNER_TEMP/effects-wheels"
+          node --check editor/extension.js
       - name: Check source analysis, independent assignments and distributions
         run: |
           python3 -I -B scale/check_analysis.py
@@ -97,6 +102,7 @@ jobs:
           git show "$HEAD_SHA:tools/check_writes.py" > "$RUNNER_TEMP/checks/tools/check_writes.py"
           git show "$HEAD_SHA:tools/check_records.py" > "$RUNNER_TEMP/checks/tools/check_records.py"
           git show "$HEAD_SHA:tools/check_bundle.py" > "$RUNNER_TEMP/checks/tools/check_bundle.py"
+          git show "$HEAD_SHA:tools/check_fixed_close.py" > "$RUNNER_TEMP/checks/tools/check_fixed_close.py"
           git show "$HEAD_SHA:tools/check_keys.py" > "$RUNNER_TEMP/checks/tools/check_keys.py"
           git show "$HEAD_SHA:tools/check_reads.py" > "$RUNNER_TEMP/checks/tools/check_reads.py"
           git show "$HEAD_SHA:tools/check_lookup.py" > "$RUNNER_TEMP/checks/tools/check_lookup.py"
@@ -116,12 +122,19 @@ jobs:
           git show "$HEAD_SHA:tests/test_compact_families.py" > "$RUNNER_TEMP/checks/test_compact_families.py"
           git show "$HEAD_SHA:tests/test_rc_arithmetic.py" > "$RUNNER_TEMP/checks/test_rc_arithmetic.py"
           git archive "$HEAD_SHA" rootbit.py tests/test_checked_cli.py tests/test_opaque_client.py \
-            tests/test_client_accounts.py scale/matrix/equivalence.py \
+            scale/survey/entry_model.py scale/survey/check_entries.py \
+            tests/test_entry_names.py tests/test_entry_equivalence.py \
+            tests/test_effects_cli.py tools/effect_cli.py scale/effects \
+            tests/test_certify.py scale/promises scale/matrix/simple scale/matrix/medium scale/matrix/advanced \
+            tests/test_client_accounts.py scale/matrix/equivalence.py scale/matrix/frames.py \
             scale/matrix/comparison.py compare/full.root | tar -x -C "$RUNNER_TEMP/head"
           git show "$HEAD_SHA:tools/profile_elf.py" > "$RUNNER_TEMP/checks/tools/profile_elf.py"
           git show "$HEAD_SHA:scale/treasury.root" > "$RUNNER_TEMP/head/scale/treasury.root"
-          for suite in register_vm registers scalar_comparisons scalar_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
-                       proven_division wide_intervals range_order native_boundaries native_facts register_reuse \
+          for suite in fixed_record_vm fixed_wide_vm fixed_record_frames proven_store_vm store_batch store_fallback store_proof consecutive_stores \
+                       register_vm registers scalar_comparisons scalar_reuse signed_word literal_reuse key_arrays cpi_roles profile_elf range_safety typed_ranges range_calls \
+                       proven_division wide_intervals range_order native_boundaries native_facts register_reuse word_proofs account_precedence lean_close \
+                       fixed_close_effects header_guards native_words dispatch_order prefix_loops packed_loads allocated_reads \
+                       wide_ratio tail_zero direct_fields \
                        checked_wide wide_equivalence wide_native_facts numeric_bounds account_lookup word_ratios layout_choice record_bounds shipment limb_division selection paired_ratios shared_calls zero_key large_records nested_calls fixed_powers; do
             git show "$HEAD_SHA:tests/test_${suite}.py" > "$RUNNER_TEMP/checks/test_${suite}.py"
           done

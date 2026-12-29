@@ -1,0 +1,10 @@
+program rent_payment
+checked integers
+input tag:u8 bump:u8
+account dest mut
+account vault mut owned
+account system
+pda vault = ["rent_vault", explicit_bump(bump)]
+let fee:u64 = rent_minimum(0)
+move_lamports(vault,dest,fee)
+accept

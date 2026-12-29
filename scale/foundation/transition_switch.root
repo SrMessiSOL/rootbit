@@ -1,0 +1,20 @@
+program set_switch
+checked integers
+input selector:u8 rest:u8[7] on:u8
+account admin signer mut
+account wallet mut
+account config owned discriminator:u64 initialized:u8 authority:pubkey
+account entry mut owned discriminator:u64 key_value:pubkey enabled:u8
+callee system "11111111111111111111111111111111"
+pda config = ["admin-config"]
+pda entry = [wallet.key]
+require wire64(0) == 14435808099596314186 else 101
+require on <= 1 else 102
+require config.discriminator == 5565896392730151580 else 3002
+require config.initialized <= 1 else 3003
+require entry.discriminator == 10483559795376586717 else 3002
+require entry.enabled <= 1 else 3003
+require config.authority == admin.key else 2001
+entry.key_value = wallet.key
+entry.enabled = on
+accept

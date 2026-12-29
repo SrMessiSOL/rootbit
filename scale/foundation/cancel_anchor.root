@@ -1,0 +1,15 @@
+program cancel
+checked integers
+input selector:u8 rest:u8[7] index:u64
+account admin signer mut
+account vault owned discriminator:u64 admin:pubkey delay:u64 nonce:u64
+account proposal mut owned discriminator:u64 vault:pubkey eta:u64 action:u8 args:opaque40
+pda proposal = ["proposal",vault.key,le64(index)]
+require wire64(0) == 13753127788127181800 else 101
+require vault.discriminator == 8607953397882554579 else 3002
+require proposal.discriminator == 2392968811964620314 else 3002
+require proposal.action <= 1 else 3003
+require vault.admin == admin.key else 6007
+require proposal.vault == vault.key else 6006
+close_pda(proposal,admin)
+accept

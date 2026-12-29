@@ -1,0 +1,12 @@
+program set_delegate
+checked integers
+input selector:u8 rest:u8[7] low:u64 middle:u64 high:u32
+account state mut owned header:u64 authority:pubkey low:u64 middle:u64 high:u32 nonce:u64
+account authority signer
+require wire64(0) == 3958830892309182178 else 101
+require state.header == 9219553132601156051 else 3002
+require state.authority == authority.key else 2001
+state.low = low
+state.middle = middle
+state.high = high
+accept

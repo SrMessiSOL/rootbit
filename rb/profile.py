@@ -1,9 +1,9 @@
 """Static instruction counts and control-flow bounds for bounded Rootbit."""
-from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET, LOG64
+from .sbpf import FIND_PDA, INVOKE, SHA256, CURVE_POINT, MEMSET, LOG_TEXT, LOG_PUBKEY, LOG64
 
 SYSCALLS = {SHA256: "sha256", CURVE_POINT: "curve_validate", FIND_PDA: "find_pda",
-            INVOKE: "invoke_signed", MEMSET: "memset", LOG64: "log_64",
-            0xd56b5fe9: "get_clock_sysvar"}
+            INVOKE: "invoke_signed", MEMSET: "memset", LOG64: "log_64", LOG_TEXT: "log", LOG_PUBKEY: "log_pubkey",
+            0xd56b5fe9: "get_clock_sysvar", 0xbf7188f6: "get_rent_sysvar"}
 
 
 def analyze(compiler):

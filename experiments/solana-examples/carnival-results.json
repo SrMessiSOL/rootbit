@@ -1,0 +1,2006 @@
+[
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 300,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Welcome aboard the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 300 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2198,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Welcome aboard the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2198 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2368,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Welcome aboard the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2368 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1048,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Welcome aboard the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1048 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 289,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 289 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2608,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2608 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2778,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2778 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1209,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1209 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "height",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 312,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 312 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "height",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2619,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2619 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "height",
+    "framework": "native",
+    "match": true,
+    "cu": 2789,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2789 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "height",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1216,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need to be 48 tall to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1216 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "both",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 289,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 289 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "both",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2608,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2608 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "both",
+    "framework": "native",
+    "match": true,
+    "cu": 2778,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2778 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Tilt-a-Whirl",
+    "case": "both",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1209,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Tilt-a-Whirl!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Tilt-a-Whirl!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1209 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 299,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Welcome aboard the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 299 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2162,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Welcome aboard the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2162 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2380,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Welcome aboard the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2380 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1024,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Welcome aboard the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1024 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 288,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 288 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2572,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2572 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2790,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2790 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1185,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1185 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "height",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 311,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 311 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "height",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2583,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2583 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "height",
+    "framework": "native",
+    "match": true,
+    "cu": 2801,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need to be 48\" tall to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2801 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "height",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1192,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need to be 48 tall to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1192 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "both",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 288,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 288 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "both",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2572,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2572 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "both",
+    "framework": "native",
+    "match": true,
+    "cu": 2790,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2790 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Scrambler",
+    "case": "both",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1185,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Scrambler!",
+      "Program log:   Sorry Explorer, you need 3 tickets to ride the Scrambler!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1185 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 302,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Welcome aboard the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 302 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2236,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Welcome aboard the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2236 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2406,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Welcome aboard the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2406 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1051,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Welcome aboard the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1051 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 291,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 291 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2646,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2646 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2816,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2816 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1212,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1212 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "height",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 314,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need to be 55\" tall to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 314 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "height",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2657,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need to be 55\" tall to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2657 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "height",
+    "framework": "native",
+    "match": true,
+    "cu": 2827,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need to be 55\" tall to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2827 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "height",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1219,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need to be 55 tall to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1219 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "both",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 291,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 291 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "both",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2646,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2646 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "both",
+    "framework": "native",
+    "match": true,
+    "cu": 2816,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2816 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ferris Wheel",
+    "case": "both",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1212,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Ferris Wheel!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Ferris Wheel!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1212 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 420,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Welcome aboard the Zero Gravity!",
+      "Program log:   Btw, this ride goes upside down. Hold on tight!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 420 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2373,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Welcome aboard the Zero Gravity!",
+      "Program log:   Btw, this ride goes upside down. Hold on tight!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2373 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2543,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Welcome aboard the Zero Gravity!",
+      "Program log:   Btw, this ride goes upside down. Hold on tight!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2543 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1160,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Welcome aboard the Zero Gravity!",
+      "Program log:   Btw, this ride goes upside down. Hold on tight!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1160 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 292,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 292 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2678,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2678 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2848,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2848 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1214,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1214 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "height",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 315,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need to be 60\" tall to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 315 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "height",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2689,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need to be 60\" tall to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2689 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "height",
+    "framework": "native",
+    "match": true,
+    "cu": 2859,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need to be 60\" tall to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2859 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "height",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1221,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need to be 60 tall to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1221 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "both",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 292,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 292 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "both",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2678,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: GoOnRide",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2678 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "both",
+    "framework": "native",
+    "match": true,
+    "cu": 2848,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2848 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Zero Gravity",
+    "case": "both",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1214,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to ride the Zero Gravity!",
+      "Program log:   Sorry Explorer, you need 5 tickets to ride the Zero Gravity!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1214 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 395,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 5 attempts and the prize is a teddy bear!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 395 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2534,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 5 attempts and the prize is a teddy bear!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2534 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2755,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 5 attempts and the prize is a teddy bear!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2755 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1216,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 5 attempts and the prize is a teddy bear!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1216 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 289,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ring Toss!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 289 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2609,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ring Toss!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2609 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2830,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ring Toss!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2830 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ring Toss",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1182,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ring Toss!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ring Toss!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1182 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 396,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 12 attempts and the prize is a goldfish!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 396 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2574,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 12 attempts and the prize is a goldfish!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2574 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2795,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 12 attempts and the prize is a goldfish!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2795 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1222,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 12 attempts and the prize is a goldfish!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1222 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 290,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play I Got It!!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 290 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2641,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play I Got It!!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2641 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2862,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play I Got It!!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2862 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "I Got It!",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1184,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play I Got It!!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play I Got It!!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1184 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 399,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 1 attempts and the prize is a popcorn bucket!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 399 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2588,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 1 attempts and the prize is a popcorn bucket!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2588 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2761,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 1 attempts and the prize is a popcorn bucket!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2761 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1240,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Let's see what you got!",
+      "Program log:   You get 1 attempts and the prize is a popcorn bucket!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1240 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 293,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ladder Climb!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 293 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2663,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: PlayGame",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ladder Climb!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2663 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2836,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ladder Climb!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2836 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Ladder Climb",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1206,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: You're about to play Ladder Climb!",
+      "Program log:   Sorry Explorer, you need 3 tickets to play Ladder Climb!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1206 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 283,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Enjoy your pizza!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 283 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2243,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Enjoy your pizza!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2243 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2416,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Enjoy your pizza!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2416 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1055,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Enjoy your pizza!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1055 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 293,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Sorry Explorer, our pizza is 3 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 293 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2660,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Sorry Explorer, our pizza is 3 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2660 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2833,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Sorry Explorer, our pizza is 3 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2833 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Larry's Pizza",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1232,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Larry's Pizza! What can I get you?",
+      "Program log:   Sorry Explorer, our pizza is 3 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1232 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 283,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Enjoy your taco!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 283 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2207,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Enjoy your taco!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2207 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2428,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Enjoy your taco!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2428 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1028,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Enjoy your taco!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1028 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 292,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Sorry Explorer, our taco is 2 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 292 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2624,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Sorry Explorer, our taco is 2 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2624 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2845,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Sorry Explorer, our taco is 2 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2845 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Taco Shack",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1205,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Taco Shack! What can I get you?",
+      "Program log:   Sorry Explorer, our taco is 2 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1205 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "admit",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 286,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Enjoy your fried dough!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 286 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "admit",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2227,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Enjoy your fried dough!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2227 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "admit",
+    "framework": "native",
+    "match": true,
+    "cu": 2448,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Enjoy your fried dough!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2448 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "admit",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1039,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Enjoy your fried dough!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1039 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "tickets",
+    "framework": "rootbit",
+    "match": true,
+    "cu": 295,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Sorry Explorer, our fried dough is 1 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 295 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 13776,
+    "sha256": "7535f377ceb5c5a275a44e96a17ce057cb46bf085599d6b50aa6208ee43230e4"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "tickets",
+    "framework": "anchor",
+    "match": true,
+    "cu": 2644,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Instruction: EatFood",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Sorry Explorer, our fried dough is 1 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2644 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 86920,
+    "sha256": "f0bcb87b01bcb60e678ca164e2f893067d6e2a80d177835a229affdf6158d792"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "tickets",
+    "framework": "native",
+    "match": true,
+    "cu": 2865,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Sorry Explorer, our fried dough is 1 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 2865 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 51152,
+    "sha256": "34b63d534cc9dc7e82ea6a46b1ee3f24d9f71943bae5d99b45b58cba5d3782ce"
+  },
+  {
+    "operation": "Dough Boy's",
+    "case": "tickets",
+    "framework": "pinocchio",
+    "match": true,
+    "cu": 1216,
+    "error": null,
+    "logs": [
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP invoke [1]",
+      "Program log: Welcome to the carnival, Explorer!",
+      "Program log: Welcome to Dough Boy's! What can I get you?",
+      "Program log:   Sorry Explorer, our fried dough is 1 tickets!",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP consumed 1216 of 200000 compute units",
+      "Program 8t94SEJh9jVjDwV7cbiuT6BvEsHo4YHP9x9a5rYH1NpP success"
+    ],
+    "bytes": 25536,
+    "sha256": "905aeb1deec6b969a717149b1c1bbadbc9ea826b837713f65d4ddb8cc8290f78"
+  }
+]

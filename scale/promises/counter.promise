@@ -1,0 +1,5 @@
+source ../matrix/simple/counter.root
+input step:u64
+account state signer mut owned count:u64
+allow state.count + step <= 18446744073709551615
+set state.count = state.count + step

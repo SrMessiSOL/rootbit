@@ -12,6 +12,8 @@ h2{margin:52px 0 14px;font-size:22px;font-weight:550}.frame{overflow:auto;border
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 th{background:#182632;position:sticky;top:0;color:#c3d3df}td,th{padding:13px;border-bottom:1px solid #23333e}
 td:first-child,th:first-child,#t1 td:nth-child(2),#t1 th:nth-child(2){text-align:left}tr:hover{background:#15232e}
+#t2 td:not(:first-child):not(:nth-child(4)){text-align:left;white-space:normal;min-width:18ch}
+:focus-visible{outline:2px solid #77edbf;outline-offset:3px}output{display:inline-block;margin:0 0 1em 1em}
 small{white-space:normal;display:block;max-width:38ch}a{color:#8acbff;text-decoration-thickness:1px;text-underline-offset:3px}
 .improved,summary{color:#73e8bb}.flat{color:#c3d3df}.retain{color:#ffac80}
 input{font:inherit;padding:10px 14px;border:1px solid #455965;background:#15232e;color:white;border-radius:9px;margin-bottom:16px;width:min(400px,100%)}
@@ -21,11 +23,18 @@ summary{cursor:pointer}pre{overflow:auto}
 <header>ROOTBIT<span>v4 / EXPERIMENTAL</span></header>
 <main><!--matrix--></main>
 <script>
+const programs = document.querySelectorAll('#t1 tbody tr');
+const scopes = document.querySelectorAll('#t2 tbody tr');
 document.querySelector('#filter').addEventListener('input', event => {
   const term = event.target.value.toLowerCase().trim();
-  for (const row of document.querySelectorAll('#t1 tbody tr')) {
-    row.hidden = !row.textContent.toLowerCase().includes(term);
+  let count = 0;
+  for (const [index, row] of programs.entries()) {
+    const scope = scopes[index];
+    const match = (row.textContent + ' ' + scope.textContent).toLowerCase().includes(term);
+    row.hidden = scope.hidden = !match;
+    if (match) count++;
   }
+  document.querySelector('#matches').textContent = term ? count + ' of ' + programs.length + ' programs' : '';
 });
 </script>
 </html>

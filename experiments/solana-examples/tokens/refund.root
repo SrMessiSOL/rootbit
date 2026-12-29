@@ -1,0 +1,20 @@
+program refund
+checked integers
+input tag:u8 id:u64 decimals:u8
+account offer owned id:u64 maker:pubkey mint:pubkey other:pubkey wanted:u64 bump:u8
+account mint
+account destination mut token
+account vault mut token
+account maker signer
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda offer = ["offer",maker.key,le64(id),explicit_bump(offer.bump)]
+pda destination = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),maker.key,spl.key,mint.key]
+pda vault = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),offer.key,spl.key,mint.key]
+require tag == 0
+require id == offer.id
+require maker.key == offer.maker
+require mint.key == offer.mint
+require vault.authority == offer.key
+require destination.authority == maker.key
+invoke(spl,[write(vault),read(mint),write(destination),sign(offer)],[u8(12),u64(vault.balance),u8(decimals)])
+accept

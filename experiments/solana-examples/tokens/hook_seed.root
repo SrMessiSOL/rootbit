@@ -1,0 +1,27 @@
+program hook_seed
+checked integers
+input discriminator:u64 amount:u64
+account source token2022
+account mint mint2022
+account destination token2022
+account owner
+account metadata
+account counter owned kind:u64 value:u64
+pda metadata = ["extra-account-metas",mint.key]
+pda counter = ["counter",owner.key]
+require discriminator == 1902484195463472489
+require source.mint == mint.key
+require destination.mint == mint.key
+require source.authority == owner.key
+require source.size == 171
+require load16(source,166) == 15
+require load16(source,168) == 1
+require load8(source,170) == 1
+require counter.kind == 1611492655741077668
+let count:u64 = counter.value + 1
+var warning:u64 = 0
+if amount > 50
+    warning = 1
+end
+log64(count,warning,amount,0,0)
+accept

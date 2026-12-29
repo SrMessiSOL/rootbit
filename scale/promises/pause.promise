@@ -1,0 +1,5 @@
+source ../matrix/simple/pause.root
+input value:u8
+account state signer mut owned paused:u8
+allow value == 0 or value == 1
+set state.paused = value

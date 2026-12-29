@@ -10,6 +10,13 @@ This source candidate reports `4.1.0-rc.1`. The published compiler linked above 
 
 Rootbit compiles account declarations, checked arithmetic, program-derived addresses (PDAs) and cross-program invocations (CPIs) directly to Solana sBPF. You can inspect the binary IR, read the emitted assembly and check supported state transitions with Z3.
 
+With Z3, run `python rootbit.py effects scale/effects/example.json` to [check declared fixed fields, record writes and retirement effects](scale/EFFECTS_CLI.md) in a linked ELF. The report identifies the exact bytes and the limits of each check. The candidate wheel and zipapp support the same command. Use `rootbit effects` with the locally installed candidate.
+
+For a one-account decision, run `python rootbit.py certify scale/promises/decision.promise`.
+The [promise checker](scale/PROMISES.md) compares the final sBPF with an independent
+admission rule and post-state. A tie must lose. The [50-program report](scale/matrix/PROMISES.md)
+separates proofs about specific images from signed execution samples and open obligations.
+
 [Install Rootbit and try checked fee limits](https://rootbit.org/docs/) or try **Checked portfolio** in the [playground](https://rootbit.org/playground/). Step through a checked array write and inspect the registers, then change the index to 4 to trigger the bounds check. See the [language guide](LANGUAGE.md#checked-data-and-functions-in-24).
 
 ```sh

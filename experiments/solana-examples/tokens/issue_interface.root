@@ -1,0 +1,11 @@
+program issue_interface
+checked integers
+input amount:u64
+account sender signer
+account mint mut mint_any spl
+account destination mut token_any spl
+callee spl token_interface
+require destination.mint == mint.key
+let precision:u8 = mint.decimals
+invoke(spl,[write(mint),write(destination),sign(sender)],[u8(14),u64(amount),u8(precision)])
+accept

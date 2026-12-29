@@ -1,4 +1,4 @@
-"""Replay Percolator's pinned economic suite in an isolated matrix process."""
+"""Replay the historical V16 control independently of the 50 current workloads."""
 import argparse
 from collections import Counter
 from hashlib import sha256
@@ -68,7 +68,16 @@ def inventory(routes, image, options):
     return dict(dynamic_sites=sites, member_words=words, assignments=assignments, close_tag=8)
 
 
-def replay(port):
+def observe(label, control, ranged, scalar):
+    """The relevant cost baseline for scalar changes already has ranges on."""
+    if control[:-1] != ranged[:-1] or ranged[:-1] != scalar[:-1]:
+        raise ValueError(f"V16 receipt mismatch in {label}")
+    if scalar[-1] > ranged[-1]:
+        raise ValueError(f"V16 scalar profile used more CU in {label}: {ranged[-1]} -> {scalar[-1]}")
+    return ranged[-1], scalar[-1]
+
+
+def replay(port, *, scalar_report=None):
     # The upstream script imports its own local modules and parses sys.argv.
     # Run only in a fresh process, with its offline Rust transcript checks enabled.
     check_checkout(port)
@@ -84,11 +93,12 @@ def replay(port):
     assert Path(economic.__file__).resolve() == tests / "check_economic.py"
     assert economic.IMAGE == CONTROL
     verification = dict(port_commit=PORT, rust_reference="frozen receipt digests")
-    row = dict(number=50, name="Percolator", scope="V16 economic cycle, 31 of 50 tags",
+    row = dict(series="historical-v16", name="Percolator V16", scope="V16 economic cycle, 31 of 50 tags",
                source=f"https://github.com/SrMessiSOL/percolator-rootbit/tree/{PORT}",
                path="tests/check_economic.py", cases=[], verification=verification)
     counts = Counter()
     same_key = set()
+    scalar = dict(port=PORT, cases=[])
 
     class Paired(economic.Transcript):
         label = None
@@ -109,6 +119,14 @@ def replay(port):
                 print(key, len(image), row[key + "_sha256"], flush=True)
                 verification[key] = inventory(routes, image, flags)
                 row[key + "_deployment"] = local_deploy(image)
+            if scalar_report is not None:
+                flags = dict(policy, compact_predicates=True, signed_word=True, reuse_literals=True)
+                optimized = bundle(routes, **flags)
+                scalar.update(control_sha256=row["test_sha256"], control_bytes=len(candidate),
+                              sha256=sha256(optimized).hexdigest(), elf_bytes=len(optimized),
+                              verification=inventory(routes, optimized, flags))
+                if len(optimized) > len(candidate):
+                    raise ValueError("V16 scalar profile grew")
             execute = vm.execute
 
             def paired(image, *args, **kwargs):
@@ -120,6 +138,13 @@ def replay(port):
                     counts["paired"] += 1
                     counts["slower"] += after[-1] > before[-1]
                     tx = sha256(before[2]).hexdigest()
+                    if scalar_report is not None:
+                        other = execute(optimized, *args, **kwargs)
+                        base_cu, test_cu = observe((counts["paired"], self.label), before, after, other)
+                        scalar["cases"].append(dict(primary=self.label is not None and not self.historical,
+                                                   label=str(self.label), success=before[1] is None,
+                                                   tx_sha256=tx, fee=before[3],
+                                                   base_cu=base_cu, test_cu=test_cu))
                     if tx in economic.next_tags.SAME_KEY.values():
                         assert self.label is None and before[1] is not None
                         same_key.add(tx)
@@ -190,7 +215,33 @@ def replay(port):
         source=f"https://github.com/SrMessiSOL/percolator-rootbit/blob/{PORT}/reports/LOCAL_DEPLOY.md",
         sha256=checksum, **dict(zip(keys, numbers, strict=True)))
     check_checkout(port)
+    if scalar_report is not None:
+        save_scalars(scalar, scalar_report)
     return row
+
+
+def save_scalars(report, directory):
+    cases = report["cases"]
+    main = [c for c in cases if c["primary"]]
+    if len(cases) != 3743 or len(main) != 2756 or sum(c["success"] for c in main) != 1800:
+        raise ValueError("incomplete V16 scalar comparison")
+    lines = ["### V16 with independent scalar passes", "",
+             "Ranges and register allocation remain enabled on both sides. The candidate adds "
+             "compact predicates, signed words and literal reuse after selection. "
+             "This extra replay keeps the frozen historical row intact.", "",
+             f'ELF size changes from {report["control_bytes"]} to {report["elf_bytes"]} bytes.', "",
+             "| Cohort | Cases | Control CU | Scalar CU | Cheaper | Slower |",
+             "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    for label, cohort in (("Success", [c for c in main if c["success"]]),
+                          ("Rejection", [c for c in main if not c["success"]]),
+                          ("Primary", main), ("Including controls", cases)):
+        lines.append(f'| {label} | {len(cohort)} | {sum(c["base_cu"] for c in cohort)} | '
+                     f'{sum(c["test_cu"] for c in cohort)} | '
+                     f'{sum(c["test_cu"] < c["base_cu"] for c in cohort)} | '
+                     f'{sum(c["test_cu"] > c["base_cu"] for c in cohort)} |')
+    directory.mkdir(exist_ok=True, parents=True)
+    (directory / "v16-scalars.md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    (directory / "v16-scalars.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
 
 
 def main():
@@ -199,8 +250,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scalar-report", type=Path)
     args = parser.parse_args()
-    row = replay(args.port.resolve())
+    row = replay(args.port.resolve(), scalar_report=args.scalar_report)
     args.out.write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
     print(row["verification"])
 

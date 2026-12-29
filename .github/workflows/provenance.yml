@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python }}
+      - name: Reject changes to the reviewed compiler defaults before packaging
+        run: python -B -S -m unittest discover -s tests -p test_profile_defaults.py
       - run: bash tools/security/reproduce.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

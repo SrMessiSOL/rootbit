@@ -1,0 +1,8 @@
+program greeting
+checked integers
+input discriminator:u64
+require discriminator == 12943767287524718229 else 710
+log_text("Instruction: Hello")
+log_text("Hello, Solana!")
+log_program_id()
+accept

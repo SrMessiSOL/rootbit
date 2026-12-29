@@ -23,17 +23,19 @@ def invoke(c, name, node, params, body, env, depth):
     total = False
     if c.native_facts is not None:
         scope = {}
+        fields = None
         if not env and c.intervals is not None:
             scope = c.intervals.ranges
+            fields = c.field_facts
             replacement = c.native_facts.expand(node, scope)
             if replacement is not None:
                 c.value(replacement, env, depth + 1)
                 return
         elif c.native_env is not None and env is c.native_env[0]:
             scope = c.native_env[1]
-        c.native_facts.record(name, node.args, scope)
+        c.native_facts.record(name, node.args, scope, fields=fields, orders=c.field_ranges)
         # A site can be total even when another site needs a checked body.
-        total = c.native_facts.infer(node, scope).total
+        total = c.native_facts.infer(node, scope, fields=fields, orders=c.field_ranges).total
     saved = c.frame
     keep = c.reserve(8) if c.reg_input else None
     if keep is not None:

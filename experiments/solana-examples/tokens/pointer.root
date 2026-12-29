@@ -1,0 +1,13 @@
+program pointer
+checked integers
+input tag:u8
+account mint signer mut
+account authority
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+pda authority = ["nft_authority"]
+require tag == 1
+require mint.owner == spl.key
+require mint.size == 234
+invoke(spl,[write(mint)],[u8(39),u8(0),pubkey(authority.key),pubkey(mint.key)])
+invoke(spl,[write(mint)],[u8(20),u8(0),pubkey(authority.key),u8(0)])
+accept

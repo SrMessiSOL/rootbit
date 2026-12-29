@@ -1,0 +1,16 @@
+program create_amm
+checked integers
+input selector:u8 rest:u8[7] id:pubkey fee:u16
+account amm fresh mut header:u64 id:pubkey admin:pubkey fee:u16
+account admin
+account payer signer mut
+callee system "11111111111111111111111111111111"
+pda amm = [id]
+require wire64(0) == 4646945181635271666 else 101
+create_pda(payer,amm,system)
+require fee < 10000 else 6000
+amm.header = 9783179904169866639
+amm.id = id
+amm.admin = admin.key
+amm.fee = fee
+accept

@@ -1,0 +1,18 @@
+program remove_wallet
+checked integers
+input selector:u8 rest:u8[7]
+account authority signer mut
+account config owned header:u64 authority:pubkey bump:u8
+account wallet
+account entry mut owned header:u64 wallet:pubkey allowed:u8
+callee system "11111111111111111111111111111111"
+pda config = ["config", explicit_bump(config.bump)]
+pda entry = ["ab_wallet", wallet.key]
+require wire64(0) == 2047064801894897434 else 101
+require config.header == 9425183130704809115 else 3002
+require entry.header == 5244141939458024047 else 3002
+require entry.allowed <= 1 else 3003
+require config.authority == authority.key else 2001
+require wallet.owner == system.key else 3011
+close_pda(entry, authority)
+accept

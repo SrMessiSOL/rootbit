@@ -1,0 +1,6 @@
+program increment
+checked integers
+input selector:u8
+account page mut owned visits:u32 bump:u8
+page.visits = page.visits + 1
+accept

@@ -1,0 +1,15 @@
+program retire_profile
+checked integers
+input selector:u8 rest:u8[7]
+account user signer mut
+account profile mut owned discriminator:u64 authority:pubkey name_len:u32 house:u8 street_len:u32 city_len:u32 message_len:u32
+pda profile = ["profile", user.key]
+require wire64(0) == 6975584807938532706 else 101
+require profile.discriminator == 13582644681592104376 else 3002
+require profile.name_len == 0 else 3003
+require profile.street_len == 0 else 3003
+require profile.city_len == 0 else 3003
+require profile.message_len == 0 else 3003
+require profile.authority == user.key else 2001
+close_pda(profile, user)
+accept

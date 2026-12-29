@@ -11,6 +11,12 @@ from rb import legacy, project, registry, client
 import sys
 
 def main():
+    if sys.argv[1:2] == ["certify"]:
+        from rb.checks.promises import run
+        return run(sys.argv[2:])
+    if sys.argv[1:2] == ["effects"]:
+        from rb.checks.effect_cli import run
+        return run(sys.argv[2:])
     if sys.argv[1:2] in (["fmt"], ["lint"]):
         from rb.style import run
         raise SystemExit(run(sys.argv[1:]))
@@ -35,7 +41,7 @@ def main():
         return
     commands=("verify","packages","install","new","add","remove","deps","build","check")
     cmd=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in commands else None
-    parser = argparse.ArgumentParser(description=f"Rootbit {__version__} direct sBPFv3 compiler. Commands: test, debug, trace, template, devnet, restore, audit-deps, verify FILE, verify-wide, packages, install NAME@VERSION, new DIR, add LIB.root, remove NAME, deps, build [FILE], check [FILE]")
+    parser = argparse.ArgumentParser(description=f"Rootbit {__version__} direct sBPFv3 compiler. Commands: test, debug, trace, template, devnet, restore, audit-deps, verify FILE, verify-wide, effects RECIPE, certify CONTRACT, packages, install NAME@VERSION, new DIR, add LIB.root, remove NAME, deps, build [FILE], check [FILE]")
     parser.add_argument("--version", action="version",version=f"Rootbit {__version__}")
     parser.add_argument("src", type=Path, nargs="?" if cmd in ("build","check","deps","packages") else None,default=Path("src/main.root"))
     parser.add_argument("--compact-errors",action="store_true",help="merge built-in failure codes into status 1")
@@ -48,6 +54,10 @@ def main():
     parser.add_argument("--precision",action="store_true",help="specialize exact wide arithmetic on bounded operands")
     parser.add_argument("--compact-wide",action="store_true",help="optimize wide divisions and register lifetimes")
     parser.add_argument("--range-opt",action="store_true",help="experimental spill promotion for fused builds")
+    parser.add_argument("--path-bounds", action="store_true", help="experiment with scalar bounds at control-flow joins")
+    parser.add_argument("--bounded-ratios", action="store_true", help="use certified bounded ratios with --path-bounds")
+    parser.add_argument("--compact-ratios", action="store_true",
+                        help="use zero-extended low words in the shared wide ratio helper")
     parser.add_argument("--fused",action="store_true",help="use quotient scaling and fused register allocation")
     parser.add_argument("--native-loops", action="store_true", help="use bounded native loops for short source ranges")
     parser.add_argument("--optimize-checked", action="store_true",
@@ -67,6 +77,12 @@ def main():
     parser.add_argument("--emit", choices=["so","rbb","asm","bits","json","idl","mjs","ts","rs"], default="so")
     args = parser.parse_args(sys.argv[2:] if cmd else sys.argv[1:])
     try:
+        if args.bounded_ratios and not args.path_bounds:
+            raise ValueError("--bounded-ratios requires --path-bounds")
+        if args.path_bounds and not (args.range_opt or args.optimize_checked):
+            raise ValueError("--path-bounds requires --range-opt or --optimize-checked")
+        if args.compact_ratios and not (args.range_opt or args.optimize_checked):
+            raise ValueError("--compact-ratios requires --range-opt or --optimize-checked")
         if args.optimize_checked:
             if cmd not in (None, "build", "check"):
                 raise ValueError("--optimize-checked requires compilation, build or check")
@@ -116,6 +132,9 @@ def main():
             compiler.compact_errors=args.compact_errors
             if args.fast_returns is not None:compiler.fast_returns=args.fast_returns
             if args.no_specialize:compiler.specialize=False
+            compiler.path_bounds=args.path_bounds
+            compiler.bounded_ratios=args.bounded_ratios
+            compiler.compact_ratios=args.compact_ratios
             compiler.range_opt=args.range_opt
             args.fused |= args.range_opt
             compiler.fused=args.fused

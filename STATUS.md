@@ -1,10 +1,49 @@
 # Rootbit 4.1 release candidate 1
 
-Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The twelve [working principles](AGENTS.md) apply to this branch.
+Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The [working principles](AGENTS.md) apply to this branch, including independent checks of compiler behavior, comparable implementations and reproducible results.
+
+The [integration guide](INTEGRATION.md) identifies the shared compiler,
+the origin of the scalar and Foundation experiments and the CI evidence
+required to compare revisions. This branch remains experimental.
+The [consolidation review](CONSOLIDATION.md) records the outstanding
+branch decisions and checks required before considering another candidate.
 
 The [source candidate](RC1.md) reports 4.1.0-rc.1. It carries the reviewed development tree onto the SSH-signed snapshot based on edb5bdbec46167ffed0070bd94c6560a10797a40. The published compiler is 4.0.0 in rootbit-tools. No deployment or account migration is implied.
 
 ## What changed
+
+* [Entry name checks](scale/survey/ENTRY_NAMES.md) compare generated
+  programs with an independent integer model across two compiler profiles.
+  They test whether a local declaration retains its meaning after a rename.
+  Coverage is limited to the documented expressions and account layout.
+
+* [Scalar path bounds](scale/PATH_BOUNDS.md) and [PDA frame addresses](scale/PDA_ADDRESSES.md) remain experimental. Independent model results and the historical finance sample are separate controls.
+
+* [Compact ratios](scale/COMPACT_RATIOS.md) measures a general low-word optimization on the financial control, independent models and linked programs. It remains opt-in.
+
+* [Promise driven development](scale/PROMISES.md) separates admission, availability and effects. The experimental `certify` command checks full declarations or explicitly conditional effects against one fixed-account ELF. [Human review size and coverage](scale/matrix/PROMISES.md) distinguish measured programs from companions. [Trade promises](scale/matrix/LEAN_PROMISES.md) keep a mathematical balance model separate from the observed behavior of the pinned Core programs.
+
+* The candidate wheel, zipapp and source command check the same [declared effects](scale/EFFECTS_CLI.md), including mixed fixed fields and record views. The [five-selector ledger](scale/matrix/COMPOSED.md) checks the exact ELF used in signed transactions. These local checks do not prove general CPI behavior.
+
+* Optional [wide arithmetic](scale/WIDE_RATIO.md) and [bounded clears](scale/TAIL_ZERO.md) are measured separately across the [linked profiles](scale/matrix/LINKED_PROFILES.md) and 49 local programs. Extra [trading histories](scale/matrix/LEAN_TRADING.md) document the third-market limit. [InitDex](scale/matrix/LEAN_INIT.md) is a reference-only acceptance suite. The pinned score and supported selectors stay unchanged.
+
+* The [effects command](scale/EFFECTS_CLI.md) checks an explicit contract for each linked selector. Fixed retirement distinguishes [public refunds](scale/PUBLIC_REFUND.md) from a required beneficiary signature. Review policy and stored refund keys before enabling public initiation.
+
+* [Loop exits](scale/PREFIX_LOOPS.md), [packed field loads](scale/PACKED_LOADS.md) and [selector order](scale/DISPATCH_ORDER.md) are opt-in. The [linked profiles](scale/matrix/LINKED_PROFILES.md) compare both closes in a single executable. The [lending companion](scale/matrix/LENDING.md) separates record capacity from transaction size.
+
+* Optional [word proofs](scale/WORD_PROOFS.md) reuse a checked upper word inside unsigned products. The matrix isolates this policy on all 50 workloads. [BurnChecked](scale/matrix/BURN.md) adds a separate three-account comparison against SPL.
+
+* [Workload 50](scale/matrix/README.md) measures the partial Percolator Lean Core port. The repeatable replay excludes 39 known differences from the CU comparison. A separate [owner-first](scale/ACCOUNT_PRECEDENCE.md) build matches 22 more errors at extra cost. Additional linked images exercise [selector 19](scale/matrix/LEAN_CLOSE.md) and [selector 26](scale/matrix/LEAN_MARKET.md) with [header guards](scale/HEADER_GUARDS.md) and a [local proof of the closing writes](scale/CLOSE_EFFECTS.md). Frozen Rust V16 contributes neither costs nor coverage to the 50. The compiler defaults and pinned application sources are unchanged.
+
+* [Native return ranges](scale/NATIVE_WORDS.md) specialize checked division inside loops. A [governance lifecycle](scale/matrix/GOVERNANCE.md) tests whole-record preservation through voting, finalization and rollback.
+
+* [Independent scalar profiles](scale/SCALAR_PROFILES.md) separate direct comparisons, checked signed words and literal reuse. Shared procedures are selected before compacting their callers. The matrix tests the three options on local fixtures and Lean Core. Separate experiments cover two six-route staking layouts and the frozen V16 control. The release defaults stay unchanged.
+
+* The optional [compact account scan](scale/COMPACT_SCAN.md) saves two CU per full ABI account in decode-first dispatch. The [matrix](scale/matrix/README.md) checks this separately on the pinned Lean Core subset, packed transfers and fees, and 32 TransferChecked cases against classic SPL Token. A separate diagnostic isolates the existing compact predicate lowering on 49 local programs. The release defaults and the 39 known Lean differences are unchanged.
+
+* [Consecutive fixed writes](scale/CONSECUTIVE_STORES.md) reuse proven private offsets across checked account stores. The [matrix](scale/matrix/README.md) distinguishes test coverage from protocol coverage. It adds separate signed replays for packed transfers and fees and four-account TransferChecked against SPL Token.
+
+* [Fixed record assignments](scale/FIXED_RECORD_FRAMES.md) extend the offline verifier to member updates in fixed opaque fields. The default build remains unchanged. [Store bounds](scale/STORE_BOUNDS.md) optionally remove a repeated window check after register allocation and validate the remaining instructions in the linked image.
 
 * [Checked CLI builds](scale/CHECKED_CLI.md) expose the optimized single-entry API profile through `--optimize-checked`. The default build stays unchanged.
 
@@ -73,6 +112,6 @@ Local Windows run before publication: 343 unit tests passed, 53 binary fixture h
 
 ## External test and next decision
 
-The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) keeps a frozen Rust V16 benchmark and a separate Lean Core port. Program-specific validation, state layouts, upstream snapshots, selector IDs and CU measurements live there. Failures remain in strict V16 comparisons. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
+The [separate Percolator experiment](https://github.com/SrMessiSOL/percolator-rootbit/tree/develop) maintains the frozen Rust V16 benchmark and the Lean Core port. Its pinned tests provide independent references for the Rootbit matrix. The reports separate selector support, matching transactions and known differences. Avoid production use, automatic migration claims and cross-language performance rankings. The compiler should change only when a second independent case supports the same rule.
 
 The [candidate review](RC1.md) specifies known differences, mixed paths, independent checks and release boundaries. Check the exact PR revision, signatures and CI before integration. A source merge grants no deployment approval.

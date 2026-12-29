@@ -1,0 +1,56 @@
+program hook_policy
+checked integers
+input discriminator:u64 amount:u64
+account source token2022
+account mint mint2022
+account destination token2022
+account owner
+account metadata
+account from_block
+account to_block
+pda from_block = ["ab_wallet",source.authority]
+pda to_block = ["ab_wallet",destination.authority]
+
+pda metadata = ["extra-account-metas",mint.key]
+
+require discriminator == 1902484195463472489
+require source.mint == mint.key
+require destination.mint == mint.key
+require source.authority == owner.key
+require source.size == 175
+require destination.size == 175
+require load32(source,166) == 7
+require load32(destination,166) == 7
+require load32(source,170) == 65551
+require load32(destination,170) == 65551
+require load8(source,174) == 1
+require mint.size == 333
+require load32(mint,166) == 4194318
+require load32(mint,234) == 6225939
+require key_at(mint,270,mint) == 1
+require load64(mint,302) == 0
+require load32(mint,310) == 0
+require load32(mint,314) == 1
+require load32(mint,318) == 2
+require load16(mint,322) == 16961
+require load32(mint,324) == 5
+let mode:u64 = load32(mint,328)
+let last:u64 = load8(mint,332)
+if from_block.size != 0
+    require from_block.size == 41
+    require load64(from_block,0) == 5244141939458024047
+    require load8(from_block,40) == 1
+end
+if to_block.size != 0
+    require to_block.size == 41
+    require load64(to_block,0) == 5244141939458024047
+    require load8(to_block,40) == 1
+end
+if mode == 1869376577
+    require last == 119
+    require to_block.size == 41
+else
+    require mode == 1668246594
+    require last == 107
+end
+accept

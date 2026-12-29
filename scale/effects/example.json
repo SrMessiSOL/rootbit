@@ -1,0 +1,10 @@
+{
+  "routes": [
+    {"tag": 4, "file": "mileage.root", "fields": ["fleet.vehicles[].distance"]},
+    {"tag": 7, "file": "receipt.root", "close": {
+      "account": "receipt", "recipient": "renter", "authority": "refund",
+      "public_refund": false, "recipient_signer": true
+    }}
+  ],
+  "dispatch_order": [7, 4]
+}

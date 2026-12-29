@@ -35,9 +35,11 @@ def invoke(c, node, env, depth):
             return
     from .scale40 import constant_ratio
     if getattr(c,"ratio40",False) and constant_ratio(c,node,env,depth):return
-    if c.fixed and c.specialize and not env and name=="muldiv_strict" and getattr(c,"bounded_ratios",False):
+    if c.specialize and not env and name=="muldiv_strict" and c.bounded_ratios:
         from .bounded import lower
-        if lower(c,node.args,depth):return
+        if lower(c,node.args,depth):
+            c.lowered_ratio = True
+            return
     if c.fixed and c.specialize and not env and name=='muldiv':
         import ast
         x,y,den=node.args
@@ -177,6 +179,11 @@ def power(c):
     c.emit(0x95,text='exit')
 
 
+def _split_digits(c):
+    """Use the checked-word ABI only when both experiments are enabled."""
+    return checked_words(c) and c.compact_ratios and c.bounded_ratios
+
+
 def ratio(c):
     # r2:r0 = a*b using four base-2^32 partial products.
     def op(symbol,dst,src):c.alu(symbol,dst,src,reg=True)
@@ -192,9 +199,16 @@ def ratio(c):
     if fused:
         c.mov(0,2)
         op('*',0,3)
+    def low_word(dst, src):
+        # A register MOV32 zero-extends the low digit. This leaf is linked
+        # after allocation, so the caller's liveness model stays unchanged.
+        if reuse and c.compact_ratios:
+            c.emit(0xbc, dst, src, text=f'mov32 r{dst}, r{src}')
+        else:
+            c.mov(dst,src)
+            op('%',dst,9)
     for low,high in ((6,2),(7,3)):
-        c.mov(low,high)
-        op('%',low,9)
+        low_word(low,high)
         op('/',high,9)
     if fused:
         # The low word already wrapped correctly. Accumulate the two
@@ -235,8 +249,10 @@ def ratio(c):
         op('+',0,6)
     # Adjust before division. (2^64-1)^2 + d-1 fits 128 bits.
     adjusted,up,dec=c.label(),c.label(),c.label()
-    c.branch('==',5,0,adjusted)
-    if checked or reuse and getattr(c,'dense',False):
+    floor_only = checked and c.wide_ratio and c.ratios == {"muldiv"}
+    if not floor_only:
+        c.branch('==',5,0,adjusted)
+    if not floor_only and (checked or reuse and getattr(c,'dense',False)):
         # ceil(P/d) = floor((P+d-1)/d). Add d with carry before
         # sharing strict's checked decrement. P+d fits two limbs.
         decrement=c.label()
@@ -250,7 +266,7 @@ def ratio(c):
         c.alu('-',2,1)
         c.mark(dec)
         c.alu('-',0,1)
-    else:
+    elif not floor_only:
         c.branch('==',5,1,up)
         c.branch('!=',0,0,dec)
         c.branch('==',2,0,'bad_ratio')
@@ -269,23 +285,34 @@ def ratio(c):
     wide,normalize,done=c.label(),c.label(),c.label()
     c.branch('!=',2,0,wide)
     op('/',0,4)
-    c.jump(done)
+    # Keep the same failure edges, including overflow. On the one-word
+    # path a second success exit costs one slot and removes one taken jump.
+    split = _split_digits(c)
+    if split:
+        c.const(5,0)
+        c.emit(0x95,text='exit')
+    else:
+        c.jump(done)
     c.mark(wide)
     c.branch('>=',4,9,normalize,reg=True)
     # Small divisor. Each digit can be divided in one 64-bit register.
-    c.mov(3,0)
-    op('/',3,9)
+    # After adjustment r5 is dead until the result status is written.
+    # Keep the low digit there and split the upper digit in place.
+    high, low = (0,5) if split else (3,0)
+    if split:low_word(low,0)
+    else:c.mov(high,0)
+    op('/',high,9)
     op('*',2,9)
-    op('+',2,3)
-    c.mov(3,2)
-    op('/',3,4)
+    op('+',2,high)
+    c.mov(high,2)
+    op('/',high,4)
     op('%',2,4)
     op('*',2,9)
-    op('%',0,9)
-    op('+',0,2)
-    op('/',0,4)
-    op('*',3,9)
-    op('+',0,3)
+    if not split:op('%',low,9)
+    op('+',low,2)
+    op('/',low,4)
+    op('*',high,9)
+    op('+',0,low if split else high)
     c.jump(done)
     c.mark(normalize)
     # Normalize d into [2^63,2^64). Since high<d, shifting the numerator
@@ -302,8 +329,7 @@ def ratio(c):
         c.mov(3,0)
         op('/',3,9)
         op('*',3,6)
-        c.mov(7,0)
-        op('%',7,9)
+        low_word(7,0)
         op('*',7,6)
         op('/',7,9)
         op('+',3,7)
@@ -343,9 +369,13 @@ def ratio(c):
         if getattr(c,'compact_wide',False):c.store(10,-8,1)
         c.mov(1,3)
         op('*',1,9)
-    c.mov(6,0)
-    op('/',6,9)
-    op('%',0,9)
+    # In the normalized path r0 holds the upper digit until it is
+    # consumed. The second estimate can then occupy r0 directly.
+    high, low = (0,5) if split else (6,0)
+    if split:low_word(low,0)
+    else:c.mov(high,0)
+    op('/',high,9)
+    if not split:op('%',low,9)
     if fused:op('*',9,3)
     def limb(r):
         if fused:c.emit(103,r,imm=32,text=f'r{r} <<= 32')
@@ -354,8 +384,8 @@ def ratio(c):
     # Once the estimate is available, the old numerator can hold the
     # remainder. The final correction only needs to update the quotient.
     rem = 2 if reuse else 7
-    for digit in (6,0):
-        q = 7 if reuse and digit==6 else 5
+    for digit in (high,low):
+        q = 7 if reuse and digit==high else (0 if split else 5)
         c.mov(q,2)
         op('/',q,3)
         if not reuse:c.mov(7,2)
@@ -368,18 +398,20 @@ def ratio(c):
         for correction in range(2):
             c.branch('>=',rem,8,exact,reg=True)
             c.alu('-',q,1)
-            if reuse and digit==0 and correction==1:break
+            if reuse and digit==low and correction==1:break
             op('-',8,4)
             op('+',rem,step)
             if not correction:c.branch('<',rem,step,exact,reg=True)
         c.mark(exact)
-        if digit==6:
+        if digit==high:
             if not reuse:c.mov(2,7)
             op('-',2,8)
             if not reuse:c.mov(6,5)
             limb(7 if reuse else 6)
-    c.mov(0,7 if reuse else 6)
-    op('+',0,5)
+    if split:op('+',0,7)
+    else:
+        c.mov(0,7 if reuse else 6)
+        op('+',0,5)
     if not fused and getattr(c,'compact_wide',False):c.load(1,10,-8)
     c.mark(done)
     c.const(5,0)

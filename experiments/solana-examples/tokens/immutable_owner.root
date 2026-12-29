@@ -1,0 +1,13 @@
+program immutable_owner
+checked integers
+input tag:u8
+account wallet signer mut
+account mint mint2022
+account payer signer
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+require tag == 7
+require wallet.owner == spl.key
+require wallet.size == 170
+invoke(spl,[write(wallet)],[u8(22)])
+invoke(spl,[write(wallet),read(mint)],[u8(18),pubkey(payer.key)])
+accept

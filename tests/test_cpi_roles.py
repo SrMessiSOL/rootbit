@@ -20,6 +20,7 @@ try:
     from solders.pubkey import Pubkey
     from solders.transaction import Transaction
     from solders.transaction_metadata import FailedTransactionMetadata
+    from solders.transaction_status import InstructionErrorCustom, TransactionErrorInstructionError
 except ImportError:
     LiteSVM = None
 
@@ -32,6 +33,34 @@ LATE = SOURCE.replace(f"pda reserve = {SEEDS}\n", "").replace(
 
 
 class Permissions(unittest.TestCase):
+    def test_pda_syscall_argument_count(self):
+        for explicit in (True, False):
+            source = SOURCE if explicit else SOURCE.replace(", explicit_bump(ledger.bump)", "")
+            blob = ir.encode(source)
+            for optimized in (True, False):
+                _, asm = compile_program(blob, optimize=optimized)
+                rows = asm.splitlines()
+                call = "sol_create_program_address" if explicit else "sol_try_find_program_address"
+                index = next(i for i, row in enumerate(rows) if row.endswith("call " + call))
+                last_arg = 4 if explicit and optimized else 5
+                self.assertIn(f"r{last_arg} +=", rows[index - 1])
+
+    def test_interface_callee_with_bounded_loop(self):
+        source = """program threshold
+checked integers
+input amount:u64
+account mint mint_any spl
+callee spl token_interface
+let count:u8 = mint.decimals
+var total:u64 = 1
+for i in 0..count limit 40
+    total = total * 3
+done
+require amount >= total
+accept
+"""
+        compile_program(ir.encode(source))
+
     def test_utf8_seed_round_trip_and_byte_limit(self):
         seed = "\U0001f511" * 8
         self.assertEqual(len(seed.encode()), 32)
@@ -145,7 +174,7 @@ class Treasury(unittest.TestCase):
             self.vm.set_account(key, Account(10**7, data, self.spl))
 
     def send(self, tag, amount, *, manager=None, signed=True, writable=True,
-             error=False, called=True, outer=None):
+             error=False, calls=1, outer=None, custom=None):
         manager = manager or self.manager
         accounts = [AccountMeta(manager.pubkey(), signed, False),
                     AccountMeta(self.ledger, False, True), AccountMeta(self.reserve, outer is not None, writable),
@@ -161,9 +190,10 @@ class Treasury(unittest.TestCase):
         self.assertEqual(isinstance(result, FailedTransactionMetadata), error, str(result))
         meta = result.meta() if error else result
         inner = [x for group in meta.inner_instructions() for x in group]
-        self.assertEqual(len(inner), int(called))
-        if called:
-            call = inner[0].instruction()
+        self.assertEqual(len(inner), calls)
+        for item in inner:
+            self.assertEqual(item.stack_height(), 2)
+            call = item.instruction()
             keys = tx.message.account_keys
             self.assertEqual(keys[call.program_id_index], self.spl)
             self.assertEqual([keys[i] for i in call.accounts],
@@ -172,6 +202,8 @@ class Treasury(unittest.TestCase):
             self.assertEqual(call.data, pack("<BQB", 12, amount, self.header[2]))
         if error:
             self.assertEqual(before, [self.vm.get_account(a.pubkey) for a in accounts])
+        if custom is not None:
+            self.assertEqual(result.err(), TransactionErrorInstructionError(0, InstructionErrorCustom(custom)))
         if outer:
             self.assertIn("Custom(10)", str(result.err()))
         return meta.compute_units_consumed()
@@ -196,17 +228,17 @@ class Treasury(unittest.TestCase):
             self.assertEqual(self.vm.get_account(self.ledger).data,
                              self.header + pack("<5Q", 2, 20, 45, 45, 20))
             self.assertEqual(snapshot, [self.vm.get_account(k) for k in (self.reserve, self.wallet)])
-            self.send(1, 1, error=True, called=False)
+            self.send(1, 1, error=True, calls=0)
 
     def test_failed_calls_restore_all_accounts(self):
         for source in (SOURCE, LATE):
             self.vm.add_program(self.program, bundle([(0, source), (1, source)]))
             self.install()
             for options in (dict(manager=self.other), dict(signed=False), dict(writable=False)):
-                self.send(1, 1, **options, error=True, called=False)
+                self.send(1, 1, **options, error=True, calls=0)
             for layout in (dict(bump=self.bump ^ 1), dict(slots=0), dict(suffix=b"x")):
                 self.install(**layout)
-                self.send(1, 1, error=True, called=False)
+                self.send(1, 1, error=True, calls=0)
             self.install(decimals=5)
             self.send(1, 1, error=True)
 
@@ -214,8 +246,8 @@ class Treasury(unittest.TestCase):
         self.vm.add_program(self.program, bundle([(0, LATE), (1, LATE)]))
         self.reserve = self.other.pubkey()
         self.install()
-        self.send(1, 1, outer=self.other, error=True, called=False)
-        self.send(1, 1, error=True, called=False)
+        self.send(1, 1, outer=self.other, error=True, calls=0)
+        self.send(1, 1, error=True, calls=0)
 
     def test_entry_bump_is_snapshotted(self):
         changed = SOURCE.replace("invoke(spl, [write(reserve)", "ledger.bump = 0\n    invoke(spl, [write(reserve)")
@@ -223,3 +255,28 @@ class Treasury(unittest.TestCase):
         self.vm.add_program(self.program, bundle([(1, changed)]))
         self.send(1, 5)
         self.assertEqual(self.vm.get_account(self.ledger).data[1], 0)
+
+    def test_checked_bump_survives_two_signed_calls_and_late_failure(self):
+        self.assertNotEqual(self.bump, 0)
+        transfer = next(line for line in SOURCE.splitlines() if "sign_again(reserve)" in line)
+        changed = SOURCE.replace(transfer, f"    ledger.bump = 0\n{transfer}\n{transfer}")
+        for ordered in (False, True):
+            source = changed
+            if ordered:
+                source = changed.replace("require amount > 0", "validate_pda reserve\nrequire amount > 0")
+            for optimized, inline in ((False, False), (True, False), (True, True)):
+                with self.subTest(ordered=ordered, optimized=optimized, inline=inline):
+                    image, _ = compile_program(
+                        ir.encode(source), optimize=optimized, typed_ranges=optimized,
+                        register_alloc=optimized, private_spills=optimized, field_ranges=optimized,
+                        inline_bump=inline)
+                    self.vm.add_program(self.program, image)
+                    self.install()
+                    self.send(1, 3, calls=2)
+                    self.assertEqual(self.vm.get_account(self.ledger).data[1], 0)
+                    for key, balance in ((self.reserve, 14), (self.wallet, 86)):
+                        self.assertEqual(self.vm.get_account(key).data[64:72], pack("<Q", balance))
+                    # The first transfer of 12 succeeds. The second sees only
+                    # 8 left. Both the journal and the first debit must revert.
+                    self.install()
+                    self.send(1, 12, calls=2, error=True, custom=1)

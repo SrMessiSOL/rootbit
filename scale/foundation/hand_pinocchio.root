@@ -1,0 +1,7 @@
+program hand
+checked integers
+input name:u8
+account power mut
+callee lever "7porTR32j7zt69GG4AwoPQx3f3FL2RLpSDKGtPXWTeaQ"
+invoke(lever, [write(power)], [u8(1), u8(name)])
+accept

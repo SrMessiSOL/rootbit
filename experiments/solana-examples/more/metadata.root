@@ -1,0 +1,15 @@
+program setup_metadata
+checked integers
+input tag:u8
+account payer signer mut
+account mint signer mut
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+callee system "11111111111111111111111111111111"
+account rent rentvar
+require tag == 39
+require mint.lamports == 0
+let funds:u64 = 597 * rent.per_byte
+invoke(system,[write_sign(payer),write_sign(mint)],[u8(0),u8(0),u8(0),u8(0),u64(funds),u64(234),pubkey(spl.key)])
+invoke(spl,[write(mint)],[u8(39),u8(0),pubkey(payer.key),pubkey(mint.key)])
+invoke(spl,[write(mint)],[u8(20),u8(2),pubkey(payer.key),u8(0)])
+accept

@@ -37,9 +37,10 @@ def declare(p, name, tail):
 def parse(c):
     if c.p.remaining[2] == "owned_group":
         from .lookup import parse_tail
-        check(not c.p.pdas and not any(row[0] in ("invoke", "create_pda", "close_pda",
-              "move_lamports", "close", "__rbi_close_owned", "break") for _, row in c.p.body),
-              "owned groups require complete passes without CPI or lifecycle effects")
+        from .owner_call import group_safe
+        check(not c.p.pdas and all(group_safe(row) and row[0] not in ("create_pda", "close_pda",
+              "move_lamports", "close", "__rbi_close_owned") for _, row in c.p.body),
+              "owned groups require complete passes without CPI on members or lifecycle effects")
         parse_tail(c, c.p.remaining[1])
         member, = c.p.group.values()
         member.slot = c.reserve(8)
@@ -77,6 +78,38 @@ def parse(c):
             advance(c)
     c.mark(end)
     c.cached_key = None
+
+
+def wire_prefix(c, index):
+    """Prove spans only in the straight-line prefix of this owned group pass.
+
+    At entry the linker has required header + n * stride bytes. The
+    compiler-private counter i is in [0, n). A nonnegative affine offset
+    a*i+b therefore fits when a <= stride and b+width <= header+stride.
+    Keep evaluating the offset, including checked arithmetic, as before.
+    """
+    step = c.wire_stride
+    if not step or not c.optimize or c.p.functions:
+        return
+    terms = {index: (1, 0)}
+
+    from .record_bounds import affine
+    for pos in range(c.body_index+1, len(c.p.body)):
+        _, row = c.p.body[pos]
+        if row[0] == "require":
+            continue
+        if len(row) != 4 or row[0] != "let" or row[2] != "=":
+            break
+        expr = row[3]
+        if (isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name)
+                and expr.func.id in ("wire8", "wire64") and len(expr.args) == 1):
+            offset = affine(expr.args[0], terms)
+            width = 1 if expr.func.id == "wire8" else 8
+            if offset and offset[0] <= step and offset[1]+width <= c.p.input_size+step:
+                c.wire_sites[pos] = (expr, c.body_index, *offset, width)
+        value = affine(expr, terms)
+        if value and value[0] <= step and value[1] <= c.p.input_size + step:
+            terms[row[1]] = value
 
 
 def reuse(c):

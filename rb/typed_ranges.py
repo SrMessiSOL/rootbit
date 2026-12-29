@@ -62,6 +62,30 @@ def ordered_guard(body, i, test, *, wide=False):
     return ast.Compare(low[0], [ORDER[allowed]()], [low[1]])
 
 
+def narrow_guard(program, i, uses):
+    """Keep the rejection point. A successful two-word guard proves hi == 0."""
+    if i < 17:
+        return None
+    row = program.body[i][1]
+    if not (row[0] == "require" and (len(row) == 2 or len(row) == 4 and row[2] == "else")
+            and comparison(row[1])):
+        return None
+    pair = ordered_guard(program.body, i, row[1], wide=True)
+    if not pair:
+        return None
+    (lo, limit), (hi, top), relation = pair
+    flag = row[1].left.id
+    if (relation is not ast.LtE or not literal(limit) or limit.value != opt.MAX
+            or not literal(top) or top.value or not flag.startswith("__rbi_")
+            or not flag.isidentifier() or flag in program.names or uses.get(flag) != [i-15, i]):
+        return None
+    for index, limb_node in ((i-17, lo), (i-16, hi)):
+        if (not isinstance(limb_node, ast.Name) or limb_node.id == flag
+                or program.body[index][1][:-1] != ["let", limb_node.id, "="]):
+            return None
+    return ["require", ast.Compare(hi, [ast.Eq()], [top]), *row[2:]]
+
+
 def direct_guard(program, i, uses):
     """Retire a private word-order flag consumed by exactly one guard.
 
@@ -126,6 +150,20 @@ class Facts:
         self.scopes.append((self.ranges.copy(), self.values.copy(), test, None))
         if test is not None:
             self.refine(test)
+
+    def loop_index(self, row):
+        """Body facts for the immutable counter of a checked native loop."""
+        # begin_loop checked the capacity and skipped zero iterations. At
+        # each back edge the private index is incremented and compared with
+        # the same immutable snapshot. No body fact is carried to the next
+        # iteration or the exit. leave() restores the pre-loop scope.
+        index, limit = row[1], int(row[-1])
+        self.ranges[index] = (0, limit - 1)
+        if len(row) == 9 and row[6] in self.ranges:
+            bound = row[6]
+            self.ranges[bound] = intersect(self.ranges[bound], ast.Eq, (1, limit))
+            self.add_edge(bound, index)
+            self.ranges["gt", bound, index] = True
 
     def otherwise(self):
         facts, values, test, _ = self.scopes[-1]

@@ -1,0 +1,16 @@
+program price
+checked integers
+account update
+require owned_by_key(update,"rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ") == 1
+require update.size >= 133
+require load64(update,0) == 14840625886530892066
+let full:u64 = load8(update,40)
+require full <= 1
+let offset:u64 = 74 - full
+require update.size >= offset + 60
+let price:u64 = load64(update,offset)
+let confidence:u64 = load64(update,offset + 8)
+let exponent:u64 = load32(update,offset + 16)
+let published:u64 = load64(update,offset + 20)
+log64(price,confidence,exponent,published,full)
+accept

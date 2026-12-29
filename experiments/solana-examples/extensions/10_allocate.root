@@ -1,0 +1,13 @@
+program allocate_extension
+checked integers
+input tag:u8 space:u64
+account payer signer mut
+account mint signer mut
+callee system "11111111111111111111111111111111"
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+account rent rentvar
+require tag == 10
+require mint.lamports == 0
+let amount:u64 = (128 + space) * rent.per_byte
+invoke(system,[write_sign(payer),write_sign(mint)],[u8(0),u8(0),u8(0),u8(0),u64(amount),u64(space),pubkey(spl.key)])
+accept

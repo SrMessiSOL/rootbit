@@ -1,0 +1,11 @@
+program hand
+checked integers
+input length:u8 middle:u8 upper:u8 high:u8 name:u8
+account power mut
+callee lever "7porTR32j7zt69GG4AwoPQx3f3FL2RLpSDKGtPXWTeaQ"
+require middle == 0 else 18
+require upper == 0 else 18
+require high == 0 else 18
+require name <= 127 else 18
+invoke(lever, [write(power)], [u8(1), u8(0), u8(0), u8(0), u8(name)])
+accept

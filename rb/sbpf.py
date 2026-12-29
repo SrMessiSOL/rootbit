@@ -2,6 +2,8 @@
 from struct import pack
 
 MEMSET = 0x3770FB22    # sol_memset_
+LOG_TEXT = 0x207559BD
+LOG_PUBKEY = 0x7EF088CA
 LOG64 = 0x5C2A3178    # sol_log_64_
 FIND_PDA = 0x48504A38  # sol_try_find_program_address
 INVOKE = 0xA22B9C85    # sol_invoke_signed_c
@@ -84,7 +86,7 @@ class Assembler:
 
     def syscall(self, number):
         self.emit(0x85, imm=number, text="call " + {SHA256: "sol_sha256", CURVE_POINT: "sol_curve_validate_point", FIND_PDA: "sol_try_find_program_address",
-                                                   INVOKE: "sol_invoke_signed_c", MEMSET: "sol_memset_", LOG64: "sol_log_64_"}[number])
+                                                   INVOKE: "sol_invoke_signed_c", MEMSET: "sol_memset_", LOG_TEXT: "sol_log_", LOG_PUBKEY: "sol_log_pubkey", LOG64: "sol_log_64_"}[number])
 
     def finish(self, status):
         self.const(0, status)

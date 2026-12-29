@@ -1,0 +1,7 @@
+source decision.root
+input revision:u64
+account state signer mut owned version:u64 yes:u64 deny:u64 required:u64 status:u8
+allow state.status == 0 and revision == state.version and revision < 18446744073709551615
+set state.status = 1 if state.yes >= state.required and state.yes > state.deny else 2
+set state.version = revision + 1
+keep state.yes state.deny state.required

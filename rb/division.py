@@ -108,7 +108,7 @@ def compact(c, node, env, depth):
 
 def direct(c, node, env, depth):
     """A checked top-level binding has no live scratch registers."""
-    if (env or depth or not c.typed_integers or c.intervals is None or c.compact_math
+    if (env or depth or not c.typed_integers or c.intervals is None
             or c.fixed or c.pinned or c.native_env is not None or not hasattr(c, "body_index")):
         return False
     row = c.p.body[c.body_index][1]
@@ -128,7 +128,7 @@ def direct(c, node, env, depth):
     return True
 
 
-def stage(c, arg, reg):
+def stage(c, arg, reg, *, keep_input=False):
     """Retain source validation and any account pointer reload."""
     pc = len(c.insns)
     c.value(arg, depth=1)
@@ -140,7 +140,13 @@ def stage(c, arg, reg):
     check(dst == 2 and ((op in (0x71, 0x69, 0x61, 0x79, 0xb7) and len(c.insns) == pc+1)
                         or (op == 0x18 and len(c.insns) == pc+2 and c.insns[pc+1][0] == 0)),
           "unexpected division argument load")
+    original = c.insns[pc]
     c.insns[pc] = op, reg, src, off, imm, text.replace(" r2,", f" r{reg},")
+    # Only the destination changed. A marked read still has the same
+    # source register, offset and width, even across a preceding loop.
+    if keep_input and c.input_loads.get(id(original)) is original:
+        replacement = c.insns[pc]
+        c.input_loads[id(replacement)] = replacement
 
 
 def shift(c, reg, bits):
@@ -148,11 +154,122 @@ def shift(c, reg, bits):
            text=f"r{reg} {'<<' if bits > 0 else '>>'}= {abs(bits)}")
 
 
-def word_digits(c, mode, small, done):
+def digit_shift(c, reg, bits):
+    """Use positive immediate operands with known register effects."""
+    distance = abs(bits)
+    while distance:
+        step = min(distance, 30)
+        c.alu("*" if bits > 0 else "/", reg, 1 << step)
+        distance -= step
+
+
+def bounded_digits(c, quotient, bits, done):
+    """Finish r3:r2 / r5 with at most two full digits or 64/bits narrow ones."""
+    # Keep the cheap two-digit path for a small running remainder, even
+    # when the declared divisor bound is large. A full digit that would
+    # overflow switches to narrower digits before consuming any input.
+    narrow = c.label()
+    c.const(1, 2)
+    for width in (32, bits):
+        if width != 32:
+            c.mark(narrow)
+            c.alu("*", 1, 32 // width)
+        again = c.label()
+        c.mark(again)
+        if width == 32:
+            c.const(4, 1 << 32)
+            c.branch(">=", 3, 4, narrow, reg=True)
+        c.mov(4, 2)
+        digit_shift(c, 4, width - 64)
+        digit_shift(c, 2, width)
+        digit_shift(c, 3, width)
+        c.alu("+", 3, 4, reg=True)
+        if quotient:
+            c.mov(4, 3)
+            c.alu("/", 4, 5, reg=True)
+            c.alu("+", 2, 4, reg=True)
+        c.alu("%", 3, 5, reg=True)
+        c.alu("-", 1, 1)
+        c.repeat_bounds[len(c.insns)] = 64 // width - 1
+        c.branch("!=", 1, 0, again)
+        if not quotient:
+            c.mov(2, 3)
+        if width == 32:
+            c.jump(done)
+
+
+def bounded_division(c, node, env, depth):
+    """Direct compact u128 / u64 with a checked bound on the divisor."""
+    if (not c.compact_math or c.field_facts is None or c.intervals is None
+            or node.func.id == "__rb17remhi"):
+        return False
+    # Only the literal zero upper divisor limb may be omitted. Stage
+    # every other operand once, in order, with the normal load checks.
+    divisor, upper = node.args[2:]
+    if (not isinstance(upper, ast.Constant) or type(upper.value) is not int or upper.value != 0
+            or not direct(c, node, env, depth)):
+        return False
+    limits = c.field_facts.bounds(divisor, c.intervals.ranges)
+    if limits is None or not 0 <= limits[0] <= limits[1] <= 1 << 62:
+        return False
+    # Preserve quotient reuse on already-specialized immutable sites.
+    if isinstance(divisor, ast.Name) and c.word_proofs:
+        known = opt.bounds(divisor, c.intervals.ranges)
+        if known is not None and known[1] <= 1 << 32:
+            return False
+    # The loop backedge invalidates register-based input provenance.
+    # Preserve the emitter's independent read classification at these sites.
+    loop = limits[1] > 1 << 48
+    for arg, reg in zip(node.args[:3], (2, 3, 5), strict=True):
+        stage(c, arg, reg, keep_input=loop)
+    if limits[0] == 0:
+        c.check("==", 5, 0, 13)
+    quotient = node.func.id == "__rb17quot"
+    wide, done = c.label(), c.label()
+    c.alu("%", 3, 5, reg=True)
+    c.branch("!=", 3, 0, wide)
+    c.alu("/" if quotient else "%", 2, 5, reg=True)
+    c.jump(done)
+    c.mark(wide)
+    if loop:
+        bits = 8 if limits[1] <= 1 << 56 else 4 if limits[1] <= 1 << 60 else 2
+        bounded_digits(c, quotient, bits, done)
+        c.mark(done)
+        return True
+    # R < D. Choose k so that R*2**k + digit <= D*2**k - 1 < 2**64.
+    # Each quotient digit fits k bits and replaces consumed input bits.
+    # r1 extracts the next digit. The wrapping shift of r2 is intentional.
+    widths = ((32, 32) if limits[1] <= 1 << 32 else
+              (22, 21, 21) if limits[1] <= 1 << 42 else (16, 16, 16, 16))
+    for i, bits in enumerate(widths):
+        last = i + 1 == len(widths)
+        if i == 0 or bits != widths[i-1]:
+            c.const(1, 1 << (64-bits))
+        base = 1 if bits == 32 else 1 << bits
+        c.mov(4, 2)
+        c.alu("/", 4, 1, reg=True)
+        if quotient or not last:
+            c.alu("*", 2, base, reg=bits == 32)
+        c.alu("*", 3, base, reg=bits == 32)
+        c.alu("+", 3, 4, reg=True)
+        if quotient:
+            c.mov(4, 3)
+            c.alu("/", 4, 5, reg=True)
+            c.alu("+", 2, 4, reg=True)
+        if not quotient or not last:
+            c.alu("%", 3, 5, reg=True)
+    if not quotient:
+        c.mov(2, 3)
+    c.mark(done)
+    return True
+
+
+def word_digits(c, mode, small, done, *, nonzero=False):
     """Divide r3:r2 by r5. Only the low quotient or remainder is requested."""
     quotient = mode == "__rb17quot"
     wide = c.label()
-    c.check("==", 5, 0, 13)
+    if not nonzero:
+        c.check("==", 5, 0, 13)
     if mode == "__rb17remhi":
         c.const(2, 0)
         return
@@ -162,7 +279,7 @@ def word_digits(c, mode, small, done):
     c.jump(done)
     c.mark(wide)
     # R < D. Each next digit is floor((R*B+v) / D), B=2^32.
-    # With a small constant divisor both digits take the scalar path.
+    # With a proven small divisor both digits take the scalar path.
     repeat, normalize, exact, next_digit = [c.label() for _ in range(4)]
     if not small:
         c.const(1, 2)
@@ -234,24 +351,110 @@ def word_digits(c, mode, small, done):
         c.mov(2, 3)
 
 
+def _compact_full(c):
+    """Keep the original lowering unless all arithmetic experiments apply."""
+    return c.compact_math and c.compact_ratios and c.wide_ratio
+
+
+def _one(c, mode, upper, done):
+    """Entered only for N >= D and a two-word divisor."""
+    # H:L >= U:V with floor(H / 2) < U implies N < 2*D.
+    longer = c.label()
+    c.mov(9, 3)
+    shift(c, 9, -1)
+    c.branch(">=", 9, upper, longer, reg=True)
+    if mode == "__rb17quot":
+        c.const(2, 1)
+    elif mode == "__rb17remlo":
+        c.alu("-", 2, 5, reg=True)
+    else:
+        exact = c.label()
+        c.alu("-", 3, upper, reg=True)
+        c.branch(">=", 2, 5, exact, reg=True)
+        c.alu("-", 3, 1)
+        c.mark(exact)
+        c.mov(2, 3)
+    c.jump(done)
+    c.mark(longer)
+
+
+def _prefix(c, upper, slow):
+    """Drop a byte only if the new prefix is smaller than the divisor."""
+    # r4:r3 is the exact prefix followed by r8 unconsumed bits in r2.
+    # Test its next high word first. No overflow is possible here since
+    # r8 >= 16 at loop entry, so the prefix has at most 112 bits.
+    again, undo = c.label(), c.label()
+    c.mark(again)
+    c.mov(9, 3)
+    shift(c, 9, -56)
+    shift(c, 4, 8)
+    c.alu("+", 4, 9, reg=True)
+    c.branch(">=", 4, upper, undo, reg=True)
+    shift(c, 3, 8)
+    c.mov(9, 2)
+    shift(c, 9, -56)
+    c.alu("+", 3, 9, reg=True)
+    shift(c, 2, 8)
+    c.alu("-", 8, 8)
+    c.repeat_bounds[len(c.insns)] = 6
+    c.branch(">", 8, 8, again)
+    c.jump(slow)
+    c.mark(undo)
+    shift(c, 4, -8)
+
+
+def _two_digits(c, mode, slow, done):
+    """Share the scalar fallback in a dynamic two-word division."""
+    # r8 counts unconsumed bits. When the remainder no longer fits
+    # 32 bits, resume ordinary restoring division at exactly that bit.
+    again = c.label()
+    c.const(7, 1 << 32)
+    c.mark(again)
+    c.branch(">=", 3, 7, slow, reg=True)
+    c.mov(9, 2)
+    c.alu("/", 9, 7, reg=True)
+    c.alu("*", 3, 7, reg=True)
+    c.alu("+", 3, 9, reg=True)
+    c.alu("*", 2, 7, reg=True)
+    if mode == "__rb17quot":
+        c.mov(9, 3)
+        c.alu("/", 9, 5, reg=True)
+        c.alu("+", 2, 9, reg=True)
+    c.alu("%", 3, 5, reg=True)
+    c.alu("-", 8, 32)
+    c.repeat_bounds[len(c.insns)] = 1
+    c.branch("!=", 8, 0, again)
+    if mode == "__rb17remlo":
+        c.mov(2, 3)
+    c.jump(done)
+
+
 def emit(c, node, env, depth):
     check(len(node.args)==4 and not node.keywords, 'expected four limbs')
     if single_word(c, node, env, depth):
+        return
+    if bounded_division(c, node, env, depth):
         return
     if c.compact_math and c.typed_integers and compact(c, node, env, depth):
         return
     fp = 10
     frame = c.frame
     saved = {}
-    simple = direct(c, node, env, depth)
-    if simple:
+    word_divisor = (not env and c.intervals is not None
+                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
+    # Facts.bind records a native result only after the call succeeds.
+    # An upper bound alone permits two digits, never removal of a zero
+    # check. Preserve the compact policy for all other dynamic divisors.
+    d = node.args[2]
+    limits = opt.bounds(d, c.intervals.ranges) if word_divisor and c.word_proofs else None
+    bounded = isinstance(d, ast.Name) and limits is not None and limits[1] <= 1 << 32
+    full = not word_divisor and _compact_full(c) and direct(c, node, env, depth)
+    simple = full or (not c.compact_math or bounded) and direct(c, node, env, depth)
+    if simple and not full:
         from .paired_ratios import reuse
         if reuse(c, node):
             return
-    word_divisor = (not env and c.intervals is not None
-                    and opt.bounds(node.args[3], c.intervals.ranges) == (0, 0))
-    small = (simple and word_divisor and isinstance(node.args[2], ast.Constant)
-             and node.args[2].value <= 1 << 32)
+    small = simple and word_divisor and (bounded or isinstance(d, ast.Constant) and d.value <= 1 << 32)
     # At a top-level checked binding r0 is the input pointer and r1-r5
     # are scratch. Keep the generic save set in nested expressions.
     upper = 1 if simple else 6
@@ -263,10 +466,11 @@ def emit(c, node, env, depth):
         c.store(fp,saved[reg],reg)
     if simple:
         for arg, reg in zip(node.args, (2, 3, 5) if word_divisor else (2, 3, 5, upper)):
-            stage(c, arg, reg)
+            stage(c, arg, reg, keep_input=full)
         if word_divisor:
             done = c.label()
-            word_digits(c, node.func.id, small, done)
+            word_digits(c, node.func.id, small, done,
+                        nonzero=small and limits is not None and limits[0] > 0)
             c.mark(done)
             for reg, slot in saved.items():
                 c.load(reg, fp, slot)
@@ -315,7 +519,15 @@ def emit(c, node, env, depth):
     c.mark(high)
     slow=c.label()
     c.const(8,64)
-    if simple:
+    if full:
+        if not upper_only:
+            wide = c.label()
+            c.branch("!=", upper, 0, wide)
+            _two_digits(c, mode, slow, done)
+            c.mark(wide)
+        _one(c, mode, upper, done)
+        _prefix(c, upper, slow)
+    elif simple:
         # If (H >> 8) < D.high then (H:L >> 8) < D. The first 56
         # quotient bits are zero. Start with that exact remainder.
         ordinary = slow if upper_only else c.label()
@@ -334,7 +546,7 @@ def emit(c, node, env, depth):
             c.mark(ordinary)
     # A one-word divisor always yields a one-word remainder. Its upper
     # result already returned zero above, so omit the scalar paths.
-    if not upper_only:
+    if not full and not upper_only:
         if not word_divisor:
             c.branch('!=',upper,0,slow)
         c.const(7,1<<32)

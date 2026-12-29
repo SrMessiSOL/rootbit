@@ -1,0 +1,16 @@
+program guard
+checked integers
+input discriminator:u64
+account sender signer mut
+account source mut token2022
+account destination mut token2022
+account mint mint2022
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+callee system "11111111111111111111111111111111"
+pda destination = ["pda"]
+require discriminator == 8109684226285490581
+require destination.authority == destination.key
+require mint.key == source.mint
+require mint.key == destination.mint
+invoke(spl,[write(source),read(mint),write(destination),sign(sender)],[u8(12),u64(1),u8(mint.decimals)])
+accept

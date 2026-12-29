@@ -1,0 +1,11 @@
+program fund_vault
+checked integers
+input selector:u8 rest:u8[7] amount:u64
+account payer signer mut
+account vault mut
+callee system "11111111111111111111111111111111"
+pda vault = ["rent_vault"]
+require wire64(0) == 5126069115465968768 else 101
+require owned_by_key(vault, "11111111111111111111111111111111") == 1 else 3011
+invoke(system, [write_sign(payer), write(vault)], [u8(2),u8(0),u8(0),u8(0),u64(amount)])
+accept

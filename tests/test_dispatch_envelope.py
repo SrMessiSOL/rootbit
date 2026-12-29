@@ -51,7 +51,22 @@ RECEIPT = pack("<BQ", 13, 2)
 
 
 class DispatchEnvelope(unittest.TestCase):
+    def test_compact_scan_policy(self):
+        with self.assertRaisesRegex(ValueError, "compact scan"):
+            bundle(ROUTES, compact_scan=True)
+        with self.assertRaisesRegex(ValueError, "compact scan"):
+            bundle(ROUTES, decode_first=True, compact_scan=1)
+        self.assertEqual(bundle(ROUTES, decode_first=True),
+                         bundle(ROUTES, decode_first=True, compact_scan=False))
+        for alias, saved in ((61, 16), (0, 24), ("IllegalOwner", 24)):
+            options = dict(decode_first=True, errors={**ERR, "alias": alias})
+            self.assertEqual(len(bundle(ROUTES, **options))
+                             - len(bundle(ROUTES, compact_scan=True, **options)), saved)
+
     def test_local_error_contract(self):
+        for name in ("mut.missing", "mut.tech", "signer.shop", "alias.tech.shop", "alias.shop.missing"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                bundle(ROUTES, decode_first=True, handler_errors={FINISH: {name: 71}})
         self.assertEqual(bundle(ROUTES), bundle(ROUTES, handler_errors={}, long_dispatch=False))
         for options in (dict(long_dispatch=1), dict(handler_errors={SET: {"custom.72": -1}}),
                         dict(handler_errors={FINISH + " ": {"custom.72": 71}}),
@@ -251,6 +266,35 @@ accept
                 self.assertIn(reason, str(result.err()))
             for role, account in before.items():
                 self.assertEqual(vm.get_account(keys[role]), account)
+            return meta.compute_units_consumed()
+
+    def test_compact_scan_cost_and_precedence(self):
+        # Count distinct records separately from duplicate ABI words.
+        for ranged, long in ((False, False), (True, True)):
+            options = dict(decode_first=True, typed_ranges=ranged, long_dispatch=long,
+                           errors={**ERR, "alias.shop.tech": 71}, allow_extra_accounts=True)
+            images = [bundle(ROUTES, compact_scan=use, **options) for use in (False, True)]
+            self.assertLess(len(images[1]), len(images[0]))
+            for data, roles, error, flags in (
+                    (b"", "", "InvalidInstructionData", ""),
+                    (JOB, "", "NotEnoughAccountKeys", ""),
+                    (JOB, "T", "NotEnoughAccountKeys", ""),
+                    (JOB, "TS", None, ""),
+                    (JOB, "TSXYX", None, ""),
+                    (RECEIPT, "TSSXYXT", None, ""),
+                    (JOB, "TT", 71, ""),
+                    (RECEIPT, "TST", 61, ""),
+                    (JOB[:-1], "TT", "InvalidInstructionData", ""),
+                    (b"\xff" + JOB[1:], "TSXX", "InvalidInstructionData", "unsigned"),
+                    (JOB, "TSXY", 62, "unsigned"),
+                    (JOB, "TS", 63, "readonly"),
+                    (JOB, "TS", 65, "size"),
+                    (JOB, "TS", "IncorrectProgramId", "foreign"),
+                    (pack("<BQ", 11, 9), "TSX", 72, "")):
+                with self.subTest(ranged=ranged, data=data, roles=roles, flags=flags):
+                    old, new = (self.check_call(im, data, roles, error, flags=flags)
+                                for im in images)
+                    self.assertEqual(old - new, 2 * len(set(roles)))
 
     def test_separate_trailing_inputs(self):
         code = bundle(ROUTES, decode_first=True, errors=ERR, trailing_inputs={FINISH})
@@ -379,6 +423,19 @@ accept
         self.check_call(code, RECEIPT, "TST", 61)
         self.check_call(code, RECEIPT, "TSS")
         self.check_call(code, JOB[:-1], "TT", "InvalidInstructionData")
+
+    def test_handler_permissions_do_not_leak_between_operations(self):
+        local = {FINISH: {"mut.shop": 82, "signer.tech": 83, "alias.shop.tech": 84}}
+        for global_errors, other_alias in ((ERR, 61), ({**ERR, "alias.shop.tech": 85}, 85)):
+            code = bundle(ROUTES, decode_first=True, errors=global_errors, handler_errors=local)
+            self.check_call(code, JOB, "TS", 82, flags="readonly")
+            self.check_call(code, JOB, "TS", 83, flags="unsigned")
+            self.check_call(code, JOB, "TT", 84)
+            self.check_call(code, RECEIPT, "TSS", 63, flags="readonly")
+            self.check_call(code, RECEIPT, "TSS", 62, flags="unsigned")
+            self.check_call(code, RECEIPT, "TTT", other_alias)
+            self.check_call(code, JOB, "TS")
+            self.check_call(code, RECEIPT, "TSS")
 
     def test_tail_and_aliases(self):
         for code in self.strict, self.extra:

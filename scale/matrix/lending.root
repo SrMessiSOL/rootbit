@@ -1,0 +1,64 @@
+program reserve_ledger
+checked integers
+record Position cash:u64 shares:u64 marker:opaque8
+input tag:u8 revision:u64 op:u8 idx:u64 amount:u64 minimum:u64
+account pool mut owned version:u64 available:u64 borrowed:u128 supply:u64 padding:opaque8
+account book mut owned prefix target:pubkey holder:pubkey
+account actor signer
+require revision == pool.version else 6460
+require book.target == pool.key else 6461
+require book.holder == actor.key else 6462
+require op <= 1 else 6463
+require amount > 0 else 6464
+let wad:u128 = 1000000000000000000
+let liquid:u128 = u128(pool.available) * wad
+var rate:u128 = wad
+if pool.supply == 0
+    require liquid == 0 else 6465
+    require pool.borrowed == 0 else 6465
+else
+    if liquid == 0
+        require pool.borrowed > 0 else 6465
+    end
+    rate = mul_div_floor(u128(pool.supply),wad * wad,liquid,pool.borrowed)
+    require rate > 0 else 6466
+end
+var numerator:u128 = rate
+var denominator:u128 = wad
+if op == 1
+    numerator = wad
+    denominator = rate
+end
+let output:u64 = u64(mul_div_floor(u128(amount),numerator,denominator))
+require output > 0 else 6467
+view mut item = tail(book)[idx] as Position
+    let cash:u64 = item.cash
+    let shares:u64 = item.shares
+    var next_cash:u64 = cash
+    var next_shares:u64 = shares
+    if op == 0
+        require cash >= amount else 6468
+        next_cash = cash - amount
+        next_shares = shares + output
+    else
+        require shares >= amount else 6469
+        next_cash = cash + output
+        next_shares = shares - amount
+    end
+    item.cash = next_cash
+    item.shares = next_shares
+endview
+if op == 0
+    pool.available = pool.available + amount
+    pool.supply = pool.supply + output
+else
+    require pool.available >= output else 6470
+    pool.available = pool.available - output
+    pool.supply = pool.supply - amount
+    if pool.supply == 0
+        require pool.borrowed == 0 else 6472
+    end
+end
+require output >= minimum else 6471
+pool.version = pool.version + 1
+accept

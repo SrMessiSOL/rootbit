@@ -1,0 +1,5 @@
+source ../matrix/simple/duration.root
+input seconds:u64
+account state signer mut owned millis:u64
+allow seconds >= 1 and seconds <= 86400
+set state.millis = seconds * 1000

@@ -1,0 +1,11 @@
+program initialize_mint
+checked integers
+input tag:u8 decimals:u8
+account mint signer mut
+account authority signer
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+require tag == 1
+require mint.owner == spl.key
+require mint.size == 82
+invoke(spl,[write(mint)],[u8(20),u8(decimals),pubkey(authority.key),u8(1),pubkey(authority.key)])
+accept

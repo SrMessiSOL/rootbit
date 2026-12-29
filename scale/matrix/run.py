@@ -1,4 +1,4 @@
-"""Measure the experimental range pass against an otherwise identical build."""
+"""Measure local range policies and replay the active Lean Core benchmark."""
 import argparse
 import hashlib
 import json
@@ -12,6 +12,7 @@ from importlib.metadata import version
 from rb import ir
 from rb.compiler import compile_program
 from scale.matrix.comparison import catalog, paired, ROOT
+from scale.matrix.previous import validate
 from scale.matrix.report import save
 from tools.profile_elf import profile
 
@@ -26,12 +27,29 @@ def require(ok, reason):
 
 
 def measure(program):
-    # This harness also checks inner instructions, fees, owner, lamports and rollback.
-    from tests.test_compact_families import execute
     source = (ROOT / program.path).read_bytes()
     blob = ir.encode(source.decode("utf8"))
-    images = [compile_program(blob, compact_math=True, register_alloc=True,
-                              typed_ranges=policy)[0] for policy in (False, True)]
+    control, ranges, candidate = [
+        compile_program(blob, compact_math=True, register_alloc=True,
+                        typed_ranges=typed, word_proofs=proofs)[0]
+        for typed, proofs in ((False, False), (True, False), (True, True))]
+    record = dict(ir_sha256=digest(blob), ranges_only_sha256=digest(ranges),
+                  ranges_only_bytes=len(ranges))
+    result = measure_pair(program, source, (control, candidate), record)
+    # An identical image on identical inputs needs no second VM invocation.
+    prior = result if ranges == candidate else measure_pair(program, source, (candidate, ranges), {})
+    reductions = []
+    for row, old in zip(result["cases"], prior["cases"], strict=True):
+        require(row["tx_sha256"] == old["tx_sha256"], "different signed range control")
+        reductions.append(old["test_cu"] - row["test_cu"])
+    require(len(candidate) <= len(ranges) and min(reductions) >= 0, "word proof regression")
+    record["word_cu_saved"] = reductions
+    return result
+
+
+def measure_pair(program, source, images, verification):
+    # This harness also checks inner instructions, fees, owner, lamports and rollback.
+    from tests.test_compact_families import execute
     cases = []
     for c in program.cases:
         (a, base_cu), (b, test_cu) = (execute(image, c.data, c.before) for image in images)
@@ -48,7 +66,7 @@ def measure(program):
                 source=program.source, path=program.path, source_sha256=digest(source),
                 base_bytes=len(images[0]), test_bytes=len(images[1]),
                 base_sha256=digest(images[0]), test_sha256=digest(images[1]),
-                cases=cases, verification=dict(ir_sha256=digest(blob)),
+                cases=cases, verification=verification,
                 base_profile=profile(images[0]), test_profile=profile(images[1]))
 
 
@@ -80,11 +98,15 @@ def summarize(row, previous=None):
         row["decision"] = "flat"
     # Never compare a new workload with a previous specimen of a different shape.
     identity = [row["number"], row["path"], row.get("source_sha256"), row["source"],
-                [{k: v for k, v in c.items() if k not in ("base_cu", "test_cu")} for c in cases]]
+                [{k: v for k, v in c.items() if k not in ("base_cu", "test_cu", "lean_cu")} for c in cases]]
     row["fixture"] = digest(json.dumps(identity, sort_keys=True).encode())
     if previous and previous["fixture"] == row["fixture"]:
         row["since"] = {k: row[k] - previous[k] for k in ("test_bytes", "test_ok", "test_fail")}
         if "costs" in previous:
+            for success, key in ((True, "test_ok"), (False, "test_fail")):
+                subtotal = sum(cost for c, cost in zip(cases, previous["costs"], strict=True)
+                               if c["success"] == success)
+                require(subtotal == previous[key], f"previous {key} disagrees with case costs")
             deltas = [c["test_cu"] - prior
                       for c, prior in zip(cases, previous["costs"], strict=True)]
             row["prior_slower"] = sum(d > 0 for d in deltas)
@@ -95,10 +117,15 @@ def summarize(row, previous=None):
 
 
 def check_previous(rows):
-    """Guard comparable public cases even when the range-off control is slower."""
-    slower = sum(r.get("prior_slower", 0) for r in rows)
-    if slower:
-        raise SystemExit(f"{slower} calls exceeded the previous CU cost. See prior_regressions in matrix.json.")
+    """Require comparable evidence before checking every case and each ELF."""
+    missing = [r["number"] for r in rows if "prior_slower" not in r]
+    if not rows or missing:
+        raise SystemExit(f"Missing previous fixture or case costs for workloads {missing}.")
+    slower = sum(r["prior_slower"] for r in rows)
+    larger = [r["number"] for r in rows if r["since"]["test_bytes"] > 0]
+    if slower or larger:
+        raise SystemExit(f"{slower} calls exceeded the previous CU cost. Larger ELF workloads {larger}. "
+                         "See since and prior_regressions in matrix.json.")
 
 
 def selected(spec):
@@ -125,17 +152,28 @@ def inputs(ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=Path, default=ROOT.parent / "port")
+    parser.add_argument("--lean", type=Path, default=ROOT.parent / "lean",
+                        help="clean percolator-rootbit checkout pinned to the Lean Core port")
     parser.add_argument("--out", type=Path, default=ROOT.parent / "report")
     parser.add_argument("--only", default="1-50")
     parser.add_argument("--previous", type=Path)
-    parser.add_argument("--fail-on-slower", action="store_true")
+    parser.add_argument("--previous-sha", help="expected full revision of the previous snapshot")
+    parser.add_argument("--fail-on-slower", action="store_true",
+                        help="require complete history and reject any per-case CU or ELF increase")
     args = parser.parse_args()
     require(__debug__, "assertions required for the VM harness")
     ids = selected(args.only)
+    if args.previous_sha and not args.previous:
+        parser.error("--previous-sha requires --previous")
+    if args.fail_on_slower and (not args.previous or not args.previous_sha or len(ids) != 50):
+        parser.error("--fail-on-slower requires --previous, --previous-sha and all 50 workloads")
     out = args.out.resolve()
+    if 50 in ids:
+        require(not out.is_relative_to(args.lean.resolve()), "keep reports outside the pinned checkout")
     out.mkdir(parents=True, exist_ok=True)
     previous = json.loads(args.previous.read_text()) if args.previous else {}
+    if args.previous_sha:
+        validate(previous, args.previous_sha, strict=args.fail_on_slower)
     before = {r["number"]: r for r in previous.get("rows", [])}
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)
@@ -166,14 +204,14 @@ def main():
         if p.number in ids:
             attempt(p.number, lambda: record(measure(p)))
     if 50 in ids:
-        def port():
-            dest = out / "percolator.json"
-            dest.unlink(missing_ok=True)
-            subprocess.run([sys.executable, "-B", "-m", "scale.matrix.percolator",
-                            "--port", str(args.port.resolve()), "--out", str(dest)],
-                           check=True, cwd=ROOT)
-            record(json.loads(dest.read_text()))
-        attempt(50, port)
+        def core():
+            from scale.matrix.lean import matrix_row
+            # A fresh process resets the reference's unique account sequence.
+            subprocess.run([sys.executable, "-I", "-B", "scale/matrix/lean_scan.py",
+                            "--port", str(args.lean.resolve()), "--out", str(out), "--scalars"],
+                           cwd=ROOT, check=True)
+            record(matrix_row(json.loads((out / "lean-scan.json").read_text(encoding="utf8")), current))
+        attempt(50, core)
     if ([r["number"] for r in rows] != sorted(ids)
             or len({r["path"] for r in rows}) != len(ids)
             or len({r.get("source_sha256", r["path"]) for r in rows}) != len(ids)):

@@ -1,0 +1,13 @@
+program new_page
+checked integers
+input tag:u8
+account payer signer mut
+account page fresh mut visits:u32 bump:u8
+callee system "11111111111111111111111111111111"
+account rent rentvar
+pda page = ["page_visits",payer.key]
+require tag == 0
+create_pda(payer,page,system,rent)
+page.visits = 0
+page.bump = bump_of(page)
+accept

@@ -1,0 +1,8 @@
+program checking
+account payer signer
+account fresh
+account existing owned
+callee system "11111111111111111111111111111111"
+require fresh.lamports == 0
+require existing.lamports > 0
+accept

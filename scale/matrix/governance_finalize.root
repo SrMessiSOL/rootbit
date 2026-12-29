@@ -1,0 +1,23 @@
+program finish_ballot
+checked integers
+input tag:u8 revision:u64
+account proposal mut owned version:u64 end_slot:u64 power:u64 yes:u64 deny:u64 threshold:u8 status:u8 required:u64 padding:opaque14
+require revision == proposal.version else 6410
+require proposal.status == 0 else 6411
+let slot:u64 = clock_slot()
+require slot > proposal.end_slot else 6412
+require proposal.power > 0 else 6413
+require proposal.threshold > 0 else 6413
+require proposal.threshold <= 100 else 6413
+require proposal.yes <= proposal.power else 6414
+require proposal.deny <= proposal.power - proposal.yes else 6414
+let numerator:u128 = u128(proposal.power) * u128(proposal.threshold)
+proposal.required = u64((numerator + 99) / 100)
+proposal.status = 2
+if proposal.yes >= proposal.required
+    if proposal.yes > proposal.deny
+        proposal.status = 1
+    end
+end
+proposal.version = proposal.version + 1
+accept

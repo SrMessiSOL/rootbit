@@ -89,7 +89,12 @@ def pattern(mode):
     return rows
 
 
-def matches(expected, actual, env):
+def matches(expected, actual, env, zeros=()):
+    # Only the product template opts in. Its two literal zeroes are
+    # the high limbs in X * 0 and Y * 0, never the base or a divisor.
+    if (zeros and isinstance(expected, ast.Constant) and expected.value == 0
+            and isinstance(actual, ast.Name) and actual.id in zeros):
+        return True
     if isinstance(expected, ast.Name):
         key = expected.id
         if key in ("X", "Y", "D"):
@@ -106,10 +111,10 @@ def matches(expected, actual, env):
     if type(expected) is not type(actual):
         return False
     if isinstance(expected, ast.AST):
-        return all(matches(getattr(expected, k), getattr(actual, k), env)
+        return all(matches(getattr(expected, k), getattr(actual, k), env, zeros)
                    for k in expected._fields)
     if isinstance(expected, list):
-        return len(expected) == len(actual) and all(matches(x, y, env) for x, y in zip(expected, actual))
+        return len(expected) == len(actual) and all(matches(x, y, env, zeros) for x, y in zip(expected, actual))
     return expected == actual
 
 
@@ -139,6 +144,77 @@ def product_value(c, node):
     return node
 
 
+def high_product(c):
+    """For r3=x, r2=y, compute the high word with one saved register."""
+    frame = c.frame
+    slot = c.reserve(8)
+    full, exact, done = c.label(), c.label(), c.label()
+    c.const(5, 1 << 32)
+    c.mov(1, 2)
+    c.mov(4, 3)
+    c.alu("/", 2, 5, reg=True)
+    c.alu("/", 3, 5, reg=True)
+    c.branch("!=", 2, 0, full)
+    c.branch("==", 3, 0, done)  # Both upper halves zero, r2 already zero.
+    c.mark(full)
+    c.alu("%", 1, 5, reg=True)
+    c.alu("%", 4, 5, reg=True)
+    # x=aB+b, y=cB+d. Now r1=d, r2=c, r3=a and r4=b.
+    c.store(10, slot, 6)
+    c.mov(6, 1)
+    c.alu("*", 6, 4, reg=True)
+    c.alu("/", 6, 5, reg=True)
+    c.alu("*", 1, 3, reg=True)
+    c.alu("+", 1, 6, reg=True)  # u = ad + floor(bd/B)
+    c.alu("*", 4, 2, reg=True)  # v = bc
+    c.alu("*", 2, 3, reg=True)
+    c.alu("+", 4, 1, reg=True)
+    c.branch(">=", 4, 1, exact, reg=True)
+    c.alu("+", 2, 5, reg=True)  # carry B**2 divided by B
+    c.mark(exact)
+    c.alu("/", 4, 5, reg=True)
+    c.alu("+", 2, 4, reg=True)
+    c.load(6, 10, slot)
+    c.mark(done)
+    c.frame = frame
+
+
+def bounded_high_product(c, node):
+    """Compute the high word when at least one loaded factor fits 32 bits."""
+    if (c.field_facts is None or c.intervals is None or c.native_env is not None
+            or c.fixed or c.pinned or c.free):
+        return False
+    # Both factors have already been evaluated in source order. Use only
+    # the current checked ranges, never a value observed in a prior load.
+    base = 1 << 32
+    for factor, x, y in ((node.right, 3, 2), (node.left, 2, 3)):
+        bound = c.field_facts.bounds(factor, c.intervals.ranges)
+        if bound is not None and 0 <= bound[0] <= bound[1] < base:
+            break
+    else:
+        return False
+    # x = a*B + b. With y < B, a*y + floor(b*y/B) <=
+    # (B-1)^2 + B-2 < B^2. The discarded fraction cannot carry
+    # across another division by B. No spill or wrapping addition.
+    c.const(4, base)
+    c.mov(5, x)
+    c.alu("%", 5, 4, reg=True)
+    c.alu("/", x, 4, reg=True)
+    c.alu("*", 5, y, reg=True)
+    c.alu("*", 2, 3, reg=True)
+    if c.wide_ratio:
+        # Keep the short path for small operands. If a*y = 0 the
+        # high word is necessarily zero and is already in r2.
+        done = c.label()
+        c.branch("==", 2, 0, done)
+    c.alu("/", 5, 4, reg=True)
+    c.alu("+", 2, 5, reg=True)
+    c.alu("/", 2, 4, reg=True)
+    if c.wide_ratio:
+        c.mark(done)
+    return True
+
+
 def emit_product(c, node):
     # Only literal, local, input or account words can occur here. No
     # assignment or other effects separate the two limb projections.
@@ -147,6 +223,15 @@ def emit_product(c, node):
     c.value(node.right)
     if not node.high:
         c.alu("*", 2, 3, reg=True)
+        return
+    if bounded_high_product(c, node):
+        return
+    # Only the top-level checked binding has r1 available. A residue
+    # calculation may call emit_product with live intermediate values.
+    if (c.wide_ratio and c.intervals is not None and not c.fixed and not c.pinned
+            and not c.p.group and c.native_env is None and not c.free
+            and c.p.body[c.body_index][1][0] == "let" and c.p.body[c.body_index][1][-1] is node):
+        high_product(c)
         return
     # With B=2**32, x = a*B+b, y = c*B+d.
     # u = a*d + floor(b*d/B), v = b*c + (u % B).
@@ -180,7 +265,7 @@ def emit_product(c, node):
     c.frame = frame
 
 
-def match(program, start, mode, uses):
+def match(program, start, mode, uses, zeros=()):
     rows = pattern(mode)
     stop = start + len(rows)
     target = "muldiv" if mode == "named_ratio" else mode
@@ -203,7 +288,7 @@ def match(program, start, mode, uses):
             if isinstance(x, str):
                 if env.get(x, x) != y:
                     return None
-            elif not matches(x, y, env):
+            elif not matches(x, y, env, zeros if mode == "product" else ()):
                 return None
     result = env["lo" if mode in ("multiply", "product") else "q"]
     kept = {result, env["hi"]} if mode == "product" else {result}
@@ -227,14 +312,24 @@ def match(program, start, mode, uses):
     return stop, [["let", result, "=", expr]]
 
 
-def specialize(program, protected):
+def specialize(program, protected, *, word_proofs=False):
     """Keep every original index for write tracing and source diagnostics."""
-    from .typed_ranges import direct_guard
+    from .typed_ranges import direct_guard, narrow_guard
     body = program.body
     uses = None
     skip = set()
+    zeros, scopes = frozenset(), []
     for i, (line, row) in enumerate(program.body):
-        if i in skip or line in protected:
+        if i in skip:
+            continue
+        if word_proofs:
+            if row[0] in ("if", "for", "while", "__rbi_lookup"):
+                scopes.append(zeros)
+            elif row[0] == "else":
+                zeros = scopes[-1] if scopes else frozenset()
+            elif row[0] in ("end", "done", "__rbi_endlookup"):
+                zeros = scopes.pop() if scopes else frozenset()
+        if line in protected:
             continue
         if (row[0] == "let" and isinstance(row[-1], ast.BinOp) and isinstance(row[-1].op, ast.Mult)
                 and isinstance(row[-1].left, ast.BinOp) and isinstance(row[-1].left.op, ast.Mod)):
@@ -245,22 +340,26 @@ def specialize(program, protected):
         elif row[0] == "var" and i + 8 < len(body):
             if uses is None:
                 uses = extents(body)
-            direct = direct_guard(program, i + 8, uses)
-            if direct is None or any(n in protected for n, _ in body[i:i + 9]):
+            wide = narrow_guard(program, i + 15, uses) if word_proofs and i + 15 < len(body) else None
+            end = i + (15 if wide else 8)
+            direct = wide or direct_guard(program, end, uses)
+            if direct is None or any(n in protected for n, _ in body[i:end+1]):
                 continue
+            if wide:
+                zeros = zeros | {wide[1].left.id}
             if body is program.body:
                 body = list(body)
-            for j in range(i, i + 8):
+            for j in range(i, end):
                 body[j] = (body[j][0], [""])
                 skip.add(j)
-            body[i + 8] = (body[i + 8][0], direct)
+            body[end] = (body[end][0], direct)
             continue
         else:
             continue
         if uses is None:
             uses = extents(body)
         for mode in modes:
-            found = match(program, i, mode, uses)
+            found = match(program, i, mode, uses, zeros)
             if found is None:
                 continue
             stop, replacement = found

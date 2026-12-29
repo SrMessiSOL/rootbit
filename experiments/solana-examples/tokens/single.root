@@ -1,0 +1,16 @@
+program single
+checked integers
+input tag:u8
+account mint mut mint2022
+account wallet mut token2022
+account payer signer
+account authority
+callee spl "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+pda authority = ["nft_authority"]
+require tag == 2
+require wallet.mint == mint.key
+require wallet.authority == payer.key
+require mint.supply == 0
+invoke(spl,[write(mint),write(wallet),sign(authority)],[u8(14),u64(1),u8(0)])
+invoke(spl,[write(mint),sign(authority)],[u8(6),u8(0),u8(0)])
+accept

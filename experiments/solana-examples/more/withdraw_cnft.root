@@ -1,0 +1,17 @@
+program withdraw_cnft
+checked integers
+input root:pubkey data_hash:pubkey creator_hash:pubkey nonce:u64 ix0:u8 ix1:u8 ix2:u8 ix3:u8
+account tree_authority
+account leaf
+account receiver
+account tree mut
+account wrapper
+callee compression "cmtDvXumGCrqC1Age74AVPhSRVXJMd8PJS91L8KbNCK"
+callee bubblegum "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY"
+callee system "11111111111111111111111111111111"
+account proof0
+account proof1
+pda leaf = ["cNFT-vault"]
+pda tree_authority = [program_id("BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY"),tree.key]
+invoke(bubblegum,[read(tree_authority),sign(leaf),read_again(leaf),read(receiver),write(tree),read(wrapper),read(compression),read(system),read(proof0),read(proof1)],[u64(13422138168166593699),pubkey(root),pubkey(data_hash),pubkey(creator_hash),u64(nonce),u8(ix0),u8(ix1),u8(ix2),u8(ix3)])
+accept

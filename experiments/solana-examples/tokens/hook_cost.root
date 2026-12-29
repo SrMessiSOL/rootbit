@@ -1,0 +1,39 @@
+program hook_cost
+checked integers
+input discriminator:u64 amount:u64
+account source token2022
+account mint mint2022
+account destination token2022
+account owner
+account metadata
+account wrapped
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+callee associated "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+account delegate
+account reserve mut token
+account payment mut token
+account counter owned kind:u64 value:u8
+pda delegate = ["delegate"]
+pda counter = ["counter"]
+pda reserve = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),delegate.key,spl.key,wrapped.key]
+pda payment = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),owner.key,spl.key,wrapped.key]
+
+pda metadata = ["extra-account-metas",mint.key]
+
+require discriminator == 1902484195463472489
+require source.mint == mint.key
+require destination.mint == mint.key
+require source.authority == owner.key
+require source.size == 171
+require load16(source,166) == 15
+require load16(source,168) == 1
+require load8(source,170) == 1
+require counter.kind == 1611492655741077668
+require counter.value < 255
+require payment.authority == owner.key
+require reserve.authority == delegate.key
+require wrapped.owner == spl.key
+require payment.mint == wrapped.key
+require reserve.mint == wrapped.key
+invoke(spl,[write(payment),read(wrapped),write(reserve),sign(delegate)],[u8(12),u64(amount),u8(9)])
+accept

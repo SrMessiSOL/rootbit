@@ -51,6 +51,11 @@ def liveness(c, outside_frame=()):
     code = c.insns
     n = len(code)
     fail = set(c.failures.values())
+    # A folded loop still ends its preceding scratch words' lifetimes.
+    # These private slots would be reinitialized by the index and lets.
+    # Use remapped sections, since each compaction can move the entry.
+    expired = {c.sections[section][1]: sum(word(slot) for slot in slots)
+               for section, slots in getattr(c, "expired_loop_slots", {}).items()}
     edges, changes = [], []
     for pc, (op, d, s, off, _, _) in enumerate(code):
         dst = n
@@ -63,6 +68,7 @@ def liveness(c, outside_frame=()):
             return None
         edges.append(dst)
         uses, defs = effects(op, d, s, off)
+        defs |= expired.get(pc, 0)
         if pc in outside_frame and op in READ and s != FP:
             uses &= ~STACK
         changes.append((uses, defs))
@@ -181,9 +187,18 @@ def short_operand(c, start, live, outside):
     return True
 
 
+def external_reads(c):
+    """Keep emitter facts only for intact instruction objects."""
+    outside = input_reads(c)
+    if getattr(c, "private_spills", False):
+        outside.update(pc for pc, insn in enumerate(c.insns)
+                       if c.input_loads.get(id(insn)) is insn)
+    return outside
+
+
 def retire_private(c):
     """Shorten independent arithmetic and discard unobserved full spills."""
-    outside = input_reads(c)
+    outside = external_reads(c)
     # The bound and data origin of an affine record load are checked
     # separately. A relocated record read cannot observe a private spill.
     if getattr(c, "record_accesses", None):
@@ -303,6 +318,54 @@ def reuse_predicates(c):
         compact(c, skip)
 
 
+def reuse_literals(c, *, frozen=()):
+    """Track exact immediate encodings along a single fallthrough path.
+
+    A duplicate in the same destination needs no instruction. For a
+    two-slot LDDW in another register, one move suffices. Never edit
+    either half when the continuation is protected or a possible entry.
+    """
+    code = c.insns
+    entries = set(c.labels.values())
+    barriers = protected(c)
+    barriers.update(frozen)
+    known, skip = {}, set()
+    pc = 0
+    while pc < len(code):
+        at = pc
+        op, dst, src, off, imm, _ = code[at]
+        pc += 1
+        if at in entries:
+            known.clear()
+        if at in barriers:
+            known.clear()
+            continue
+        if op in (0xb7, 0x18) and dst != FP and not src and not off:
+            high = None
+            if op == 0x18:
+                if (pc >= len(code) or code[pc][:4] != (0, 0, 0, 0)
+                        or pc in entries or pc in barriers):
+                    known.clear()
+                    continue
+                high = code[pc][4]
+                pc += 1
+            literal = op, imm, high
+            if known.get(dst) == literal:
+                skip.update(range(at, pc))
+            elif high is not None:
+                source = next((r for r, value in known.items() if value == literal), None)
+                if source is not None:
+                    code[at] = (0xbf, dst, source, 0, 0, f"mov r{dst}, r{source}")
+                    skip.add(at + 1)
+            known[dst] = literal
+        elif op in READ or op in ARITH or op == 0xbf:
+            known.pop(dst, None)
+        elif op == 5 or (op not in BRANCH and op not in WRITE):
+            known.clear()
+    if skip:
+        return compact(c, skip)
+
+
 def scalar_run(c, live, joins, pc, hi):
     """Bound a single-definition lifetime ending before its next entry."""
     mask = 1 << c.insns[pc][1]
@@ -343,9 +406,15 @@ def read_groups(c, lo, hi, live, joins, entries, outside):
         op, d, s, off, _, _ = c.insns[pc]
         if pc in joins:
             sources = {k: g for k, g in sources.items() if g[0][0] < entries.get(pc, -1)}
+            if getattr(c, "private_spills", False):
+                sources = {k: g for k, g in sources.items() if k[1] != FP}
         if op in WRITE:
-            # Only a proven input load is independent of a frame store.
-            sources = {k: g for k, g in sources.items() if d == FP and g[0][0] in outside}
+            # Two distinct aligned words in this frame are disjoint. An
+            # unknown address can still change any previously loaded word.
+            aligned = getattr(c, "private_spills", False) and op == STORE[8] and word(off)
+            sources = {k: g for k, g in sources.items() if d == FP and
+                       (g[0][0] in outside or (aligned and k[:2] == (LOAD[8], FP)
+                                                and word(k[2]) and k[2] != off))}
         if effects(op, d, s, off)[1] & (1 << d):
             sources = {k: g for k, g in sources.items() if k[1] != d}
         if op not in READ or d == s:
@@ -354,6 +423,12 @@ def read_groups(c, lo, hi, live, joins, entries, outside):
         if run is None:
             continue
         end, updated = run
+        if s == FP and getattr(c, "private_spills", False):
+            # Keep address reloads in their original locations. Linked
+            # memory proofs consume the base register at the use site.
+            if any((k in READ and b == d) or (k in WRITE and a == d) or (k == 0xbf and b == d)
+                   for k, a, b, *_ in c.insns[pc + 1:end + 1]):
+                continue
         key = (op, s, off)
         if key not in sources:
             sources[key] = []
@@ -376,7 +451,7 @@ def retain_reads(c):
     live = liveness(c)
     if live is None:
         return
-    outside = input_reads(c)
+    outside = external_reads(c)
     barriers = protected(c)
     joins = set(c.labels.values())
     code, skip = c.insns, set()
@@ -481,6 +556,10 @@ def allocate(c):
     if getattr(c, "register_alloc", False) and getattr(c, "typed_ranges", False):
         reuse_words(c)
         reuse_predicates(c)
+        # Changing literal placement before outlining can move calls
+        # onto short paths even when this pass only deletes instructions.
+        if getattr(c, "reuse_literals", False) and not getattr(c, "outlining", False):
+            reuse_literals(c)
         # Local spill deletion can change the selected shared regions and
         # move calls onto short paths. Preserve the input to that selection.
         if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):

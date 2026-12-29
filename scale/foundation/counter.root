@@ -1,0 +1,6 @@
+program counter
+checked integers
+input tag:u8
+account state mut owned count:u64
+state.count = state.count + 1
+accept

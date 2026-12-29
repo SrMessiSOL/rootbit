@@ -1,0 +1,6 @@
+program adapter
+checked integers
+input part0:pubkey part1:pubkey part2:pubkey part3:pubkey part4:pubkey part5:pubkey part6:pubkey part7:pubkey part8:pubkey part9:pubkey part10:pubkey part11:pubkey part12:pubkey part13:pubkey part14:pubkey part15:pubkey part16:pubkey part17:pubkey part18:pubkey part19:pubkey part20:pubkey part21:pubkey part22:pubkey part23:pubkey
+callee verifier "9xNiVSD8WFUqbMjDcMLq7gFa4X1K9j5Cn9qsD2VY4ukP"
+invoke(verifier,[],[pubkey(part0),pubkey(part1),pubkey(part2),pubkey(part3),pubkey(part4),pubkey(part5),pubkey(part6),pubkey(part7),pubkey(part8),pubkey(part9),pubkey(part10),pubkey(part11),pubkey(part12),pubkey(part13),pubkey(part14),pubkey(part15),pubkey(part16),pubkey(part17),pubkey(part18),pubkey(part19),pubkey(part20),pubkey(part21),pubkey(part22),pubkey(part23)])
+accept

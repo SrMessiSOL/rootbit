@@ -1,0 +1,6 @@
+source ../matrix/simple/page_extent.root
+input page:u64
+account state signer mut owned first:u64 last:u64
+allow page < 1048576
+set state.first = page * 4096
+set state.last = (page + 1) * 4096 - 1

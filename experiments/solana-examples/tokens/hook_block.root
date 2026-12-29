@@ -1,0 +1,29 @@
+program hook_block
+checked integers
+input discriminator:u64 amount:u64
+account source token2022
+account mint mint2022
+account destination token2022
+account owner
+account metadata
+account from_block
+account to_block
+pda from_block = ["wallet_block",source.authority]
+pda to_block = ["wallet_block",destination.authority]
+
+pda metadata = ["extra-account-metas",mint.key]
+
+require discriminator == 1902484195463472489
+require source.mint == mint.key
+require destination.mint == mint.key
+require source.authority == owner.key
+require source.size == 175
+require destination.size == 175
+require load32(source,166) == 7
+require load32(destination,166) == 7
+require load32(source,170) == 65551
+require load32(destination,170) == 65551
+require load8(source,174) == 1
+require from_block.size == 0
+require to_block.size == 0
+accept

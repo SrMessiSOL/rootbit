@@ -9,7 +9,11 @@ def layout(c):
     if not c.modern or len(p.accounts)!=1 or p.pdas or p.functions:return False
     a=next(iter(p.accounts.values()))
     if a.target or a.size is None or "clockvar" in a.flags or "token" in a.flags or any(k=="pubkey" for _,k in p.inputs.values()):return False
-    if any(row[0]=="invoke" for _,row in p.body):return False
+    if any(row[0] in ("invoke", "__rbi_text") for _,row in p.body):return False
+    if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+           and n.func.id in ("wire8", "wire64", "wire_len", "key_word", "rent_minimum")
+           for _, row in p.body for e in row if isinstance(e, ast.expr) for n in ast.walk(e)):
+        return False
     offset=10344+((a.size+7)&~7)
     if offset+p.input_size+40>32767:return False
     # r1 stays at the loader buffer. In a single-record ABI the first account
@@ -280,6 +284,7 @@ def compact(c,skip):
     c.sections=[(k,positions[v]) for k,v in c.sections]
     c.repeat_bounds={positions[k]:v for k,v in c.repeat_bounds.items()}
     c.insns=new
+    return positions
 
 
 def dead_addresses(c):

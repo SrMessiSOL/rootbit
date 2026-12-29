@@ -26,13 +26,13 @@ def _error_map(errors, decode_first):
                       "IncorrectProgramId", "InvalidArgument", "UninitializedAccount",
                       "InvalidInstructionData", "NotEnoughAccountKeys",
                       "MissingRequiredSignature", "AccountAlreadyInitialized", "ArithmeticOverflow",
-                      "AccountNotRentExempt")
+                      "AccountNotRentExempt", "InvalidSeeds", "BorshIoError")
             or (type(value) is int and 0 <= value < 2**31),
             "expected custom error number",
         )
         check(
             key in {"alias", "callee", "instruction", "accounts", "extra_accounts"} or key in alias_pairs
-            or key.startswith(("size.", "pda.", "owner.","signer.","mut.","target.","duplicate."))
+            or key.startswith(("size.", "pda.", "seeds.", "owner.","signer.","mut.","target.","duplicate."))
             or (key.startswith("custom.") and key[7:].isdigit() and int(key[7:]) >= 16),
             "invalid named ABI check",
         )
@@ -40,6 +40,8 @@ def _error_map(errors, decode_first):
             errors[key] = 10 << 32
         elif value == "MissingRequiredSignature":errors[key]=8<<32
         elif value == "AccountAlreadyInitialized":errors[key]=9<<32
+        elif value == "InvalidSeeds":errors[key]=14<<32
+        elif value == "BorshIoError":errors[key]=15<<32
         elif value == "ArithmeticOverflow":errors[key]=24<<32
         elif value == "AccountNotRentExempt":errors[key]=16<<32
         elif value == "InvalidInstructionData":errors[key]=3<<32
@@ -97,23 +99,70 @@ def _counted(program, typed, policy):
 def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outline=False, repeats=False,
            decode_first=False, allow_extra_accounts=False, wire_variants=False, counted_inputs=None,
            long_dispatch=False, handler_errors=None, compact_math=False, match_by_content=False,
+           compact_scan=False, compact_predicates=False, signed_word=False, reuse_literals=False,
            register_alloc=False, typed_ranges=False, trailing_inputs=None, record_bounds=False,
-           nested=False, _trace=None, _layout=None):
+           nested=False, store_bounds=False, owner_before_size=False, word_proofs=False,
+           header_guards=None, dispatch_order=None, prefix_loops=False, packed_loads=False,
+           wide_ratio=False, tail_zero=False, group_fallback=False, runtime_cpi_writes=None,
+           private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
+           writable_after_guards=False, compact_ratios=False, path_bounds=False,
+           bounded_ratios=False, group_input_strides=None, group_wire_bounds=False,
+           _trace=None, _layout=None):
+    check(type(inline_bump) is bool, "expected explicit bump policy")
+    check(type(compact_cpi) is bool, "expected CPI compaction policy")
+    check(type(writable_after_guards) is bool and (not writable_after_guards or
+          (decode_first and not allow_extra_accounts and not header_guards and not runtime_cpi_writes)),
+          "writable constraints require ordinary decode-first roles")
+    check(type(field_ranges) is bool and (not field_ranges or typed_ranges),
+          "field ranges require typed ranges")
+    check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges and not outline),
+          "private spills require registers and typed ranges without outlining")
+    check(type(group_fallback) is bool, "expected explicit group fallback policy")
     # Calls trade execution cost for deployment size. Preserve earlier ELF by default.
     check(type(outline) is bool and (not outline or share), "outlining requires shared code")
     check(type(repeats) is bool and (not repeats or outline), "repeated regions require outlining")
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
+    check(type(compact_scan) is bool and (not compact_scan or decode_first),
+          "compact scan requires decode_first")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
+          "word proofs require typed ranges")
+    check(type(prefix_loops) is bool and (not prefix_loops or typed_ranges),
+          "prefix loops require typed ranges")
+    check(type(packed_loads) is bool and (not packed_loads or typed_ranges),
+          "packed loads require typed ranges")
+    check(type(path_bounds) is bool and (not path_bounds or typed_ranges),
+          "path bounds require typed ranges")
+    check(type(bounded_ratios) is bool and (not bounded_ratios or path_bounds),
+          "bounded ratios require path bounds")
+    check(type(compact_ratios) is bool and (not compact_ratios or typed_ranges),
+          "compact ratios require typed ranges")
+    check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
+          "wide ratio requires typed ranges")
+    check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
+          "tail zero requires typed ranges")
+    check(type(compact_predicates) is bool, "expected explicit predicate policy")
+    check(type(signed_word) is bool, "expected explicit signed word policy")
+    check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
+          "literal reuse requires registers and typed ranges")
     check(type(nested) is bool and (not nested or outline and typed_ranges),
           "nested regions require outlining and typed ranges")
     check(type(record_bounds) is bool and (not record_bounds or typed_ranges),
           "record bounds require typed ranges")
+    check(type(store_bounds) is bool and (not store_bounds or typed_ranges),
+          "store bounds require typed ranges")
     check(type(match_by_content) is bool and (not match_by_content or outline),
           "content matching requires outlining")
     check(type(allow_trailing_input) is bool, "expected explicit trailing input policy")
     check(type(decode_first) is bool and type(allow_extra_accounts) is bool
           and (decode_first or not allow_extra_accounts), "extra accounts require decode_first")
+    check(type(owner_before_size) is bool and (not owner_before_size or decode_first),
+          "owner_before_size requires decode_first")
+    check(header_guards is None or isinstance(header_guards, dict), "expected header guard map")
+    header_guards = dict(header_guards or {})
+    check(not header_guards or (owner_before_size and compact_predicates and not allow_extra_accounts
+          and not wire_variants and not allow_trailing_input), "header guards require exact owner-first dispatch")
     check(type(wire_variants) is bool and
           (not wire_variants or (decode_first and not allow_trailing_input)),
           "wire variants require decode_first with exact input sizes")
@@ -132,7 +181,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     local_errors = {}
     for source, overrides in dict(handler_errors or {}).items():
         mapping, _ = _error_map(overrides, decode_first)
-        check(all(k.startswith("custom.") for k in mapping), "expected handler custom error")
+        check(all(k.startswith(("custom.", "mut.", "signer.", "alias.")) for k in mapping),
+              "expected handler custom, permission or alias error")
         local_errors[source] = mapping
     a = Assembler()
     unused_pairs = alias_pairs.copy()
@@ -152,6 +202,16 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         seen.add((tag, source))
         groups.setdefault(tag, []).append(source)
     check(groups, "empty dispatch")
+    # Reorder only the selector tests. Variant resolution, body placement
+    # and shared code must continue to use the original route list.
+    if dispatch_order is None:
+        tags = sorted(groups)
+    else:
+        check(decode_first and type(dispatch_order) in (tuple, list),
+              "dispatch_order requires decode_first and a tuple or list")
+        tags = tuple(dispatch_order)
+        check(len(tags) == len(groups) and all(type(tag) is int for tag in tags)
+              and set(tags) == groups.keys(), "dispatch_order must list each selector exactly once")
     bodies = {}
     checked = {}
     tails = {}
@@ -165,24 +225,47 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
+    check(runtime_cpi_writes is None or type(runtime_cpi_writes) is dict,
+          "expected per-handler CPI write policy")
+    runtime_cpi_writes = dict(runtime_cpi_writes or {})
+    check(not runtime_cpi_writes or (decode_first and not allow_extra_accounts
+          and runtime_cpi_writes.keys() <= sources.keys()),
+          "CPI write policy requires known decode-first handlers")
+    check(header_guards.keys() <= sources.keys() and header_guards.keys().isdisjoint(trailing_inputs)
+          and all(len(v) == 1 or header_guards.keys().isdisjoint(v) for v in groups.values()),
+          "header guards require a unique exact route")
     check(local_errors.keys() <= sources.keys(), "unknown handler error source")
     check(counted_inputs.keys() <= sources.keys(), "unknown counted input source")
     check(trailing_inputs <= sources.keys(), "unknown trailing input source")
+    # A trailing record is mandatory for each additional owned account.
+    # Only explicitly suffixed sources can permit bytes beyond this span.
+    check(group_input_strides is None or isinstance(group_input_strides, dict),
+          "expected a group input stride map")
+    group_input_strides = dict(group_input_strides or {})
+    check(type(group_wire_bounds) is bool and (not group_wire_bounds or
+          (group_input_strides and typed_ranges and not outline)),
+          "group wire bounds require explicit strides, typed ranges and no outlining")
+    check(group_input_strides.keys() <= trailing_inputs and
+          all(type(step) is int and 0 < step < 2**31 for step in group_input_strides.values()),
+          "group input strides require a known trailing source and a positive immediate")
     check(all(len(variants) == 1 or trailing_inputs.isdisjoint(variants)
               or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
-        blob, typed = ir.encode_typed(source)
-        # Normalize comparisons only if the physical local count alone
-        # already requires slot reuse. Keep small handlers byte-stable.
-        if (outline and typed and typed.analysis.entry
+        blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
+                                      signed_word=signed_word)
+        # Preserve the automatic frame-pressure fallback independently
+        # of the signed representation requested by the caller.
+        if (not compact_predicates and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
-            blob, typed = ir.encode_typed(source, compact_predicates=True)
+            blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word)
         p = Program(blob)
         if unused_targets:
             seen_targets = set()
             for role in p.accounts.values():
+                if role.pinned:
+                    unused_targets.discard("target." + role.name)
                 if role.target is not None and role.target not in seen_targets:
                     unused_targets.discard("target." + role.name)
                     seen_targets.add(role.target)
@@ -190,31 +273,76 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             p.input_size > 0 and next(iter(p.inputs.values()))[1] == "u8",
             "expected leading u8 selector",
         )
+        if source in group_input_strides:
+            check(p.remaining and p.remaining[2] == "owned_group",
+                  "group input strides require a bounded owned group")
         if p.remaining and p.remaining[2] in ("lookup", "owned_group"):
             check(decode_first and not allow_extra_accounts and not choices
-                  and all(len(v) == 1 for v in groups.values() if source in v),
+                  and all(len(v) == 1 or (group_fallback and source in trailing_inputs
+                                           and p.remaining[2] == "owned_group")
+                          for v in groups.values() if source in v),
                   "lookup requires unambiguous decode_first dispatch")
             lookup_caps[source] = p.remaining[1]
         if decode_first:
             check(not p.remaining or source in lookup_caps, "decode_first requires fixed declared accounts")
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
+        if source in runtime_cpi_writes:
+            from .cpi_writes import validate
+            compiler.runtime_cpi_writes = validate(p, typed, runtime_cpi_writes[source])
         compiler.dispatch_tail = allow_extra_accounts
+        compiler.owner_before_size = owner_before_size
+        if source in header_guards:
+            from .header_guards import prepare
+            compiler.header_rules, compiler.header_rows = prepare(p, typed, header_guards[source])
         compiler.outlining = outline
         compiler.compact_math = compact_math
         compiler.register_alloc = register_alloc
+        compiler.private_spills = private_spills
+        compiler.field_ranges = field_ranges
         compiler.typed_ranges = typed_ranges
+        compiler.word_proofs = word_proofs
+        compiler.prefix_loops = prefix_loops
+        compiler.packed_loads = packed_loads
+        compiler.inline_bump = inline_bump
+        compiler.compact_cpi = compact_cpi
+        if writable_after_guards:
+            from .header_guards import writable_boundary
+            compiler.writable_guard = writable_boundary(p, typed)
+        compiler.wide_ratio = wide_ratio
+        compiler.compact_ratios = compact_ratios
+        compiler.path_bounds = path_bounds
+        compiler.bounded_ratios = bounded_ratios
+        compiler.tail_zero = tail_zero
+        if group_wire_bounds:
+            compiler.wire_stride = group_input_strides.get(source)
+        compiler.reuse_literals = reuse_literals
         compiler.record_bounds = record_bounds
+        compiler.store_bounds = store_bounds
         if source in counted_inputs:
             compiler.counted_input = _counted(p, typed, counted_inputs[source])
             _, header, stride, minimum = compiler.counted_input
             widths[source] = range(header + minimum * stride, p.input_size + 1, stride)
-        compiler.abi_errors = {**errors, **local_errors.get(source, {})}
-        if alias_pairs:
-            compiler.unused_alias_pairs = unused_pairs
+        overrides = local_errors.get(source, {})
+        for key in overrides:
+            if key.startswith(("mut.", "signer.")):
+                flag, name = key.split(".", 1)
+                role = p.accounts.get(name)
+                check(role and not role.alias and flag in role.flags
+                      and not (flag == "mut" and "runtime_data" in role.flags),
+                      "unknown or unchecked handler permission")
+                check(flag != "mut" or name not in compiler.runtime_cpi_writes,
+                      "conflicting handler permission and CPI write policy")
+        compiler.abi_errors = {**errors, **overrides}
+        local_pairs = {k for k in overrides if k.startswith("alias.")}
+        if alias_pairs or local_pairs:
+            compiler.unused_alias_pairs = unused_pairs | local_pairs
         compiler.allow_trailing_input = allow_trailing_input or source in trailing_inputs
         check(compiler.typed_integers, "expected checked handler")
         binary = compiler.build()[0]
+        if compiler.unused_alias_pairs is not None:
+            check(not local_pairs & compiler.unused_alias_pairs, "unused handler alias pair")
+            unused_pairs.intersection_update(compiler.unused_alias_pairs)
         code = binary[120:]
         check(elf(code) == binary and len(code) % 8 == 0, "unexpected handler ELF layout")
         starts = [pc for name, pc in compiler.sections
@@ -252,21 +380,36 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         a.branch(">", 2, 255, "arity")
         a.alu("+", 3, 8)
         a.mov(5, 2)
-        a.mark("scan")
+        if not compact_scan:
+            a.mark("scan")
         a.branch("==", 5, 0, "data")
+        if compact_scan:
+            a.mark("scan")
         a.load(4, 3, 0, 1)
-        a.branch("!=", 4, 255, "dup")
+        if compact_scan:
+            # Full records fall through after advancing. A short record
+            # must never be read at +80, even if it is the last account.
+            a.branch("==", 4, 255, "full")
+            a.alu("+", 3, 8)
+            a.jump("next")
+            a.mark("full")
+        else:
+            a.branch("!=", 4, 255, "dup")
         a.load(4, 3, 80)
         a.alu("+", 4, 10343)
         a.alu("&", 4, -8)
         a.alu("+", 3, 4, reg=True)
-        a.jump("next")
-        a.mark("dup")
-        a.alu("+", 3, 8)
+        if not compact_scan:
+            a.jump("next")
+            a.mark("dup")
+            a.alu("+", 3, 8)
         a.mark("next")
         a.alu("-", 5, 1)
         a.repeat_bounds[len(a.insns)] = 255
-        a.jump("scan")
+        if compact_scan:
+            a.branch("!=", 5, 0, "scan")
+        else:
+            a.jump("scan")
     else:
         start = a.label()
         for count in sorted(counts):
@@ -298,12 +441,26 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     # Decode-first forbids mask choices. At this point the scan is done
     # and r5 is free until the selected handler takes control. All width
     # tests use the exact length already checked for empty input.
+    # At each decode-first handler entry r3 is the length address and
+    # r5 is its value. The owner-before-size failure path uses both.
+    # If keep_width is false, selector matches below reload r5 from r3.
     keep_width = decode_first and typed_ranges
     width_reg = 5 if keep_width else 4
     a.load(width_reg, 3)
     a.branch("==", width_reg, 0, "bad")
     a.load(4, 3, 8, 1)
     labels = {s: a.label() for s in bodies}
+
+    def check_group_span(handler):
+        if handler in group_input_strides:
+            # After matching the selector and both arity bounds r4 is dead.
+            # The group count is at most 255, so the product fits a u64.
+            # Preserve the account count, input pointer and original length.
+            a.mov(4, 2)
+            a.alu("-", 4, arity[handler])
+            a.alu("*", 4, group_input_strides[handler])
+            a.alu("+", 4, widths[handler])
+            a.branch("<", 5, 4, "bad", reg=True)
 
     def select_accounts(candidates):
         check(len({arity[s] for s in candidates}) == len(candidates),
@@ -312,6 +469,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             handler = candidates[0]
             a.branch("<", 2, arity[handler], "arity")
             a.branch(">", 2, arity[handler]+lookup_caps[handler], "excess" if split_arity else "arity")
+            check_group_span(handler)
             a.jump(labels[handler])
             return
         if split_arity:
@@ -328,25 +486,41 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 a.branch(">=" if allow_extra_accounts else "==", 2, arity[s], labels[s])
             a.jump("arity")
 
-    for tag, variants in sorted(groups.items()):
+    for tag in tags:
+        variants = groups[tag]
         if decode_first:
             if len(variants) > 1 and variants[0] in trailing_inputs:
                 # All alternatives opt into suffixes. Only the exact account
                 # count can identify the minimum size. Never retry a shorter
                 # prefix after a decode failure.
-                check(len({arity[s] for s in variants}) == len(variants),
+                bounded = [s for s in variants if s in lookup_caps]
+                fixed = [s for s in variants if s not in lookup_caps]
+                check(len({arity[s] for s in fixed}) == len(fixed) and len(bounded) <= 1,
                       "ambiguous selector and arity")
+                if bounded:
+                    tail, = bounded
+                    low = arity[tail]
+                    check(sorted(arity[s] for s in fixed) == list(range(low, low+len(fixed)))
+                          and len(fixed) <= lookup_caps[tail], "ambiguous group fallback")
                 skip = a.label()
                 a.branch("!=", 4, tag, skip)
                 if not keep_width:
                     a.load(5, 3)
-                for s in sorted(variants, key=arity.get):
+                for s in sorted(fixed, key=arity.get):
                     following = a.label()
                     a.branch("!=", 2, arity[s], following)
                     a.branch("<", 5, widths[s], "bad")
                     a.jump(labels[s])
                     a.mark(following)
-                if split_arity:
+                if bounded:
+                    a.branch("<", 2, low, "arity")
+                    a.branch(">", 2, low + lookup_caps[tail], "excess" if split_arity else "arity")
+                    if tail in group_input_strides:
+                        check_group_span(tail)
+                    else:
+                        a.branch("<", 5, widths[tail], "bad")
+                    a.jump(labels[tail])
+                elif split_arity:
                     a.branch(">", 2, max(arity[s] for s in variants), "excess")
                 a.jump("arity")
                 a.mark(skip)
@@ -367,7 +541,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 select_accounts(layouts_by_size[width])
                 a.mark(following)
             extensible = allow_trailing_input or variants[0] in trailing_inputs
-            a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
+            if variants[0] not in header_guards:
+                a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
             select_accounts(layouts_by_size[sizes[-1]])
             a.mark(skip)
         elif any((tag,s) in choices for s in variants):
@@ -413,8 +588,10 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if split_arity:
             a.mark("excess")
             a.finish(errors["extra_accounts"])
-    a.mark("alias")
-    a.finish(errors.get("alias", 2))
+    if not compact_scan:
+        # Decode-first delegates all alias errors to the selected handler.
+        a.mark("alias")
+        a.finish(errors.get("alias", 2))
     from .outline import share_regions
     retained = {} if _trace is not None else None
     shared = share_regions(checked, bodies, retained=retained, repeats=repeats, nested=nested,

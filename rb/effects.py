@@ -53,7 +53,7 @@ def cpi_role(item):
     mode, name = item.func.id, item.args[0].id
     if mode != "sign_with":
         check(len(item.args) == 1 and mode in {
-            "read", "write", "sign", "write_sign", "sign_again", "authority",
+            "read", "write", "sign", "write_sign", "sign_again", "read_again", "authority",
             "signers", "read_all", "write_all"}, "invalid CPI account permission")
         return mode, name, None
     check(len(item.args) == 2 and isinstance(item.args[1], ast.List)
@@ -74,7 +74,10 @@ def cpi_role(item):
 
 def register_role(used, name, mode, local_pda):
     """Track each fixed account once, retaining the last requested role."""
-    if mode in ("sign_again", "sign_with"):
+    if mode == "read_again":
+        check(used.get(name) in ("read", "write", "sign", "write_sign"),
+              "read_again requires an earlier fixed account")
+    elif mode in ("sign_again", "sign_with"):
         check(local_pda and used.get(name) == "write",
               f"{mode} requires an earlier write of a local PDA")
     else:
@@ -100,6 +103,7 @@ def check_signers(used, tail):
     if "sign_with" in used.values():
         check(not tail and all(m in ("read", "write", "sign_with") for m in used.values())
               and list(used.values()).count("sign_with") == 1, "sign_with requires one fixed signer")
+    check(not tail or "read_again" not in used.values(), "read_again requires fixed CPI roles")
     check(not tail or "sign_again" not in used.values(), "sign_again requires fixed CPI roles")
 
 
@@ -108,9 +112,13 @@ def invocation(node, line, roles, targets, pdas, lookup):
         isinstance(node, ast.Call) and len(node.args) == 3 and not node.keywords, "invalid invoke"
     )
     program, accounts, data = node.args
+    from .owner_call import binding, prefix_words, validate_source
+    bound = binding(program, accounts)
+    if bound:
+        validate_source(bound, roles, lookup)
     target = ast.unparse(program)
     check(
-        target in targets and isinstance(accounts, ast.List) and isinstance(data, ast.List),
+        (bound or target in targets) and isinstance(accounts, ast.List) and isinstance(data, ast.List),
         "invalid CPI target or arguments",
     )
     metas = []
@@ -119,7 +127,7 @@ def invocation(node, line, roles, targets, pdas, lookup):
     for item in accounts.elts:
         mode, name, seeds = cpi_role(item)
         check(
-            (name in roles or name in targets) and name != target,
+            (name in roles or name in targets) and name != (bound[0] if bound else target),
             "invalid CPI account or target",
         )
         if name in targets:
@@ -168,6 +176,26 @@ def invocation(node, line, roles, targets, pdas, lookup):
     check_signers(used, tail)
     payload = []
     for arg in data.elts:
+        if isinstance(arg, ast.Call) and ast.unparse(arg.func) == "keccak256":
+            check(not bound and len(arg.args)==1 and not arg.keywords and isinstance(arg.args[0],ast.List)
+                  and 1 <= len(arg.args[0].elts) <= 16, "expected bounded hash fields")
+            for item in arg.args[0].elts:
+                check(isinstance(item,ast.Call) and not item.keywords and len(item.args)==1
+                      and ast.unparse(item.func) in ("u8","u64","pubkey"),"bad hash field")
+                kind, value = ast.unparse(item.func), item.args[0]
+                if isinstance(value,ast.Constant):
+                    check(kind!="pubkey" and type(value.value) is int
+                          and 0 <= value.value < 1 << int(kind[1:]),"bad hash literal")
+                else:
+                    check(lookup(ast.unparse(value))==kind,"hash field type mismatch")
+            payload.append(("pubkey",ast.unparse(arg)))
+            continue
+        words = prefix_words(arg)
+        if words:
+            check(bound and arg is data.elts[-1] and all(lookup(w.id) == "u64" for w in words),
+                  "expected a trailing prefix_words of u64 names on an owner invocation")
+            payload.append(("prefix_words", tuple(w.id for w in words)))
+            continue
         check(
             isinstance(arg, ast.Call) and len(arg.args) == 1 and not arg.keywords,
             "bad CPI argument",
