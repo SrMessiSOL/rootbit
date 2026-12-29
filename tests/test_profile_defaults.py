@@ -18,7 +18,7 @@ import test_group_wire as groups
 MATH = ("wide_ratio", "compact_ratios", "path_bounds", "bounded_ratios")
 LINK = dict(group_fallback=False, group_input_strides=None,
             group_wire_bounds=False, runtime_cpi_writes=None,
-            writable_after_guards=False)
+            writable_after_guards=False, byte_stores=False)
 
 
 class DefaultPolicy(unittest.TestCase):
@@ -30,6 +30,7 @@ class DefaultPolicy(unittest.TestCase):
             self.assertIs(signature(bundle).parameters[name].default, expected, name)
         self.assertFalse(set(LINK) & OPTIONS)
         compiler = Compiler(Program(ir.encode(records.RESET)))
+        self.assertIs(compiler.byte_stores, False)
         self.assertIsNone(compiler.wire_stride)
         self.assertEqual(compiler.runtime_cpi_writes, frozenset())
         for name in (*MATH, "inline_bump", "compact_cpi", "word_proofs"):

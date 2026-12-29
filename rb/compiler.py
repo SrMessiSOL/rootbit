@@ -95,6 +95,7 @@ class Compiler(Assembler):
         self.prefix_guards = {}
         self.record_bounds = False
         self.store_bounds = False
+        self.byte_stores = False
         self.fixed_store_checks = []
         self.native_facts = self.native_env = None
         self.intervals = None
@@ -1487,10 +1488,14 @@ class Compiler(Assembler):
         return off,width
 
     def assign(self, target, expr):
-        if isinstance(target,ast.Call) and ast.unparse(target.func)=="__rbi_store64":
+        if isinstance(target, ast.Call) and ast.unparse(target.func) in ("__rbi_store64", "__rbi_store8"):
+            byte = ast.unparse(target.func) == "__rbi_store8"
+            width = 1 if byte else 8
             check(self.typed_integers and len(target.args)==2 and not target.keywords,"invalid region store")
             region = target.args[0]
             fixed_guard = None
+            check(not byte or (self.byte_stores and isinstance(region, ast.Attribute)),
+                  "byte store requires a fixed record build")
             if isinstance(region, ast.Call):
                 check(isinstance(region.func, ast.Name) and region.func.id == "tail"
                       and not region.keywords and len(region.args) == 1
@@ -1509,9 +1514,11 @@ class Compiler(Assembler):
                 a,off,kind=self.field(region)
                 check({"owned","mut"}<=a.flags and kind.startswith("opaque") and int(kind[6:])>=8,"invalid writable region")
                 self.value(target.args[1])
-                self.check(">",2,int(kind[6:])-8,13)
-                if (self.store_bounds and not a.alias and a.size is not None
-                        and a.flags <= {"mut", "owned", "signer"}):
+                self.check(">", 2, int(kind[6:]) - width, 13)
+                fixed = not a.alias and a.size is not None and a.flags <= {"mut", "owned", "signer"}
+                check(not byte or fixed, "byte store needs a fixed owned account")
+                # The comparison already incorporates the physical store width.
+                if self.store_bounds and fixed:
                     fixed_guard = self.insns[-1]
             saved=self.frame
             ptr=self.reserve(8)
@@ -1520,7 +1527,7 @@ class Compiler(Assembler):
             self.store(FP,ptr,4)
             self.value(expr)
             self.load(4,FP,ptr)
-            self.store(4,off,2)
+            self.store(4, off, 2, width)
             if fixed_guard is not None:
                 # Preserve both instruction identities through allocation.
                 self.fixed_store_checks.append((fixed_guard, self.insns[-1]))

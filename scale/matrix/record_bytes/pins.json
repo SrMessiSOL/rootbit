@@ -1,0 +1,26 @@
+{
+  "2-v1": {
+    "rb-compact": "e2368b1dfa714a655448867dd07c8cdeab0d5c69677ae1e7eaecee6b042defa4",
+    "rust-3": "9b1e2486ac956aee77e8572d42bdc2984a1d856c3e959356a1152de39682ec59",
+    "rust-limit2": "a1f60134de917864f8c5feb20d0cf8bd429c277229b9fb33c2376ef12fd8efc1",
+    "rust-z": "90576f20046d5e31624ba908944dc96b4064e36a130758c38287ad2d0f68f9e2"
+  },
+  "2-v2": {
+    "rb-compact": "f42e7707a006c0491d56b558c7aa2c4bc76d2dbfd67d468e2cab5858bdfe73be",
+    "rust-3": "bd19bb468774970e7476fd58dae58965345e96092a74f57a120adb1931b063bc",
+    "rust-limit2": "818808756009b7d4a4a1b45ff6d23ac1053a3c172fc4c6885eee1fa391349e14",
+    "rust-z": "09cbc10ef8b8b2e1ed167bb1f86a9d7f9b3bb15d4db2beea8d3ae3106131af1c"
+  },
+  "4096-v1": {
+    "rb-compact": "f2066e9d795044517ee344b4b2d3ae0affc9fd1ba98cb3ceed059cd2cea2acbf",
+    "rust-3": "8397fb80aea86f0286ff2125fbd0a801c2733a67e2e31273904544282db5484f",
+    "rust-limit2": "0912e64a9cbbb0b64a205ad8646795fa53314d3594e927723f7903e75ae1768e",
+    "rust-z": "1d6ed903d6f75ed5113c0d320d9d1e9e50b0a467752615fdd88189387de0ba01"
+  },
+  "4096-v2": {
+    "rb-compact": "aa0ab37afb4d0943b12f2dffdb9703f0af82e1fcc8a522ee7981940d2ae79db4",
+    "rust-3": "497a0ec8135ee48376ebbf394b8b02cc32261591a1d350987c78cbd9a1bff6b7",
+    "rust-limit2": "e4ab8d91b9b1c157a6bf3eba993aa0d9bbdd4b7dc61efb7d400305132444c5ba",
+    "rust-z": "64c3c210506886d02d446401d203908bad2e24acb3a5171b12233b40fee650bd"
+  }
+}

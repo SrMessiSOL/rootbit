@@ -24,7 +24,7 @@ def require(ok, message):
 
 
 @lru_cache(maxsize=256)
-def prove_frame(kind, header, threshold, subtract, displacement):
+def prove_frame(kind, header, threshold, subtract, displacement, store_bytes=8):
     """Check a machine template once per distinct set of decoded constants."""
     import z3 as z
 
@@ -33,7 +33,8 @@ def prove_frame(kind, header, threshold, subtract, displacement):
     limit = 1 << 64
     base, length, offset, witness = z.Ints("base length offset witness")
     memory = z.Array("pre", z.IntSort(), z.BitVecSort(8))
-    word = z.BitVec("word", 64)
+    require(store_bytes == 8 or (kind == "region" and store_bytes == 1), "unexpected store width")
+    word = z.BitVec("word", 8 * store_bytes)
     first = base + 88 + header
     end = base + 88 + length
     domain = z.And(base >= 0, length >= header, end < limit,
@@ -49,13 +50,14 @@ def prove_frame(kind, header, threshold, subtract, displacement):
         else:
             takes_first = length >= threshold
             writes = z.And(takes_first, offset <= length - subtract)
-        within = offset + 8 <= length - header
+        within = offset + store_bytes <= length - header
         start = base + offset + displacement
-        stop = start + 8
+        stop = start + store_bytes
         after = memory
-        for i in range(8):
+        for i in range(store_bytes):
             after = z.Store(after, start+i, z.Extract(8*i+7, 8*i, word))
-        readback = z.Concat(*(after[first+offset+i] for i in reversed(range(8))))
+        readback = (after[first+offset] if store_bytes == 1 else
+                    z.Concat(*(after[first+offset+i] for i in reversed(range(8)))))
         payload = z.And(start == first + offset, readback == word)
         safe = z.And(z.Implies(takes_first, length >= subtract),
                      z.Implies(writes, base + offset < limit))
@@ -96,7 +98,7 @@ def target(words, fixed_regions=False):
     if ir.is_tail_store(words):
         lhs = expression(words[:words.index("=")])
         return "word", lhs.args[0].args[0].id
-    if fixed_regions and words[0] == "__rbi_store64":
+    if fixed_regions and words[0] in ("__rbi_store64", "__rbi_store8"):
         field = expression(words[:words.index("=")]).args[0]
         require(isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name),
                 "invalid fixed region")
@@ -489,11 +491,12 @@ def word_site(code, account, pcs, protected):
     return end-1
 
 
-def finish_store(code, save, rhs, reload_pc, end, protected):
+def finish_store(code, save, rhs, reload_pc, end, protected, store_bytes=8):
+    opcode = 0x73 if store_bytes == 1 else 0x7b
     if save == rhs:
         require(reload_pc == end-1 and scalar(code, rhs, reload_pc, protected),
                 "lost live checked pointer")
-        return instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
+        return instruction(code, end-1, opcode, 4, 2, off=None)[3]
     saved = instruction(code, save, 0x7b, 10, 4, off=None)[3]
     require(-4096 <= saved <= -8 and saved % 8 == 0 and saved not in protected
             and save+1 == rhs, "invalid pointer spill")
@@ -502,15 +505,16 @@ def finish_store(code, save, rhs, reload_pc, end, protected):
         instruction(code, reload_pc, 0x79, 4, 10, saved)
     else:
         require(reload_pc == end-1 and preserved, "lost checked pointer")
-    return instruction(code, end-1, 0x7b, 4, 2, off=None)[3]
+    return instruction(code, end-1, opcode, 4, 2, off=None)[3]
 
 
 @lru_cache(maxsize=256)
-def prove_offset(capacity, steps, width):
+def prove_offset(capacity, steps, width, store_bytes=8):
     """Check actual unsigned arithmetic against the region, including intermediates."""
     import z3 as z
 
-    require(0 < capacity < 1 << 31 and 8 <= width < 1 << 31, "invalid store domain")
+    require(0 < capacity < 1 << 31 and 8 <= width < 1 << 31 and store_bytes in (1, 8),
+            "invalid store domain")
     index = z.Int("index")
     current, maximum = index, capacity - 1
     obligations = []
@@ -519,7 +523,7 @@ def prove_offset(capacity, steps, width):
         current = current + immediate if op == 0x07 else current * immediate
         maximum = maximum + immediate if op == 0x07 else maximum * immediate
         obligations.append(current < 1 << 64)
-    obligations.append(current + 8 <= width)
+    obligations.append(current + store_bytes <= width)
     solver = z.Solver()
     solver.set(timeout=5000)
     solver.add(0 <= index, index < capacity, z.Not(z.And(*obligations)))
@@ -527,7 +531,7 @@ def prove_offset(capacity, steps, width):
     return maximum
 
 
-def store_proof(code, start, address, incoming, width, prior_stores=()):
+def store_proof(code, start, address, incoming, width, prior_stores=(), store_bytes=8):
     """Slice r2 backwards from the pointer addition, using only linked instructions."""
     need = 2  # register 2 or a negative, aligned private spill offset
     steps = []
@@ -546,7 +550,7 @@ def store_proof(code, start, address, incoming, width, prior_stores=()):
                     require(pc > start and not incoming.get(pc), "unbound index spill")
                     instruction(code, pc-1, 0x79, 2, 10, need)
                 steps.reverse()
-                maximum = prove_offset(imm, tuple(steps), width)
+                maximum = prove_offset(imm, tuple(steps), width, store_bytes)
                 proof = dict(index_guard=pc, capacity=imm, max_offset=maximum, arithmetic=steps)
                 if crossed:
                     proof["prior_stores"] = crossed[::-1]
@@ -588,12 +592,15 @@ def region_site(code, account, pcs, protected, row, handler_start, incoming, sto
             "invalid region span")
     scalar(code, arg, guard, protected)
     result = dict(guard=guard, field=field, width=width, header=off-88)
+    store_bytes = 1 if row[0] == "__rbi_store8" else 8
+    if store_bytes == 1:
+        result["store_bytes"] = 1
     if store_bounds and code[guard][0] != 0x25:
         # Prove that the original branch is unreachable at this PC. Reuse
         # the existing frame theorem with the original acceptance threshold.
-        proof = store_proof(code, handler_start, guard, incoming, width, prior_stores)
+        proof = store_proof(code, handler_start, guard, incoming, width, prior_stores, store_bytes)
         result.update(guard=None, address_pc=guard, proof=proof)
-        threshold, address = width - 8, guard
+        threshold, address = width - store_bytes, guard
     else:
         threshold = instruction(code, guard, 0x25, 2, off=None, imm=None)[4]
         bounds_exit(code, guard)
@@ -601,8 +608,8 @@ def region_site(code, account, pcs, protected, row, handler_start, incoming, sto
     reg, i = account_base(code, address, account)
     instruction(code, i, 0xbf, 4, reg)
     instruction(code, i+1, 0x0f, 4, 2)
-    displacement = finish_store(code, i+2, rhs, reload_pc, end, protected)
-    prove_frame("region", off-88, threshold, width, displacement)
+    displacement = finish_store(code, i+2, rhs, reload_pc, end, protected, store_bytes)
+    prove_frame("region", off-88, threshold, width, displacement, store_bytes)
     return dict(pc=end-1, **result)
 
 
