@@ -11,6 +11,10 @@ programs, and alternative implementations. There are 90 targets under
 targets include variants of the same examples. Source counts do not
 measure Rootbit compatibility.
 
+The [matched validation replay](parity/README.md) compares two Pinocchio
+programs before and after applying the checks used by their Rootbit
+handlers. It keeps the 30 measured cases separate from 33 policy checks.
+
 ## What runs
 
 The [matrix](../../.github/workflows/program-matrix.yml) checks out a
