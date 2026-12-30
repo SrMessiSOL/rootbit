@@ -71,6 +71,10 @@ def cases(tag):
         yield "largest denominator", M, [(M, M, M, 1)]
         yield "carry quotient zero", M, [(1, M, 1, 1)]
         yield "carry low quotient", 1, [(1 << 32, M, M, 1)]
+        # P=2^224, D=2^128+1. One shift leaves R=2^128.
+        # The top limb alone prevents the second shift. The quotient
+        # must be 2^96-1 even though all the next low digits are zero.
+        yield "carry after one skip", 2, [(1 << 112, 1 << 112, M, 1)]
     rng = Random(SEED + tag)
     for i in range(24):
         x, y, d, e = (rng.getrandbits(rng.choice((31, 63, 95, 127, 128))) for _ in range(4))
@@ -211,8 +215,17 @@ def main():
         print(name, [x["bytes"] for x in data["images"]], json.dumps(data["totals"], sort_keys=True))
         for r in data["cases"]:
             if r["name"] in ("q32-1", "q32+0", "q64-1", "q64+0", "q96-1", "q96+0",
-                             "maximum product", "carry low quotient", "zero denominator"):
+                             "maximum product", "carry low quotient", "zero denominator",
+                             "carry after one skip"):
                 print(name, r["name"], r["control_cu"], r["candidate_cu"])
+        # Group successful single calls by independently computed output
+        # width to keep the cost of a failed prefix test visible.
+        for low, high in ((0, 32), (33, 64), (65, 96), (97, 128)):
+            rows = [r for r in data["cases"] if r["error"] is None and len(r["messages"]) == 1
+                    and low <= int.from_bytes(bytes.fromhex(r["after"])[-16:], "little").bit_length() <= high]
+            assert rows
+            print(name, "quotient bits", low, high, "count", len(rows),
+                  "CU delta range", min(r["delta"] for r in rows), max(r["delta"] for r in rows))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
