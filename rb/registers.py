@@ -46,7 +46,7 @@ def effects(op, d, s, off):
     return ALL, 0
 
 
-def liveness(c, outside_frame=()):
+def liveness(c, outside_frame=(), private_calls=()):
     """Before each instruction, including all branch targets and loop latches."""
     code = c.insns
     n = len(code)
@@ -68,6 +68,10 @@ def liveness(c, outside_frame=()):
             return None
         edges.append(dst)
         uses, defs = effects(op, d, s, off)
+        if pc in private_calls:
+            # The checked callee is register-only. Conservatively keep every
+            # incoming register live; no caller-frame byte can be observed.
+            uses, defs = REGS, 0
         defs |= expired.get(pc, 0)
         if pc in outside_frame and op in READ and s != FP:
             uses &= ~STACK
@@ -99,8 +103,8 @@ def protected(c):
     return blocked
 
 
-def input_reads(c):
-    """Prove that a load reads the input region, never a private spill.
+def input_accesses(c):
+    """Prove that a memory access addresses the input region, not the frame.
 
     Entry r1 points at the start of the serialized transaction in a
     different VM region than r10. Track exact byte offsets from that
@@ -108,7 +112,7 @@ def input_reads(c):
     facts. Forget every pointer at backedge targets.
     """
     facts = {1: 0}
-    incoming, result = {}, set()
+    incoming, result, writes = {}, set(), set()
     failures = set(c.failures.values())
     loops = {c.labels[off] for pc, (op, _, _, off, _, _) in enumerate(c.insns)
              if op in BRANCH and off in c.labels and c.labels[off] <= pc}
@@ -125,7 +129,7 @@ def input_reads(c):
             if off not in failures:
                 target = c.labels.get(off)
                 if target is None:
-                    return set()
+                    return set(), set()
                 if target > pc:
                     other = incoming.get(target, facts)
                     incoming[target] = {k: v for k, v in facts.items() if other.get(k) == v}
@@ -144,7 +148,9 @@ def input_reads(c):
                     facts[off] = facts[s]
                 else:
                     facts.pop(off, None)
-            elif d not in facts or not 0 <= facts[d] + off < (1 << 32) - 7:
+            elif d in facts and 0 <= facts[d] + off < (1 << 32) - 7:
+                writes.add(pc)
+            else:
                 # An indirect or partial write can change a saved pointer.
                 facts = {k: v for k, v in facts.items() if k >= 0}
         elif op == 0xbf and s in facts:
@@ -156,7 +162,11 @@ def input_reads(c):
         elif op != 0:
             # Calls, exits and unknown instructions end all facts.
             facts.clear()
-    return result
+    return result, writes
+
+
+def input_reads(c):
+    return input_accesses(c)[0]
 
 
 def short_operand(c, start, live, outside):
@@ -497,6 +507,330 @@ def retain_reads(c):
         compact(c, skip)
 
 
+
+
+def scalar_consumer_run(c, first, source, live, entries, barriers):
+    """Find a read-only scalar lifetime within one proven fallthrough path.
+
+    Never substitute a value used as an address, copied to another register,
+    written to the frame, mutated, or carried through a nonterminal branch.
+    This also keeps the linked memory proof's address reloads intact.
+    """
+    dest = c.insns[first][1]
+    mask = 1 << dest
+    if not live[first + 1] & mask:
+        return None
+    for pc in range(first + 1, min(len(c.insns), first + 33)):
+        if pc in entries or pc in barriers:
+            return None
+        op, d, s, off, _, _ = c.insns[pc]
+        uses, defs = effects(op, d, s, off)
+        if (uses == ALL or defs & (mask | (1 << source))
+                or op in (5, 0x95)
+                or op in BRANCH and off not in c.failures.values()):
+            return None
+        if uses & mask:
+            if not (op in ARITH and op & 8 and s == dest
+                    or op in BRANCH and (d == dest or op & 8 and s == dest)):
+                return None
+        if not live[pc + 1] & mask:
+            return pc
+    return None
+
+
+def forward_private_words(c):
+    """Keep an initialized frame word in its equal register across input writes.
+
+    A direct full-word spill can be replaced by its live register value only
+    if exact input-region provenance excludes aliasing stores. Unknown writes,
+    calls, branch entries, backedges and protected proof regions kill facts.
+    After rewriting register-only consumers, recompute liveness before dropping
+    any now-unobserved frame store. No ABI, account, guard or error is changed.
+    """
+    if c.verify_all or getattr(c, "leaves", None) or getattr(c, "outlining", False):
+        return
+    live = liveness(c)
+    if live is None:
+        return
+    _, external_writes = input_accesses(c)
+    known, skip, forwarded = {}, set(), set()
+    entries, barriers = set(c.labels.values()), protected(c)
+    code = c.insns
+    pc = 0
+    while pc < len(code):
+        op, d, s, off, _, _ = code[pc]
+        if pc in entries or pc in barriers:
+            known.clear()
+        if pc in barriers:
+            pc += 1
+            continue
+        if op == LOAD[8] and s == FP and d != FP and word(off):
+            if known.get(d) == off:
+                if scalar_consumer_run(c, pc, d, live, entries, barriers) is not None:
+                    skip.add(pc)
+                    forwarded.add(off)
+            else:
+                source = next((r for r, slot in known.items() if slot == off and r != FP), None)
+                end = (scalar_consumer_run(c, pc, source, live, entries, barriers)
+                       if source is not None else None)
+                if end is not None:
+                    # The original destination is dead at the end and the
+                    # equal register is never redefined in this interval.
+                    token = re.compile(rf"\br{d}\b")
+                    for j in range(pc + 1, end + 1):
+                        k, a, b, delta, imm, text = code[j]
+                        next_a = source if k in BRANCH and a == d else a
+                        next_b = source if k in (ARITH | BRANCH) and k & 8 and b == d else b
+                        if (next_a, next_b) != (a, b):
+                            code[j] = (k, next_a, next_b, delta, imm, token.sub(f"r{source}", text))
+                    skip.add(pc)
+                    forwarded.add(off)
+                    # Other definitions inside the interval may kill facts.
+                    known.clear()
+                    pc = end + 1
+                    continue
+            known[d] = off
+        elif op == STORE[8] and d == FP and word(off):
+            known = {r: slot for r, slot in known.items() if slot != off}
+            known[s] = off
+        elif op in WRITE and pc in external_writes:
+            pass
+        else:
+            uses, defs = effects(op, d, s, off)
+            if (op in WRITE or uses == ALL or defs & (1 << FP) or op == 0x95
+                    or op in BRANCH and off not in c.failures.values()):
+                known.clear()
+            elif defs & (1 << d):
+                known.pop(d, None)
+        pc += 1
+    if not skip:
+        return
+    compact(c, skip)
+    live = liveness(c, external_reads(c))
+    if live is not None:
+        barriers = protected(c)
+        dead = {pc for pc, (op, d, _, off, _, _) in enumerate(c.insns)
+                if op == STORE[8] and d == FP and off in forwarded and pc not in barriers
+                and word(off) and not live[pc + 1] & word(off)}
+        if dead:
+            compact(c, dead)
+
+
+def cleanup_scalar_registers(c):
+    """Remove only side-effect-free copies and literals proved dead or equal.
+
+    Work on the final private allocation, after normal register scheduling.
+    Keep all loads, stores, checks, calls and their order. A wide literal is
+    atomic. Do not rewrite linked-proof intervals or cross a basic-block
+    entry; calls and unknown instructions discard all equality facts.
+    """
+    if c.verify_all or getattr(c, "leaves", None) or getattr(c, "outlining", False):
+        return
+    # Repeat because deleting a dead copy can make its producer dead.
+    for _ in range(4):
+        live = liveness(c)
+        if live is None:
+            return
+        code = c.insns
+        entries = set(c.labels.values())
+        barriers = protected(c)
+        known, skip = {}, set()
+        pc = 0
+        while pc < len(code):
+            at = pc
+            op, dst, src, off, imm, _ = code[at]
+            pc += 1
+            if at in entries or at in barriers:
+                known.clear()
+            if op == 0x18:
+                # LDDW occupies two slots and no entry may target its high word.
+                if (pc >= len(code) or code[pc][:4] != (0, 0, 0, 0)
+                        or pc in entries or pc in barriers):
+                    known.clear()
+                    continue
+                high = code[pc][4]
+                pc += 1
+                token = ("literal", (imm & 0xffffffff) | ((high & 0xffffffff) << 32))
+            elif op == 0xb7:
+                low = imm & 0xffffffff
+                token = ("literal", low if low < (1 << 31) else low | 0xffffffff00000000)
+            elif op == 0xbf:
+                token = known.get(src)
+                if token is None:
+                    token = ("register", src, at)
+                    known[src] = token
+            else:
+                uses, defs = effects(op, dst, src, off)
+                if (at in barriers or uses == ALL or defs & (1 << FP)
+                        or op in (5, 0x95) or op in BRANCH and off not in c.failures.values()):
+                    known.clear()
+                else:
+                    for reg in range(11):
+                        if defs & (1 << reg):
+                            known.pop(reg, None)
+                continue
+            if dst == FP or at in entries or at in barriers:
+                known.clear()
+                continue
+            if (not live[pc] & (1 << dst) or known.get(dst) == token
+                    or op == 0xbf and dst == src):
+                skip.update(range(at, pc))
+                # A dead definition does not establish a new fact.
+                if known.get(dst) != token:
+                    known.pop(dst, None)
+            else:
+                known[dst] = token
+        if not skip:
+            return
+        compact(c, skip)
+
+
+
+def reaching_words(c):
+    """Remove repeated loads/stores only when all incoming paths agree.
+
+    Facts mean a register equals a currently initialized aligned private
+    word or a previously successful exact external read. Track several
+    registers at once. At forward joins intersect every incoming fact;
+    loops, calls, opaque instructions and linked proof regions are barriers.
+    Input reads survive disjoint private writes, and private facts survive
+    proved input-region stores. No computation or guard is reordered.
+    """
+    if c.verify_all or getattr(c, "leaves", None) or getattr(c, "outlining", False):
+        return
+    # Require direct symbolic branches before touching the instruction stream.
+    if any(op in BRANCH and off not in c.labels and off not in c.failures.values()
+           for op, _, _, off, _, _ in c.insns):
+        return
+    code = c.insns
+    external, writes = input_accesses(c)
+    external |= external_reads(c)
+    blocked = protected(c)
+    failures = set(c.failures.values())
+    backward = {c.labels[off] for pc, (op, _, _, off, _, _) in enumerate(code)
+                if op in BRANCH and off in c.labels and c.labels[off] <= pc}
+    facts, incoming, erase = set(), {}, set()
+    # A fact is (reg, region, base, byte offset, opcode). Base is meaningful
+    # only for a successful external read. Frame words always use r10.
+    reachable = True
+
+    def kill(reg):
+        nonlocal facts
+        facts = {f for f in facts if f[0] != reg and not (f[1] == "input" and f[2] == reg)}
+    def edge(target):
+        if target not in incoming:
+            incoming[target] = facts.copy()
+        else:
+            incoming[target].intersection_update(facts)
+
+    for pc, (op, d, src, off, imm, _) in enumerate(code):
+        if pc in incoming:
+            facts = facts & incoming[pc] if reachable else incoming[pc]
+            reachable = True
+        if pc in backward:
+            facts.clear()
+            reachable = True
+        if not reachable:
+            continue
+        if pc in blocked:
+            facts.clear()
+        if op in BRANCH:
+            if off not in failures and c.labels[off] > pc:
+                edge(c.labels[off])
+            if op == 5:
+                facts.clear()
+                reachable = False
+            continue
+        if pc in blocked:
+            continue
+        if op == LOAD[8] and src == FP and d != FP and word(off):
+            f = (d, "frame", FP, off, LOAD[8])
+            if f in facts:
+                erase.add(pc)
+            else:
+                kill(d)
+                facts.add(f)
+        elif op in READ and pc in external and d != src and d != FP:
+            f = (d, "input", src, off, op)
+            if f in facts:
+                erase.add(pc)
+            else:
+                kill(d)
+                facts.add(f)
+        elif op == STORE[8] and d == FP and word(off):
+            f = (src, "frame", FP, off, LOAD[8])
+            if f in facts:
+                erase.add(pc)
+            else:
+                facts = {x for x in facts if not (x[1] == "frame" and x[3] == off)}
+                facts.add(f)
+        elif op in WRITE:
+            if pc in writes:
+                facts = {f for f in facts if f[1] == "frame"}
+            else:
+                facts.clear()
+        elif op == 0xbf and d != FP:
+            if d != src:
+                old = [f for f in facts if f[0] == src and not (f[1] == "input" and f[2] == d)]
+                kill(d)
+                facts.update((d, *f[1:]) for f in old)
+        else:
+            uses, defs = effects(op, d, src, off)
+            if uses == ALL or defs & (1 << FP) or op == 0x95:
+                facts.clear()
+            elif defs & (1 << d):
+                kill(d)
+    if erase:
+        compact(c, erase)
+
+
+def register_only_ratio_calls(c):
+    """Derive a narrow call effect from the emitted internal machine body.
+
+    Only the compiler-owned exact ratio leaf is eligible. Emit it with the
+    same active policy on a separate assembler state; any load, store,
+    syscall, nested call, unknown opcode, or FP mutation rejects the summary.
+    The caller's registers are still treated conservatively as live.
+    """
+    if (not c.ratios or c.verify_all or getattr(c, "outlining", False)
+            or getattr(c, "leaves", None)):
+        return set()
+    from copy import copy
+    from .ratio import ratio, checked_words
+    if not checked_words(c):
+        return set()
+    probe = copy(c)
+    probe.insns, probe.labels, probe.failures = [], {}, {}
+    probe.repeat_bounds, probe.sections = {}, []
+    probe.unique = 0
+    ratio(probe)
+    allowed = ARITH | BRANCH | {0, 0xb7, 0x18, 0xbf, 0xbc, 0x95, 0x67, 0x77, 0x6f, 0x7f}
+    if any(op not in allowed or (op not in BRANCH and op not in (0, 0x95) and d == FP)
+           or (op in BRANCH and off not in probe.labels and off != "bad_ratio")
+           for op, d, s, off, imm, text in probe.insns):
+        return set()
+    # The shared error epilogue is a literal status and exit (ratio.append).
+    return {pc for pc, row in enumerate(c.insns)
+            if row[:5] == (0x85, 0, 1, 0, 0) and row[5] == "local ratio"}
+
+
+def retire_dead_call_spills(c):
+    """Do not retain private spills solely for a proved register-only call."""
+    calls = register_only_ratio_calls(c)
+    if not calls:
+        return
+    outside = external_reads(c)
+    live = liveness(c, outside, calls)
+    if live is None:
+        return
+    blocked = protected(c)
+    dead = {pc for pc, (op, d, _, off, _, _) in enumerate(c.insns)
+            if op == STORE[8] and d == FP and word(off) and pc not in blocked
+            and not live[pc + 1] & word(off)}
+    if dead:
+        compact(c, dead)
+
+
 def allocate(c):
     """Keep private values in the reload register where its interval is free."""
     # Checked ratio calls are still symbolic here. They observe all registers
@@ -565,3 +899,9 @@ def allocate(c):
         if getattr(c, "typed_integers", False) and not getattr(c, "outlining", False):
             retire_private(c)
             retain_reads(c)
+        if getattr(c, "scalar_cleanup", False):
+            forward_private_words(c)
+            cleanup_scalar_registers(c)
+            reaching_words(c)
+            retire_dead_call_spills(c)
+            cleanup_scalar_registers(c)

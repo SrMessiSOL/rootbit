@@ -77,6 +77,7 @@ class Compiler(Assembler):
         self.path = None
         self.compact_math = False
         self.register_alloc = False
+        self.scalar_cleanup = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2485,12 +2486,16 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
-                    path_bounds=False, bounded_ratios=False):
+                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
     compiler.compact_math = compact_math
     compiler.register_alloc = register_alloc
+    check(type(scalar_cleanup) is bool and (not scalar_cleanup or
+          optimize and register_alloc and typed_ranges and compiler.typed_integers),
+          "scalar cleanup requires checked integers, registers and typed ranges")
+    compiler.scalar_cleanup = scalar_cleanup
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges),
           "private spills require registers and typed ranges")
     compiler.private_spills = private_spills
