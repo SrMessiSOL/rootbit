@@ -42,7 +42,8 @@ def fixed_multi_entry(program, image):
     Count, sizes, non-duplicate encoding and input extent are assumptions.
     Every declared permission varies independently. Pubkeys are independent
     symbolic words (conservative even if some keys coincide). Unmodeled
-    loads, syscalls, backward branches and unsupported stores fail closed.
+    loads, syscalls and unsupported stores fail closed. Backward branches
+    require an explicit proof budget.
     """
     check(2 <= len(program.accounts) <= 4 and not program.remaining and not program.group
           and not program.functions and not program.pdas, "expected two to four fixed accounts")
@@ -121,14 +122,25 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None):
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
+    check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
+          "expected bounded proof budget from 0 to 64")
+    def dead_path(guard):
+        guard = z.simplify(guard)
+        if z.is_false(guard):
+            return
+        solver = z.SolverFor("QF_BV")
+        solver.set(timeout=12000)
+        solver.add(guard)
+        check(solver.check() == z.unsat, "inconclusive: feasible or unknown path exceeds backward-edge budget")
+
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
-    pending = [(0, regs, memory.copy(), z.BoolVal(True))]
+    pending = [(0, regs, memory.copy(), z.BoolVal(True), 0)]
     visits = 0
     while pending:
-        pc, regs, mem, guard = pending.pop()
+        pc, regs, mem, guard, back_edges = pending.pop()
         while True:
             visits += 1
             check(0 <= pc < len(code) and visits <= 20000, "unsupported or excessive paths")
@@ -141,16 +153,33 @@ def execute(code, memory, fields, *, writable_fields=None):
                 yield guard, scalar(regs[0]), mem
                 break
             if op == 5 or base in BRANCH:
-                check(0 <= off and pc + off < len(code), "expected a forward jump")
+                check((back_edge_limit is not None or off >= 0) and 0 <= pc + off < len(code),
+                      "expected a forward jump or explicit bounded proof")
+                cost = int(off < 0)
+                exhausted = cost and back_edges >= back_edge_limit
                 if op == 5:
+                    if exhausted:
+                        dead_path(guard)
+                        break
                     pc += off
+                    back_edges += cost
                     continue
                 right = scalar(regs[src]) if op & 8 else word(imm)
                 take = z.simplify(branch_condition(base, scalar(regs[dst]), right))
                 if z.is_true(take):
+                    if exhausted:
+                        dead_path(guard)
+                        break
                     pc += off
+                    back_edges += cost
                 elif not z.is_false(take):
-                    pending.append((pc + off, regs.copy(), mem.copy(), z.And(guard, take)))
+                    taken = z.And(guard, take)
+                    if exhausted:
+                        # An exhausted branch may be dropped only if its complete
+                        # path condition is UNSAT. SAT and UNKNOWN fail closed.
+                        dead_path(taken)
+                    else:
+                        pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost))
                     guard = z.And(guard, z.Not(take))
                 continue
             if op in WRITE or op == 0x7a:
