@@ -1,8 +1,8 @@
-"""Measure prefix, word and compact word builds on the same signed reserve inputs.
+"""Measure prefix, word, compact and frame-register builds on the same signed inputs.
 
 Compaction must shrink each #110 ELF while preserving all effects and never
-increasing CU on an individual transaction. Compare static slots separately
-from executed instructions and direct frame operations.
+increasing CU on an individual transaction. Frame registers must also reduce
+both static and executed direct frame accesses relative to #111.
 """
 from collections import Counter
 from hashlib import sha256
@@ -22,11 +22,16 @@ PINS = {
     "bounded_prefix": "86f35ae94f4c8c15f6ba3a9448545fcce0808a9e3262968667d5b4c121f4955e",
     "rust": "6834422210a3d771f347a5f3bcf1d1554de75c7aea7a346f8b158d14acade44a",
 }
-# Signed #110 head, run 52809134289. Only compact_words may vary from these builds.
-WORD_PINS = {
+# Rebuild the two signed controls before measuring each new backend option.
+CONTROLS = {
+    # #110
     "scalar_word": ("0659af00e04535a0955df77173d7b4363e0f42df5f14343e434f31f62d320d4e", 155784),
     "bounded_word": ("41c33e4d75d7e6a4789f263c5ec8e51ebb0f94e752d6500a81e4940f0bab5458", 152496),
+    # #111
+    "scalar_compact": ("fdafdebc932f82ebfee622b50b815e6b2b0749945b8d027cb82cbff1a0383fed", 149818),
+    "bounded_compact": ("db8f3ee4939dd1ffbb0694abdf5e5fd483ae965906b4d434c4884feb4ec6e809", 146530),
 }
+TRIALS = ("scalar_frame", "bounded_frame")
 
 
 def digest(raw):
@@ -42,13 +47,28 @@ def replay(image, histories, rows):
     return costs
 
 
+def frame_groups(image):
+    groups = {"loads": [], "stores": [], "other": []}
+    for pc, (op, regs, _, _) in image.code.items():
+        if op in (0x79, 0x71, 0x69, 0x61) and regs >> 4 == 10:
+            groups["loads"].append(pc)
+        elif op in (0x7b, 0x73, 0x6b, 0x63) and regs & 15 == 10:
+            groups["stores"].append(pc)
+        else:
+            groups["other"].append(pc)
+    return groups
+
+
 def instruction_counts(image):
     # Image.code contains just the first slot of each double-word immediate.
     ops = Counter(op for op, _, _, _ in image.code.values())
     lddw = ops[0x18]
     slots = len(image.code) + lddw
     assert slots * 8 == len(image.text) == len(image.raw) - image.offset
+    groups = frame_groups(image)
+    loads, stores = len(groups["loads"]), len(groups["stores"])
     return dict(slots=slots, text_bytes=len(image.text), non_text_bytes=image.offset,
+                frame_loads=loads, frame_stores=stores, frame_total=loads+stores,
                 instructions=len(image.code), lddw=lddw, mov32=ops[0xbc],
                 lsh64=ops[0x67]+ops[0x6f], rsh64=ops[0x77]+ops[0x7f],
                 mul64=ops[0x27]+ops[0x2f], div64=ops[0x37]+ops[0x3f],
@@ -71,16 +91,8 @@ def frame_counts(image, histories, rows, name):
     calls = [r["instructions"] if r["failed_at"] is None else r["failed_at"]+1 for r in rows]
     assert probe("entry", [image.entry]) == calls
     assert probe("double", [image.entry], 2) == [2*n for n in calls]
-    groups = {"loads": [], "stores": [], "other": []}
-    for pc, (op, regs, _, _) in image.code.items():
-        if op in (0x79, 0x71, 0x69, 0x61) and regs >> 4 == 10:
-            groups["loads"].append(pc)
-        elif op in (0x7b, 0x73, 0x6b, 0x63) and regs & 15 == 10:
-            groups["stores"].append(pc)
-        else:
-            groups["other"].append(pc)
     counts = {}
-    for kind, pcs in groups.items():
+    for kind, pcs in frame_groups(image).items():
         # Disjoint shards keep the signed transaction budgets unchanged.
         totals = [0] * len(rows)
         for i in range(min(4, len(pcs))):
@@ -112,7 +124,8 @@ def main(out):
     routes = [(0, source.decode())]
     histories = list(ledger.histories(data["max_batch"]))
     data.update(word_revision=os.environ["HARNESS"], profiler_sha256=digest(PROFILER.read_bytes()),
-                word_control="1636ef6e895cbd8ba410f57fdff802d09911a91d")
+                word_control="1636ef6e895cbd8ba410f57fdff802d09911a91d",
+                compact_control="b0e1e9a772fa62a34f39b87c7a6af96d5c03802a")
     images = {}
     for name in ("scalar", "bounded", "scalar_prefix", "bounded_prefix", "rust"):
         item = builds[name]
@@ -123,14 +136,16 @@ def main(out):
             assert ledger.bundle(routes, **item["options"]) == raw
         assert replay(raw, histories, rows) == [r["cu"][name] for r in rows]
         images[name] = raw
-    for name in ("scalar_word", "bounded_word", "scalar_compact", "bounded_compact"):
+    for name in (*CONTROLS, *TRIALS):
         profile, variant = name.split("_")
         if variant == "word":
             options = dict(builds[profile + "_prefix"]["options"])
             assert options.pop("skip_quotient_zeros") is True and options == builds[profile]["options"]
             options["word_quotients"] = True
-        else:
+        elif variant == "compact":
             options = dict(builds[profile + "_word"]["options"], compact_words=True)
+        else:
+            options = dict(builds[profile + "_compact"]["options"], frame_registers=True)
         raw = ledger.bundle(routes, **options)
         assert raw == ledger.bundle(routes, **options)
         proof = ledger.check_bundle(routes, raw, records=True, reads=True, **options)
@@ -142,8 +157,8 @@ def main(out):
             ("book", "guarded", 8)] * 2
         for row, cu in zip(rows, replay(raw, histories, rows), strict=True):
             row["cu"][name] = cu
-        if variant == "word":
-            assert (digest(raw), sum(r["cu"][name] for r in rows)) == WORD_PINS[name], name
+        if name in CONTROLS:
+            assert (digest(raw), sum(r["cu"][name] for r in rows)) == CONTROLS[name], name
         images[name] = raw
         builds[name] = dict(elf_bytes=len(raw), sha256=digest(raw), options=options)
         (out / (name + ".so")).write_bytes(raw)
@@ -156,6 +171,8 @@ def main(out):
         ref = profile + "_prefix" if name.endswith("_word") else profile
         if name.endswith("_compact"):
             ref = profile + "_word"
+        if name in TRIALS:
+            ref = profile + "_compact"
         if name == "rust":
             ref = "bounded_word"
         delta = [r["cu"][name] - r["cu"][ref] for r in rows]
@@ -168,22 +185,30 @@ def main(out):
             success_cu=ok, reject_cu=bad, total_cu=ok+bad, without_batches=small))
         print(f"| {name} | {size} | {ok} | {bad} | {ok+bad} | {small} | {ref} | {lower} / {delta.count(0)} / {len(higher)} |")
     print()
+    data["frame_vs_rust"] = {}
+    for name in TRIALS:
+        delta = [r["cu"][name] - r["cu"]["rust"] for r in rows]
+        wins, ties, losses = sum(d < 0 for d in delta), delta.count(0), sum(d > 0 for d in delta)
+        data["frame_vs_rust"][name] = dict(wins=wins, ties=ties, losses=losses, delta_cu=delta)
+        print(name, "vs Rust, CU wins / ties / losses", wins, ties, losses)
     for name in images:
         print(name, builds[name]["sha256"])
-    decoded = {name: helper.Image(raw) for name, raw in images.items()
-               if name.endswith(("_word", "_compact")) or name == "bounded_prefix"}
+    decoded = {name: helper.Image(images[name]) for name in (*CONTROLS, *TRIALS, "bounded_prefix", "rust")}
     data["static"] = {name: instruction_counts(image) for name, image in decoded.items()}
     for name, counts in data["static"].items():
         print(name, "static", counts)
     data["frame"] = {name: frame_counts(decoded[name], histories, rows, name)
-                     for name in ("bounded_prefix", "bounded_word", "bounded_compact")}
+                     for name in ("bounded_prefix", "bounded_word", "scalar_compact", "bounded_compact", *TRIALS)}
     (out / "word-ledger.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
     for profile in ("scalar", "bounded"):
         assert all(row["cu"][profile+"_word"] <= row["cu"][profile+"_prefix"] for row in rows)
-        base, compact = profile + "_word", profile + "_compact"
-        assert len(images[compact]) < len(images[base]), compact
-        for row in rows:
-            assert row["cu"][compact] <= row["cu"][base], (compact, row["label"], row["step"])
+        word, compact, frame = profile + "_word", profile + "_compact", profile + "_frame"
+        for base, test in ((word, compact), (compact, frame)):
+            assert len(images[test]) < len(images[base]), test
+            for row in rows:
+                assert row["cu"][test] <= row["cu"][base], (test, row["label"], row["step"])
+        assert data["static"][frame]["frame_total"] < data["static"][compact]["frame_total"], frame
+        assert data["frame"][frame]["total"] < data["frame"][compact]["total"], frame
     assert sum(row["cu"]["bounded_word"] for row in rows) < sum(row["cu"]["rust"] for row in rows)
     assert data["frame"]["bounded_word"]["total"] < data["frame"]["bounded_prefix"]["total"]
 

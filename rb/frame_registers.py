@@ -1,0 +1,164 @@
+"""Allocate short-lived aligned frame words after the checked scalar passes."""
+import re
+
+from .registers import ARITH, BRANCH, effects, liveness, protected, word
+from .sbpf import FP, LOAD, STORE
+from .schedule import compact
+
+LD, ST, MOV = LOAD[8], STORE[8], 0xbf
+# Leave the input pointer, frame base and account registers alone.
+TEMPS = (0, 2, 3, 4, 5)
+POOL = sum(1 << reg for reg in TEMPS)
+
+
+def _effect(op, d, s, off):
+    # The preceding optional pass emits immediate shifts and low-word moves.
+    if op in (0x67, 0x77):
+        return 1 << d, 1 << d
+    if op == 0xbc:
+        return 1 << s, 1 << d
+    return effects(op, d, s, off)
+
+
+def _live(c):
+    # Only intact, emitter-marked input reads are known to be outside
+    # the frame. Every other indirect read exposes the entire frame.
+    marks = getattr(c, "input_loads", {})
+    outside = {pc for pc, row in enumerate(c.insns) if marks.get(id(row)) is row}
+    return liveness(c, outside, effect=_effect)
+
+
+def _regions(c):
+    """Single entry and fallthrough, except for exits returning literal errors."""
+    entries = set(c.labels.values())
+    blocked = protected(c) | set(c.repeat_bounds)
+    failures = set(c.failures.values())
+    start = 0
+    for pc, (op, d, s, off, imm, _) in enumerate(c.insns):
+        valid = (op in ARITH or op in (MOV, 0xb7, 0x67, 0x77)
+                 or op == 0xbc and d == s and off == imm == 0
+                 or op == LD and s == FP and word(off)
+                 or op == ST and d == FP and word(off)
+                 or op in BRANCH and op != 5 and off in failures)
+        if pc in blocked or not valid:
+            if start < pc:
+                yield start, pc
+            start = pc + 1
+        elif pc in entries or pc - start == 128:
+            if start < pc:
+                yield start, pc
+            start = pc
+    if start < len(c.insns):
+        yield start, len(c.insns)
+
+
+def _move(dst, src):
+    return MOV, dst, src, 0, 0, f"mov r{dst}, r{src}"
+
+
+def _promote(code, lo, hi, live):
+    # A store creates a new lifetime. Every use up to the last reload
+    # must be an aligned, direct, full-word read, including on other paths.
+    pending = {}
+    intervals = []
+    for pc in range(lo, hi):
+        op, _, _, off, _, _ = code[pc]
+        if op == ST:
+            pending[off] = [pc]
+        elif op == LD and off in pending:
+            pending[off].append(pc)
+            if not live[pc + 1] & word(off):
+                intervals.append(pending.pop(off))
+
+    busy = []
+    for pc in range(lo, hi):
+        uses, defs = _effect(*code[pc][:4])
+        busy.append(uses | defs)
+    for run in intervals:
+        first, last = run[0], run[-1]
+        free = POOL & ~live[first]
+        for i in range(first-lo, last-lo+1):
+            free &= ~busy[i]
+        if not free:
+            continue
+        reg = free.bit_length() - 1
+        for i in range(first-lo, last-lo+1):
+            busy[i] |= 1 << reg
+        code[first] = _move(reg, code[first][2])
+        for pc in run[1:]:
+            code[pc] = _move(code[pc][1], reg)
+
+
+def _rename(code, lo, hi, old, new):
+    # Only register operands, never immediate fields or unused encoding bits.
+    token = re.compile(rf"\br{old}\b")
+    for pc in range(lo, hi):
+        op, d, s, off, imm, text = code[pc]
+        if d == old and op != ST:
+            d = new
+        if s == old and (op in (MOV, 0xbc, ST) or op & 8 and op in ARITH | BRANCH):
+            s = new
+        code[pc] = op, d, s, off, imm, token.sub(f"r{new}", text)
+
+
+def _coalesce(code, lo, pc, hi, live):
+    """Return the end of the edited range or None. Never split a lifetime."""
+    _, dst, src, *_ = code[pc]
+    if dst not in TEMPS or src not in TEMPS:
+        return None
+    d, s = 1 << dst, 1 << src
+    if dst == src or not live[pc+1] & d:
+        return pc
+    # Retain the source register until the copied value dies. If the
+    # destination is mutated, the source must itself be dead before that.
+    for j in range(pc+1, hi):
+        uses, defs = _effect(*code[j][:4])
+        if (uses | defs) & s or (defs & d and live[j] & s):
+            break
+        if not live[j+1] & d:
+            _rename(code, pc+1, j+1, dst, src)
+            return j
+
+    # Alternatively write the producer directly into the destination.
+    # It must define the source independently of the old source value.
+    if not live[pc+1] & s:
+        for j in range(pc-1, lo-1, -1):
+            uses, defs = _effect(*code[j][:4])
+            if (uses | defs) & d:
+                break
+            if defs & s and not uses & s:
+                _rename(code, j, pc, src, dst)
+                return pc
+    return None
+
+
+def promote(c):
+    if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
+            or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
+        return
+    live = _live(c)
+    if live is None:
+        return
+    for lo, hi in _regions(c):
+        _promote(c.insns, lo, hi, live)
+
+    # Moving a spill to a register can make both the save and the reload
+    # redundant. Recompute liveness between rounds, using disjoint edits
+    # within each round. Never insert or move an instruction across a guard.
+    for _ in range(3):
+        live = _live(c)
+        if live is None:
+            return
+        skip = set()
+        for lo, hi in _regions(c):
+            start = lo
+            for pc in range(lo, hi):
+                if pc < start or c.insns[pc][0] != MOV:
+                    continue
+                end = _coalesce(c.insns, start, pc, hi, live)
+                if end is not None:
+                    skip.add(pc)
+                    start = end + 1
+        if not skip:
+            return
+        compact(c, skip)

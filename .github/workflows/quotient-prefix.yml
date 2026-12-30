@@ -1,7 +1,7 @@
-name: Compact word arithmetic
+name: Private frame registers
 on:
   pull_request:
-    branches: [experiment/word-division]
+    branches: [experiment/word-size]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [test_word_quotients, scale.matrix.word_small]
+        suite: [test_word_quotients, scale.matrix.word_small, test_frame_examples]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,7 +34,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$HARNESS"
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
           if [[ "$SUITE" == test_word_quotients ]]; then
-            PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_compact_words test_word_projection
+            PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_compact_words test_word_projection test_frame_registers test_frame_differential
           fi
           PYTHONPATH="$PWD:$PWD/tests" python -B -u -m "$SUITE" --out "$RUNNER_TEMP/$SUITE.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -169,6 +169,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: compact-ledger-${{ env.HARNESS }}
+          name: frame-ledger-${{ env.HARNESS }}
           path: results/
           if-no-files-found: error

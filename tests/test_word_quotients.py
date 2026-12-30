@@ -1,6 +1,6 @@
 """Exact floor division with unchanged checked failures and transaction effects.
 
-Compare #109 prefix, #110 word and compact word ELFs on identical transactions.
+Compare #111 compact words to frame registers, retaining #109 and #110 controls.
 Keep the historical 106 cases separate from new boundaries and seeded inputs.
 The digit estimates below describe input properties, not an execution trace.
 """
@@ -16,6 +16,7 @@ from random import Random
 import unittest
 
 from rb.dispatch import bundle
+from tools.profile_elf import profile
 import test_quotient_prefix as prior
 
 
@@ -27,6 +28,12 @@ PROFILES = {
     "prefix": dict(prior.OPTS, skip_quotient_zeros=True),
     "word": dict(prior.OPTS, word_quotients=True),
     "compact": dict(prior.OPTS, word_quotients=True, compact_words=True),
+    "frame": dict(prior.OPTS, word_quotients=True, compact_words=True, frame_registers=True),
+}
+# Signed #111 controls, run 52813938861. ELF digest, original CU, additional CU.
+COMPACT_PINS = {
+    3: ("b77998abb5fa83b16b9a302f20c78765260c4c094b760eaa0eeb714abdf36909", 41909, 291262),
+    4: ("239b69e40865009d09f0d56f037f750569da227cf5e16b9786442e6da837e3b2", 68378, 403977),
 }
 # Signed #110 controls, run 52809134289.
 WORD_PINS = {
@@ -104,6 +111,7 @@ def costs(rows):
     return dict(count=len(rows), prefix_cu=sum(r["prefix_cu"] for r in rows),
                 word_cu=sum(r["word_cu"] for r in rows),
                 compact_cu=sum(r["compact_cu"] for r in rows),
+                frame_cu=sum(r["frame_cu"] for r in rows),
                 faster=sum(r["delta"] < 0 for r in rows),
                 equal=sum(r["delta"] == 0 for r in rows),
                 slower=sum(r["delta"] > 0 for r in rows),
@@ -155,25 +163,30 @@ class WordQuotients(unittest.TestCase):
         images = {name: bundle([(tag, source)], **opts) for name, opts in PROFILES.items()}
         self.assertNotEqual(images["prefix"], images["word"])
         self.assertEqual(sha256(images["word"]).hexdigest(), WORD_PINS[tag])
+        self.assertEqual(sha256(images["compact"]).hexdigest(), COMPACT_PINS[tag][0])
         self.assertLess(len(images["compact"]), len(images["word"]))
+        self.assertLessEqual(len(images["frame"]), len(images["compact"]))
         # Each VM replay checks the mathematical integer result, the first
         # error and index, exact account bytes, signature fee and rollback.
-        base, word, candidate = [prior.QuotientPrefix().replay(tag, im, rows) for im in images.values()]
+        base, word, compact, frame = [prior.QuotientPrefix().replay(tag, im, rows) for im in images.values()]
         self.assertEqual(len(base), len(rows))
-        for a, b, c in zip(base, word, candidate, strict=True):
-            old, current, new = a.pop("cu"), b.pop("cu"), c.pop("cu")
+        for a, b, c, d in zip(base, word, compact, frame, strict=True):
+            old, current, control, new = a.pop("cu"), b.pop("cu"), c.pop("cu"), d.pop("cu")
             self.assertEqual(a, b, a["name"])
             self.assertEqual(b, c, a["name"])
+            self.assertEqual(c, d, a["name"])
             self.assertLessEqual(current, old, a["name"])
-            self.assertLessEqual(new, current, a["name"])
-            a.update(prefix_cu=old, word_cu=current, compact_cu=new, delta=new-current)
+            self.assertLessEqual(control, current, a["name"])
+            self.assertLessEqual(new, control, a["name"])
+            a.update(prefix_cu=old, word_cu=current, compact_cu=control, frame_cu=new, delta=new-control)
         groups = {}
         for key, subset in (("original", base[:len(historical)]), ("additional", base[len(historical):])):
             groups[key] = dict(all=costs(subset),
                                accept=costs([c for c in subset if c["error"] is None]),
                                reject=costs([c for c in subset if c["error"] is not None]))
         return dict(tag=tag, source_sha256=sha256(source.encode()).hexdigest(),
-                    images={k: dict(bytes=len(im), sha256=sha256(im).hexdigest()) for k, im in images.items()},
+                    images={k: dict(bytes=len(im), static=profile(im), sha256=sha256(im).hexdigest())
+                            for k, im in images.items()},
                     groups=groups, cases=base)
 
     @unittest.skipUnless(find_spec("solders"), "requires signed LiteSVM")
@@ -200,18 +213,24 @@ def main():
                   negative_controls=len(PROFILES)*len(prior.PROGRAMS),
                   programs={})
     print("### Signed quotient comparisons\n")
-    print("| Program | Set | Cases | Word to compact ELF bytes | Word to compact CU | Faster / tied / slower |")
+    print("| Program | Set | Cases | Compact to frame ELF bytes | Compact to frame CU | Faster / tied / slower |")
     print("|---|---|---:|---:|---:|---:|")
     for tag, source in prior.PROGRAMS.items():
         name = source.splitlines()[0].split()[1]
         data = report["programs"][name] = run.compare(tag, source, report["samples_per_program"])
-        sizes = [data["images"][p]["bytes"] for p in ("word", "compact")]
+        sizes = [data["images"][p]["bytes"] for p in ("compact", "frame")]
+        run.assertEqual((data["groups"]["original"]["all"]["compact_cu"],
+                         data["groups"]["additional"]["all"]["compact_cu"]), COMPACT_PINS[tag][1:])
         for group, results in data["groups"].items():
             t = results["all"]
             print(f"| {name} | {group} | {t['count']} | {sizes[0]} to {sizes[1]} | "
-                  f"{t['word_cu']} to {t['compact_cu']} | {t['faster']} / {t['equal']} / {t['slower']} |")
+                  f"{t['compact_cu']} to {t['frame_cu']} | {t['faster']} / {t['equal']} / {t['slower']} |")
             run.assertEqual(t["slower"], 0, (name, group, t))
     print(f"\nOriginal rows reuse all 106 cases from #109. {report['negative_controls']} wrong products detected.")
+    for name, data in report["programs"].items():
+        for key in ("compact", "frame"):
+            static = data["images"][key]["static"]
+            print(name, key, "static r10 loads/stores", static["stack_loads"], static["stack_stores"])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
 

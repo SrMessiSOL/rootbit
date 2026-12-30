@@ -46,7 +46,7 @@ def effects(op, d, s, off):
     return ALL, 0
 
 
-def liveness(c, outside_frame=(), private_calls=()):
+def liveness(c, outside_frame=(), private_calls=(), *, effect=effects):
     """Before each instruction, including all branch targets and loop latches."""
     code = c.insns
     n = len(code)
@@ -67,7 +67,7 @@ def liveness(c, outside_frame=(), private_calls=()):
         elif op & 7 == 5 and op not in (0x85, 0x95):
             return None
         edges.append(dst)
-        uses, defs = effects(op, d, s, off)
+        uses, defs = effect(op, d, s, off)
         if pc in private_calls:
             # The checked callee is register-only. Conservatively keep every
             # incoming register live; no caller-frame byte can be observed.

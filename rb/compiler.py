@@ -82,6 +82,7 @@ class Compiler(Assembler):
         self.register_alloc = False
         self.scalar_cleanup = False
         self.compact_words = False
+        self.frame_registers = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -159,7 +160,7 @@ class Compiler(Assembler):
     def load_input(self, dst, base, off, size=8):
         """Account or instruction bytes in the loader buffer, never a frame read."""
         self.load(dst, base, off, size)
-        if self.private_spills:
+        if self.private_spills or self.frame_registers:
             # Retain the object itself. Scheduling may delete, move or replace
             # instructions. A replacement must not inherit a stale PC or id.
             insn = self.insns[-1]
@@ -2500,6 +2501,9 @@ class Compiler(Assembler):
         if self.compact_words:
             from .word_ops import compact_words
             compact_words(self)
+        if self.frame_registers:
+            from .frame_registers import promote
+            promote(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -2516,7 +2520,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
-                    fixed_layout=False, compact_words=False):
+                    fixed_layout=False, compact_words=False, frame_registers=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2530,6 +2534,10 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and register_alloc and typed_ranges and compiler.typed_integers),
           "compact words require checked integers, registers and typed ranges")
     compiler.compact_words = compact_words
+    check(type(frame_registers) is bool and (not frame_registers or
+          optimize and register_alloc and typed_ranges and compiler.typed_integers),
+          "frame registers require optimized checked integers, registers and typed ranges")
+    compiler.frame_registers = frame_registers
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")

@@ -1,4 +1,4 @@
-"""Compare compact power-of-two operations with #110's tuned word profile.
+"""Compare frame registers with #111's tuned compact word profile.
 
 Hold typed IR fixed. Both builds must satisfy the original receipt oracles.
 Reject larger ELF images and any CU increase on individual transactions.
@@ -16,6 +16,7 @@ from rb import ir
 from rb.compiler import compile_program
 from scale.matrix.comparison import ROOT
 from scale.matrix.run import digest, inputs, measure_pair, require
+from tools.profile_elf import profile
 
 
 PEERS = ROOT / "scale" / "relational-experiment"
@@ -29,7 +30,8 @@ FLAGS = dict(compact_math=True, register_alloc=True, typed_ranges=True, word_pro
              field_ranges=True, wide_ratio=True, scalar_cleanup=True, relational_bounds=True,
              fixed_layout=True)
 LOWERING = dict(skip_quotient_zeros=False, word_quotients=True)
-BUILDS = {"base": FLAGS, "test": dict(FLAGS, compact_words=True)}
+BUILDS = {"base": dict(FLAGS, compact_words=True),
+          "test": dict(FLAGS, compact_words=True, frame_registers=True)}
 
 
 def build(source, name):
@@ -66,6 +68,9 @@ def matrix(archive):
             require(c["delta"] <= 0, f"{program.name} {c['label']}: transaction cost increased")
         if images[0] != images[1]:
             print(program.name, "ELF bytes", row["base_bytes"], row["test_bytes"])
+            for key in ("base", "test"):
+                static = row[key + "_profile"]
+                print(key, "static r10 loads/stores", static["stack_loads"], static["stack_stores"])
             for c in cases:
                 print(c["label"], c["base_cu"], c["test_cu"], "CU")
         rows.append(row)
@@ -98,6 +103,7 @@ def peers(archive):
         cheaper = sum(r["delta"] < 0 for r in base)
         reports[name] = dict(source_sha256=digest(source), base_sha256=pin, test_sha256=digest(images[1]),
                              base_bytes=len(images[0]), test_bytes=len(images[1]), cheaper=cheaper,
+                             base_profile=profile(images[0]), test_profile=profile(images[1]),
                              inputs=cases, receipts=base, **hashes)
         print(name, count, "matching signed receipts,", cheaper, "cheaper, ELF bytes", *map(len, images))
     return reports
@@ -143,8 +149,8 @@ def main():
     groups = {"simple": rows[:20], "medium": rows[20:40], "advanced": rows[40:],
               "unrelated": [r for r in rows if not r["mul_div_floor"]], "all": rows}
     totals = {name: summary(group) for name, group in groups.items()}
-    require((totals["all"]["base_bytes"], totals["all"]["base_cu"]) == (153184, 88263),
-            "standalone control changed since #110 run 52809134289")
+    require((totals["all"]["base_bytes"], totals["all"]["base_cu"]) == (149344, 87075),
+            "standalone control changed since #111 run 52813938861")
     for name, values in totals.items():
         print(name, json.dumps(values, sort_keys=True), flush=True)
     report = dict(revision=sha, python=platform.python_version(), solders=version("solders"),

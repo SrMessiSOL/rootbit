@@ -108,7 +108,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            writable_after_guards=False, compact_ratios=False, path_bounds=False,
            bounded_ratios=False, group_input_strides=None, group_wire_bounds=False, scalar_cleanup=False,
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
-           _trace=None, _layout=None):
+           frame_registers=False, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -133,6 +133,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "word quotients require typed ranges")
     check(type(compact_words) is bool and (not compact_words or register_alloc and typed_ranges and not outline),
           "compact words require registers and typed ranges without outlining")
+    check(type(frame_registers) is bool and (not frame_registers or register_alloc and typed_ranges and not outline),
+          "frame registers require registers and typed ranges without outlining")
     check(type(scalar_cleanup) is bool and (not scalar_cleanup or register_alloc and typed_ranges and not outline),
           "scalar cleanup requires registers and typed ranges without outlining")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
@@ -314,6 +316,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.register_alloc = register_alloc
         compiler.scalar_cleanup = scalar_cleanup and compiler.typed_integers
         compiler.compact_words = compact_words
+        compiler.frame_registers = frame_registers
         compiler.private_spills = private_spills
         compiler.field_ranges = field_ranges
         compiler.typed_ranges = typed_ranges
