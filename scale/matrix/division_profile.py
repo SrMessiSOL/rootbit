@@ -44,6 +44,12 @@ class Image:
             if op == 0x85:
                 assert regs == 0x10 and off == 0, (pc, regs, imm)
                 self.jumps[pc] = pc + 1 + imm
+                if pc + 1 == len(self.text) // 8:
+                    # The stripped Rust panic stub ends in a call to
+                    # the preceding jump-to-self. There is no return
+                    # edge beyond the last instruction in the segment.
+                    assert imm == -2 and self.code[pc-1] == (5, 0, -1, 0)
+                    dest.clear()
                 dest.add(self.jumps[pc])
             elif op & 7 in (5, 6) and op != 0x95:
                 assert op == 5 or op >> 4 in (1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13)
@@ -136,7 +142,7 @@ def expected_calls(histories):
     for h in histories:
         state = ledger.records(h)
         for calls in h.steps:
-            counts = dict(rate=0, output=0, rust_rate=0, rust_output=0)
+            counts = dict(rate=0, output=0, rust_rate=0, rust_output=0, deposit=0, redeem=0)
             pending = state
             for c in calls:
                 pool = pending[ledger.POOL]
@@ -161,6 +167,7 @@ def expected_calls(histories):
                     n, d = (c.amount * ledger.WAD, rate) if c.op else (c.amount * rate, ledger.WAD)
                     counts["output"] += 1
                     counts["rust_output"] += rust_rounds(n, d)
+                    counts["redeem" if c.op else "deposit"] += rust_rounds(n, d)
                 if failure is not None:
                     break
             else:
@@ -206,6 +213,12 @@ def profile(out, data, name, file, histories, counts):
     assert probe("double-entry", [image.entry], 2) == [2*x for x in calls]
     wanted = {key: [c["rust_"+key] if name == "rust" else 128*c[key] for c in counts]
               for key in ("rate", "output")}
+    # LLVM may inline separate copies for the two conversion directions.
+    # Each must match its independent sequence over all transactions.
+    if name == "rust":
+        for side in ("deposit", "redeem"):
+            wanted[side] = [c[side] for c in counts]
+            assert sum(wanted[side]) > 0
     regions = {}
     for pc, group in image.cycles():
         hits = probe(f"entry-{pc}", [pc])
@@ -221,7 +234,10 @@ def profile(out, data, name, file, histories, counts):
                 op, regs, _, limit = image.code[latch]
                 assert (op, regs, limit) == (0xa5, 2, 128)
                 assert probe("latch-"+key, [latch]) == hits
-    assert set(regions) == set(wanted), (name, wanted)
+    if "deposit" in regions or "redeem" in regions:
+        assert set(regions) == {"rate", "deposit", "redeem"}
+        regions["output"] = regions.pop("deposit") | regions.pop("redeem")
+    assert set(regions) == {"rate", "output"}, (name, wanted)
     assert not regions["rate"] & regions["output"]
     loops = regions["rate"] | regions["output"]
     regions["other"] = set(image.code) - loops
