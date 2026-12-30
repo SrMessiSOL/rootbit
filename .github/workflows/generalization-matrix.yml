@@ -1,0 +1,52 @@
+name: Cross-program generality gate
+on:
+  push:
+    branches: [experiment/linked-promise-composition]
+  pull_request:
+    branches: [experiment/sdk-proof-mcp]
+    paths:
+      - 'rb/**'
+      - 'scale/matrix/**'
+      - 'tools/generalization_matrix.py'
+      - 'tests/test_generalization_matrix.py'
+      - '.github/workflows/generalization-matrix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 848fb2d7c97dba7594dff7a445a2cd56007ed5dc
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned dependencies
+        working-directory: candidate
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Replay frozen independent programs on both revisions
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          python -B candidate/tools/generalization_matrix.py snapshot baseline evidence/baseline.json
+          python -B candidate/tools/generalization_matrix.py snapshot candidate evidence/candidate.json
+          python -B candidate/tools/generalization_matrix.py compare evidence/baseline.json evidence/candidate.json evidence/comparison.json
+      - name: Negative controls and signed CPI receipts
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD:$PWD/tests" python -m unittest -v test_generalization_matrix test_matrix_governance test_matrix_lending test_matrix_token_transfer test_cpi_receipt_replay test_token_pda
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cross-program-generality
+          path: evidence/
