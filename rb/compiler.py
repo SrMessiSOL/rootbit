@@ -100,6 +100,7 @@ class Compiler(Assembler):
         self.record_bounds = False
         self.store_bounds = False
         self.byte_stores = False
+        self.fixed_layout = False
         self.fixed_store_checks = []
         self.native_facts = self.native_env = None
         self.intervals = None
@@ -2492,6 +2493,9 @@ class Compiler(Assembler):
         if self.fixed_store_checks and self.optimize and self.typed_ranges and self.typed_integers:
             from .store_bounds import elide
             elide(self)
+        if self.fixed_layout:
+            from .fixed_layout import fold
+            fold(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -2507,7 +2511,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
-                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False):
+                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
+                    fixed_layout=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2517,6 +2522,10 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and register_alloc and typed_ranges and compiler.typed_integers),
           "scalar cleanup requires checked integers, registers and typed ranges")
     compiler.scalar_cleanup = scalar_cleanup
+    check(type(fixed_layout) is bool and (not fixed_layout or
+          optimize and typed_ranges and compiler.typed_integers),
+          "fixed layout requires optimized checked integers with typed ranges")
+    compiler.fixed_layout = fixed_layout
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges),
           "private spills require registers and typed ranges")
     compiler.private_spills = private_spills

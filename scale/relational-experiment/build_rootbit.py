@@ -17,7 +17,13 @@ def profile():
     parser.add_argument('--scalar-cleanup', action=argparse.BooleanOptionalAction,
                         default=POLICY['scalar_cleanup'],
                         help='Enable the scalar pass on both sides (default on for this experiment only).')
-    return dict(POLICY,scalar_cleanup=parser.parse_args().scalar_cleanup)
+    parser.add_argument('--fixed-layout', action='store_true',
+                        help='Fold proved fixed account offsets in both Rootbit images.')
+    args=parser.parse_args()
+    policy=dict(POLICY,scalar_cleanup=args.scalar_cleanup)
+    if args.fixed_layout:
+        policy['fixed_layout']=True
+    return policy
 
 def main():
     policy=profile()

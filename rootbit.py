@@ -64,6 +64,8 @@ def main():
     parser.add_argument("--native-loops", action="store_true", help="use bounded native loops for short source ranges")
     parser.add_argument("--optimize-checked", action="store_true",
                         help="use typed ranges, compact arithmetic and register allocation for checked integers")
+    parser.add_argument("--fixed-layout", action="store_true",
+                        help="fold proven fixed account offsets with --optimize-checked")
     parser.add_argument("--scalar-cleanup", action="store_true",
                         help="experimental removal of dead or redundant scalar register writes")
     parser.add_argument("--no-specialize",action="store_true",help="disable bounded ratio and dispatch specializations")
@@ -91,6 +93,8 @@ def main():
             raise ValueError("--compact-ratios requires --range-opt or --optimize-checked")
         if args.scalar_cleanup and not args.optimize_checked:
             raise ValueError("--scalar-cleanup requires --optimize-checked")
+        if args.fixed_layout and not args.optimize_checked:
+            raise ValueError("--fixed-layout requires --optimize-checked")
         if args.optimize_checked:
             if cmd not in (None, "build", "check"):
                 raise ValueError("--optimize-checked requires compilation, build or check")
@@ -138,6 +142,7 @@ def main():
                     raise ValueError("--optimize-checked requires checked integers")
                 compiler.typed_ranges = compiler.compact_math = compiler.register_alloc = True
                 compiler.scalar_cleanup = args.scalar_cleanup
+                compiler.fixed_layout = args.fixed_layout
             compiler.compact_errors=args.compact_errors
             if args.fast_returns is not None:compiler.fast_returns=args.fast_returns
             if args.no_specialize:compiler.specialize=False

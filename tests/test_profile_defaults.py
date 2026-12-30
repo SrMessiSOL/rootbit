@@ -26,9 +26,11 @@ class DefaultPolicy(unittest.TestCase):
         for api in (compile_program, bundle):
             self.assertIs(signature(api).parameters["scalar_cleanup"].default, False)
         self.assertIs(signature(compile_program).parameters["relational_bounds"].default, False)
+        self.assertIs(signature(compile_program).parameters["fixed_layout"].default, False)
         compiler = Compiler(Program(ir.encode(records.RESET)))
         self.assertIs(compiler.scalar_cleanup, False)
         self.assertIs(compiler.relational_bounds, False)
+        self.assertIs(compiler.fixed_layout, False)
 
     def test_public_switches_require_an_explicit_choice(self):
         for api in (compile_program, bundle):
