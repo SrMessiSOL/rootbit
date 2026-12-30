@@ -78,6 +78,7 @@ class Compiler(Assembler):
         self.relational = None
         self.relational_bounds = False
         self.quotient_relations = False
+        self.extended_bounds = False
         self.relational_report = None
         self.compact_math = False
         self.register_alloc = False
@@ -2341,7 +2342,8 @@ class Compiler(Assembler):
                     and not self.outlining and not self.slot_reuse and not self.indexed
                     and not self.header_rows and not self.p.group):
                 from .relational_bounds import RelationalBounds
-                self.relational = RelationalBounds(self.p, quotient_relations=self.quotient_relations)
+                self.relational = RelationalBounds(self.p, quotient_relations=self.quotient_relations,
+                                                   extended_bounds=self.extended_bounds)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2524,7 +2526,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
-                    quotient_relations=False, source_reuse=False):
+                    quotient_relations=False, source_reuse=False, extended_bounds=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2593,6 +2595,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(quotient_relations) is bool and (not quotient_relations or relational_bounds),
           "quotient relations require relational bounds")
     compiler.quotient_relations = quotient_relations
+    check(type(extended_bounds) is bool and (not extended_bounds or quotient_relations),
+          "extended bounds require quotient relations")
+    compiler.extended_bounds = extended_bounds
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
           "tail zero requires typed ranges")
     compiler.tail_zero = tail_zero

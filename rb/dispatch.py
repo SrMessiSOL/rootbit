@@ -108,7 +108,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            writable_after_guards=False, compact_ratios=False, path_bounds=False,
            bounded_ratios=False, group_input_strides=None, group_wire_bounds=False, scalar_cleanup=False,
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
-           frame_registers=False, source_reuse=False, _trace=None, _layout=None):
+           frame_registers=False, source_reuse=False, fused_borrow=False, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -131,6 +131,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "skipping quotient zeros requires typed ranges")
     check(type(word_quotients) is bool and (not word_quotients or typed_ranges),
           "word quotients require typed ranges")
+    check(type(fused_borrow) is bool and (not fused_borrow or word_quotients),
+          "fused borrow requires word quotients")
     check(type(compact_words) is bool and (not compact_words or register_alloc and typed_ranges and not outline),
           "compact words require registers and typed ranges without outlining")
     check(type(frame_registers) is bool and (not frame_registers or register_alloc and typed_ranges and not outline),
@@ -269,7 +271,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     for source in sources:
         blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
                                       signed_word=signed_word, byte_stores=byte_stores,
-                                      skip_quotient_zeros=skip_quotient_zeros, word_quotients=word_quotients)
+                                      skip_quotient_zeros=skip_quotient_zeros, word_quotients=word_quotients,
+                                      fused_borrow=fused_borrow)
         # Preserve the automatic frame-pressure fallback independently
         # of the signed representation requested by the caller.
         if (not compact_predicates and outline and typed and typed.analysis.entry
@@ -277,7 +280,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word,
                                           byte_stores=byte_stores, skip_quotient_zeros=skip_quotient_zeros,
-                                          word_quotients=word_quotients)
+                                          word_quotients=word_quotients, fused_borrow=fused_borrow)
         p = Program(blob)
         if unused_targets:
             seen_targets = set()
