@@ -282,9 +282,13 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                 check(pc < len(code) and code[pc][:3] == (0, 0, 0), "invalid wide immediate")
                 regs[dst] = word((imm & 0xffffffff) + (code[pc][3] << 32))
                 pc += 1
-            elif op in (0x07, 0x17) and isinstance(regs[dst], tuple):
+            elif op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple):
                 kind, start = regs[dst]
-                regs[dst] = kind, start + (imm if op == 0x07 else -imm)
+                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src]))
+                check(z.is_bv_value(delta), "symbolic pointer offset is outside fixed ABI proof")
+                n = delta.as_signed_long()
+                check(-(1 << 31) <= n < (1 << 31), "pointer offset outside fixed ABI proof")
+                regs[dst] = kind, start + (n if base == 0x07 else -n)
             elif op in (0x67, 0x77):
                 check(0 <= imm < 64, "unsupported shift")
                 value = scalar(regs[dst])

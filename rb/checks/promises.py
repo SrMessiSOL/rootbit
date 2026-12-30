@@ -15,7 +15,7 @@ SCOPE = ("All scalar inputs and initial field values on one correctly serialized
          "No proof of transaction rollback, precise error codes, history, deployment or upgrades.")
 
 
-def establish(program, image, statements, *, partial=False, back_edge_limit=None):
+def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None):
     import z3 as z
     from . import promise_vm as vm
     from .promise_spec import align, example, expression, policy
@@ -29,7 +29,17 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         check(len(event_rule) == 5 and all(event_rule), "expected five semicolon-separated event expressions")
         statements = statements[:-1]
     check(not partial or not (clock_assumed or event_rule), "context requires complete promise")
-    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None)
+    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None)
+    if selector is not None:
+        check(not partial and type(selector) is int and 0 <= selector <= 255,
+              "expected one byte selector and complete promise")
+        leading = [name for name, spec in program.inputs.items() if spec == (0, "u8")]
+        check(len(leading) == 1, "linked proof requires a leading u8 selector")
+        name = leading[0]
+        sites = [loc for loc, value in mem.items() if loc[0] == 1 and loc[2] == 1
+                 and z.is_bv(value) and z.eq(value, env[name])]
+        check(len(sites) == 1 and sites[0] not in fields, "ambiguous selector storage")
+        env[name] = mem[sites[0]] = vm.word(selector)
     clock = None
     if clock_assumed:
         check("clock" not in env, "reserved clock context name")
@@ -37,14 +47,14 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     admission, defined, updated = policy(statements[:-1] if partial else statements,
                                          env, set(fields.values()), partial)
     eligible = z.And(admission, *permissions.values())
-    if len(program.accounts) > 1:
+    if len(program.accounts) > 1 or selector is not None or clock_assumed or event_rule is not None:
         mutable = {loc for loc,name in fields.items()
                    if "mut" in program.accounts[name.split(".",1)[0]].flags}
-        exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit, local_calls=bool(program.functions),
-                                clock=clock, observe_event=event_rule is not None))
     else:
-        exits = list(vm.execute(code, mem, fields, back_edge_limit=back_edge_limit, local_calls=bool(program.functions),
-                                clock=clock, observe_event=event_rule is not None))
+        mutable = None
+    exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit,
+                            local_calls=bool(program.functions) or selector is not None,
+                            clock=clock, observe_event=event_rule is not None))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
     def witness(goal):
@@ -142,7 +152,11 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             scope += " Assumes a successful clock sysvar read of an immutable arbitrary u64 slot."
         if event_rule is not None:
             scope += " Exact single log64 on success; no log64 on rejection within this instruction."
-    if program.functions:
+    if selector is not None:
+        scope += (f" Selected first input byte {selector}; execution begins at instruction zero of the supplied full ELF."
+                  " Exact count, data sizes and input length, distinct loader records assumed."
+                  " Other selectors, malformed layouts and variable sizes are outside the claim.")
+    if program.functions or selector is not None:
         scope += (" Direct forward local sBPFv3 calls executed with fixed frames, saved registers and exact returns; "
                   "maximum depth eight, no recursion or other external calls.")
     if back_edge_limit is not None:
@@ -180,17 +194,50 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None):
     return image, report
 
 
+def certify_linked(path, against, *, selector, back_edge_limit=8):
+    """Prove one fixed-ABI route from PC zero of an externally linked ELF.
+    
+    The source is an ABI witness only; the machine proof uses the supplied
+    image, not a compiled or sliced handler. The caller must independently
+    pin the full ELF identity to the candidate deployment artifact.
+    """
+    from .promise_spec import match_layout, parse
+    check(path.suffix == ".promise" and against is not None, "linked proof requires a complete promise and ELF")
+    check(type(selector) is int and 0 <= selector <= 255, "invalid linked selector")
+    check(type(back_edge_limit) is int and 0 <= back_edge_limit <= 64, "invalid proof budget")
+    raw = path.read_bytes()
+    file, layout, statements = parse(raw)
+    source = (path.parent / file).read_bytes()
+    program = Program(ir.encode_typed(source.decode("utf8"))[0])
+    match_layout(program, layout)
+    image = against.read_bytes()
+    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit)
+    import z3
+    report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(),
+                  solver=z3.get_version_string(), promise_sha256=sha256(raw).hexdigest(),
+                  source_sha256=sha256(source).hexdigest(), selected_input_byte=selector,
+                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf")
+    return image, report
+
+
 def run(argv):
     parser = argparse.ArgumentParser(prog="rootbit certify", description=__doc__, allow_abbrev=False)
     parser.add_argument("contract", type=Path)
     parser.add_argument("--compact", action="store_true", help="prove the compact predicate build")
     parser.add_argument("--back-edge-limit", type=int, help="compile native loops; prove that all paths fit this total backward-edge budget (0 to 64)")
+    parser.add_argument("--linked-selector", type=int, help="prove a selected leading byte from PC zero of the supplied linked ELF")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--against", type=Path, help="require these exact ELF bytes")
     mode.add_argument("-o", type=Path, help="create a new ELF only on proof")
     args = parser.parse_args(argv)
     try:
-        image, report = certify(args.contract, args.against, compact=args.compact, back_edge_limit=args.back_edge_limit)
+        if args.linked_selector is not None:
+            check(not args.compact and args.against is not None and args.o is None,
+                  "linked proof requires --against, not standalone build flags")
+            image, report = certify_linked(args.contract, args.against, selector=args.linked_selector,
+                                           back_edge_limit=8 if args.back_edge_limit is None else args.back_edge_limit)
+        else:
+            image, report = certify(args.contract, args.against, compact=args.compact, back_edge_limit=args.back_edge_limit)
         if report["status"] == "proved" and args.o:
             with args.o.open("xb") as out:
                 out.write(image)
