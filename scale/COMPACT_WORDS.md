@@ -32,3 +32,10 @@ Update labels, source sections and loop latches together after selection.
 All generated scalar operations must remain supported by the execution
 and symbolic checkers. VM coverage is finite and separate from the arithmetic
 argument.
+
+The first Actions run at 03f4bc9 removed 57 of 161 double-slot loads from
+the reserve image. It conservatively treated even source-line markers as
+possible entry points. The resulting ELF still loaded a radix for a
+remainder and a division on consecutive lines. The revision distinguishes
+source-line markers from actual control-flow entries, retains special
+sections and protected writes as barriers and relocates both source lines.

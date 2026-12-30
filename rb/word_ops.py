@@ -59,7 +59,13 @@ def compact_words(c):
     if live is None:
         return
     code = c.insns
-    entries = set(c.labels.values()) | {pc for _, pc in c.sections} | set(c.repeat_bounds)
+    # Source locations inside a straight-line block are not jump targets.
+    # A divmod pair commonly spans two such lines. The symbolic labels
+    # cover all control transfers. Keep special sections and loop latches
+    # as barriers, including a malformed marker splitting a wide literal.
+    entries = set(c.labels.values()) | set(c.repeat_bounds)
+    entries.update(i for name, i in c.sections if not name.startswith("line ")
+                   or (i < len(code) and code[i][0] == 0))
     barriers = protected(c)
     skip = set()
     pc = 0

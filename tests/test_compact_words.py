@@ -104,6 +104,29 @@ class CompactWords(unittest.TestCase):
             setattr(c, flag, True)
             self.unchanged(c)
 
+    def test_one_literal_across_source_lines(self):
+        def pair():
+            c = machine("%")
+            c.store(10, -8, 2)
+            c.load(2, 10, -16)
+            c.alu("/", 2, 3, reg=True)
+            c.sections = [("line 7 let", 0), ("line 8 let", 4), ("returns", 6)]
+            return c
+
+        c = pair()
+        compact_words(c)
+        self.assertEqual([r[0] for r in c.insns], [0xbc, 0x7b, 0x79, 0x77])
+        self.assertEqual([pc for _, pc in c.sections], [0, 2, 4])
+        c = pair()
+        c.labels["incoming"] = 4
+        self.unchanged(c)
+        c = pair()
+        c.write_sections = [(1, 2)]
+        self.unchanged(c)
+        c = pair()
+        c.sections[1] = ("line 8 let", 1)
+        self.unchanged(c)
+
     @unittest.skipUnless(find_spec("solders"), "requires signed LiteSVM")
     def test_signed_split(self):
         blob = ir.encode(SPLIT)
