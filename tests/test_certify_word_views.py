@@ -44,7 +44,7 @@ class RegionProofs(unittest.TestCase):
                 image = root / "bundle.elf"
                 image.write_bytes(bundle([(73, implementation)], **OPTIONS))
                 return certify_linked(promise, image, selector=73)[1]
-            return certify(promise)[1]
+            return certify(promise, back_edge_limit=8)[1]
 
     def test_complete_region_in_both_elfs(self):
         for linked in (False, True):
