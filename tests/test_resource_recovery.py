@@ -1,5 +1,6 @@
 """Machine-local recovery of previously materialized scalar reads and writes."""
 import unittest
+from importlib.util import find_spec
 from unittest.mock import patch
 from random import Random
 
@@ -8,7 +9,7 @@ from rb.compiler import Compiler, compile_program
 from rb.language import Program
 from rb.registers import reaching_words, register_only_ratio_calls, retire_dead_call_spills
 from rb.sbpf import FP, LOAD, STORE
-from test_scalar_cleanup import machine, replay_words, OPTIONS, MAX
+from test_scalar_cleanup import LiteSVM, machine, replay_words, OPTIONS, MAX
 
 RATE = """program dispatch_credit
 checked integers
@@ -132,6 +133,7 @@ class Recovery(unittest.TestCase):
         self.assertFalse(any(op in set(LOAD.values())|set(STORE.values())|{0x85,0x72,0x7a}
                              for op,*_ in leaf))
 
+    @unittest.skipIf(LiteSVM is None, "solders required for signed transactions")
     def test_independent_signed_oracle(self):
         images=[compile_program(ir.encode(RATE),**POLICY,scalar_cleanup=f)[0] for f in (False,True)]
         rng=Random(20261229)
@@ -156,6 +158,7 @@ class Recovery(unittest.TestCase):
                 self.assertEqual(int.from_bytes(account.data[8:],"little"),old+part)
             self.assertLessEqual(receipts[1][1],receipts[0][1])
 
+    @unittest.skipUnless(find_spec("z3"), "Z3 required for the symbolic proof")
     def test_z3_join_and_store_identity(self):
         import z3 as z
         flag=z.Bool("flag");a,b=z.BitVecs("a b",64)

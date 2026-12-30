@@ -74,6 +74,13 @@ def compile_with_report(src,enabled):
     result=c.build()
     return result[0],c.relational_report
 
+class PolicyTests(unittest.TestCase):
+    def test_opt_in_policy(self):
+        with self.assertRaises(ValueError):compile_program(ir.encode(BASIC),relational_bounds=True)
+        with self.assertRaises(ValueError):compile_program(ir.encode(BASIC),**FLAGS,relational_bounds=1)
+
+
+@unittest.skipUnless(find_spec("z3"), "Z3 required for relational proofs")
 class ProofTests(unittest.TestCase):
     def test_positive_independent_programs_and_api(self):
         for n in ('refund','move'):
@@ -161,11 +168,8 @@ class ProofTests(unittest.TestCase):
                  '-o',str(Path(tmp)/'bad.so')],capture_output=True)
             self.assertNotEqual(bad.returncode,0)
 
-    def test_opt_in_policy(self):
-        with self.assertRaises(ValueError):compile_program(ir.encode(BASIC),relational_bounds=True)
-        with self.assertRaises(ValueError):compile_program(ir.encode(BASIC),**FLAGS,relational_bounds=1)
-
-@unittest.skipUnless(find_spec('solders'),'solders required for VM comparison')
+@unittest.skipUnless(find_spec("solders") and find_spec("z3"),
+                     "solders and Z3 required for VM comparison with proofs")
 class VMTests(unittest.TestCase):
     def run_cases(self,src,cases):
         from solders.account import Account
