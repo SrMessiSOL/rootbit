@@ -1,0 +1,66 @@
+name: Rootbit experimental compiler and MCP
+on:
+  push:
+    branches: [experiment/sdk-proof-mcp]
+permissions:
+  contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  compare:
+    name: Signed frame-value comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify integration ancestry
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 9fcf2cce2d0385064d722dbfd11483d684bfc77f HEAD
+          git merge-base --is-ancestor deabb295c384a14aad04182a901cc7c5075e9979 HEAD
+          git merge-base --is-ancestor af0316ba1d80df97d455b3c9344eaaa52acde3cd HEAD
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compare ELF, signed receipts and costs per transaction
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -m unittest -v test_frame_values
+          python -B -u -m scale.matrix.frame_values --out "$RUNNER_TEMP/frame-values.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: frame-values-${{ github.sha }}
+          path: ${{ runner.temp }}/frame-values.json
+          if-no-files-found: error
+  mcp:
+    name: MCP stdio, CLI artifacts and LiteSVM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned MCP SDK, Z3 and LiteSVM
+        run: |
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
+          python -m pip check
+      - name: Exercise signed transactions and independent JSON-RPC client
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD" python -B tools/agent/check_vm.py
+          python -B tools/agent/check_stdio.py --out "$RUNNER_TEMP/mcp.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mcp-${{ github.sha }}
+          path: ${{ runner.temp }}/mcp.json
+          if-no-files-found: error

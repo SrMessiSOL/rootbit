@@ -1,8 +1,10 @@
 """Exercise upstream examples and a named Anchor call with this Rootbit checkout."""
 import json
 import platform
+import shutil
 import subprocess
 import sys
+from copy import deepcopy
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
@@ -33,13 +35,24 @@ def check(actual, expected, label):
         raise ValueError(f"{label}: got {actual!r}, expected {expected!r}")
 
 
-def build(cli, project, original, mutation, expected_error):
+def build(cli, project, out, original, mutation, expected_error):
     source = project / "main.rootscript"
     # Use stdout so a failed regeneration cannot pass by leaving the golden file behind.
     generated = subprocess.check_output([cli, "compile", source, "-o", "-"])
     check(generated, (project / "main.root").read_bytes(), project.name)
-    image = compile_program(ir.encode(generated.decode()))[0]
+    root = project / "generated.root"
+    root.write_bytes(generated)
+    command = [sys.executable, "-B", "rootbit.py", "build", root]
+    elf = out / f"{project.name}.so"
+    subprocess.run([*command, "-o", elf], check=True)
+    image = elf.read_bytes()
     check(image[:4], b"\x7fELF", "Rootbit output")
+    reference = compile_program(ir.encode(generated.decode()))[0]
+    if image != reference:
+        raise ValueError(f"{project.name} CLI and compiler API ELFs differ")
+    client = out / f"{project.name}.mts"
+    subprocess.run([*command, "--emit", "ts", "-o", client], check=True)
+    subprocess.run([*command, "--emit", "idl", "-o", client.with_suffix(".idl")], check=True)
 
     bad = project / "invalid.rootscript"
     text = source.read_text()
@@ -51,11 +64,12 @@ def build(cli, project, original, mutation, expected_error):
     if expected_error not in result.stderr:
         raise ValueError(result.stderr)
     return image, dict(example=project.name, source_sha256=sha256(generated).hexdigest(),
-                       golden_match=True, elf_sha256=sha256(image).hexdigest(),
+                       golden_match=True, cli_matches_api=True, elf_sha256=sha256(image).hexdigest(),
+                       client_sha256=sha256(client.read_bytes()).hexdigest(),
                        elf_bytes=len(image), rejected=expected_error)
 
 
-def anchor_swap(cli, project):
+def anchor_swap(cli, project, out):
     """Independently derive the expected CPI from the unmodified Raydium CPMM IDL."""
     revision = "e7e0c96fe77bcf6a020b84a44c47a722aac8e359"
     url = (f"https://raw.githubusercontent.com/raydium-io/raydium-idl/{revision}/"
@@ -104,12 +118,37 @@ account observation_state mut
     declaration = f'callee pool "{idl["address"]}"\n'
     expected_header = header.replace(header.splitlines(keepends=True)[1], declaration)
     (project / "main.root").write_text(expected_header + expected + "\naccept\n")
-    _, report = build(cli, project, "account payer signer", "account payer", "`payer` must sign")
+    _, report = build(cli, project, out, "account payer signer", "account payer", "`payer` must sign")
     return dict(report, idl_revision=revision, idl_sha256=sha256(path.read_bytes()).hexdigest(),
                 instruction=name, roles=len(metas), generated_call=expected)
 
 
-def transfer(image, amounts, error):
+def checked_instruction(row, expected):
+    """Compare before message compilation can coalesce duplicate keys or privileges."""
+    keys = [AccountMeta(Pubkey.from_string(m["pubkey"]), m["isSigner"], m["isWritable"])
+            for m in row["keys"]]
+    ix = Instruction(Pubkey.from_string(row["programId"]), bytes.fromhex(row["data"]), keys)
+    check(ix.program_id, expected.program_id, "client program")
+    check(ix.accounts, expected.accounts, "client account order and privileges")
+    check(ix.data, expected.data, "client payload")
+    return ix
+
+
+def reject_mutations(row, expected):
+    for index, field in [(2, "isWritable"), (3, "isSigner"), (None, "data")]:
+        mutated = deepcopy(row)
+        if index is None:
+            mutated["data"] = mutated["data"][:-2]
+        else:
+            mutated["keys"][index][field] = False
+        try:
+            checked_instruction(mutated, expected)
+        except ValueError:
+            continue
+        raise ValueError(f"client comparison accepted altered {field}")
+
+
+def transfer(image, out, amounts, error):
     """Independent transfer contract. All mutations roll back on first failure."""
     spl = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
     mint, src, dst, recipient = (Pubkey.from_bytes(bytes([i]) * 32) for i in range(80, 84))
@@ -126,8 +165,20 @@ def transfer(image, amounts, error):
     for key, account in state.items():
         vm.set_account(key, account)
     metas = [AccountMeta(key, key == owner, key in (src, dst)) for key in (spl, src, dst, owner)]
-    instructions = [Instruction(PROGRAM, pack("<Q", amount), metas) for amount in amounts]
-    tx = Transaction.new_signed_with_payer(instructions, payer, [PAYER, ACTOR], vm.latest_blockhash())
+    reference = [Instruction(PROGRAM, pack("<Q", amount), metas) for amount in amounts]
+    request = dict(programId=str(PROGRAM), amounts=list(map(str, amounts)),
+                   accounts=dict(source=str(src), destination=str(dst), authority=str(owner)))
+    payload = json.dumps(request, indent=2) + "\n"
+    rows = json.loads(subprocess.check_output(["node", out / "transfer.mjs"], input=payload, text=True))
+    instructions = [checked_instruction(row, ix) for row, ix in zip(rows, reference, strict=True)]
+    if amounts == [3, 4]:
+        (out / "transfer.json").write_text(payload)
+        reject_mutations(rows[0], reference[0])
+    blockhash = vm.latest_blockhash()
+    tx = Transaction.new_signed_with_payer(instructions, payer, [PAYER, ACTOR], blockhash)
+    oracle = Transaction.new_signed_with_payer(reference, payer, [PAYER, ACTOR], blockhash)
+    check(bytes(tx.message), bytes(oracle.message), "serialized transaction message")
+    check(bytes(tx), bytes(oracle), "signed transaction")
     result = vm.send_transaction(tx)
     failed = isinstance(result, FailedTransactionMetadata)
     expected = None if error is None else TransactionErrorInstructionError(
@@ -147,26 +198,34 @@ def transfer(image, amounts, error):
     return dict(amounts=amounts, error=error, error_index=len(amounts) - 1 if failed else None,
                 fee=meta.fee(), compute_units=meta.compute_units_consumed(),
                 cpis=sum(map(len, trace)), balances=[7 - moved, 5 + moved],
+                client_instructions=rows, message_sha256=sha256(bytes(tx.message)).hexdigest(),
                 transaction_sha256=sha256(bytes(tx)).hexdigest())
 
 
 def main(upstream, cli, out):
     check(Path(ir.__file__).resolve().parent, Path.cwd() / "rb", "compiler location")
     examples = upstream / "examples"
-    _, memo = build(cli, examples / "memo", "memo.addMemo(", "memo.addMemoo(",
+    _, memo = build(cli, examples / "memo", out, "memo.addMemo(", "memo.addMemoo(",
                     "has no instruction `addMemoo`")
-    image, token = build(cli, examples / "token-transfer", "destination mut token",
+    image, token = build(cli, examples / "token-transfer", out, "destination mut token",
                          "destination token", "`destination` must be writable")
-    swap = anchor_swap(cli, upstream.parent / "raydium-cpmm")
-    cases = [transfer(image, amounts, error) for amounts, error in
+    swap = anchor_swap(cli, upstream.parent / "raydium-cpmm", out)
+    shutil.copyfile("sdk/index.ts", out / "sdk.mts")
+    shutil.copyfile(Path(__file__).with_name("transfer.mjs"), out / "transfer.mjs")
+    cases = [transfer(image, out, amounts, error) for amounts, error in
              [([3], None), ([3, 4], None), ([0], 13), ([8], 1), ([6, 2], 1)]]
     report = dict(rootbit=output("git", "rev-parse", "HEAD"),
                   rootscript=output("git", "-C", upstream, "rev-parse", "HEAD"),
                   rust=output("rustc", "+1.98.1", "-V"), python=platform.python_version(),
+                  node=output("node", "--version"), sdk_sha256=sha256((out / "sdk.mts").read_bytes()).hexdigest(),
                   solders=version("solders"), builds=[memo, token, swap], signed_spl=cases)
     text = json.dumps(report, indent=2, sort_keys=True)
     (out / "rootscript.json").write_text(text + "\n")
-    print(text)
+    print("RootScript, Rootbit CLI and TypeScript SDK with signed LiteSVM transactions")
+    for case in cases:
+        status = "committed" if case["error"] is None else (
+            f"reverted at instruction {case['error_index'] + 1} with code {case['error']}")
+        print(f"Send {case['amounts']}  {status}  balances [7, 5] to {case['balances']}  fee {case['fee']}")
 
 
 if __name__ == "__main__":

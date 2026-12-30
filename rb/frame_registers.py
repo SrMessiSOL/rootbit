@@ -1,7 +1,7 @@
 """Allocate short-lived aligned frame words after the checked scalar passes."""
 import re
 
-from .registers import ARITH, BRANCH, effects, liveness, protected, word
+from .registers import ARITH, BRANCH, READ, effects, liveness, protected, word
 from .sbpf import FP, LOAD, STORE
 from .schedule import compact
 
@@ -20,15 +20,18 @@ def _effect(op, d, s, off):
     return effects(op, d, s, off)
 
 
-def _live(c):
+def _outside_reads(c):
     # Only intact, emitter-marked input reads are known to be outside
     # the frame. Every other indirect read exposes the entire frame.
     marks = getattr(c, "input_loads", {})
-    outside = {pc for pc, row in enumerate(c.insns) if marks.get(id(row)) is row}
-    return liveness(c, outside, effect=_effect)
+    return {pc for pc, row in enumerate(c.insns) if marks.get(id(row)) is row}
 
 
-def _regions(c, *, protect_bases=False):
+def _live(c):
+    return liveness(c, _outside_reads(c), effect=_effect)
+
+
+def _regions(c, *, protect_bases=False, reads=()):
     """Single entry and fallthrough, except for exits returning literal errors."""
     entries = set(c.labels.values())
     blocked = protected(c) | set(c.repeat_bounds)
@@ -49,6 +52,7 @@ def _regions(c, *, protect_bases=False):
         valid = (op in ARITH or op in (MOV, 0xb7, 0x67, 0x77)
                  or op == 0xbc and d == s and off == imm == 0
                  or op == LD and s == FP and word(off)
+                 or op in READ and s != FP and d != FP and pc in reads
                  or op == ST and d == FP and word(off)
                  or op in BRANCH and op != 5 and off in failures)
         if pc in blocked or not valid:
@@ -73,10 +77,10 @@ def _promote(code, lo, hi, live):
     pending = {}
     intervals = []
     for pc in range(lo, hi):
-        op, _, _, off, _, _ = code[pc]
+        op, _, src, off, _, _ = code[pc]
         if op == ST:
             pending[off] = [pc]
-        elif op == LD and off in pending:
+        elif op == LD and src == FP and off in pending:
             pending[off].append(pc)
             if not live[pc + 1] & word(off):
                 intervals.append(pending.pop(off))
@@ -143,11 +147,15 @@ def _coalesce(code, lo, pc, hi, live):
     return None
 
 
-def _reuse_sources(c):
+def _reuse_sources(c, *, through_reads=False):
     """Forward residual reloads without allocating a scratch register."""
     entries = set(c.labels.values())
     copies, stores = {}, set()
-    for lo, hi in _regions(c, protect_bases=True):
+    # An indirect load may observe the frame but cannot change it. Only
+    # equality propagation can cross an unmarked read. The load itself
+    # keeps its original address, destination and emitter identity.
+    reads = range(len(c.insns)) if through_reads else ()
+    for lo, hi in _regions(c, protect_bases=True, reads=reads):
         regs = {r: object() for r in TEMPS}
         slots, writers = {}, {}
         for pc in range(lo, hi):
@@ -157,7 +165,7 @@ def _reuse_sources(c):
             if op == ST:
                 slots[off] = regs.get(s, object())
                 writers[off] = pc
-            elif op == LD and d in regs:
+            elif op == LD and s == FP and d in regs:
                 value = slots.setdefault(off, object())
                 src = d if regs[d] is value else next((r for r in TEMPS if regs[r] is value), None)
                 if src is not None:
@@ -202,6 +210,34 @@ def _reuse_sources(c):
         c.insns = original
 
 
+def _retire_frame_values(c):
+    """Drop dead full-word transfers, including overwritten private spills.
+
+    A store retained for a load in a previous round can become dead when
+    the load's last user goes away. Recompute the whole control flow before
+    each round. Never erase a partial access, indirect read or guard.
+    """
+    for _ in range(3):
+        live = _live(c)
+        if live is None:
+            return
+        entries = set(c.labels.values())
+        skip = set()
+        for lo, hi in _regions(c, protect_bases=True):
+            for pc in range(lo, hi):
+                op, d, s, off, _, _ = c.insns[pc]
+                if pc in entries:
+                    continue
+                if op == ST and s in TEMPS:
+                    if not live[pc+1] & word(off):
+                        skip.add(pc)
+                elif op in (LD, MOV) and d in TEMPS and not live[pc+1] & (1 << d):
+                    skip.add(pc)
+        if not skip:
+            return
+        compact(c, skip)
+
+
 def promote(c):
     if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
             or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
@@ -211,6 +247,19 @@ def promote(c):
         return
     for lo, hi in _regions(c):
         _promote(c.insns, lo, hi, live)
+
+    if getattr(c, "frame_values", False):
+        # Promote residual lifetimes across proven non-frame reads only.
+        # The destination and base are both busy at the crossing. Unknown
+        # aliases could observe the store and therefore split this scan.
+        reads = _outside_reads(c)
+        if reads:
+            live = _live(c)
+            if live is None:
+                return
+            for lo, hi in _regions(c, protect_bases=True, reads=reads):
+                if not reads.isdisjoint(range(lo, hi)):
+                    _promote(c.insns, lo, hi, live)
 
     # Moving a spill to a register can make both the save and the reload
     # redundant. Recompute liveness between rounds, using disjoint edits
@@ -234,3 +283,6 @@ def promote(c):
         compact(c, skip)
     if getattr(c, "source_reuse", False):
         _reuse_sources(c)
+        if getattr(c, "frame_values", False):
+            _reuse_sources(c, through_reads=True)
+            _retire_frame_values(c)

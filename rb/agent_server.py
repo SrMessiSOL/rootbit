@@ -1,0 +1,68 @@
+"""Experimental, stdio-only MCP entry point. Keep the SDK optional for the CLI."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from typing import Any
+
+MAX_BYTES = 16 * 1024
+# Use our interpreter and package directory even if a client starts in another project.
+WORKER = "import sys; sys.path.insert(0, sys.argv[1]); from rb.agent_work import main; main()"
+
+
+def invoke(action, source, **data):
+    request = json.dumps(dict(action=action, source=source, **data), ensure_ascii=False).encode()
+    if len(source.encode()) > MAX_BYTES or len(request) > MAX_BYTES * 3:
+        return {"ok": False, "error": "Expected at most 16 KiB of source and 48 KiB total"}
+    try:
+        process = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", WORKER, str(Path(__file__).resolve().parents[1])],
+            input=request, capture_output=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "Compiler exceeded 20 seconds"}
+    if process.returncode:
+        return {"ok": False, "error": "Compiler worker failed"}
+    return json.loads(process.stdout)
+
+
+def serve():
+    try:
+        from mcp.server import MCPServer
+    except ImportError as exc:
+        raise SystemExit("Install this checkout with the [mcp] extra in a virtual environment") from exc
+
+    server = MCPServer("Rootbit", instructions=(
+        "Use trusted inline Rootbit source only. Start with rootbit_example. "
+        "Verification covers stated IR properties. Simulations use disposable test accounts."))
+
+    @server.tool()
+    def rootbit_example() -> dict[str, Any]:
+        """Return a complete bounded quote program, inputs and a signed account fixture."""
+        return {"source": ("program bounded\ninput amount:u64\n"
+                           "account state mut signer owned quote:u64\n"
+                           "require amount <= 1000000\nprove amount * 997 <= 997000000\n"
+                           "state.quote = amount * 997\naccept\n"),
+                "inputs": {"amount": 2}, "accounts": {"state": {"quote": 1}}}
+
+    @server.tool()
+    def rootbit_compile(source: str, include_elf: bool = False) -> dict[str, Any]:
+        """Build one inline .root program. Return digests, byte count, static profile and optional ELF."""
+        return invoke("compile", source, include_elf=include_elf)
+
+    @server.tool()
+    def rootbit_verify(source: str) -> dict[str, Any]:
+        """Check explicit prove/contract obligations on IR with Z3. Inspect verification.status."""
+        return invoke("verify", source)
+
+    @server.tool()
+    def rootbit_client(source: str) -> dict[str, Any]:
+        """Generate the CLI's TypeScript client and ABI for a fixed account list."""
+        return invoke("client", source)
+
+    @server.tool()
+    def rootbit_simulate(source: str, inputs: dict[str, Any],
+                         accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        """Run once in fresh LiteSVM with exact u8/u64 fields. Status zero means committed."""
+        return invoke("simulate", source, inputs=inputs, accounts=accounts)
+
+    server.run(transport="stdio")

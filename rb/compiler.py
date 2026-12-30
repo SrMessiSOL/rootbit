@@ -86,6 +86,7 @@ class Compiler(Assembler):
         self.compact_words = False
         self.frame_registers = False
         self.source_reuse = False
+        self.frame_values = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2526,7 +2527,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
-                    quotient_relations=False, source_reuse=False, extended_bounds=False):
+                    quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2547,6 +2548,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(source_reuse) is bool and (not source_reuse or frame_registers),
           "source reuse requires frame registers")
     compiler.source_reuse = source_reuse
+    check(type(frame_values) is bool and (not frame_values or source_reuse),
+          "frame values require source reuse")
+    compiler.frame_values = frame_values
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")
