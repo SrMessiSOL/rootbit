@@ -1,0 +1,97 @@
+name: Reserve division cost attribution
+on:
+  pull_request:
+    branches: [experiment/reserve-peer]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  COMPILER: 5ed6346e2b94e39e344d87d6368cab38aa481890
+  HARNESS: ${{ github.event.pull_request.head.sha || github.sha }}
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  reserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: compiler
+          ref: ${{ env.COMPILER }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: harness
+          ref: ${{ env.HARNESS }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Prepare pinned tools and rebuild Rust twice in separate directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir results
+          exec > >(tee results/build.log) 2>&1
+          test "$(git -C compiler rev-parse HEAD)" = "$COMPILER"
+          test "$(git -C harness rev-parse HEAD)" = "$HARNESS"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r compiler/tools/security/z3.lock -r compiler/tools/security/litesvm.lock
+          platform="$RUNNER_TEMP/platform"
+          mkdir "$platform"
+          curl --retry 3 -fsSL https://github.com/anza-xyz/platform-tools/releases/download/v1.59/platform-tools-linux-x86_64.tar.bz2 -o "$RUNNER_TEMP/platform.tar.bz2"
+          echo "638ec41a63206a612885bfa8622c75f175f02a39d18f37e765b77b19f3bd7e0a  $RUNNER_TEMP/platform.tar.bz2" | sha256sum -c -
+          tar -xjf "$RUNNER_TEMP/platform.tar.bz2" -C "$platform"
+          export PATH="$platform/llvm/bin:$platform/rust/bin:$PATH"
+          flags=(--edition=2021 --target sbpfv3-solana-solana --crate-type cdylib -C opt-level=3 -C panic=abort -C lto=fat -C codegen-units=1 -C linker="$platform/llvm/bin/ld.lld")
+          {
+            echo "Compiler $COMPILER"
+            echo "Harness $HARNESS"
+            python --version
+            python -m pip list
+            "$platform/rust/bin/rustc" --version --verbose
+            "$platform/llvm/bin/llvm-objcopy" --version
+            echo "rustc ${flags[*]} reserve.rs -o raw.so"
+            echo "llvm-objcopy --strip-sections raw.so reserve.so"
+            sha256sum compiler/scale/matrix/lending.{root,py} harness/scale/matrix/reserve{.rs,_peer.py}
+          } | tee results/toolchains.txt
+          for build in first second; do
+            dir="$RUNNER_TEMP/$build"
+            mkdir "$dir"
+            cp harness/scale/matrix/reserve.rs "$dir/"
+            (
+              cd "$dir"
+              "$platform/rust/bin/rustc" "${flags[@]}" reserve.rs -o raw.so
+              "$platform/llvm/bin/llvm-objcopy" --strip-sections raw.so reserve.so
+            )
+            sha256sum "$dir/reserve.so" | tee -a results/toolchains.txt
+          done
+          cmp "$RUNNER_TEMP/first/reserve.so" "$RUNNER_TEMP/second/reserve.so"
+          cp "$RUNNER_TEMP/first/reserve.so" results/
+      - name: Replay the same signed histories against the pinned compiler and Rust
+        working-directory: compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -P -u ../harness/scale/matrix/reserve_peer.py ../results 2> >(tee ../results/replay.log >&2) | tee ../results/summary.md "$GITHUB_STEP_SUMMARY"
+      - name: Attribute metered instructions to linked loops
+        working-directory: compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -P -u ../harness/scale/matrix/division_profile.py ../results | tee ../results/division.md -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify action pins and generated manifests
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tree in compiler harness; do
+            (cd "$tree" && python -IS tools/security/check-pins.py && python tools/refresh.py --check)
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: division-profile-${{ env.HARNESS }}
+          path: results/
+          if-no-files-found: error
