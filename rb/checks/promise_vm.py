@@ -16,13 +16,13 @@ BRANCH = {v: compare[k] for k, v in JUMPS.items()}
 ARITH = {v: math[k] for k, v in ALU.items()}
 
 
-def entry(program, image, *, context=False):
+def entry(program, image, *, context=False, metadata_sizes=None):
     """Use a valid serialized layout, varying privileges independently of declarations."""
-    extended = context or len(program.accounts) == 1 and (
+    extended = context or bool(metadata_sizes) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
         next(iter(program.accounts.values())).flags != {"signer", "mut", "owned"}
         or any(t not in ("u8","u64") for _,t in next(iter(program.accounts.values())).fields.values()))
     if len(program.accounts) > 1 or extended:
-        return fixed_multi_entry(program, image, metadata=extended)
+        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
@@ -42,7 +42,7 @@ def entry(program, image, *, context=False):
 
 
 
-def fixed_multi_entry(program, image, *, metadata=False):
+def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None):
     """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
 
     Count, sizes, non-duplicate encoding and input extent are assumptions.
@@ -59,6 +59,8 @@ def fixed_multi_entry(program, image, *, metadata=False):
     env, fields, permissions = {}, {}, {}
     pid = [z.FreshConst(z.BitVecSort(64)) for _ in range(4)]
     cursor = 8
+    metadata_sizes = dict(metadata_sizes or {})
+    check(set(metadata_sizes) <= set(program.accounts), "unknown metadata-only account")
     def put(offset, width, value):
         loc = (1,offset,width)
         check(loc not in mem, "duplicate ABI field")
@@ -71,8 +73,16 @@ def fixed_multi_entry(program, image, *, metadata=False):
         value = z.ZeroExt(64-width*8,v) if width < 8 else v
         env[key] = value
         return put(at,width,value)
+    def key_field(key, at):
+        values = [z.FreshConst(z.BitVecSort(64)) for _ in range(4)]
+        env[key] = z.Concat(*reversed(values))
+        return [put(at+8*i,8,value) for i,value in enumerate(values)]
     for name, a in program.accounts.items():
-        check(a.size is not None and a.size > 0 and a.flags <= {"signer","mut","owned"}
+        size = metadata_sizes.get(name,a.size)
+        check(type(size) is int and 0 <= size <= 10*1024*1024
+              and (a.size == size and a.size > 0 and name not in metadata_sizes or
+                   a.size is None and not a.fields and name in metadata_sizes and "mut" not in a.flags)
+              and a.flags <= {"signer","mut","owned"}
               and not a.alias and not a.target and not a.pinned and not a.interface
               and ("mut" not in a.flags or "owned" in a.flags), "unsupported fixed account")
         put(cursor,1,word(255))
@@ -82,8 +92,11 @@ def fixed_multi_entry(program, image, *, metadata=False):
             if flag in a.flags:
                 permissions[name+"."+label] = bit == 1
         own = []
+        if metadata:
+            key_field(name+".key",cursor+8)
         for j in range(4):
-            put(cursor+8+8*j,8,z.FreshConst(z.BitVecSort(64)))
+            if not metadata:
+                put(cursor+8+8*j,8,z.FreshConst(z.BitVecSort(64)))
             value = z.FreshConst(z.BitVecSort(64))
             put(cursor+40+8*j,8,value)
             own.append(value == pid[j])
@@ -91,19 +104,23 @@ def fixed_multi_entry(program, image, *, metadata=False):
             permissions[name+".owned"] = z.And(*own)
         if metadata:
             scalar_field(name+".lamports",cursor+72,"u64")
-        put(cursor+80,8,word(a.size))
+        put(cursor+80,8,word(size))
         for field,(offset,kind) in a.fields.items():
             if kind.startswith("opaque"):
                 check(metadata, "opaque fields require extended fixed ABI")
                 continue  # no memory operations into opaque regions are admitted
             key = name+"."+field
-            loc = scalar_field(key,cursor+offset,kind)
-            fields[loc] = key
-        cursor += 10336 + ((a.size + 7) & ~7)
+            cells = key_field(key,cursor+offset) if kind == "pubkey" else [scalar_field(key,cursor+offset,kind)]
+            for loc in cells:
+                fields[loc] = key
+        cursor += 10336 + ((size + 7) & ~7)
     put(cursor,8,word(program.input_size))
     cursor += 8
     for name,(offset,kind) in program.inputs.items():
-        scalar_field(name,cursor+offset,kind)
+        if kind == "pubkey":
+            key_field(name,cursor+offset)
+        else:
+            scalar_field(name,cursor+offset,kind)
     for j,value in enumerate(pid):
         put(cursor+program.input_size+8*j,8,value)
     return code,mem,env,fields,permissions

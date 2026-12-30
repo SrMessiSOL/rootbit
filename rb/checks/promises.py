@@ -15,7 +15,7 @@ SCOPE = ("All scalar inputs and initial field values on one correctly serialized
          "No proof of transaction rollback, precise error codes, history, deployment or upgrades.")
 
 
-def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None):
+def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None, metadata_sizes=None):
     import z3 as z
     from . import promise_vm as vm
     from .promise_spec import align, example, expression, policy
@@ -29,7 +29,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         check(len(event_rule) == 5 and all(event_rule), "expected five semicolon-separated event expressions")
         statements = statements[:-1]
     check(not partial or not (clock_assumed or event_rule), "context requires complete promise")
-    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None)
+    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None, metadata_sizes=metadata_sizes)
     if selector is not None:
         check(not partial and type(selector) is int and 0 <= selector <= 255,
               "expected one byte selector and complete promise")
@@ -44,6 +44,13 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     if clock_assumed:
         check("clock" not in env, "reserved clock context name")
         env["clock"] = clock = z.FreshConst(z.BitVecSort(64))
+    by_name = {}
+    for loc,name in fields.items():
+        by_name.setdefault(name,[]).append(loc)
+    def field_value(state,name):
+        cells=sorted(by_name[name])
+        return state[cells[0]] if len(cells)==1 else z.Concat(*(state[loc] for loc in reversed(cells)))
+    check(not partial or all(len(cells)==1 for cells in by_name.values()),"partial pubkey promise unsupported")
     admission, defined, updated = policy(statements[:-1] if partial else statements,
                                          env, set(fields.values()), partial)
     eligible = z.And(admission, *permissions.values())
@@ -79,11 +86,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     wrong = []
     for guard, status, state in exits:
         changes = []
-        for loc, name in fields.items():
-            if name not in updated:
-                continue
-            expected, valid = updated[name]
-            actual, expected = align(state[loc], expected)
+        for name, (expected, valid) in updated.items():
+            actual, expected = align(field_value(state,name), expected)
             changes.append(z.Or(z.Not(valid), actual != expected))
         wrong.append(z.And(guard, status == 0, z.Or(*changes)))
     claims, examples = {}, {}
@@ -139,7 +143,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                         case["expected_event"] = ([value(v) if value(ok) else None for v,ok in expected_event]
                                                   if case["exit"] == 0 else [])
                     if name in ("Effect", "ConditionalEffect"):
-                        case["actual"] = {k: value(state[loc]) for loc, k in fields.items() if k in updated}
+                        case["actual"] = {k: value(field_value(state,k)) for k in updated}
                         case["expected"] = {k: value(v) if value(ok) else None
                                             for k, (v, ok) in updated.items()}
                     break
@@ -152,6 +156,10 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             scope += " Assumes a successful clock sysvar read of an immutable arbitrary u64 slot."
         if event_rule is not None:
             scope += " Exact single log64 on success; no log64 on rejection within this instruction."
+    if metadata_sizes:
+        scope += " Metadata-only read-only account data lengths fixed by the promise: " + str(metadata_sizes) + ". No data access in these regions."
+    if any(z.is_bv(value) and value.size()==256 for value in env.values()):
+        scope += " Public keys represented as complete 256-bit little-endian words; all four lanes checked."
     if selector is not None:
         scope += (f" Selected first input byte {selector}; execution begins at instruction zero of the supplied full ELF."
                   " Exact count, data sizes and input length, distinct loader records assumed."
@@ -179,15 +187,16 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None):
     native = back_edge_limit is not None
     blob = ir.encode_typed(text, compact_predicates=compact, native_loops=native)[0]
     program = Program(blob)
-    match_layout(program, layout)
+    metadata_sizes = match_layout(program, layout)
     image = compile_program(blob, **PROFILE)[0]
     if against is not None:
         check(against.read_bytes() == image, "ELF differs from candidate build")
-    report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit)
+    report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(), solver=z3.get_version_string(),
                   profile=dict(PROFILE, compact_predicates=compact),
-                  promise_sha256=sha256(raw).hexdigest(), source_sha256=sha256(source).hexdigest())
+                  promise_sha256=sha256(raw).hexdigest(), source_sha256=sha256(source).hexdigest(),
+                  metadata_account_sizes=metadata_sizes)
     if native:
         report['profile']['native_loops'] = True
         report['proof_back_edge_limit'] = back_edge_limit
@@ -209,14 +218,14 @@ def certify_linked(path, against, *, selector, back_edge_limit=8):
     file, layout, statements = parse(raw)
     source = (path.parent / file).read_bytes()
     program = Program(ir.encode_typed(source.decode("utf8"))[0])
-    match_layout(program, layout)
+    metadata_sizes = match_layout(program, layout)
     image = against.read_bytes()
-    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit)
+    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(),
                   solver=z3.get_version_string(), promise_sha256=sha256(raw).hexdigest(),
                   source_sha256=sha256(source).hexdigest(), selected_input_byte=selector,
-                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf")
+                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf", metadata_account_sizes=metadata_sizes)
     return image, report
 
 

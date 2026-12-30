@@ -84,12 +84,14 @@ def schema(items, start):
     account = start == 88
     layout = {}
     for item in items:
-        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u16|u32|u64|opaque[1-9][0-9]{0,6})", item)
+        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u16|u32|u64|pubkey|opaque[1-9][0-9]{0,6})", item)
         check(m and m[1] not in layout, "invalid or repeated ABI field")
         layout[m[1]] = start, m[2]
         if m[2].startswith("opaque"):
             check(account, "opaque regions are account-only")
             start += int(m[2][6:])
+        elif m[2] == "pubkey":
+            start += 32
         else:
             start += int(m[2][1:]) // 8
     return layout, start
@@ -109,13 +111,21 @@ def parse(raw):
         check(len(role) >= 3 and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", role[1]), "invalid account")
         name = role[1]
         items = role[2:]
+        fixed_metadata_size = None
+        if items[-1].startswith("size="):
+            value = items.pop()[5:]
+            check(re.fullmatch(r"[0-9]{1,8}",value) and int(value) <= 10*1024*1024,
+                  "invalid metadata-only loader length")
+            fixed_metadata_size = int(value)
         first = next((i for i,x in enumerate(items) if ":" in x),len(items))
         flags = items[:first]
         check(len(flags) == len(set(flags)) and set(flags) <= {"signer","mut","owned"}, "invalid account flags")
         check("mut" not in flags or "owned" in flags, "fixed mutable record must be owned")
         fields,end = schema(items[first:],88)
-        check(fields and name not in [x[0] for x in roles], "missing fields or duplicate account")
-        roles.append((name,set(flags),fields,end))
+        check((bool(fields) != (fixed_metadata_size is not None)) and
+              name not in [x[0] for x in roles], "expected fixed fields or metadata-only size")
+        check(fixed_metadata_size is None or "mut" not in flags, "metadata-only account must be read-only")
+        roles.append((name,set(flags),fields,end,fixed_metadata_size))
         pos += 1
     check(1 <= len(roles) <= 4 and any("mut" in x[1] for x in roles), "expected one to four fixed accounts")
     return path, (schema(inputs[1:],0), roles), lines[pos:]
@@ -127,11 +137,18 @@ def match_layout(program, declared):
           and not program.remaining and not program.group
           and size == program.input_size and inputs == program.inputs,
           "expected exact fixed account ABI")
-    for name,flags,fields,end in roles:
+    lengths = {}
+    for name,flags,fields,end,metadata_size in roles:
         a = program.accounts[name]
         check(a.flags == flags and not a.alias and not a.target and not a.pinned
-              and not a.interface and a.size == end-88 and fields == a.fields,
+              and not a.interface and fields == a.fields,
               "ABI differs from promise")
+        if metadata_size is None:
+            check(a.size == end-88,"ABI differs from promise")
+        else:
+            check(a.size is None and not a.fields and "mut" not in a.flags,"expected metadata-only source account")
+            lengths[name]=metadata_size
+    return lengths
 
 
 def example(line, env):
