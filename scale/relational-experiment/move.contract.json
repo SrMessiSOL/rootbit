@@ -1,0 +1,109 @@
+{
+  "version": 2,
+  "accounts": [
+    {
+      "name": "source",
+      "bytes": 8,
+      "writable": true
+    },
+    {
+      "name": "destination",
+      "bytes": 8,
+      "writable": true
+    }
+  ],
+  "instruction_bytes": 16,
+  "fields": {
+    "amount": {
+      "region": "input",
+      "offset": 0,
+      "width": 8
+    },
+    "cap": {
+      "region": "input",
+      "offset": 8,
+      "width": 8
+    },
+    "src_before": {
+      "region": "before",
+      "offset": 0,
+      "width": 8,
+      "account": "source"
+    },
+    "dst_before": {
+      "region": "before",
+      "offset": 0,
+      "width": 8,
+      "account": "destination"
+    },
+    "src_after": {
+      "region": "after",
+      "offset": 0,
+      "width": 8,
+      "account": "source"
+    },
+    "dst_after": {
+      "region": "after",
+      "offset": 0,
+      "width": 8,
+      "account": "destination"
+    },
+    "signer": {
+      "region": "meta",
+      "offset": 1,
+      "width": 1,
+      "account": "source"
+    }
+  },
+  "properties": [
+    {
+      "name": "conservation",
+      "terms": {
+        "src_after": 1,
+        "dst_after": 1,
+        "src_before": -1,
+        "dst_before": -1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "debit exact",
+      "terms": {
+        "src_before": 1,
+        "src_after": -1,
+        "amount": -1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "credit exact",
+      "terms": {
+        "dst_after": 1,
+        "dst_before": -1,
+        "amount": -1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "total under cap",
+      "terms": {
+        "src_after": 1,
+        "dst_after": 1,
+        "cap": -1
+      },
+      "op": "<=",
+      "constant": 0
+    },
+    {
+      "name": "source signed",
+      "terms": {
+        "signer": 1
+      },
+      "op": "==",
+      "constant": 1
+    }
+  ]
+}

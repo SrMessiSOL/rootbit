@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "accounts": [
+    {
+      "name": "result",
+      "bytes": 16,
+      "writable": true
+    }
+  ],
+  "instruction_bytes": 24,
+  "fields": {
+    "original": {
+      "region": "input",
+      "offset": 0,
+      "width": 8
+    },
+    "grant": {
+      "region": "input",
+      "offset": 8,
+      "width": 8
+    },
+    "refund": {
+      "region": "input",
+      "offset": 16,
+      "width": 8
+    },
+    "restored": {
+      "region": "after",
+      "offset": 0,
+      "width": 8,
+      "account": "result"
+    },
+    "outstanding": {
+      "region": "after",
+      "offset": 8,
+      "width": 8,
+      "account": "result"
+    },
+    "signer": {
+      "region": "meta",
+      "offset": 1,
+      "width": 1,
+      "account": "result"
+    }
+  },
+  "properties": [
+    {
+      "name": "partition conserved",
+      "terms": {
+        "restored": 1,
+        "outstanding": 1,
+        "original": -1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "restored exact",
+      "terms": {
+        "restored": 1,
+        "original": -1,
+        "grant": 1,
+        "refund": -1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "outstanding exact",
+      "terms": {
+        "outstanding": 1,
+        "grant": -1,
+        "refund": 1
+      },
+      "op": "==",
+      "constant": 0
+    },
+    {
+      "name": "source signed",
+      "terms": {
+        "signer": 1
+      },
+      "op": "==",
+      "constant": 1
+    }
+  ]
+}

@@ -22,6 +22,14 @@ LINK = dict(group_fallback=False, group_input_strides=None,
 
 
 class DefaultPolicy(unittest.TestCase):
+    def test_scalar_and_relational_passes_are_opt_in(self):
+        for api in (compile_program, bundle):
+            self.assertIs(signature(api).parameters["scalar_cleanup"].default, False)
+        self.assertIs(signature(compile_program).parameters["relational_bounds"].default, False)
+        compiler = Compiler(Program(ir.encode(records.RESET)))
+        self.assertIs(compiler.scalar_cleanup, False)
+        self.assertIs(compiler.relational_bounds, False)
+
     def test_public_switches_require_an_explicit_choice(self):
         for api in (compile_program, bundle):
             for name in (*MATH, "compact_cpi", "inline_bump", "word_proofs"):

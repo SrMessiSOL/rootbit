@@ -1,0 +1,10 @@
+program bounded_refund
+checked integers
+input original:u64 grant:u64 refund:u64
+account result mut owned signer restored:u64 outstanding:u64
+require grant <= original else 200
+require refund <= grant else 201
+let remainder:u64 = original - grant
+result.restored = remainder + refund
+result.outstanding = grant - refund
+accept

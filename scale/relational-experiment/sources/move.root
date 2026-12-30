@@ -1,0 +1,14 @@
+program capped_move
+checked integers
+input amount:u64 cap:u64
+account source mut owned signer balance:u64
+account destination mut owned balance:u64
+let from_balance:u64 = source.balance
+let to_balance:u64 = destination.balance
+require from_balance <= cap else 200
+let room:u64 = cap - from_balance
+require to_balance <= room else 201
+require amount <= from_balance else 202
+source.balance = from_balance - amount
+destination.balance = to_balance + amount
+accept

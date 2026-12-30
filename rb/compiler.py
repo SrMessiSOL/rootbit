@@ -75,6 +75,9 @@ class Compiler(Assembler):
         self.path_bounds = self.bounded_ratios = False
         self.lowered_ratio = False
         self.path = None
+        self.relational = None
+        self.relational_bounds = False
+        self.relational_report = None
         self.compact_math = False
         self.register_alloc = False
         self.scalar_cleanup = False
@@ -1022,6 +1025,8 @@ class Compiler(Assembler):
                 proved = True
             if not proved and self.field_facts is not None and self.intervals is not None and not env:
                 proved = self.field_facts.bounds(node, self.intervals.ranges) is not None
+            if not proved and self.relational is not None and not env:
+                proved = self.relational.safe(node)
             if env and self.native_env is not None and env is self.native_env[0]:
                 proved = self.native_facts.infer(node, self.native_env[1], orders=self.field_ranges).total
             if compact and not proved and isinstance(node.right, ast.Constant) and self.literal_word(op, node.right.value):
@@ -2322,6 +2327,15 @@ class Compiler(Assembler):
                     and not self.indexed and not self.header_rows and not self.p.group):
                 from .path_bounds import PathBounds
                 self.path = PathBounds(self.p)
+            # Same scalar eligibility as path bounds. This pass never
+            # guesses facts about native back edges, dynamic/group storage,
+            # outlined functions or transformed declaration lifetimes.
+            self.relational = None
+            if (self.relational_bounds and local_ranges and not self.native_loops
+                    and not self.outlining and not self.slot_reuse and not self.indexed
+                    and not self.header_rows and not self.p.group):
+                from .relational_bounds import RelationalBounds
+                self.relational = RelationalBounds(self.p)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2366,6 +2380,8 @@ class Compiler(Assembler):
                     self.field_facts.before(words)
                 if self.path is not None and (not local_ranges or self.intervals is not None):
                     self.path.before(words)
+                if self.relational is not None:
+                    self.relational.before(words,line)
                 self.statement(words)
                 if self.path is not None:
                     self.path.after(words)
@@ -2419,6 +2435,11 @@ class Compiler(Assembler):
             self.intervals = None
             self.path = None
             self.field_facts = None
+            if self.relational is not None:
+                self.relational_report = dict(queries=self.relational.queries,
+                    unknown=self.relational.unknown,proofs=self.relational.proofs,
+                    complete_slice=self.relational.active)
+            self.relational = None
             self.p.body=saved_body
         # Inlining the last ratio must not disable the live-range allocator
         # on the surrounding function, including its early rejection paths.
@@ -2486,7 +2507,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
-                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False):
+                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2530,6 +2551,10 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           "bounded ratios require path bounds")
     compiler.path_bounds = path_bounds
     compiler.bounded_ratios = bounded_ratios
+    check(type(relational_bounds) is bool and (not relational_bounds or
+          optimize and typed_ranges and compiler.typed_integers),
+          "relational bounds require optimized checked integers with typed ranges")
+    compiler.relational_bounds = relational_bounds
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
           "tail zero requires typed ranges")
     compiler.tail_zero = tail_zero

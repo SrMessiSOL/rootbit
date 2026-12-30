@@ -56,6 +56,8 @@ def main():
     parser.add_argument("--range-opt",action="store_true",help="experimental spill promotion for fused builds")
     parser.add_argument("--path-bounds", action="store_true", help="experiment with scalar bounds at control-flow joins")
     parser.add_argument("--bounded-ratios", action="store_true", help="use certified bounded ratios with --path-bounds")
+    parser.add_argument("--relational-bounds", action="store_true",
+                        help="experiment with SMT-proved relational checked arithmetic (requires --optimize-checked)")
     parser.add_argument("--compact-ratios", action="store_true",
                         help="use zero-extended low words in the shared wide ratio helper")
     parser.add_argument("--fused",action="store_true",help="use quotient scaling and fused register allocation")
@@ -81,6 +83,8 @@ def main():
     try:
         if args.bounded_ratios and not args.path_bounds:
             raise ValueError("--bounded-ratios requires --path-bounds")
+        if args.relational_bounds and (not args.optimize_checked or args.no_opt):
+            raise ValueError("--relational-bounds requires --optimize-checked without --no-opt")
         if args.path_bounds and not (args.range_opt or args.optimize_checked):
             raise ValueError("--path-bounds requires --range-opt or --optimize-checked")
         if args.compact_ratios and not (args.range_opt or args.optimize_checked):
@@ -138,6 +142,7 @@ def main():
             if args.fast_returns is not None:compiler.fast_returns=args.fast_returns
             if args.no_specialize:compiler.specialize=False
             compiler.path_bounds=args.path_bounds
+            compiler.relational_bounds=args.relational_bounds
             compiler.bounded_ratios=args.bounded_ratios
             compiler.compact_ratios=args.compact_ratios
             compiler.range_opt=args.range_opt

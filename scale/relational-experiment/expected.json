@@ -1,0 +1,787 @@
+{
+  "combined": {
+    "matrix": [
+      {
+        "base_sha256": "de923e9d796c21e42f74896a8f46b6918b1d48abe9c477d45ac1f74fb9bb6998",
+        "name": "Counter",
+        "number": 1,
+        "source_sha256": "5bc4c32c7f9bf4339eb007a8e97571ba81c4238d6d9682fd2a57fe1a60302cab",
+        "test_sha256": "de923e9d796c21e42f74896a8f46b6918b1d48abe9c477d45ac1f74fb9bb6998"
+      },
+      {
+        "base_sha256": "c5062b4cca0a06567ce23ba28ab5a7e9d6f28b23bde01b1c67d53daf4e3c4c97",
+        "name": "Pause switch",
+        "number": 2,
+        "source_sha256": "52e80b20de04320878fafa7f37cc81c7f1233e10e67889a8459e9a42ed804bfb",
+        "test_sha256": "c5062b4cca0a06567ce23ba28ab5a7e9d6f28b23bde01b1c67d53daf4e3c4c97"
+      },
+      {
+        "base_sha256": "7538f80da03d2ca10b7688d9f6ff538e63edd7e7bb1c48517dce5073b04cf402",
+        "name": "High score",
+        "number": 3,
+        "source_sha256": "3a248c160316ca136d4af779da32941a27dd6c4ed15415b13b30c69321bc49eb",
+        "test_sha256": "7538f80da03d2ca10b7688d9f6ff538e63edd7e7bb1c48517dce5073b04cf402"
+      },
+      {
+        "base_sha256": "4663b78bca05be45ea9df863f8ef18d5076d6c8bfa29465726ae192a0c11bbe3",
+        "name": "Registration",
+        "number": 4,
+        "source_sha256": "3bd32f53cd96a5a7b9d369c552d99e84903bb5c354ddd79fc4938284043fee2d",
+        "test_sha256": "4663b78bca05be45ea9df863f8ef18d5076d6c8bfa29465726ae192a0c11bbe3"
+      },
+      {
+        "base_sha256": "b20af7cb1a4e21f0cd9fdb73a44a21149599817ae7348ccf7a68b8a05fa379b0",
+        "name": "Compare and swap",
+        "number": 5,
+        "source_sha256": "513ad6764d2cd572a2152b425fe9fff1305e7126348287c0e1d4109ab0ac35c6",
+        "test_sha256": "b20af7cb1a4e21f0cd9fdb73a44a21149599817ae7348ccf7a68b8a05fa379b0"
+      },
+      {
+        "base_sha256": "885672a6c1c7558510c88780e63866cae3fda845b1fa4a26e03fd5002d328476",
+        "name": "Palette",
+        "number": 6,
+        "source_sha256": "0f3b05c5a3a3db789f7795773682f3cbfb0d1b8662e642e5c9e3ba31437e864a",
+        "test_sha256": "885672a6c1c7558510c88780e63866cae3fda845b1fa4a26e03fd5002d328476"
+      },
+      {
+        "base_sha256": "e663430f8ed00e7db323d820007c4c263ab3bd6dd491abe0ab30d0889d920105",
+        "name": "Clock",
+        "number": 7,
+        "source_sha256": "b6653cbbdd9b18a19d4fab6d9f09bc4e735e7aad62a53194d0556e19bb171915",
+        "test_sha256": "e663430f8ed00e7db323d820007c4c263ab3bd6dd491abe0ab30d0889d920105"
+      },
+      {
+        "base_sha256": "1f9c9cf8d56e599d5aea15e16870ce551fe1f1cf5f48c9331e474100c3490a02",
+        "name": "Countdown",
+        "number": 8,
+        "source_sha256": "cf501b7b5c18e138e8e7e9371d4f061f39d560e65f42ece3cb3bc117cbb48d55",
+        "test_sha256": "1f9c9cf8d56e599d5aea15e16870ce551fe1f1cf5f48c9331e474100c3490a02"
+      },
+      {
+        "base_sha256": "250bcebc0793ce2e79262202ac83dee452440befd4c202cf6b4ad0972a9f7e30",
+        "name": "Distance",
+        "number": 9,
+        "source_sha256": "200c583e2a830465120eca98e6b72286b20fa2d6e697166d5e7c782f6e2fe73b",
+        "test_sha256": "250bcebc0793ce2e79262202ac83dee452440befd4c202cf6b4ad0972a9f7e30"
+      },
+      {
+        "base_sha256": "e17eea9a3e9c7af39ed3c95de0a7f4b908354fdf09cf31f4aaa1ef9e68f7362e",
+        "name": "Duration",
+        "number": 10,
+        "source_sha256": "2b64ed44aeb4e585cb22fcc73aae516e6d8ff4ed9b32e6db719ef8ebbdaa4570",
+        "test_sha256": "e17eea9a3e9c7af39ed3c95de0a7f4b908354fdf09cf31f4aaa1ef9e68f7362e"
+      },
+      {
+        "base_sha256": "c5066894f252c8422c8df6d751439c57576a05b364b5368f0cf189e990ea1981",
+        "name": "Grouping",
+        "number": 11,
+        "source_sha256": "80092288c9d3af653ef79dcf9d20994ceb133054128f33823742d41a50e2832d",
+        "test_sha256": "c5066894f252c8422c8df6d751439c57576a05b364b5368f0cf189e990ea1981"
+      },
+      {
+        "base_sha256": "ca2be6191baf4a528953833873c28f51c003bcacb4ef7c2a12e3ac6e991a3458",
+        "name": "Clamp",
+        "number": 12,
+        "source_sha256": "6ad42117184f8489485723037bb229be4d08216b0d3d487a1fa4e3d88d05882e",
+        "test_sha256": "ca2be6191baf4a528953833873c28f51c003bcacb4ef7c2a12e3ac6e991a3458"
+      },
+      {
+        "base_sha256": "81f0faf57af64cd8246c7afcbd8b6176da7614c7202b3842a7462151d0399d50",
+        "name": "Thermometer",
+        "number": 13,
+        "source_sha256": "5aac7f2f68c25ac2ea9777d31671ebd9334f3c07a9bbb137e209fe7104d0a807",
+        "test_sha256": "39862e78800f0d831f8f45cf6da4dfb7f0eb257090dfaafc3adb511a022dc0f8"
+      },
+      {
+        "base_sha256": "1efa5a7282288186bd99c88df4b19be550e9177d7a2a161944465b7a9607f8d8",
+        "name": "Page extent",
+        "number": 14,
+        "source_sha256": "c801f75cee4d6bfbe90626b626fcd1e57450c00968c1649364ac7e5007cca260",
+        "test_sha256": "1efa5a7282288186bd99c88df4b19be550e9177d7a2a161944465b7a9607f8d8"
+      },
+      {
+        "base_sha256": "805315a22d26299b7e29c3a30101874ffcf2b54f7dd4f9bb69ba3253f4ab9e07",
+        "name": "Range quote",
+        "number": 15,
+        "source_sha256": "b9dd047b90af09ac2a1bd14394cb36c9c6293bf4bc028b23684600a6e5d5b89b",
+        "test_sha256": "c4868dfa420ff404b370452c71b8504af143431d0ea41f80ff6d2c2f51c0c8f6"
+      },
+      {
+        "base_sha256": "2cf2fdc6aa588f4e3d9eda4fb3ee1142660467e8c90eb476a9d5ee81eb00bb4e",
+        "name": "Tile costs",
+        "number": 16,
+        "source_sha256": "2cb60f6ddc10b9e8dd3c706d77603d6e868afbf8d4a9caeec9cf6ea89b7b47f0",
+        "test_sha256": "2cf2fdc6aa588f4e3d9eda4fb3ee1142660467e8c90eb476a9d5ee81eb00bb4e"
+      },
+      {
+        "base_sha256": "59cb622fa1f725889838ae9a60fc201b0b13e449fb603776ab0d286200b69fe2",
+        "name": "Sequence",
+        "number": 17,
+        "source_sha256": "780bb59aa13ba2437de1b2e87f79066cfc95241b2d71b6a07f584f3fbdde5174",
+        "test_sha256": "59cb622fa1f725889838ae9a60fc201b0b13e449fb603776ab0d286200b69fe2"
+      },
+      {
+        "base_sha256": "cdd727748450259a8868daa5a6bd587c8df79654395f4c7951ae219c66697a93",
+        "name": "Retry log",
+        "number": 18,
+        "source_sha256": "a9cd5fd86c296ede15346a148c6b02a1f16c1a5c17bb295eece68a0ab7e12805",
+        "test_sha256": "cdd727748450259a8868daa5a6bd587c8df79654395f4c7951ae219c66697a93"
+      },
+      {
+        "base_sha256": "c71c20fb84d50c4d4991501743710b61d3be65e997dd2d687532ffec62aa365f",
+        "name": "Seat claim",
+        "number": 19,
+        "source_sha256": "6d9f37c54ff0eb4538c961a40995efbf77bdc6ba2ae9da51d036ece3c17488d6",
+        "test_sha256": "c71c20fb84d50c4d4991501743710b61d3be65e997dd2d687532ffec62aa365f"
+      },
+      {
+        "base_sha256": "7724fcf220f8d6d9c4e0524240d8105a1e9d0d1469b443b368cf5f251488b0db",
+        "name": "Code entry",
+        "number": 20,
+        "source_sha256": "b519e501e74837a47b17f8a1814fa0cf7bd21231ca5198406622d02e9ba2a1ad",
+        "test_sha256": "7724fcf220f8d6d9c4e0524240d8105a1e9d0d1469b443b368cf5f251488b0db"
+      },
+      {
+        "base_sha256": "a032e06fa2324caa60af4b76a686fb770af310c1ebea963d29e100dc548b73ec",
+        "name": "SPL TransferChecked",
+        "number": 21,
+        "source_sha256": "360b0d4514cc752379daf608e8b3763c2a22c395347b3ab35f0826c042bf8de6",
+        "test_sha256": "a032e06fa2324caa60af4b76a686fb770af310c1ebea963d29e100dc548b73ec"
+      },
+      {
+        "base_sha256": "069ceed6e725a843d036f398a4ddb032510cfa4b9784be3e9ba274aab8e1dae5",
+        "name": "SPL BurnChecked",
+        "number": 22,
+        "source_sha256": "deb29c6c5571508c8739b30e6be96e3e8296bf371d65da5fd498a7741db82386",
+        "test_sha256": "069ceed6e725a843d036f398a4ddb032510cfa4b9784be3e9ba274aab8e1dae5"
+      },
+      {
+        "base_sha256": "2259f33fee3910519b45b76da25daa93cc631267ec572aa99422ef5cb3408718",
+        "name": "Ascending auction",
+        "number": 23,
+        "source_sha256": "604e76958dfd5109a2dc9338a542c91269c1cf72ee2a3feb81d8393568318342",
+        "test_sha256": "2259f33fee3910519b45b76da25daa93cc631267ec572aa99422ef5cb3408718"
+      },
+      {
+        "base_sha256": "84820a9f7332ca7e7772b3a620de21d26f23c7c2afa2f6cd3dafd21cf2e82243",
+        "name": "Lot sale",
+        "number": 24,
+        "source_sha256": "85ab4960d2a92de0d11f6d9bcde2e5b6fb6148b8de74fe09e4948118b7aeddfd",
+        "test_sha256": "84820a9f7332ca7e7772b3a620de21d26f23c7c2afa2f6cd3dafd21cf2e82243"
+      },
+      {
+        "base_sha256": "20eeaf6ff598a3366e9c23ceb0546646135ad8c8f92352019c3fc8c7143281a5",
+        "name": "Royalty settlement",
+        "number": 25,
+        "source_sha256": "9a0e5c00912449a6bab6b151d9e684f17ff3c289b23a430f03ece78126545cf7",
+        "test_sha256": "20eeaf6ff598a3366e9c23ceb0546646135ad8c8f92352019c3fc8c7143281a5"
+      },
+      {
+        "base_sha256": "e54ac9cbe43541f880f257d93142da0514dcd69ddac57061757ab64555662543",
+        "name": "Limit fill",
+        "number": 26,
+        "source_sha256": "7b19b6c6936a79c3854d88ab483c30a7073f61e4aa0b022752de17d4dd6a0716",
+        "test_sha256": "e54ac9cbe43541f880f257d93142da0514dcd69ddac57061757ab64555662543"
+      },
+      {
+        "base_sha256": "6bc2f68ba9a41170890d271e62a2335331466ef4bbaccab3e4d5fef1fd6bf888",
+        "name": "Price observation",
+        "number": 27,
+        "source_sha256": "aa159f93887f739cd0ec69e9b04f49b8b2a450759f804e376bb3ec260407ed42",
+        "test_sha256": "6bc2f68ba9a41170890d271e62a2335331466ef4bbaccab3e4d5fef1fd6bf888"
+      },
+      {
+        "base_sha256": "ea4c226c18242a4c62d78521d2d45b368107dd56638c3829089b2222b4806afe",
+        "name": "Linear vesting",
+        "number": 28,
+        "source_sha256": "92474b385011340fdbf2e78eec9412b4a81d15301f0cd10475d758dbc6d6208a",
+        "test_sha256": "ea4c226c18242a4c62d78521d2d45b368107dd56638c3829089b2222b4806afe"
+      },
+      {
+        "base_sha256": "c6b2ea2192494769487d66422a380308223a15a683c6ab845df10506d780edaf",
+        "name": "Time-weighted price",
+        "number": 29,
+        "source_sha256": "e2ab013aadfda0b0c815d428510cf18fcb88920fdd515718025c343459edd658",
+        "test_sha256": "c6b2ea2192494769487d66422a380308223a15a683c6ab845df10506d780edaf"
+      },
+      {
+        "base_sha256": "8cfe84b176e322320eaa8038d6c4ff02165ad507453cedce68faa8f5faa88259",
+        "name": "Staking epoch",
+        "number": 30,
+        "source_sha256": "9dfaaf0bea6c5c702c36253471af64091d7f9b2330a5a2c8bdd1edee7de9b165",
+        "test_sha256": "8cfe84b176e322320eaa8038d6c4ff02165ad507453cedce68faa8f5faa88259"
+      },
+      {
+        "base_sha256": "274f2dfe28af9ab33135d77d07572fc4bc87b28891a322b1de5f0e92362ed704",
+        "name": "Rolling inventory",
+        "number": 31,
+        "source_sha256": "6e4538202c9f0cce7b614c30337254caa15be93a6cd96fa2a63c14a3b7b66749",
+        "test_sha256": "274f2dfe28af9ab33135d77d07572fc4bc87b28891a322b1de5f0e92362ed704"
+      },
+      {
+        "base_sha256": "963f6f74107bb5bc7565cd77f06414f85833b8c2e0af4574a9c1cebedf7b4562",
+        "name": "Median oracle",
+        "number": 32,
+        "source_sha256": "023a606cf6e98dbe48b18460de18044d14bd861448d1d4f4c3ec99da6eedf680",
+        "test_sha256": "0b4bbb7c419b962c36cf292c4116516c3ae1826a2ab48c9cebf269e082da3f30"
+      },
+      {
+        "base_sha256": "9d2ca23c3a8685450f9d83c76b3bde7e6439306c605c656836983cea6288fda0",
+        "name": "Batch calibration",
+        "number": 33,
+        "source_sha256": "54e21c088c04767e9155fd06306d7a0a7c92e2cd4168cd2c797bd902109f88f5",
+        "test_sha256": "9d2ca23c3a8685450f9d83c76b3bde7e6439306c605c656836983cea6288fda0"
+      },
+      {
+        "base_sha256": "ec0b330de00fabe4aa05b650fd742238c36940842af898e90050a50904be124f",
+        "name": "Signed ledger",
+        "number": 34,
+        "source_sha256": "16eaeefa4a25d30c1c98b04b9f41b805ba845fac03b140b68911194d9a9f4924",
+        "test_sha256": "ec0b330de00fabe4aa05b650fd742238c36940842af898e90050a50904be124f"
+      },
+      {
+        "base_sha256": "98bdefe0fa6785cb8150d790fc209ccdace8b07fae2ca8d0ca446d613c286612",
+        "name": "Payroll",
+        "number": 35,
+        "source_sha256": "d977e40623ce09e67bfe1281e312e4c2d6392609a8d00bb9deca780848fd0b36",
+        "test_sha256": "98bdefe0fa6785cb8150d790fc209ccdace8b07fae2ca8d0ca446d613c286612"
+      },
+      {
+        "base_sha256": "56041663447baed718b8bc847c9c09305ec7dc05479a53f4294e885a0cb7b8ab",
+        "name": "FIFO dispatch",
+        "number": 36,
+        "source_sha256": "eb8629a17fcc23812fe04e2111b3f9ba09ba6c0547bda740538d70dac2a4c706",
+        "test_sha256": "56041663447baed718b8bc847c9c09305ec7dc05479a53f4294e885a0cb7b8ab"
+      },
+      {
+        "base_sha256": "1f2232288037467f659dedac27a23989743f277fe785ff12eb2bf8469cda1cee",
+        "name": "Depot reservation",
+        "number": 37,
+        "source_sha256": "e69ca0e786505eae6f9486915284564baac03d2f23852f850d1e4382793fe743",
+        "test_sha256": "1f2232288037467f659dedac27a23989743f277fe785ff12eb2bf8469cda1cee"
+      },
+      {
+        "base_sha256": "151807b16eef4bb897e0a29e7229ccd1b7a08f0e87646a07d6c9ed871dc4f891",
+        "name": "Risk window",
+        "number": 38,
+        "source_sha256": "c0d35845c789b16e7e183b22acaaf7b14570d5bba58368e7273044881c6118a9",
+        "test_sha256": "151807b16eef4bb897e0a29e7229ccd1b7a08f0e87646a07d6c9ed871dc4f891"
+      },
+      {
+        "base_sha256": "033f4d11d45d4407e1b24e564eb209fb5ca82063976ff9b95f6c1b18cea6bf06",
+        "name": "Dual rate limit",
+        "number": 39,
+        "source_sha256": "f4b1f0a92cbd59ba108b857edca4e430e1de9ccafa554dedbbef7b35f911d6bc",
+        "test_sha256": "033f4d11d45d4407e1b24e564eb209fb5ca82063976ff9b95f6c1b18cea6bf06"
+      },
+      {
+        "base_sha256": "4f392546783587d2f2f1ec1e1b30b41fcf70797301e49696fcef4776be92106c",
+        "name": "Timelock",
+        "number": 40,
+        "source_sha256": "60e0125d23e18f3c3442e9d39c90bf4e17070b020b51311f0d5fcfbb5b0231ed",
+        "test_sha256": "0dfe1feeb5d8934e3930dc460f5510f12d815f5dc5d837794d8a8a8d126bb0f8"
+      },
+      {
+        "base_sha256": "4520a3398efb331342f9a2048464a592c023a67717eadc362de15423ff31c7ac",
+        "name": "Token-2022 transfer fees",
+        "number": 41,
+        "source_sha256": "aeefd2e035e92c143203eb88ab11beea7b9a11d8889b473b193760e181b006dc",
+        "test_sha256": "4520a3398efb331342f9a2048464a592c023a67717eadc362de15423ff31c7ac"
+      },
+      {
+        "base_sha256": "626062a725f3da38ce5795d5d1b9c955f191a9b6342afec5e2092c229faeef35",
+        "name": "SPL Governance vote",
+        "number": 42,
+        "source_sha256": "ed50bbe90061c708635af3c22f8523cd320a2c5eb40f8160e0074c77697ac91b",
+        "test_sha256": "626062a725f3da38ce5795d5d1b9c955f191a9b6342afec5e2092c229faeef35"
+      },
+      {
+        "base_sha256": "9531dfde99c2b92f2d49de4ff20ad5462c5ecc30656e9fd7eaeed18b2aec46ea",
+        "name": "SPL Stake Pool deposit",
+        "number": 43,
+        "source_sha256": "f9917daecc54e0e13a9d6b2c27aade04a31f41878ce1b8acca153e93e9b3f938",
+        "test_sha256": "9531dfde99c2b92f2d49de4ff20ad5462c5ecc30656e9fd7eaeed18b2aec46ea"
+      },
+      {
+        "base_sha256": "8027a34bf25cb244072cc1eb65cb12f05e6ecd0d1eeab2e5a6e28ede8d79d49b",
+        "name": "Meteora DLMM fees",
+        "number": 44,
+        "source_sha256": "fd4b95b854d4ee7d8d0f8ad24417ff92c3225ce3aa53f6e1a37bfa81804561af",
+        "test_sha256": "8027a34bf25cb244072cc1eb65cb12f05e6ecd0d1eeab2e5a6e28ede8d79d49b"
+      },
+      {
+        "base_sha256": "07a2f9bec6cbd50461ac3d131554c22b88c07b2e43158a65ccf06e41a7d0f588",
+        "name": "SPL Token Lending",
+        "number": 45,
+        "source_sha256": "f9d64e3a870eefb45c18a806e0e4acc3d80b9c33cae249679db46ec1d5a875d6",
+        "test_sha256": "07a2f9bec6cbd50461ac3d131554c22b88c07b2e43158a65ccf06e41a7d0f588"
+      },
+      {
+        "base_sha256": "d284acf2f1932fcb2dc556829384358d6b767c3461b894e298443513dca26b36",
+        "name": "SPL Token Swap",
+        "number": 46,
+        "source_sha256": "866eb25c8165504115cfd6802e780b13f58a036fbfb5c52e823c940558b405e2",
+        "test_sha256": "d284acf2f1932fcb2dc556829384358d6b767c3461b894e298443513dca26b36"
+      },
+      {
+        "base_sha256": "f2c3c785d5ed731d412ca6cc5f97e6c46eeff695ba3bba4e98edf1dff093a523",
+        "name": "Orca Whirlpools",
+        "number": 47,
+        "source_sha256": "d071c1a5b5f423eb9520ee0eec754344ce034f158bf9ce46c966c5d8125b3a87",
+        "test_sha256": "9a441daf2a56a988b733707c4b204d2e5f5ca5edf21d6ee9ef4ddfe862b9b458"
+      },
+      {
+        "base_sha256": "8b22895a7b0486afc10a288f48fb9f1253f4ae2d766d17f00f4159d4bdcb0f5e",
+        "name": "OpenBook-inspired fills",
+        "number": 48,
+        "source_sha256": "37036d9a474dabbca7bbe26e41584f2a52bc0daee844c07f13428c82480e521e",
+        "test_sha256": "8b22895a7b0486afc10a288f48fb9f1253f4ae2d766d17f00f4159d4bdcb0f5e"
+      },
+      {
+        "base_sha256": "911e363ddf6a79cdff78760146eec4d0f9b84e546bb2b646544af971b8e9cf44",
+        "name": "Portfolio stress",
+        "number": 49,
+        "source_sha256": "f42c96b703d7cbc9115a190133a7d05a6dacb68e6aec1a7621e5522e8356b4d7",
+        "test_sha256": "911e363ddf6a79cdff78760146eec4d0f9b84e546bb2b646544af971b8e9cf44"
+      }
+    ],
+    "options": {
+      "bounded_ratios": true,
+      "compact_math": true,
+      "compact_ratios": true,
+      "field_ranges": true,
+      "path_bounds": true,
+      "private_spills": true,
+      "register_alloc": true,
+      "scalar_cleanup": true,
+      "typed_ranges": true,
+      "wide_ratio": true,
+      "word_proofs": true
+    },
+    "programs": {
+      "move": {
+        "lean-checked": "9dee7ec3d621874be1089461cc938b1ea85f20d1c500895204da0b4d72ff841c",
+        "lean-proved": "7ed2c246a61730abedeea55fc89fdf4c640ee79acc76d0ac4449a0d53af808d2",
+        "rootbit-baseline": "226e6a0e576752dbea0758bf9501c0eaeb9f58c5f295bbc88fd14382076be63d",
+        "rootbit-proof": "1b4c94bfa2750e009967c7b9f0656895b56281aa6cf2981cb2d0c3c05c44e832",
+        "rust-checked": "a2e2f2508026f84da8281367f620507f60daa7b242c0f38a81812f2da804d454",
+        "rust-proved": "1d8c851e6c14fc40efad5385a40505615a5ada564350de362a6f10418e44ce01"
+      },
+      "refund": {
+        "lean-checked": "805265c609afc3b2a95ed91fd6ca368e33192988ec13714e063e06331f028c56",
+        "lean-proved": "f9f79e681c10ba349ca3221dabffb2aa2763c739ece93a483827f9a50fed90a1",
+        "rootbit-baseline": "9092b098cb2fd8967e32be49993a6986e08f1a11d401ffb38be74126b3563975",
+        "rootbit-proof": "2e2eb090e02b64b361b3901ac52d6e2c0e0c95be7c01e19fbd2d0734c091639a",
+        "rust-checked": "eb57397e4f7807cc82e6be2e55dc85742641dbe6e0dfa79a6f3b61defc346990",
+        "rust-proved": "7243b905639d886c447f1082d36239c6e9a5df142ec9e16b5a0acaed48d664ee"
+      }
+    },
+    "summary": {
+      "cases": 278,
+      "cheaper": 16,
+      "equal": 262,
+      "errors": [],
+      "larger": 0,
+      "passed": 49,
+      "slower": 0,
+      "smaller": 5,
+      "workloads": 49
+    }
+  },
+  "proof-only": {
+    "matrix": [
+      {
+        "base_sha256": "3c328d06c8b49484267b534d98543c93b997598eea8d11be7c38872f8848e572",
+        "name": "Counter",
+        "number": 1,
+        "source_sha256": "5bc4c32c7f9bf4339eb007a8e97571ba81c4238d6d9682fd2a57fe1a60302cab",
+        "test_sha256": "3c328d06c8b49484267b534d98543c93b997598eea8d11be7c38872f8848e572"
+      },
+      {
+        "base_sha256": "c3b2fad14b98d7c8875944e3e947ee416aaa7a6bb7271821f125b5ac13644fd1",
+        "name": "Pause switch",
+        "number": 2,
+        "source_sha256": "52e80b20de04320878fafa7f37cc81c7f1233e10e67889a8459e9a42ed804bfb",
+        "test_sha256": "c3b2fad14b98d7c8875944e3e947ee416aaa7a6bb7271821f125b5ac13644fd1"
+      },
+      {
+        "base_sha256": "442484321719ced69380a2cab9ec24e67df6d049857c4971faee9f48437ccd3b",
+        "name": "High score",
+        "number": 3,
+        "source_sha256": "3a248c160316ca136d4af779da32941a27dd6c4ed15415b13b30c69321bc49eb",
+        "test_sha256": "442484321719ced69380a2cab9ec24e67df6d049857c4971faee9f48437ccd3b"
+      },
+      {
+        "base_sha256": "886851a74be62ac607114e7254e2762fb15fd4a2d40f530ffd9c2505da2e3bf0",
+        "name": "Registration",
+        "number": 4,
+        "source_sha256": "3bd32f53cd96a5a7b9d369c552d99e84903bb5c354ddd79fc4938284043fee2d",
+        "test_sha256": "886851a74be62ac607114e7254e2762fb15fd4a2d40f530ffd9c2505da2e3bf0"
+      },
+      {
+        "base_sha256": "80d906d4a0e18527e9118f0f5cf0780792e916d6680de349facdab4236e66290",
+        "name": "Compare and swap",
+        "number": 5,
+        "source_sha256": "513ad6764d2cd572a2152b425fe9fff1305e7126348287c0e1d4109ab0ac35c6",
+        "test_sha256": "80d906d4a0e18527e9118f0f5cf0780792e916d6680de349facdab4236e66290"
+      },
+      {
+        "base_sha256": "7b836b01e9bea50154ae3caa388dc7e3237fedc85089c2f2a5df9eb6330f104f",
+        "name": "Palette",
+        "number": 6,
+        "source_sha256": "0f3b05c5a3a3db789f7795773682f3cbfb0d1b8662e642e5c9e3ba31437e864a",
+        "test_sha256": "7b836b01e9bea50154ae3caa388dc7e3237fedc85089c2f2a5df9eb6330f104f"
+      },
+      {
+        "base_sha256": "043d041910a2c00d66d9ce254c533cd5f582b83368d32d23beaedec6229471a5",
+        "name": "Clock",
+        "number": 7,
+        "source_sha256": "b6653cbbdd9b18a19d4fab6d9f09bc4e735e7aad62a53194d0556e19bb171915",
+        "test_sha256": "043d041910a2c00d66d9ce254c533cd5f582b83368d32d23beaedec6229471a5"
+      },
+      {
+        "base_sha256": "071781ba6aa44a795ab6f85e05102aec1fd5b31f9f78bce87b7b82ed383f7d19",
+        "name": "Countdown",
+        "number": 8,
+        "source_sha256": "cf501b7b5c18e138e8e7e9371d4f061f39d560e65f42ece3cb3bc117cbb48d55",
+        "test_sha256": "071781ba6aa44a795ab6f85e05102aec1fd5b31f9f78bce87b7b82ed383f7d19"
+      },
+      {
+        "base_sha256": "69ab03c4473aaaaca4480b5ff064909f6a6cf666f554d2312fc814f9ecc4929b",
+        "name": "Distance",
+        "number": 9,
+        "source_sha256": "200c583e2a830465120eca98e6b72286b20fa2d6e697166d5e7c782f6e2fe73b",
+        "test_sha256": "69ab03c4473aaaaca4480b5ff064909f6a6cf666f554d2312fc814f9ecc4929b"
+      },
+      {
+        "base_sha256": "345ad0ae6923fc0eaa869fac2991b6f73c754a4df7ae71efa79e13d2b9eee9e6",
+        "name": "Duration",
+        "number": 10,
+        "source_sha256": "2b64ed44aeb4e585cb22fcc73aae516e6d8ff4ed9b32e6db719ef8ebbdaa4570",
+        "test_sha256": "345ad0ae6923fc0eaa869fac2991b6f73c754a4df7ae71efa79e13d2b9eee9e6"
+      },
+      {
+        "base_sha256": "c7950b64b1630fb81b22b09ee7aff0b6b33824bb90e1c64289ee2a9059cbda04",
+        "name": "Grouping",
+        "number": 11,
+        "source_sha256": "80092288c9d3af653ef79dcf9d20994ceb133054128f33823742d41a50e2832d",
+        "test_sha256": "c7950b64b1630fb81b22b09ee7aff0b6b33824bb90e1c64289ee2a9059cbda04"
+      },
+      {
+        "base_sha256": "84b9e8c1a15f1daa86545c9d2138515db4bba6d9d7e34b8b21c705c4b2a1b657",
+        "name": "Clamp",
+        "number": 12,
+        "source_sha256": "6ad42117184f8489485723037bb229be4d08216b0d3d487a1fa4e3d88d05882e",
+        "test_sha256": "84b9e8c1a15f1daa86545c9d2138515db4bba6d9d7e34b8b21c705c4b2a1b657"
+      },
+      {
+        "base_sha256": "8ecf62fde2d0f97b2e42aeb25b2512be351019a8758deb1f4929e622c14e1d2c",
+        "name": "Thermometer",
+        "number": 13,
+        "source_sha256": "5aac7f2f68c25ac2ea9777d31671ebd9334f3c07a9bbb137e209fe7104d0a807",
+        "test_sha256": "797ab6901170f67b82e47de13a11972eb1355e15041bcd96262e52a6c760c277"
+      },
+      {
+        "base_sha256": "dc2fe35d4b221f675a27e1e985b8b8747fca103a7d93f88c9480e60b266c6b26",
+        "name": "Page extent",
+        "number": 14,
+        "source_sha256": "c801f75cee4d6bfbe90626b626fcd1e57450c00968c1649364ac7e5007cca260",
+        "test_sha256": "dc2fe35d4b221f675a27e1e985b8b8747fca103a7d93f88c9480e60b266c6b26"
+      },
+      {
+        "base_sha256": "8cec7c2b1cfc630b038ccb87fdb87094d2fd0c1668f3f98e020676585617738c",
+        "name": "Range quote",
+        "number": 15,
+        "source_sha256": "b9dd047b90af09ac2a1bd14394cb36c9c6293bf4bc028b23684600a6e5d5b89b",
+        "test_sha256": "7d0d87bfa6c6bc8e1446e8f36fa38868682823bb9d65db12fdff2832caf1b7c8"
+      },
+      {
+        "base_sha256": "48d0ee954aa861c7f1bfa3cb8d881b725e5947a621f99231a515e3985ae3468b",
+        "name": "Tile costs",
+        "number": 16,
+        "source_sha256": "2cb60f6ddc10b9e8dd3c706d77603d6e868afbf8d4a9caeec9cf6ea89b7b47f0",
+        "test_sha256": "48d0ee954aa861c7f1bfa3cb8d881b725e5947a621f99231a515e3985ae3468b"
+      },
+      {
+        "base_sha256": "13fd9822631a11c7ff621f2e081196d2bae501b3479e5009a9de45f95573c7fb",
+        "name": "Sequence",
+        "number": 17,
+        "source_sha256": "780bb59aa13ba2437de1b2e87f79066cfc95241b2d71b6a07f584f3fbdde5174",
+        "test_sha256": "13fd9822631a11c7ff621f2e081196d2bae501b3479e5009a9de45f95573c7fb"
+      },
+      {
+        "base_sha256": "68979ddf743a2d894555ee547406da15b603263d7ebc011724961382ad4146bf",
+        "name": "Retry log",
+        "number": 18,
+        "source_sha256": "a9cd5fd86c296ede15346a148c6b02a1f16c1a5c17bb295eece68a0ab7e12805",
+        "test_sha256": "68979ddf743a2d894555ee547406da15b603263d7ebc011724961382ad4146bf"
+      },
+      {
+        "base_sha256": "75fba326c031268e70a24d1c7a1c6b60860895c80f301c399a6d0e1b675d47e3",
+        "name": "Seat claim",
+        "number": 19,
+        "source_sha256": "6d9f37c54ff0eb4538c961a40995efbf77bdc6ba2ae9da51d036ece3c17488d6",
+        "test_sha256": "75fba326c031268e70a24d1c7a1c6b60860895c80f301c399a6d0e1b675d47e3"
+      },
+      {
+        "base_sha256": "d28df2b0685ff2c7955a7116ac051e664823dca49c805eb61a22b95d66d6bebb",
+        "name": "Code entry",
+        "number": 20,
+        "source_sha256": "b519e501e74837a47b17f8a1814fa0cf7bd21231ca5198406622d02e9ba2a1ad",
+        "test_sha256": "d28df2b0685ff2c7955a7116ac051e664823dca49c805eb61a22b95d66d6bebb"
+      },
+      {
+        "base_sha256": "e767691de7baf077877116304a722648b4c7b9137b7e0e07e9398265235eb875",
+        "name": "SPL TransferChecked",
+        "number": 21,
+        "source_sha256": "360b0d4514cc752379daf608e8b3763c2a22c395347b3ab35f0826c042bf8de6",
+        "test_sha256": "e767691de7baf077877116304a722648b4c7b9137b7e0e07e9398265235eb875"
+      },
+      {
+        "base_sha256": "454b1c5e02668c2dcb95f783180e4107c66d3fd928b9343e4dddf60e0d744ffd",
+        "name": "SPL BurnChecked",
+        "number": 22,
+        "source_sha256": "deb29c6c5571508c8739b30e6be96e3e8296bf371d65da5fd498a7741db82386",
+        "test_sha256": "454b1c5e02668c2dcb95f783180e4107c66d3fd928b9343e4dddf60e0d744ffd"
+      },
+      {
+        "base_sha256": "9f7d3b6bc508a505ff6d243297b1505a88057c5faae8b6318f277ff3e0ba9d44",
+        "name": "Ascending auction",
+        "number": 23,
+        "source_sha256": "604e76958dfd5109a2dc9338a542c91269c1cf72ee2a3feb81d8393568318342",
+        "test_sha256": "9f7d3b6bc508a505ff6d243297b1505a88057c5faae8b6318f277ff3e0ba9d44"
+      },
+      {
+        "base_sha256": "bd368627718a60da8a50e9c77b71f7d22cc4d24ee3f15c7005d0b77c578a1726",
+        "name": "Lot sale",
+        "number": 24,
+        "source_sha256": "85ab4960d2a92de0d11f6d9bcde2e5b6fb6148b8de74fe09e4948118b7aeddfd",
+        "test_sha256": "bd368627718a60da8a50e9c77b71f7d22cc4d24ee3f15c7005d0b77c578a1726"
+      },
+      {
+        "base_sha256": "c91f4c2766195199f001f48b981e3500910e66e64cc3f17e45f6eadc3b087447",
+        "name": "Royalty settlement",
+        "number": 25,
+        "source_sha256": "9a0e5c00912449a6bab6b151d9e684f17ff3c289b23a430f03ece78126545cf7",
+        "test_sha256": "c91f4c2766195199f001f48b981e3500910e66e64cc3f17e45f6eadc3b087447"
+      },
+      {
+        "base_sha256": "4a92d1d32ce1a7b8f5139fb928996fda95110dcc88c494c668ea3fe99177980d",
+        "name": "Limit fill",
+        "number": 26,
+        "source_sha256": "7b19b6c6936a79c3854d88ab483c30a7073f61e4aa0b022752de17d4dd6a0716",
+        "test_sha256": "4a92d1d32ce1a7b8f5139fb928996fda95110dcc88c494c668ea3fe99177980d"
+      },
+      {
+        "base_sha256": "de7c5c60c2d46e05ab6b6726f4f18918378993996015c54078decbc62f5affa0",
+        "name": "Price observation",
+        "number": 27,
+        "source_sha256": "aa159f93887f739cd0ec69e9b04f49b8b2a450759f804e376bb3ec260407ed42",
+        "test_sha256": "de7c5c60c2d46e05ab6b6726f4f18918378993996015c54078decbc62f5affa0"
+      },
+      {
+        "base_sha256": "a72bcdb8b57a5893158192f16e14804ee604c18ae7cb16611082e9ff9d7dc651",
+        "name": "Linear vesting",
+        "number": 28,
+        "source_sha256": "92474b385011340fdbf2e78eec9412b4a81d15301f0cd10475d758dbc6d6208a",
+        "test_sha256": "a72bcdb8b57a5893158192f16e14804ee604c18ae7cb16611082e9ff9d7dc651"
+      },
+      {
+        "base_sha256": "c756ba893941dd7c17530189bb29d7f11ad2220b721b0fe2e9762dd12e57e9e7",
+        "name": "Time-weighted price",
+        "number": 29,
+        "source_sha256": "e2ab013aadfda0b0c815d428510cf18fcb88920fdd515718025c343459edd658",
+        "test_sha256": "c756ba893941dd7c17530189bb29d7f11ad2220b721b0fe2e9762dd12e57e9e7"
+      },
+      {
+        "base_sha256": "b1c95f784bedd44c870315b5b3d72f8996ba049bc308cd38855319c0c52b1b39",
+        "name": "Staking epoch",
+        "number": 30,
+        "source_sha256": "9dfaaf0bea6c5c702c36253471af64091d7f9b2330a5a2c8bdd1edee7de9b165",
+        "test_sha256": "b1c95f784bedd44c870315b5b3d72f8996ba049bc308cd38855319c0c52b1b39"
+      },
+      {
+        "base_sha256": "55c867b481b111fd379490134d2bf818dc0dd092a6411432902fc00d045338d9",
+        "name": "Rolling inventory",
+        "number": 31,
+        "source_sha256": "6e4538202c9f0cce7b614c30337254caa15be93a6cd96fa2a63c14a3b7b66749",
+        "test_sha256": "55c867b481b111fd379490134d2bf818dc0dd092a6411432902fc00d045338d9"
+      },
+      {
+        "base_sha256": "d1f86ff1e116e0f8a2a4fcc134e768633089c4f633773e2fb6e37b0bfb508e65",
+        "name": "Median oracle",
+        "number": 32,
+        "source_sha256": "023a606cf6e98dbe48b18460de18044d14bd861448d1d4f4c3ec99da6eedf680",
+        "test_sha256": "c93b9c3ac90153632c95e1ac06f2fd780abcfe3e131f9950bbb2835515bedc1b"
+      },
+      {
+        "base_sha256": "8928e899b889804daad62db82d93f2b1e9e0392706838cb429571f4e828ca98d",
+        "name": "Batch calibration",
+        "number": 33,
+        "source_sha256": "54e21c088c04767e9155fd06306d7a0a7c92e2cd4168cd2c797bd902109f88f5",
+        "test_sha256": "8928e899b889804daad62db82d93f2b1e9e0392706838cb429571f4e828ca98d"
+      },
+      {
+        "base_sha256": "c0808773ede7b4cb5e934fafd5475ded54c394b80b9d0bbd2d719ba400d537ab",
+        "name": "Signed ledger",
+        "number": 34,
+        "source_sha256": "16eaeefa4a25d30c1c98b04b9f41b805ba845fac03b140b68911194d9a9f4924",
+        "test_sha256": "c0808773ede7b4cb5e934fafd5475ded54c394b80b9d0bbd2d719ba400d537ab"
+      },
+      {
+        "base_sha256": "d860f1078fe4d41768f31b4b01984d48cac62bd69fb4f5ab4760329f3cf3d6dd",
+        "name": "Payroll",
+        "number": 35,
+        "source_sha256": "d977e40623ce09e67bfe1281e312e4c2d6392609a8d00bb9deca780848fd0b36",
+        "test_sha256": "d860f1078fe4d41768f31b4b01984d48cac62bd69fb4f5ab4760329f3cf3d6dd"
+      },
+      {
+        "base_sha256": "c18f19e9874fa0ce4edd8d3b066a3bfe653573fd0d1d6640dd5f68b075089ffd",
+        "name": "FIFO dispatch",
+        "number": 36,
+        "source_sha256": "eb8629a17fcc23812fe04e2111b3f9ba09ba6c0547bda740538d70dac2a4c706",
+        "test_sha256": "c18f19e9874fa0ce4edd8d3b066a3bfe653573fd0d1d6640dd5f68b075089ffd"
+      },
+      {
+        "base_sha256": "992304bd5f08bfb89cdecd490ae3d3101b38e61e1df9e0ce49dd06d4851676d5",
+        "name": "Depot reservation",
+        "number": 37,
+        "source_sha256": "e69ca0e786505eae6f9486915284564baac03d2f23852f850d1e4382793fe743",
+        "test_sha256": "992304bd5f08bfb89cdecd490ae3d3101b38e61e1df9e0ce49dd06d4851676d5"
+      },
+      {
+        "base_sha256": "f0ce4702d9c90794717b280a2e1c9cad1d8eb9f0c14fbc5f5aef639bded04d65",
+        "name": "Risk window",
+        "number": 38,
+        "source_sha256": "c0d35845c789b16e7e183b22acaaf7b14570d5bba58368e7273044881c6118a9",
+        "test_sha256": "f0ce4702d9c90794717b280a2e1c9cad1d8eb9f0c14fbc5f5aef639bded04d65"
+      },
+      {
+        "base_sha256": "033f4d11d45d4407e1b24e564eb209fb5ca82063976ff9b95f6c1b18cea6bf06",
+        "name": "Dual rate limit",
+        "number": 39,
+        "source_sha256": "f4b1f0a92cbd59ba108b857edca4e430e1de9ccafa554dedbbef7b35f911d6bc",
+        "test_sha256": "033f4d11d45d4407e1b24e564eb209fb5ca82063976ff9b95f6c1b18cea6bf06"
+      },
+      {
+        "base_sha256": "4f392546783587d2f2f1ec1e1b30b41fcf70797301e49696fcef4776be92106c",
+        "name": "Timelock",
+        "number": 40,
+        "source_sha256": "60e0125d23e18f3c3442e9d39c90bf4e17070b020b51311f0d5fcfbb5b0231ed",
+        "test_sha256": "0dfe1feeb5d8934e3930dc460f5510f12d815f5dc5d837794d8a8a8d126bb0f8"
+      },
+      {
+        "base_sha256": "42d8c398f562b5f12b3ff6d905ef3590804152889331cb3e8b4b2d83a6c99ca9",
+        "name": "Token-2022 transfer fees",
+        "number": 41,
+        "source_sha256": "aeefd2e035e92c143203eb88ab11beea7b9a11d8889b473b193760e181b006dc",
+        "test_sha256": "42d8c398f562b5f12b3ff6d905ef3590804152889331cb3e8b4b2d83a6c99ca9"
+      },
+      {
+        "base_sha256": "cde0dafd1eb3bd981675e23449a1bf86a6e10041213957761d7aafb8798f87f4",
+        "name": "SPL Governance vote",
+        "number": 42,
+        "source_sha256": "ed50bbe90061c708635af3c22f8523cd320a2c5eb40f8160e0074c77697ac91b",
+        "test_sha256": "cde0dafd1eb3bd981675e23449a1bf86a6e10041213957761d7aafb8798f87f4"
+      },
+      {
+        "base_sha256": "163e52a2cdb2950dbd63b7000025edff34e3db9af5025d6d6a3092dac08782b9",
+        "name": "SPL Stake Pool deposit",
+        "number": 43,
+        "source_sha256": "f9917daecc54e0e13a9d6b2c27aade04a31f41878ce1b8acca153e93e9b3f938",
+        "test_sha256": "163e52a2cdb2950dbd63b7000025edff34e3db9af5025d6d6a3092dac08782b9"
+      },
+      {
+        "base_sha256": "4cb556118e470adc828b1bbbbef26e22678d570c0c59fcee66980d9ff6296733",
+        "name": "Meteora DLMM fees",
+        "number": 44,
+        "source_sha256": "fd4b95b854d4ee7d8d0f8ad24417ff92c3225ce3aa53f6e1a37bfa81804561af",
+        "test_sha256": "4cb556118e470adc828b1bbbbef26e22678d570c0c59fcee66980d9ff6296733"
+      },
+      {
+        "base_sha256": "50523ee5aaa1073504ed218eb2604e6d9b6085cb854517e65df44f938d10bb0b",
+        "name": "SPL Token Lending",
+        "number": 45,
+        "source_sha256": "f9d64e3a870eefb45c18a806e0e4acc3d80b9c33cae249679db46ec1d5a875d6",
+        "test_sha256": "50523ee5aaa1073504ed218eb2604e6d9b6085cb854517e65df44f938d10bb0b"
+      },
+      {
+        "base_sha256": "16c23849fc16adb14deb57ac870315448862914e2c373461531d37d7b481aeb0",
+        "name": "SPL Token Swap",
+        "number": 46,
+        "source_sha256": "866eb25c8165504115cfd6802e780b13f58a036fbfb5c52e823c940558b405e2",
+        "test_sha256": "16c23849fc16adb14deb57ac870315448862914e2c373461531d37d7b481aeb0"
+      },
+      {
+        "base_sha256": "a0b53f01766bdafc2c29348a19e4a92c165763f8eba76eed908f96bd4903f632",
+        "name": "Orca Whirlpools",
+        "number": 47,
+        "source_sha256": "d071c1a5b5f423eb9520ee0eec754344ce034f158bf9ce46c966c5d8125b3a87",
+        "test_sha256": "1406fa5a430c9c538e4c7e780645c6e5cdfbfcac70770192a9291ef13207683f"
+      },
+      {
+        "base_sha256": "02b2c1eb0bb24d09b0b4890810b6d466cda50a89b8a5fcee1013004a544de020",
+        "name": "OpenBook-inspired fills",
+        "number": 48,
+        "source_sha256": "37036d9a474dabbca7bbe26e41584f2a52bc0daee844c07f13428c82480e521e",
+        "test_sha256": "02b2c1eb0bb24d09b0b4890810b6d466cda50a89b8a5fcee1013004a544de020"
+      },
+      {
+        "base_sha256": "0b521cc48df72f87b3aff50c5fc435c436255e0c8fd5dfb90aee5a72df750f73",
+        "name": "Portfolio stress",
+        "number": 49,
+        "source_sha256": "f42c96b703d7cbc9115a190133a7d05a6dacb68e6aec1a7621e5522e8356b4d7",
+        "test_sha256": "0b521cc48df72f87b3aff50c5fc435c436255e0c8fd5dfb90aee5a72df750f73"
+      }
+    ],
+    "options": {
+      "bounded_ratios": true,
+      "compact_math": true,
+      "compact_ratios": true,
+      "field_ranges": true,
+      "path_bounds": true,
+      "private_spills": true,
+      "register_alloc": true,
+      "scalar_cleanup": false,
+      "typed_ranges": true,
+      "wide_ratio": true,
+      "word_proofs": true
+    },
+    "programs": {
+      "move": {
+        "lean-checked": "9dee7ec3d621874be1089461cc938b1ea85f20d1c500895204da0b4d72ff841c",
+        "lean-proved": "7ed2c246a61730abedeea55fc89fdf4c640ee79acc76d0ac4449a0d53af808d2",
+        "rootbit-baseline": "175760d62326642a101f76323c422fc87979fb4f59bb094ca5aa368125336387",
+        "rootbit-proof": "6f1ec3146107eb326d4ec38c0773886f0719f21b4d916f977eccc67fce8b3e69",
+        "rust-checked": "a2e2f2508026f84da8281367f620507f60daa7b242c0f38a81812f2da804d454",
+        "rust-proved": "1d8c851e6c14fc40efad5385a40505615a5ada564350de362a6f10418e44ce01"
+      },
+      "refund": {
+        "lean-checked": "805265c609afc3b2a95ed91fd6ca368e33192988ec13714e063e06331f028c56",
+        "lean-proved": "f9f79e681c10ba349ca3221dabffb2aa2763c739ece93a483827f9a50fed90a1",
+        "rootbit-baseline": "69b4513da308e8923b2774f72e2a91ef04bb764a7fa9ecf155d7750cfe2f66d7",
+        "rootbit-proof": "5c0f5507d43869839b5b8c8b9157ebd5c7963cbd67202b21f980e1426c69d8c5",
+        "rust-checked": "eb57397e4f7807cc82e6be2e55dc85742641dbe6e0dfa79a6f3b61defc346990",
+        "rust-proved": "7243b905639d886c447f1082d36239c6e9a5df142ec9e16b5a0acaed48d664ee"
+      }
+    },
+    "summary": {
+      "cases": 278,
+      "cheaper": 16,
+      "equal": 262,
+      "errors": [],
+      "larger": 0,
+      "passed": 49,
+      "slower": 0,
+      "smaller": 5,
+      "workloads": 49
+    }
+  },
+  "source": {
+    "EmitPeer.lean": "d3b82ba85546192186d027e2d158c6b128be5aa4b9e7bfebf6962bad936a1ebe",
+    "Peer.lean": "9fb53d694cdc272c17e55bfdebef0a9c1362889ddf622933464198be8b1533a9",
+    "move.root": "450ce763bde8acc8724641bdefa9e6f04db9e6e3c7c39fd631a62a40d3f57e75",
+    "peer.rs": "58613d26e430a28f509c68254bfeac7bf9e1c5b113e8b651cfacda9a85ff0318",
+    "refund.root": "b230ff753376324d512a36d915d0faa0acd28ca5f0cf23d1dcb846b1e1d8151c"
+  }
+}
