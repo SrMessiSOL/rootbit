@@ -101,6 +101,7 @@ class Compiler(Assembler):
         self.store_bounds = False
         self.byte_stores = False
         self.fixed_layout = False
+        self.result_words = False
         self.fixed_store_checks = []
         self.native_facts = self.native_env = None
         self.intervals = None
@@ -2512,7 +2513,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
-                    fixed_layout=False):
+                    fixed_layout=False, result_words=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2526,6 +2527,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")
     compiler.fixed_layout = fixed_layout
+    check(type(result_words) is bool and (not result_words or fixed_layout and scalar_cleanup),
+          "result words require fixed layout and scalar cleanup")
+    compiler.result_words = result_words
     check(type(private_spills) is bool and (not private_spills or register_alloc and typed_ranges),
           "private spills require registers and typed ranges")
     compiler.private_spills = private_spills

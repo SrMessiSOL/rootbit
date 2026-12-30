@@ -104,3 +104,6 @@ def fold(c):
         for pc, insn in replace.items():
             c.insns[pc] = insn
         compact(c, skip)
+        if getattr(c, "result_words", False):
+            from .result_words import promote
+            promote(c)

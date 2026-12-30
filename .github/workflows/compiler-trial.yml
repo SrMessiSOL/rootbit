@@ -1,0 +1,203 @@
+name: Rootbit compiler trial
+on:
+  pull_request:
+    branches: [experiment/account-offsets]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compiler-trial-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  EVIDENCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  LAYOUT_SHA: 5ed6346e2b94e39e344d87d6368cab38aa481890
+
+jobs:
+  regression:
+    name: Full compiler regression on the actual head
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EVIDENCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check the exact revision, pins, full suite, fixtures and package
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVIDENCE_SHA"
+          echo "### Full regression on $EVIDENCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          python -IS tools/security/check-pins.py
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          bash tools/regressions.sh
+          python -I -B scale/check_analysis.py
+          python -I -B scale/second_frozen/test_assignment.py
+          python tools/refresh.py --check
+          python -I -S tools/check_playground_imports.py
+          node --check editor/extension.js
+
+  evidence:
+    name: Paired receipts and costs against PR 101
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          ref: ${{ env.EVIDENCE_SHA }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: reference
+          ref: ${{ env.LAYOUT_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Replay the same 49 programs on both compiler revisions
+        run: |
+          set -euo pipefail
+          test "$(git -C reference rev-parse HEAD)" = "$LAYOUT_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = "$EVIDENCE_SHA"
+          mkdir -p results
+          printf 'Reference %s\nCandidate %s\n' "$LAYOUT_SHA" "$EVIDENCE_SHA" > results/revisions.txt
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r reference/tools/security/z3.lock -r reference/tools/security/litesvm.lock
+          for tree in reference candidate; do
+            (
+              cd "$tree"
+              export PYTHONPATH="$PWD:$PWD/tests"
+              python -B -m scale.matrix.fixed_layout --all-passes --out "../results/$tree.json"
+            )
+          done
+      - name: Measure only the additional pass
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD:$PWD/tests"
+          if [[ -f scale/matrix/result_words.py ]]; then
+            python -B tests/test_result_words.py > ../results/result-words.jsonl
+            test "$(wc -l < ../results/result-words.jsonl)" -eq 2
+            python -B -m scale.matrix.result_words --out ../results/result-matrix.json
+          elif [[ -f tests/test_fixed_layout_loops.py ]]; then
+            python -B - <<'PY'
+          from hashlib import sha256
+          import json
+          from pathlib import Path
+          import test_fixed_layout_loops as trial
+          from rb import ir
+          from rb.compiler import compile_program
+          report = []
+          for name, source, vectors in (('samples', trial.SAMPLE, trial.samples),
+                                        ('installments', trial.PAY, trial.installments)):
+              blob = ir.encode(source, native_loops=True)
+              images = [compile_program(blob, **trial.fixed.OPTS, fixed_layout=flag)[0]
+                        for flag in (False, True)]
+              row = dict(name=name, source_sha256=sha256(source.encode()).hexdigest(),
+                         options=trial.fixed.OPTS, native_loops=True, cases=[],
+                         base_bytes=len(images[0]), test_bytes=len(images[1]),
+                         base_sha256=sha256(images[0]).hexdigest(), test_sha256=sha256(images[1]).hexdigest())
+              for case in vectors():
+                  (tx, old), (same, new) = [trial.fixed.LayoutVM().run_case(im, case) for im in images]
+                  if tx != same:
+                      raise ValueError((name, case[0], 'different transaction'))
+                  row['cases'].append(dict(label=case[0], tx_sha256=sha256(tx).hexdigest(),
+                                           error=case[-1], base_cu=old, test_cu=new,
+                                           initial=[d.hex() for d in case[1]], after=[d.hex() for d in case[3]]))
+              if {c['error'] is None for c in row['cases']} != {False, True}:
+                  raise ValueError('missing signed loop outcome')
+              report.append(row)
+          Path('../results/loops.json').write_text(json.dumps(report, indent=2) + '\n')
+          PY
+          else
+            echo "::error::No trial fixtures found on this head"
+            exit 1
+          fi
+      - name: Separate paired cost regressions from the two-program threshold
+        run: |
+          set -euo pipefail
+          python -B - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os
+          from pathlib import Path
+          d = Path('results')
+          def read(name):
+              return json.loads((d / name).read_text())
+          reference, head = read('reference.json'), read('candidate.json')
+          if any(reference[k] != head[k] for k in ('profiles', 'python', 'solders', 'z3')):
+              raise ValueError('profile or toolchain mismatch')
+          extension = read('result-matrix.json') if (d / 'result-matrix.json').exists() else None
+          reports = [reference, head]
+          if extension is not None:
+              reports.append(extension)
+              if extension['profiles'] != [dict(head['profiles'][1], result_words=f) for f in (False, True)]:
+                  raise ValueError('extension changed the peer profile')
+          for report in reports:
+              if ([r['number'] for r in report['workloads']] != list(range(1, 50))
+                      or sum(len(r['cases']) for r in report['workloads']) != 278):
+                  raise ValueError('incomplete matrix')
+          regressions = []
+          def compare(name, old, new, where):
+              if new > old:
+                  regressions.append(dict(program=name, measurement=where, base=old, candidate=new))
+          for group in zip(*(r['workloads'] for r in reports), strict=True):
+              old, new = group[:2]
+              name = old['name']
+              for r in group[1:]:
+                  if any(old[k] != r[k] for k in ('name','path','number','source_sha256')):
+                      raise ValueError((name, 'workload mismatch'))
+              for side in ('base', 'test'):
+                  compare(name, old[side+'_bytes'], new[side+'_bytes'], side+' ELF bytes')
+              if extension and any(new['test_'+k] != group[2]['base_'+k] for k in ('bytes','sha256')):
+                  raise ValueError((name, 'extension baseline differs from the three-pass ELF'))
+              for cases in zip(*(r['cases'] for r in group), strict=True):
+                  a, b = cases[:2]
+                  for c in cases[1:]:
+                      if any(a[k] != c[k] for k in ('label','tx_sha256','success','custom','fee','initial_sha256','state_sha256')):
+                          raise ValueError((name, a['label'], 'receipt mismatch'))
+                  if a['fee'] != 10000 or (not a['success'] and a['state_sha256'] != a['initial_sha256']):
+                      raise ValueError((name, a['label'], 'fee or rollback'))
+                  for side in ('base_cu', 'test_cu'):
+                      compare(name, a[side], b[side], side+' '+a['label'])
+                  if extension and b['test_cu'] != cases[2]['base_cu']:
+                      raise ValueError((name, 'extension baseline CU mismatch'))
+          trial = 'result words' if extension else 'bounded loops'
+          rows = extension['workloads'] if extension else read('loops.json')
+          improved = []
+          for r in rows:
+              compare(r['name'], r['base_bytes'], r['test_bytes'], 'trial ELF bytes')
+              for c in r['cases']:
+                  compare(r['name'], c['base_cu'], c['test_cu'], 'trial CU '+c['label'])
+              if r['test_bytes'] < r['base_bytes'] or any(c['test_cu'] < c['base_cu'] for c in r['cases']):
+                  improved.append(r['name'])
+          print("ELF bytes", sum(r['base_bytes'] for r in rows), sum(r['test_bytes'] for r in rows))
+          calls = [c for r in rows for c in r['cases']]
+          print("Total CU", sum(c['base_cu'] for c in calls), sum(c['test_cu'] for c in calls))
+          if not extension:
+              for r in rows:
+                  print(r['name'], r['base_bytes'], r['test_bytes'], [(c['label'],c['base_cu'],c['test_cu']) for c in r['cases']])
+          status = 'passed' if len(set(improved)) >= 2 else 'failed'
+          summary = dict(trial=trial, candidate=os.environ['EVIDENCE_SHA'], reference=os.environ['LAYOUT_SHA'],
+                         matrix_workloads=49, matrix_cases=278, regressions=regressions,
+                         threshold=dict(status=status, required=2, improved=improved))
+          (d / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+          print(f"### {trial.title()} on {summary['candidate']}\n")
+          print(f"Reference {summary['reference']} � 49 programs � 278 matched cases � {len(regressions)} regressions\n")
+          print(f"**Two-program threshold {status}** � {len(improved)} of {len(rows)} programs improved in bytes or CU.")
+          if status == 'failed':
+              print('\nInsufficient transfer to independent programs. Keep this experiment out of integration.')
+          if regressions:
+              raise SystemExit('Cost regression. See results/summary.json.')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: trial-${{ env.EVIDENCE_SHA }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: error
