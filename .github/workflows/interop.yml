@@ -1,0 +1,145 @@
+name: Rootbit external compatibility
+on:
+  push:
+    branches: [experiment/interop-replays]
+    paths:
+      - 'interop/**'
+      - '.github/workflows/interop.yml'
+      - 'rb/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: python -IS tools/security/check-pins.py
+      - run: python -B tools/refresh.py --check
+      - name: Regressions and unchanged fixtures
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          bash tools/regressions.sh
+  engines:
+    name: Build ${{ matrix.engine }} from Rattlesnake
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [agave-run, runner]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build from pinned sources
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: bash interop/rattlesnake/build.sh "$ENGINE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: interop-engine-${{ matrix.engine }}
+          retention-days: 2
+          path: |
+            ${{ runner.temp }}/${{ matrix.engine }}
+            ${{ runner.temp }}/${{ matrix.engine }}.sha256
+          if-no-files-found: error
+  compatibility:
+    name: ${{ matrix.project }} on unified compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [rootscript, mycelium]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install pinned LiteSVM packages
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/litesvm.lock
+      - if: matrix.project == 'rootscript'
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: Reproduce upstream inputs and check effects
+        env:
+          OUT_DIR: ${{ runner.temp }}/interop
+          PROJECT: ${{ matrix.project }}
+          MYCELIUM_REPLAY: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash "interop/$PROJECT/run.sh"
+      - name: Replay the same checks on the sibling arithmetic revision
+        env:
+          REF: 9fcf2cce2d0385064d722dbfd11483d684bfc77f
+          OUT_DIR: ${{ runner.temp }}/interop/pr115
+          PROJECT: ${{ matrix.project }}
+          MYCELIUM_REPLAY: '1'
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/peer"
+          git -C "$RUNNER_TEMP/peer" fetch -q --depth=1 --no-tags https://github.com/SrMessiSOL/rootbit.git "$REF"
+          git -C "$RUNNER_TEMP/peer" checkout -q --detach FETCH_HEAD
+          cp -R interop "$RUNNER_TEMP/peer/"
+          cd "$RUNNER_TEMP/peer"
+          test "$(git rev-parse HEAD)" = "$REF"
+          bash "interop/$PROJECT/run.sh"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.project }}-${{ github.sha }}
+          path: ${{ runner.temp }}/interop
+          if-no-files-found: error
+  differential:
+    name: Compare Rattlesnake with both Agave modes
+    needs: [compatibility, engines]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/litesvm.lock
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: interop-engine-*
+          path: ${{ runner.temp }}/engines
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: mycelium-${{ github.sha }}
+          path: ${{ runner.temp }}/corpus
+      - name: Replay ELF, compare all output, check independent results
+        env:
+          CORPUS: ${{ runner.temp }}/corpus
+          ENGINES: ${{ runner.temp }}/engines
+          OUT_DIR: ${{ runner.temp }}/replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          (cd "$ENGINES" && sha256sum -c agave-run.sha256 runner.sha256)
+          chmod +x "$ENGINES/runner" "$ENGINES/agave-run"
+          bash interop/rattlesnake/run.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sbpf-replay-${{ github.sha }}
+          path: ${{ runner.temp }}/replay
+          if-no-files-found: error
