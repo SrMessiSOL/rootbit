@@ -129,7 +129,25 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         # Coverage is established above. On a complete deterministic path
         # partition, disprove each claim on every individual exit rather
         # than bit-blast the entire disjunction. No path is omitted.
-        goals = {"OnlyIf": [vm.guarded_goal(g,z.And(status==0,z.Not(eligible))) for g,status,_ in exits],
+        # Admission is itself a conjunction of independent promises.
+        # Prove each admitted predicate separately on each successful
+        # exit. This is exactly success => And(predicates), not a weaker
+        # condition or a changed policy. Rejecting exits remain in Works.
+        def conjuncts(term):
+            if z.is_and(term):
+                for child in term.children():
+                    yield from conjuncts(child)
+            else:
+                yield term
+        predicates = list(conjuncts(eligible))
+        only_if, admission_labels = [], []
+        for i,(guard,status,_) in enumerate(exits):
+            if z.is_false(z.simplify(status==0)):
+                continue
+            for j,predicate in enumerate(predicates):
+                only_if.append(vm.guarded_goal(guard,z.And(status==0,z.Not(predicate))))
+                admission_labels.append(f"exit {i} admission predicate {j}")
+        goals = {"OnlyIf": only_if,
                  "Works": [vm.guarded_goal(g,z.And(eligible,status!=0)) for g,status,_ in exits],
                  "Effect": wrong}
     expected_event = None
@@ -160,7 +178,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             # Keep the simplified expression alive so z3 AST IDs cannot
             # be reused for a different goal.
             seen[goal.get_id()] = goal
-            label = effect_labels[index] if name in ("Effect","ConditionalEffect") else f"exit {index}"
+            label = (effect_labels[index] if name in ("Effect","ConditionalEffect") else
+                     admission_labels[index] if name == "OnlyIf" else f"exit {index}")
             model = witness(goal, f"{name} {label}")
             if model is not None:
                 break
