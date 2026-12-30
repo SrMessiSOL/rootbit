@@ -65,6 +65,20 @@ class FrameValues(unittest.TestCase):
             promote(c)
             self.assertEqual(c.insns, before[:2] + before[3:])
 
+    def test_surviving_register_precedes_new_interval(self):
+        # An attempted early promotion turns these two removable transfers
+        # into copies on opposite sides of a non-renamable input read.
+        c = machine()
+        c.store(FP, -8, 2)
+        c.load(3, 1, 48)
+        read = c.insns[-1]
+        c.input_loads = {id(read): read}
+        c.load(2, FP, -8)
+        c.store(1, 64, 2)
+        write = c.insns[-1]
+        promote(c)
+        self.assertEqual(c.insns, [read, write])
+
     def test_no_value_leaks_across_writes_joins_or_clobbers(self):
         for barrier in (lambda c: c.mark("join"), lambda c: c.store(4, 0, 3),
                         lambda c: c.store(FP, -8, 3, 1), lambda c: c.emit(0x85, imm=77),
