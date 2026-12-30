@@ -1,0 +1,244 @@
+name: Rootbit optimization evidence
+on:
+  pull_request:
+    branches: [experiment/account-offsets]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checked-evidence-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  LAYOUT_SHA: 5ed6346e2b94e39e344d87d6368cab38aa481890
+jobs:
+  dependencies:
+    name: Optional dependencies on PR ${{ matrix.pr }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 99
+            revision: bd414db460fbb552a0b8f4eb04a528760f6db239
+          - pr: 100
+            revision: a46be7250aa4f47db8d7f3a7c46d77f0d106e132
+          - pr: 101
+            revision: 5ed6346e2b94e39e344d87d6368cab38aa481890
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Exercise bare, solver-only, VM-only and complete installs
+        env:
+          EXPECTED_SHA: ${{ matrix.revision }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          echo "### Optional dependencies on $EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          export PYTHONPATH="$PWD:$PWD/tests"
+          for mode in bare solver vm full; do
+            py="$RUNNER_TEMP/$mode/bin/python"
+            python -m venv --without-pip "$RUNNER_TEMP/$mode"
+            for dep in z3 litesvm; do
+              if [[ $mode = full || $mode-$dep = solver-z3 || $mode-$dep = vm-litesvm ]]; then
+                python -m pip --python "$py" install --only-binary=:all: --no-deps --require-hashes -r "tools/security/$dep.lock"
+              fi
+            done
+            "$py" - "$mode" <<'PY'
+          import os, sys, unittest
+          from importlib.util import find_spec
+          from pathlib import Path
+          mode = sys.argv[1]
+          solver, vm = mode in ('full', 'solver'), mode in ('full', 'vm')
+          assert bool(find_spec('z3')) == solver and bool(find_spec('solders')) == vm
+          suite = unittest.TestSuite()
+          requirements = {}
+          for name in ('test_resource_recovery', 'test_relational_bounds', 'test_combined_scalar', 'test_fixed_layout'):
+              if not Path('tests', name + '.py').is_file():
+                  continue
+              suite.addTests(unittest.defaultTestLoader.loadTestsFromName(name))
+          def ids(s):
+              for entry in s:
+                  if isinstance(entry, unittest.TestSuite):
+                      yield from ids(entry)
+                  else:
+                      yield entry.id()
+          for key in ids(suite):
+              mod, cls, test = key.split('.')
+              needs_solver = (test == 'test_z3_join_and_store_identity' or cls in ('ProofTests', 'VMTests', 'CombinedScalar'))
+              needs_vm = (test == 'test_independent_signed_oracle' or cls in ('VMTests', 'CombinedScalar', 'LayoutVM'))
+              requirements[key] = (needs_solver and not solver) or (needs_vm and not vm)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          actual = {test.id() for test, _ in result.skipped}
+          expected = {k for k, skip in requirements.items() if skip}
+          assert result.wasSuccessful() and result.testsRun == len(requirements) > 0
+          assert actual == expected, (mode, actual ^ expected)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              print(f'- {mode} — {result.testsRun - len(actual)} passed, {len(actual)} expected skips', file=out)
+          PY
+          done
+  regression:
+    name: Full regression on ${{ matrix.revision }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        revision:
+          - a46be7250aa4f47db8d7f3a7c46d77f0d106e132
+          - 5ed6346e2b94e39e344d87d6368cab38aa481890
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Full discovery without skips, fixture hashes and reproducible distribution
+        env:
+          EXPECTED_SHA: ${{ matrix.revision }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          bash tools/regressions.sh
+          python -I -B scale/check_analysis.py
+          python -I -B scale/second_frozen/test_assignment.py
+          python tools/refresh.py --check
+          python -I -S tools/check_playground_imports.py
+          node --check editor/extension.js
+  measurements:
+    name: Paired ELF and transaction costs on 49 programs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: harness
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: compiler
+          ref: ${{ env.LAYOUT_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compare active and disabled passes, including errors and rollback
+        working-directory: compiler
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$LAYOUT_SHA"
+          export PYTHONPATH="$PWD:$PWD/tests" EVIDENCE_SHA="$LAYOUT_SHA"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          report="$GITHUB_WORKSPACE/results"
+          mkdir -p "$report"
+          git rev-parse HEAD > "$report/compiler.txt"
+          python -m scale.matrix.scalar_cleanup --out "$report/scalar.json"
+          python -m scale.matrix.fixed_layout --out "$report/isolated.json"
+          python -m scale.matrix.fixed_layout --combined --out "$report/incremental.json"
+          python -m scale.matrix.fixed_layout --all-passes --out "$report/all.json"
+          python tests/test_combined_scalar.py > "$report/holdout.jsonl"
+          python ../harness/scale/matrix/ci_summary.py --out "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify the harness manifest
+        working-directory: harness
+        run: |
+          python -IS tools/security/check-pins.py
+          python tools/refresh.py --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: compiler-comparisons-${{ env.LAYOUT_SHA }}
+          path: results/
+          if-no-files-found: error
+  peers:
+    name: Rust, Lean and Rootbit on matched direct ABIs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: compiler
+          ref: ${{ env.LAYOUT_SHA }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: aeyakovenko/lean-svm
+          ref: 2877e6d396ec44fe2b3a411ef7ca1aa726c3e910
+          path: lean-svm
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Rebuild all peers and verify signed transactions and linked ELF
+        working-directory: compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$LAYOUT_SHA"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          w="$RUNNER_TEMP/peer-tools"
+          mkdir -p "$w/platform" "$w/lean" ../peer-report
+          curl --retry 3 -fsSL https://github.com/anza-xyz/platform-tools/releases/download/v1.59/platform-tools-linux-x86_64.tar.bz2 -o "$w/platform.tar.bz2"
+          echo "638ec41a63206a612885bfa8622c75f175f02a39d18f37e765b77b19f3bd7e0a  $w/platform.tar.bz2" | sha256sum -c -
+          tar -xjf "$w/platform.tar.bz2" -C "$w/platform"
+          curl --retry 3 -fsSL https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst -o "$w/lean.tar.zst"
+          echo "2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  $w/lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf "$w/lean.tar.zst" --strip-components=1 -C "$w/lean"
+          export PATH="$w/lean/bin:$PATH" PYTHONPATH="$PWD:$PWD/tests"
+          { git rev-parse HEAD; git -C ../lean-svm rev-parse HEAD; python --version; "$w/platform/rust/bin/rustc" --version; "$w/platform/llvm/bin/llvm-objcopy" --version; lean --version; } | tee ../peer-report/toolchains.txt
+          (cd ../lean-svm && lake build +LeanSVM.CPI:olean +LeanSVM.Compiler.Driver:olean)
+          d=scale/relational-experiment
+          bash "$d/build_peers.sh" "$w/platform" "$w/lean" ../lean-svm
+          for mode in no-scalar-cleanup scalar-cleanup fixed-layout; do
+            python "$d/build_rootbit.py" "--$mode"
+            python "$d/matrix.py" "--$mode"
+            python "$d/replay.py"
+            python "$d/linked_check.py"
+            cp -a "$d/evidence" "../peer-report/$mode"
+            if [[ $mode != fixed-layout ]]; then
+              python "$d/check_expected.py"
+            fi
+          done
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, pathlib
+          d = pathlib.Path('../peer-report/fixed-layout')
+          report = json.loads((d / 'comparison.json').read_text())
+          linked = json.loads((d / 'linked_check.json').read_text())
+          assert linked['queries_rechecked'] == 62
+          expected = json.loads(pathlib.Path('scale/relational-experiment/expected.json').read_text())['combined']['programs']
+          print('## Matched direct ABI programs')
+          print('| Program | Implementation | ELF bytes | Success CU | Mean rejection CU | Receipts |')
+          print('|---|---|---:|---:|---:|---:|')
+          for name, pinned in {'refund':'3e3990580a74840268a2db4a238122b544546c26e0be8db2125c3527cb317b16',
+                               'move':'999b8df360f8c24084cad82869681571e42e9c032dfc6c1c2b4baf6bcf4eea31'}.items():
+              assert set(report[name]) == set(expected[name])
+              for impl, row in report[name].items():
+                  assert row['elf_sha256'] == linked[name]['profiles'][impl]['elf_sha256']
+                  assert row['cases'] == row['matches'] == {'refund':1248, 'move':1684}[name]
+                  if impl == 'rootbit-proof':
+                      assert row['elf_sha256'] == pinned
+                  elif not impl.startswith('rootbit'):
+                      assert row['elf_sha256'] == expected[name][impl]
+                  print(f"| {name} | {impl} | {row['bytes']} | {row['accepted']['mean']} | {row['rejected']['mean']:.3f} | {row['matches']} |")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rebuilt-direct-peers-${{ env.LAYOUT_SHA }}
+          path: |
+            peer-report/
+            compiler/scale/relational-experiment/evidence/
+          if-no-files-found: warn
