@@ -95,20 +95,40 @@ def parse(raw):
     lines = [s for s in lines if s]
     check(len(lines) >= 5 and lines[0].startswith("source "), "expected source path and contract")
     path = lines[0].split(maxsplit=1)[1]
-    inputs, role = lines[1].split(), lines[2].split()
-    check(inputs[0] == "input" and role[0] == "account" and len(role) > 5
-          and role[2:5] == ["signer", "mut", "owned"], "expected input and signer mut owned account")
-    return path, (schema(inputs[1:], 0), role[1], schema(role[5:], 88)), lines[3:]
+    inputs = lines[1].split()
+    check(inputs[0] == "input", "expected input layout")
+    roles = []
+    pos = 2
+    while pos < len(lines) and lines[pos].startswith("account "):
+        role = lines[pos].split()
+        check(len(role) >= 3 and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", role[1]), "invalid account")
+        name = role[1]
+        items = role[2:]
+        first = next((i for i,x in enumerate(items) if ":" in x),len(items))
+        flags = items[:first]
+        check(len(flags) == len(set(flags)) and set(flags) <= {"signer","mut","owned"}, "invalid account flags")
+        check("mut" not in flags or "owned" in flags, "fixed mutable record must be owned")
+        fields,end = schema(items[first:],88)
+        check(fields and name not in [x[0] for x in roles], "missing fields or duplicate account")
+        roles.append((name,set(flags),fields,end))
+        pos += 1
+    check(1 <= len(roles) <= 4 and any("mut" in x[1] for x in roles), "expected one to four fixed accounts")
+    if len(roles) == 1:
+        check(roles[0][1] == {"signer","mut","owned"}, "expected one signer mut owned account")
+    return path, (schema(inputs[1:],0), roles), lines[pos:]
 
 
 def match_layout(program, declared):
-    (inputs, size), name, (fields, end) = declared
-    check(list(program.accounts) == [name] and not program.pdas and not program.functions,
-          "expected a single fixed account")
-    a = program.accounts[name]
-    check(a.flags == {"signer", "mut", "owned"} and not a.alias and a.size == end-88
-          and fields == a.fields and size == program.input_size and inputs == program.inputs,
-          "ABI differs from promise")
+    (inputs, size), roles = declared
+    check(list(program.accounts) == [x[0] for x in roles] and not program.pdas
+          and not program.functions and not program.remaining and not program.group
+          and size == program.input_size and inputs == program.inputs,
+          "expected exact fixed account ABI")
+    for name,flags,fields,end in roles:
+        a = program.accounts[name]
+        check(a.flags == flags and not a.alias and not a.target and not a.pinned
+              and not a.interface and a.size == end-88 and fields == a.fields,
+              "ABI differs from promise")
 
 
 def example(line, env):

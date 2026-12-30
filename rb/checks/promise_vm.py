@@ -1,9 +1,10 @@
-"""Forward execution of a linked one-account ELF with relocatable ABI pointers."""
+"""Forward execution of a fixed-account ELF with relocatable ABI pointers."""
+import struct
 import z3 as z
 
 from rb.branches import _fixed_abi, compare, math, word
 from rb.language import check
-from rb.sbpf import ALU, JUMPS, LOAD, STORE
+from rb.sbpf import ALU, JUMPS, LOAD, STORE, elf
 
 
 READ = {v: k for k, v in LOAD.items()}
@@ -14,6 +15,8 @@ ARITH = {v: math[k] for k, v in ALU.items()}
 
 def entry(program, image):
     """Use a valid serialized layout, varying privileges independently of declarations."""
+    if len(program.accounts) > 1:
+        return fixed_multi_entry(program, image)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image)
@@ -30,6 +33,68 @@ def entry(program, image):
         memory[1, offset, 8] = owner
     permissions["owned"] = z.And(*keys)
     return code, memory, env, fields, permissions
+
+
+
+def fixed_multi_entry(program, image):
+    """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
+
+    Count, sizes, non-duplicate encoding and input extent are assumptions.
+    Every declared permission varies independently. Pubkeys are independent
+    symbolic words (conservative even if some keys coincide). Unmodeled
+    loads, syscalls, backward branches and unsupported stores fail closed.
+    """
+    check(2 <= len(program.accounts) <= 4 and not program.remaining and not program.group
+          and not program.functions and not program.pdas, "expected two to four fixed accounts")
+    check(image == elf(image[120:]) and len(image) % 8 == 0, "unsupported ELF")
+    code = list(struct.iter_unpack("<BBhi", image[120:]))
+    mem = {(1,0,8):word(len(program.accounts))}
+    env, fields, permissions = {}, {}, {}
+    pid = [z.FreshConst(z.BitVecSort(64)) for _ in range(4)]
+    cursor = 8
+    def put(offset, width, value):
+        loc = (1,offset,width)
+        check(loc not in mem, "duplicate ABI field")
+        mem[loc] = value
+        return loc
+    def scalar_field(key, at, kind):
+        check(kind in ("u8","u64"), "unsupported scalar field")
+        width = 1 if kind == "u8" else 8
+        v = z.FreshConst(z.BitVecSort(width*8))
+        value = z.ZeroExt(64-width*8,v) if width < 8 else v
+        env[key] = value
+        return put(at,width,value)
+    for name, a in program.accounts.items():
+        check(a.size is not None and a.size > 0 and a.flags <= {"signer","mut","owned"}
+              and not a.alias and not a.target and not a.pinned and not a.interface
+              and ("mut" not in a.flags or "owned" in a.flags), "unsupported fixed account")
+        put(cursor,1,word(255))
+        for offset, flag, label in ((1,"signer","signer"),(2,"mut","writable")):
+            bit = z.FreshConst(z.BitVecSort(1))
+            put(cursor+offset,1,z.ZeroExt(63,bit))
+            if flag in a.flags:
+                permissions[name+"."+label] = bit == 1
+        own = []
+        for j in range(4):
+            put(cursor+8+8*j,8,z.FreshConst(z.BitVecSort(64)))
+            value = z.FreshConst(z.BitVecSort(64))
+            put(cursor+40+8*j,8,value)
+            own.append(value == pid[j])
+        if "owned" in a.flags:
+            permissions[name+".owned"] = z.And(*own)
+        put(cursor+80,8,word(a.size))
+        for field,(offset,kind) in a.fields.items():
+            key = name+"."+field
+            loc = scalar_field(key,cursor+offset,kind)
+            fields[loc] = key
+        cursor += 10336 + ((a.size + 7) & ~7)
+    put(cursor,8,word(program.input_size))
+    cursor += 8
+    for name,(offset,kind) in program.inputs.items():
+        scalar_field(name,cursor+offset,kind)
+    for j,value in enumerate(pid):
+        put(cursor+program.input_size+8*j,8,value)
+    return code,mem,env,fields,permissions
 
 
 def address(pointer, offset, width):
@@ -56,7 +121,7 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields):
+def execute(code, memory, fields, *, writable_fields=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
@@ -93,6 +158,7 @@ def execute(code, memory, fields):
                 loc = address(regs[dst], off, size)
                 value = word(imm) if op == 0x7a else regs[src]
                 if loc in fields:
+                    check(writable_fields is None or loc in writable_fields, "write to read-only field")
                     mem[loc] = scalar(value) & word((1 << (size * 8)) - 1)
                 else:
                     check(loc[0] == 10 and loc[1] in range(-4096, 0, 8) and size == 8,

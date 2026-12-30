@@ -24,7 +24,12 @@ def establish(program, image, statements, *, partial=False):
     admission, defined, updated = policy(statements[:-1] if partial else statements,
                                          env, set(fields.values()), partial)
     eligible = z.And(admission, *permissions.values())
-    exits = list(vm.execute(code, mem, fields))
+    if len(program.accounts) > 1:
+        mutable = {loc for loc,name in fields.items()
+                   if "mut" in program.accounts[name.split(".",1)[0]].flags}
+        exits = list(vm.execute(code, mem, fields, writable_fields=mutable))
+    else:
+        exits = list(vm.execute(code, mem, fields))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
     def witness(goal):
@@ -55,14 +60,18 @@ def establish(program, image, statements, *, partial=False):
             changes.append(z.Or(z.Not(valid), actual != expected))
         wrong.append(z.And(guard, status == 0, z.Or(*changes)))
     claims, examples = {}, {}
-    scope = SCOPE
+    scope = SCOPE if len(program.accounts) == 1 else (
+        "All scalar inputs and initial fields on two to four valid distinct fixed-size accounts; "
+        "declared signer, writable and owner constraints vary independently. "
+        "Exact loader count, sizes and input extent, sufficient compute and valid VM assumed. "
+        "No loops, internal calls, CPI, exact errors, rollback or deployment proof.")
     if partial:
         sample = example(statements[-1], env)
         check(witness(z.And(sample, eligible, success)) is not None,
               "example does not reach an eligible success")
         goals = {"ConditionalEffect": z.And(eligible, z.Or(*wrong))}
         scope = ("Only named fields on successful, authorized calls satisfying the predicate. "
-                 "One correctly serialized account, valid VM and sufficient compute assumed. "
+                 "Correctly serialized fixed accounts, valid VM and sufficient compute assumed. "
                  "No admission, availability, history, rollback or deployment proof.")
     else:
         goals = {"OnlyIf": z.And(success, z.Not(eligible)),
