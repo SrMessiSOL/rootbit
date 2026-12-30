@@ -10,6 +10,14 @@ import sys
 from inputs import Account, case, one_region, serialize  # pinned Rattlesnake difftest/
 from rb import ir
 from rb.compiler import compile_program
+from scale.foundation.paired import ACTOR, PAYER, SYSTEM
+from solders.account import Account as BankAccount
+from solders.instruction import AccountMeta, Instruction
+from solders.litesvm import LiteSVM
+from solders.pubkey import Pubkey
+from solders.transaction import Transaction
+from solders.transaction_metadata import FailedTransactionMetadata
+from solders.transaction_status import InstructionErrorCustom, TransactionErrorInstructionError
 
 PID = bytes([92]) * 32
 MAX = (1 << 64) - 1
@@ -31,17 +39,19 @@ def state(number, value, signer=False, fault=""):
                    signer=signer and fault != "unsigned", writable=fault != "readonly")
 
 
-def vector(label, before, data, code, after=None):
+def vector(label, before, data, code, after=None, raw=None):
     # Build the expected input region from scratch. Hash ALL account metadata,
     # gaps and instruction bytes, not just the result at the first data offset.
     data_at, regions = serialize(before, data, PID)
     expected = before if code else after
     require(expected is not None, "missing success oracle")
-    _, expected_regions = serialize(expected, data, PID)
+    observed = expected if raw is None else raw
+    _, expected_regions = serialize(observed, data, PID)
     memory = one_region(expected_regions)[0][2]
     return case(200_000, 32768, data_at, regions), dict(
         label=label, code=code, input_hex=data.hex(), memory_sha256=digest(memory),
-        before=[a.data.hex() for a in before], after=[a.data.hex() for a in expected])
+        before=[a.data.hex() for a in before], raw=[a.data.hex() for a in observed],
+        after=[a.data.hex() for a in expected])
 
 
 def external(samples):
@@ -73,10 +83,42 @@ def local():
     move = []
     for a, b, n in [(7, 2, 3), (7, 2, 7), (7, 2, 0), (7, 2, 8), (7, MAX, 1)]:
         code = 13 if not n else 11 if n > a or b + n > MAX else 0
+        # For this default build the debit precedes the checked addition. This
+        # is transient memory on failure, never an allowed committed balance.
+        partial = [state(0, a - n, True), state(1, b)] if n <= a and b + n > MAX else None
         move.append(vector(f"{a},{b} transfer {n}", [state(0, a, True), state(1, b)],
                            pack("<Q", n), code,
-                           None if code else [state(0, a - n, True), state(1, b + n)]))
+                           None if code else [state(0, a - n, True), state(1, b + n)], partial))
     yield "move", Path("examples/v24/move.root"), move
+
+
+def signed_state(name, image, row):
+    """Separately check transaction commit, substituting the fixture signing key."""
+    vm = LiteSVM()
+    pid, payer = Pubkey.from_bytes(PID), PAYER.pubkey()
+    vm.add_program(pid, image)
+    vm.set_account(payer, BankAccount(10**9, b"", SYSTEM))
+    signed = name != "fees"
+    signers = [PAYER, ACTOR] if signed else [PAYER]
+    metas = []
+    for i, data in enumerate(row["before"]):
+        signer = signed and i == 0
+        key = ACTOR.pubkey() if signer else Pubkey.from_bytes(bytes([42+i]) * 32)
+        metas.append(AccountMeta(key, signer, True))
+        vm.set_account(key, BankAccount(2_000_000, bytes.fromhex(data), pid))
+    ix = Instruction(pid, bytes.fromhex(row["input_hex"]), metas)
+    tx = Transaction.new_signed_with_payer([ix], payer, signers, vm.latest_blockhash())
+    result = vm.send_transaction(tx)
+    failed = isinstance(result, FailedTransactionMetadata)
+    error = TransactionErrorInstructionError(0, InstructionErrorCustom(row["code"])) if row["code"] else None
+    require((result.err() if failed else None) == error, f"{name} {row['label']} error")
+    fee = len(signers) * 5000
+    meta = result.meta() if failed else result
+    require(meta.fee() == fee and vm.get_balance(payer) == 10**9 - fee, "fee mismatch")
+    for role, data in zip(metas, row["after"], strict=True):
+        require(vm.get_account(role.pubkey) == BankAccount(2_000_000, bytes.fromhex(data), pid),
+                f"{name} {row['label']} committed data mismatch")
+    row["signed"] = dict(fee=fee, tx_sha256=digest(bytes(tx)), cu=meta.compute_units_consumed())
 
 
 def packages(folder, revision):
@@ -136,6 +178,9 @@ def run(corpus, engines, out):
         elf.write_bytes(image)
         inputs.write_bytes(b"".join(data for data, _ in cases))
         expected = [row for _, row in cases]
+        if name in {"fees", "deposit", "move"}:
+            for row in expected:
+                signed_state(name, image, row)
         (folder / "expected.json").write_text(json.dumps(expected, indent=2) + "\n")
         outputs = {}
         for mode, (exe, jit) in runtimes.items():
@@ -164,10 +209,12 @@ def run(corpus, engines, out):
                   binaries={exe: digest((engines / exe).read_bytes()) for exe in ("runner", "agave-run")},
                   modes=list(runtimes), accepted=successes, rejected=len(rows)-successes,
                   negative_controls=2, programs=programs)
-    require((len(programs), len(rows)) == (51, 879), "unexpected coverage")
+    require((len(programs), len(rows), successes) == (51, 879, 198), "unexpected coverage")
+    require(sum("signed" in c for c in rows) == 15, "missing signed replay")
     (out / "replay.json").write_text(json.dumps(result, indent=2) + "\n")
     print(f"{len(programs)} programs / {len(rows)} cases / {successes} accepted / {len(rows)-successes} rejected")
     print("Rattlesnake, Agave interpreter and JIT agree. Two negative controls rejected.")
+    print("15 signed LiteSVM account and fee checks passed, including late debit rollback.")
 
 
 if __name__ == "__main__":

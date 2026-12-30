@@ -13,10 +13,13 @@ for invalid domain (13), short instruction (8), missing state (1), read-only
 state (4), missing signature flag (3), wrong owner (9) and length (6).
 The remaining 15 observations exercise existing fee bounds, capped deposits
 and two-account balance moves, including underflow and overflow. A code of
-zero must commit exactly the result specified by each rule. A rejection
-in these examples must already leave account bytes unchanged before any
-transaction-level rollback. This is stronger than a rolled-back balance check
-and is only asserted for these examples.
+zero must commit exactly the result specified by each rule. Raw memory
+on rejection is checked separately from committed state. In this revision,
+moving 1 from 7 to a full destination writes the debit before addition
+fails. All three engines must expose 6 at exit. A signed LiteSVM transaction
+must leave the original 7 after rollback. These 15 signed controls use a
+disposable actor key in place of the raw signer when required. They check
+program status, account data and the fee paid on success or failure.
 
 The fixture uses a 200,000 CU budget and a 32 KiB heap. Every output must
 show a loaded and verified ELF, a normal VM exit, the specified return
@@ -42,7 +45,8 @@ diff -u interpreter.txt jit.txt
 
 To regenerate all streams on the exact checkout in CI, set ENGINES to
 the directory with both executables, CORPUS to the unpacked mycelium
-artifact and OUT_DIR to a fresh output directory. Run
+artifact and OUT_DIR to a fresh output directory. Install the dependencies
+in tools/security/litesvm.lock with pip hash checking. Run
 `bash interop/rattlesnake/run.sh` from the checkout root. The replay JSON
 includes executable and input hashes plus per-case observations. The Rattle
 proof concerns the interpreter relative to its specification. The loader,
