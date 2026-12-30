@@ -32,7 +32,7 @@ def expression(text, env):
     def visit(n):
         if isinstance(n, ast.Constant):
             check(type(n.value) is int and 0 <= n.value < 2**64, "expected unsigned word literal")
-            return word(n.value), z.BoolVal(True)
+            return z.BitVecVal(n.value, max(1, n.value.bit_length())), z.BoolVal(True)
         if isinstance(n, (ast.Name, ast.Attribute)):
             key = ast.unparse(n)
             check(key in env, f"unknown initial field {key}")
@@ -84,10 +84,15 @@ def schema(items, start):
     account = start == 88
     layout = {}
     for item in items:
-        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u16|u32|u64|pubkey|opaque[1-9][0-9]{0,6})", item)
+        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u16|u32|u64|pubkey|opaque[1-9][0-9]{0,6}|words[1-9][0-9]{0,3})", item)
         check(m and m[1] not in layout, "invalid or repeated ABI field")
         layout[m[1]] = start, m[2]
-        if m[2].startswith("opaque"):
+        if m[2].startswith("words"):
+            extent = int(m[2][5:])
+            check(account and start % 8 == 0 and 8 <= extent <= 4096 and extent % 8 == 0,
+                  "word views require aligned account regions of 8 to 4096 bytes")
+            start += extent
+        elif m[2].startswith("opaque"):
             check(account, "opaque regions are account-only")
             start += int(m[2][6:])
         elif m[2] == "pubkey":
@@ -146,7 +151,7 @@ def match_layout(program, declared):
           and not program.remaining and not program.group
           and size == program.input_size and inputs == program.inputs,
           "expected exact fixed account ABI")
-    lengths, views, tails = {}, set(), {}
+    lengths, views, tails, word_views = {}, set(), {}, {}
     for name,flags,fields,end,metadata_size,tail_bytes in roles:
         a = program.accounts[name]
         check(a.flags == flags and not a.alias and not a.target and not a.pinned
@@ -156,9 +161,15 @@ def match_layout(program, declared):
             actual_offset,actual_kind=a.fields[field]
             check(offset==actual_offset,"ABI field offset differs")
             if kind!=actual_kind:
-                check(kind=="pubkey" and actual_kind=="opaque32",
-                      "only read-only 32-byte key view supported")
-                views.add(name+"."+field)
+                if kind.startswith("words"):
+                    extent = int(kind[5:])
+                    check(actual_kind == "opaque"+str(extent) and offset % 8 == 0,
+                          "word view must match exact aligned opaque region")
+                    word_views[name+"."+field] = extent
+                else:
+                    check(kind=="pubkey" and actual_kind=="opaque32",
+                          "only read-only 32-byte key view supported")
+                    views.add(name+"."+field)
         if tail_bytes is not None:
             check(a.size is None and a.minimum==end-88 and a.minimum%8==0,
                   "prefix header differs from promise")
@@ -168,7 +179,7 @@ def match_layout(program, declared):
         else:
             check(a.size is None and not a.fields and "mut" not in a.flags,"expected metadata-only source account")
             lengths[name]=metadata_size
-    return lengths, views, tails
+    return lengths, views, tails, word_views
 
 
 def example(line, env):
@@ -185,7 +196,7 @@ def example(line, env):
     return z.And(*(env[key] == value for key, value in values.items()))
 
 
-def policy(lines, env, fields, partial=False, tails=None):
+def policy(lines, env, fields, partial=False, tails=None, word_views=None):
     allow, defined, updates = [], [], {}
     for line in lines:
         op, _, tail = line.partition(" ")
@@ -201,6 +212,13 @@ def policy(lines, env, fields, partial=False, tails=None):
             value, valid = expression(expr.strip(), env)
             check(z.is_bv(value), "expected an unsigned post-state")
             updates[target] = value, valid
+        elif op in ("clear_words","keep_words"):
+            region = tail.strip()
+            check(not partial and region in (word_views or {}), "expected explicit word view")
+            for i in range(word_views[region]//8):
+                name=region+".__word"+str(i)
+                check(name in fields and name not in updates,"missing or repeated region word")
+                updates[name]=(word(0) if op=="clear_words" else env[name]),z.BoolVal(True)
         elif op in ("clear_tail","keep_tail"):
             role=tail.strip()
             check(not partial and role in (tails or {}),"expected explicit prefix extent")

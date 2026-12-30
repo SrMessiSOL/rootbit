@@ -15,7 +15,7 @@ SCOPE = ("All scalar inputs and initial field values on one correctly serialized
          "No proof of transaction rollback, precise error codes, history, deployment or upgrades.")
 
 
-def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None, metadata_sizes=None, read_views=None, tails=None):
+def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None, metadata_sizes=None, read_views=None, tails=None, word_views=None):
     import z3 as z
     from . import promise_vm as vm
     from .promise_spec import align, example, expression, policy
@@ -31,7 +31,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     check(not partial or not (clock_assumed or event_rule), "context requires complete promise")
     read_views=frozenset(read_views or ())
     tails=dict(tails or {})
-    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails)
+    word_views=dict(word_views or {})
+    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     if selector is not None:
         check(not partial and type(selector) is int and 0 <= selector <= 255,
               "expected one byte selector and complete promise")
@@ -54,16 +55,16 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         return state[cells[0]] if len(cells)==1 else z.Concat(*(state[loc] for loc in reversed(cells)))
     check(not partial or all(len(cells)==1 for cells in by_name.values()),"partial pubkey promise unsupported")
     admission, defined, updated = policy(statements[:-1] if partial else statements,
-                                         env, set(fields.values()), partial, tails=tails)
+                                         env, set(fields.values()), partial, tails=tails, word_views=word_views)
     eligible = z.And(admission, *permissions.values())
-    if len(program.accounts) > 1 or selector is not None or clock_assumed or event_rule is not None or read_views or tails:
+    if len(program.accounts) > 1 or selector is not None or clock_assumed or event_rule is not None or read_views or tails or word_views:
         mutable = {loc for loc,name in fields.items()
                    if "mut" in program.accounts[name.split(".",1)[0]].flags and name not in read_views}
     else:
         mutable = None
     options = dict(writable_fields=mutable, back_edge_limit=back_edge_limit,
                    local_calls=bool(program.functions) or selector is not None,
-                   clock=clock, observe_event=event_rule is not None, clear_regions=bool(tails))
+                   clock=clock, observe_event=event_rule is not None, clear_regions=bool(tails or word_views))
     groups = []
     if selector is not None:
         direct, groups = vm.execute_composed(code, mem, fields, **options)
@@ -223,6 +224,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             scope += " Exact single log64 on success; no log64 on rejection within this instruction."
     if tails:
         scope += " Explicit fixed prefix-tail extents: " + str(tails) + ". All tail words modeled; only exact bounded zero fills of writable cells assumed successful. No variable extent proof."
+    if word_views:
+        scope += " Explicit fixed opaque word views: " + str(word_views) + ". Every word in each declared region modeled; no unmodeled accesses admitted."
     if read_views:
         scope += " Read-only complete key views of explicitly named opaque32 regions: " + str(sorted(read_views)) + "."
     if metadata_sizes:
@@ -266,16 +269,16 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None):
     native = back_edge_limit is not None
     blob = ir.encode_typed(text, compact_predicates=compact, native_loops=native)[0]
     program = Program(blob)
-    metadata_sizes, read_views, tails = match_layout(program, layout)
+    metadata_sizes, read_views, tails, word_views = match_layout(program, layout)
     image = compile_program(blob, **PROFILE)[0]
     if against is not None:
         check(against.read_bytes() == image, "ELF differs from candidate build")
-    report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails)
+    report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(), solver=z3.get_version_string(),
                   profile=dict(PROFILE, compact_predicates=compact),
                   promise_sha256=sha256(raw).hexdigest(), source_sha256=sha256(source).hexdigest(),
-                  metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views), prefix_tail_bytes=tails)
+                  metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views), prefix_tail_bytes=tails, fixed_word_views=word_views)
     if native:
         report['profile']['native_loops'] = True
         report['proof_back_edge_limit'] = back_edge_limit
@@ -297,14 +300,14 @@ def certify_linked(path, against, *, selector, back_edge_limit=8):
     file, layout, statements = parse(raw)
     source = (path.parent / file).read_bytes()
     program = Program(ir.encode_typed(source.decode("utf8"))[0])
-    metadata_sizes, read_views, tails = match_layout(program, layout)
+    metadata_sizes, read_views, tails, word_views = match_layout(program, layout)
     image = against.read_bytes()
-    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails)
+    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(),
                   solver=z3.get_version_string(), promise_sha256=sha256(raw).hexdigest(),
                   source_sha256=sha256(source).hexdigest(), selected_input_byte=selector,
-                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf", metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views), prefix_tail_bytes=tails)
+                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf", metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views), prefix_tail_bytes=tails, fixed_word_views=word_views)
     return image, report
 
 

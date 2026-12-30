@@ -17,13 +17,13 @@ BRANCH = {v: compare[k] for k, v in JUMPS.items()}
 ARITH = {v: math[k] for k, v in ALU.items()}
 
 
-def entry(program, image, *, context=False, metadata_sizes=None, read_views=None, tails=None):
+def entry(program, image, *, context=False, metadata_sizes=None, read_views=None, tails=None, word_views=None):
     """Use a valid serialized layout, varying privileges independently of declarations."""
-    extended = context or bool(tails) or bool(metadata_sizes) or bool(read_views) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
+    extended = context or bool(word_views) or bool(tails) or bool(metadata_sizes) or bool(read_views) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
         next(iter(program.accounts.values())).flags != {"signer", "mut", "owned"}
         or any(t not in ("u8","u64") for _,t in next(iter(program.accounts.values())).fields.values()))
     if len(program.accounts) > 1 or extended:
-        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails)
+        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
@@ -43,7 +43,7 @@ def entry(program, image, *, context=False, metadata_sizes=None, read_views=None
 
 
 
-def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, read_views=None, tails=None):
+def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, read_views=None, tails=None, word_views=None):
     """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
 
     Count, sizes, non-duplicate encoding and input extent are assumptions.
@@ -62,6 +62,9 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
     cursor = 8
     read_views=frozenset(read_views or ())
     matched_views=set()
+    word_views=dict(word_views or {})
+    matched_words=set()
+    check(not set(word_views)&read_views,"overlapping region/key views")
     metadata_sizes = dict(metadata_sizes or {})
     tails=dict(tails or {})
     check(set(tails)<=set(program.accounts) and not set(tails)&set(metadata_sizes),"unknown prefix extent")
@@ -114,6 +117,16 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
         put(cursor+80,8,word(size))
         for field,(offset,kind) in a.fields.items():
             key = name+"."+field
+            if key in word_views:
+                extent=word_views[key]
+                check(type(extent) is int and 8<=extent<=4096 and extent%8==0 and offset%8==0
+                      and kind=="opaque"+str(extent),"invalid fixed word view")
+                matched_words.add(key)
+                for i in range(extent//8):
+                    lane=key+".__word"+str(i)
+                    loc=scalar_field(lane,cursor+offset+8*i,"u64")
+                    fields[loc]=lane
+                continue
             if key in read_views:
                 check(kind=="opaque32","expected exact read-only key view")
                 matched_views.add(key)
@@ -132,6 +145,7 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
                 fields[loc]=key
         cursor += 10336 + ((size + 7) & ~7)
     check(matched_views==read_views,"unknown read-only key view")
+    check(matched_words==set(word_views),"unknown fixed word view")
     put(cursor,8,word(program.input_size))
     cursor += 8
     for name,(offset,kind) in program.inputs.items():
