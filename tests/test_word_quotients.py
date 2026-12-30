@@ -114,6 +114,21 @@ class WordQuotients(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected one explicit word quotient policy"):
             bundle(route, word_quotients=True, **PROFILES["prefix"])
 
+    def test_preserve_loop_budget(self):
+        stmt = "ledger.amount = mul_div_floor(units, rate, scale)"
+        for depth in (6, 7):
+            loops = "".join(f"for step{i} in 0..1\n" for i in range(depth))
+            source = prior.REBATE.replace(stmt, loops + stmt + "\n" + "done\n" * depth)
+            routes = [(3, source)]
+            control = bundle(routes, **prior.OPTS)
+            self.assertEqual(control, bundle(routes, **PROFILES["word"]))
+
+    def test_constant_scale_unchanged(self):
+        for factor in (0, 7, U64):
+            source = prior.REBATE.replace("units, rate, scale", f"units, {factor}, scale")
+            routes = [(3, source)]
+            self.assertEqual(bundle(routes, **prior.OPTS), bundle(routes, **PROFILES["word"]))
+
     @unittest.skipUnless(find_spec("solders"), "requires signed LiteSVM")
     def test_shared_wrong_product(self):
         for tag, source in prior.PROGRAMS.items():
@@ -164,6 +179,8 @@ def main():
         parser.error("signed evidence requires solders")
     run = WordQuotients()
     run.test_opt_in()
+    run.test_preserve_loop_budget()
+    run.test_constant_scale_unchanged()
     run.test_shared_wrong_product()
     report = dict(revision=os.getenv("HARNESS") or os.getenv("EVIDENCE_SHA") or os.getenv("GITHUB_SHA"),
                   python=platform.python_version(), solders=version("solders"), profiles=PROFILES,
@@ -180,6 +197,7 @@ def main():
             t = results["all"]
             print(f"| {name} | {group} | {t['count']} | {sizes[0]} to {sizes[1]} | "
                   f"{t['prefix_cu']} to {t['word_cu']} | {t['faster']} / {t['equal']} / {t['slower']} |")
+            run.assertEqual(t["slower"], 0, (name, group, t))
     print("\nOriginal rows reuse all 106 cases from #109. Four incorrect-product controls detected.")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")

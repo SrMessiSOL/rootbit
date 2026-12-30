@@ -915,7 +915,8 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_wo
     c.signed_word = signed_word and _word_entry(analysis)
     check(type(skip_quotient_zeros) is bool, "expected explicit quotient zero policy")
     c.skip_quotient_zeros = skip_quotient_zeros
-    _set_word_policy(c, word_quotients)
+    _check_quotient_policy(skip_quotient_zeros, word_quotients)
+    c.word_quotients = word_quotients
     # Structured code with more statements than a frame has word slots
     # benefits from avoiding materialized three-way comparisons.
     c.large_body = compact_predicates or len(analysis.entry.statements) > 4096 // 8
@@ -955,10 +956,9 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_wo
     return "\n".join(c.out),c.layouts
 
 
-def _set_word_policy(c, enabled):
-    check(type(enabled) is bool and not (enabled and c.skip_quotient_zeros),
+def _check_quotient_policy(prefix, blocks):
+    check(type(blocks) is bool and not (blocks and prefix),
           "expected one explicit word quotient policy")
-    c.word_quotients = enabled
 
 
 def lower(source, *, models=None, compact_predicates=False, signed_word=False, byte_stores=False,
@@ -966,8 +966,7 @@ def lower(source, *, models=None, compact_predicates=False, signed_word=False, b
     # The explicit mode gives old u8/u64/u128 programs byte stability.
     check(type(signed_word) is bool, "expected explicit signed word policy")
     check(type(skip_quotient_zeros) is bool, "expected explicit quotient zero policy")
-    check(type(word_quotients) is bool and not (word_quotients and skip_quotient_zeros),
-          "expected one explicit word quotient policy")
+    _check_quotient_policy(skip_quotient_zeros, word_quotients)
     code = re.sub(r"#.*", "", source)
     if not re.search(r"(?m)^\s*checked integers\s*$", code):
         check("__rbi_marker" not in code.split(), "reserved integer marker")
@@ -1010,7 +1009,7 @@ def lower(source, *, models=None, compact_predicates=False, signed_word=False, b
     else:
         c = Lower()
     c.skip_quotient_zeros = skip_quotient_zeros
-    _set_word_policy(c, word_quotients)
+    c.word_quotients = word_quotients
     started = False
     c.typed_calls = []
     for i, raw in enumerate(source.splitlines(), 1):

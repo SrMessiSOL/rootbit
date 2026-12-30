@@ -148,6 +148,7 @@ def main():
                   summary=totals, workloads=rows, negative_control=negative_control(), peers=peers(archive))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    require(totals["all"]["slower"] == 0, "a matrix transaction now costs more CU")
 
 
 if __name__ == "__main__":

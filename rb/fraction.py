@@ -8,9 +8,17 @@ def ratio(lower, x, y, d, extra=None):
         for factor, variable in ((x, y), (y, x)):
             if factor.hi == "0" and factor.lo.isdecimal():
                 return _scaled(lower, variable, int(factor.lo), d)
-    if lower.word_quotients:
+    if lower.word_quotients and _room_for_blocks(lower.out):
         return _select(lower, x, y, d, extra)
     return _full(lower, x, y, d, extra)
+
+
+def _room_for_blocks(rows):
+    # Count emitted loops, including the caller of an inlined function.
+    # Local scope stacks can be reset during inlining. Leave room for
+    # the block, digit and addback loops under the frontend limit of 8.
+    depth = sum(row.startswith(("for ", "while ")) for row in rows) - rows.count("done")
+    return depth + 3 <= 8
 
 
 def _scaled(lower, value, scale, d):
@@ -104,15 +112,25 @@ def _full(lower, x, y, d, extra, *, blocks=False):
     a, b, den = limbs(x, True), limbs(y, True), limbs(d)
     if extra is None and y.hi == "0" and y.lo.isdecimal():
         b = b[:2]
-    z = [bind("0", True) for _ in range(8)]
+    z = [] if blocks else [bind("0", True) for _ in range(8)]
     # Each partial sum is bounded by (B-1)^2 + 2(B-1).
     for i, left in enumerate(a):
         carry = "0"
         for j, right in enumerate(b):
-            tmp = bind(f"{left} * {right} + {z[i + j]} + {carry}")
-            emit(f"{z[i + j]} = {tmp} % {base}")
-            carry = bind(f"{tmp} / {base}")
-        emit(f"{z[i + len(b)]} = {carry}")
+            # The first row creates the digits. Each later row adds one
+            # new high digit. Consume each carry once from the saved sum.
+            if i+j == len(z):
+                tmp = bind(f"{left} * {right} + {carry}")
+                z.append(bind(f"{tmp} % {base}", True))
+            else:
+                tmp = bind(f"{left} * {right} + {z[i+j]} + {carry}")
+                emit(f"{z[i+j]} = {tmp} % {base}")
+            carry = f"({tmp} / {base})" if blocks else bind(f"{tmp} / {base}")
+        if blocks:
+            z.append(bind(carry, True))
+        else:
+            emit(f"{z[i + len(b)]} = {carry}")
+    z.extend(bind("0", True) for _ in range(8-len(z)))
     if extra is not None:
         carry = "0"
         for i, w in enumerate(limbs(extra)):
@@ -133,9 +151,15 @@ def _full(lower, x, y, d, extra, *, blocks=False):
         return carry, diff
 
     # high half < denominator iff denominator is nonzero and quotient fits.
-    lower.guard(subtract()[0] + " == 0")
     if blocks:
+        # This path only consumes the carry. Do not spill a difference
+        # for a subtraction that never writes back to the remainder.
+        carry = "1"
+        for v, w in zip(rem, den, strict=True):
+            carry = bind(f"({v} + {base-1} - {w} + {carry}) / {base}")
+        lower.guard(f"{carry} == 0")
         return _blocks(lower, z, den, base)
+    lower.guard(subtract()[0] + " == 0")
     rounds = "128"
     if extra is None and len(b) == 2:
         # x < d implies floor(x*y/d) < y. Every leading zero quotient

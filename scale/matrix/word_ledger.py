@@ -141,6 +141,10 @@ def main(out):
     data["frame"] = {name: frame_counts(helper.Image(images[name]), histories, rows, name)
                      for name in ("bounded_prefix", "bounded_word")}
     (out / "word-ledger.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")
+    for profile in ("scalar", "bounded"):
+        assert all(row["cu"][profile+"_word"] <= row["cu"][profile+"_prefix"] for row in rows)
+    assert sum(row["cu"]["bounded_word"] for row in rows) < sum(row["cu"]["rust"] for row in rows)
+    assert data["frame"]["bounded_word"]["total"] < data["frame"]["bounded_prefix"]["total"]
 
 
 if __name__ == "__main__":
