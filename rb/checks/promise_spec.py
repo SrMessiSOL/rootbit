@@ -112,6 +112,12 @@ def parse(raw):
         name = role[1]
         items = role[2:]
         fixed_metadata_size = None
+        tail_bytes = None
+        if items[-1].startswith("tail="):
+            value=items.pop()[5:]
+            check(re.fullmatch(r"[0-9]{1,4}",value) and 8<=int(value)<=4096 and int(value)%8==0,
+                  "expected explicit aligned tail extent of 8 to 4096 bytes")
+            tail_bytes=int(value)
         if items[-1].startswith("size="):
             value = items.pop()[5:]
             check(re.fullmatch(r"[0-9]{1,8}",value) and int(value) <= 10*1024*1024,
@@ -119,13 +125,16 @@ def parse(raw):
             fixed_metadata_size = int(value)
         first = next((i for i,x in enumerate(items) if ":" in x),len(items))
         flags = items[:first]
-        check(len(flags) == len(set(flags)) and set(flags) <= {"signer","mut","owned"}, "invalid account flags")
+        check(len(flags) == len(set(flags)) and set(flags) <= {"signer","mut","owned","prefix"}, "invalid account flags")
         check("mut" not in flags or "owned" in flags, "fixed mutable record must be owned")
         fields,end = schema(items[first:],88)
         check((bool(fields) != (fixed_metadata_size is not None)) and
               name not in [x[0] for x in roles], "expected fixed fields or metadata-only size")
         check(fixed_metadata_size is None or "mut" not in flags, "metadata-only account must be read-only")
-        roles.append((name,set(flags),fields,end,fixed_metadata_size))
+        check(("prefix" in flags)==(tail_bytes is not None) and (tail_bytes is None or
+              fields and fixed_metadata_size is None and {"mut","owned"}<=set(flags)),
+              "prefix proof requires explicit owned writable tail extent")
+        roles.append((name,set(flags),fields,end,fixed_metadata_size,tail_bytes))
         pos += 1
     check(1 <= len(roles) <= 4 and any("mut" in x[1] for x in roles), "expected one to four fixed accounts")
     return path, (schema(inputs[1:],0), roles), lines[pos:]
@@ -137,8 +146,8 @@ def match_layout(program, declared):
           and not program.remaining and not program.group
           and size == program.input_size and inputs == program.inputs,
           "expected exact fixed account ABI")
-    lengths, views = {}, set()
-    for name,flags,fields,end,metadata_size in roles:
+    lengths, views, tails = {}, set(), {}
+    for name,flags,fields,end,metadata_size,tail_bytes in roles:
         a = program.accounts[name]
         check(a.flags == flags and not a.alias and not a.target and not a.pinned
               and not a.interface and fields.keys() == a.fields.keys(),
@@ -150,12 +159,16 @@ def match_layout(program, declared):
                 check(kind=="pubkey" and actual_kind=="opaque32",
                       "only read-only 32-byte key view supported")
                 views.add(name+"."+field)
-        if metadata_size is None:
+        if tail_bytes is not None:
+            check(a.size is None and a.minimum==end-88 and a.minimum%8==0,
+                  "prefix header differs from promise")
+            tails[name]=tail_bytes
+        elif metadata_size is None:
             check(a.size == end-88,"ABI differs from promise")
         else:
             check(a.size is None and not a.fields and "mut" not in a.flags,"expected metadata-only source account")
             lengths[name]=metadata_size
-    return lengths, views
+    return lengths, views, tails
 
 
 def example(line, env):
@@ -172,7 +185,7 @@ def example(line, env):
     return z.And(*(env[key] == value for key, value in values.items()))
 
 
-def policy(lines, env, fields, partial=False):
+def policy(lines, env, fields, partial=False, tails=None):
     allow, defined, updates = [], [], {}
     for line in lines:
         op, _, tail = line.partition(" ")
@@ -188,6 +201,13 @@ def policy(lines, env, fields, partial=False):
             value, valid = expression(expr.strip(), env)
             check(z.is_bv(value), "expected an unsigned post-state")
             updates[target] = value, valid
+        elif op in ("clear_tail","keep_tail"):
+            role=tail.strip()
+            check(not partial and role in (tails or {}),"expected explicit prefix extent")
+            for i in range(tails[role]//8):
+                name=role+".__tail"+str(i)
+                check(name in fields and name not in updates,"missing or repeated tail cell")
+                updates[name]=(word(0) if op=="clear_tail" else env[name]),z.BoolVal(True)
         else:
             check(op == "keep" and tail.split(), "unknown or empty promise instruction")
             for target in tail.split():
