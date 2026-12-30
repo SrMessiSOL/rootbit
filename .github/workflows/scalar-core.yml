@@ -9,7 +9,9 @@ on:
 permissions:
   contents: read
 env:
-  COMPILER: 5ed6346e2b94e39e344d87d6368cab38aa481890
+  # The first candidate (5ed6346e) lost a pointer reload at a join.
+  # Preserve the independent linked check and require its corrected successor.
+  COMPILER: 908a2d188b4dc93cef8a055953328a9e25b8e1cd
 jobs:
   integrated-core:
     runs-on: ubuntu-24.04
