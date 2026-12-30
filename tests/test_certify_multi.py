@@ -62,7 +62,14 @@ class MultiAccountPromises(unittest.TestCase):
             self.assertEqual(report["elf_sha256"], sha256(image).hexdigest())
             out = root/"case.elf"
             out.write_bytes(image)
-            self.assertEqual(report, certify(path, against=out, compact=compact)[1])
+            replay = certify(path, against=out, compact=compact)[1]
+            self.assertEqual(report["claims"], replay["claims"])
+            self.assertEqual(report["status"], replay["status"])
+            self.assertEqual(report["elf_sha256"], replay["elf_sha256"])
+            # Refutations can have multiple equally valid solver witnesses.
+            # Require identical proof outcomes, not a particular model.
+            if report["status"] == "proved":
+                self.assertEqual(report, replay)
             return report
 
     def test_two_independent_programs(self):
@@ -79,6 +86,31 @@ class MultiAccountPromises(unittest.TestCase):
         report = self.verify(MOVE,wrong)
         self.assertEqual(report["status"],"refuted")
         self.assertEqual(report["claims"]["Effect"],"refuted")
+        violation = report["counterexamples"]["Effect"]
+        self.assertNotEqual(violation["actual"]["right.balance"],violation["expected"]["right.balance"])
+
+    def test_four_accounts_and_independent_permissions(self):
+        source = REGISTRY.replace("account operator signer revision:u64",
+            "account operator signer revision:u64\naccount ceiling owned maximum:u64")
+        source = source.replace("require requested == operator.revision else 30",
+            "require requested == operator.revision else 30\nrequire requested <= ceiling.maximum else 32")
+        rule = REGISTRY_RULE.replace("account operator signer revision:u64",
+            "account operator signer revision:u64\naccount ceiling owned maximum:u64")
+        rule = rule.replace("allow requested == operator.revision",
+            "allow requested == operator.revision\nallow requested <= ceiling.maximum")
+        rule = rule.replace("keep policy.limit operator.revision","keep policy.limit operator.revision ceiling.maximum")
+        report = self.verify(source,rule)
+        self.assertEqual(report["status"],"proved",report)
+        from rb import ir
+        from rb.checks.promises import PROFILE, establish
+        from rb.checks.promise_spec import parse
+        from rb.compiler import compile_program
+        from rb.language import Program
+        declared = Program(ir.encode(source))
+        changed = ir.encode(source.replace("operator signer","operator"))
+        result = establish(declared,compile_program(changed,**PROFILE)[0],parse(rule.encode())[2])
+        self.assertEqual(result["claims"]["OnlyIf"],"refuted")
+        self.assertFalse(result["counterexamples"]["OnlyIf"]["permissions"]["operator.signer"])
 
     def test_unsupported_or_mismatched_layout_fails_closed(self):
         for bad in (MOVE_RULE.replace("right mut owned","right owned"),
