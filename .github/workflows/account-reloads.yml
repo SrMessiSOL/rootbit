@@ -1,0 +1,49 @@
+name: Preserve proof of account reloads
+on:
+  pull_request:
+    branches: [experiment/account-offsets]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  regression:
+    name: Linked account pointer regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Full discovery without skips, fixture hashes and reproducible distribution
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          python -IS tools/security/check-pins.py
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -m unittest -v test_pointer_reload
+          python -m scale.matrix.fixed_layout --all-passes --out "$RUNNER_TEMP/comparison.json"
+          bash tools/regressions.sh
+          python -I -B scale/check_analysis.py
+          python -I -B scale/second_frozen/test_assignment.py
+          python tools/refresh.py --check
+          python -I -S tools/check_playground_imports.py
+          node --check editor/extension.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: paired-reload-control
+          path: ${{ runner.temp }}/comparison.json
+          if-no-files-found: error

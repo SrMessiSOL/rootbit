@@ -706,6 +706,14 @@ def reaching_words(c):
     external, writes = input_accesses(c)
     external |= external_reads(c)
     blocked = protected(c)
+    # A private scalar may be equal on all incoming edges. A saved
+    # account base also needs a visible dominating reload on the linked
+    # path checked by retained_base. Equality alone cannot replace it.
+    program = getattr(c, "p", None)
+    bases = {a.slot for group in (getattr(program, "accounts", {}),
+                                  getattr(program, "group", {}),
+                                  getattr(c, "lookup_accounts", {}))
+             for a in group.values() if a.slot is not None}
     failures = set(c.failures.values())
     backward = {c.labels[off] for pc, (op, _, _, off, _, _) in enumerate(code)
                 if op in BRANCH and off in c.labels and c.labels[off] <= pc}
@@ -745,7 +753,7 @@ def reaching_words(c):
             continue
         if op == LOAD[8] and src == FP and d != FP and word(off):
             f = (d, "frame", FP, off, LOAD[8])
-            if f in facts:
+            if f in facts and off not in bases:
                 erase.add(pc)
             else:
                 kill(d)
