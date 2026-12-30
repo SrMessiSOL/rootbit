@@ -1,4 +1,6 @@
 """One signed transaction in a fresh bank, using only synthetic fixture keys."""
+from hashlib import sha256
+
 from .language import SIZES, check
 
 
@@ -18,8 +20,10 @@ def _pack(label, layout, values, size, base=0):
     return bytes(data)
 
 
-def _fixture(compiler, inputs, accounts):
+def _fixture(compiler, instructions, accounts, *, batch):
     p = compiler.p
+    check(type(instructions) is list and 1 <= len(instructions) <= 8,
+          "instructions: expected 1 to 8 input objects")
     forbidden = {"invoke", "create_pda", "move_lamports", "close", "close_pda", "__rbi_close_owned"}
     check(not p.pdas and not p.remaining and not p.group
           and not any(row[0] in forbidden for _, row in p.body)
@@ -27,7 +31,8 @@ def _fixture(compiler, inputs, accounts):
           "unsupported effects: expected data only, without syscalls or remaining accounts")
     check(type(accounts) is dict and accounts.keys() == p.accounts.keys(),
           "accounts: expected exactly the declared accounts")
-    data = _pack("inputs", p.inputs, inputs, p.input_size)
+    data = [_pack(f"instructions[{i}]" if batch else "inputs", p.inputs, inputs, p.input_size)
+            for i, inputs in enumerate(instructions)]
     initial = {}
     for name, role in p.accounts.items():
         check(role.flags <= {"mut", "owned", "signer"} and role.size is not None
@@ -39,7 +44,16 @@ def _fixture(compiler, inputs, accounts):
 
 def simulate(compiler, elf, inputs, accounts):
     """Run the matching Compiler.build() image. Only program errors are statuses."""
-    data, initial = _fixture(compiler, inputs, accounts)
+    return _run(compiler, elf, [inputs], accounts, batch=False)
+
+
+def simulate_batch(compiler, elf, instructions, accounts):
+    """Validate all inputs first, then execute one atomic transaction."""
+    return _run(compiler, elf, instructions, accounts, batch=True)
+
+
+def _run(compiler, elf, instructions, accounts, *, batch):
+    data, initial = _fixture(compiler, instructions, accounts, batch=batch)
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
@@ -66,22 +80,25 @@ def simulate(compiler, elf, inputs, accounts):
         fixtures[name] = (key.pubkey(), Account(balance, initial[name], owner))
 
     vm = LiteSVM()
-    instruction = Instruction(pid, data, metas)
-    tx = Transaction.new_signed_with_payer([instruction], payer.pubkey(), signers, vm.latest_blockhash())
-    check(len(bytes(tx)) <= 1232, "transaction exceeds the packet limit")
+    calls = [Instruction(pid, payload, metas) for payload in data]
+    tx = Transaction.new_signed_with_payer(calls, payer.pubkey(), signers, vm.latest_blockhash())
+    signed_bytes = bytes(tx)
+    check(len(signed_bytes) <= 1232, "transaction exceeds the packet limit")
     vm.add_program(pid, elf)
     vm.set_account(payer.pubkey(), Account(balance, b"", Pubkey.default()))
     for key, before in fixtures.values():
         vm.set_account(key, before)
     result = vm.send_transaction(tx)
     status = 0
+    failed_index = None
     meta = result
     if isinstance(result, FailedTransactionMetadata):
         error = result.err()
-        check(isinstance(error, TransactionErrorInstructionError) and error.index == 0
+        check(isinstance(error, TransactionErrorInstructionError) and 0 <= error.index < len(calls)
               and isinstance(error.err, InstructionErrorCustom) and error.err.code != 0,
               f"unexpected transaction failure: {error}")
         status = error.err.code
+        failed_index = error.index
         meta = result.meta()
     fee = meta.fee()
     check(fee == 5000 * len(signers) and vm.get_balance(payer.pubkey()) == balance - fee,
@@ -100,5 +117,9 @@ def simulate(compiler, elf, inputs, accounts):
             field: int.from_bytes(after.data[pos - 88:pos - 88 + SIZES[kind]], "little")
             for field, (pos, kind) in role.fields.items()
         }
-    return {"status": status, "accounts": committed,
-            "compute_units": meta.compute_units_consumed(), "fee": fee}
+    receipt = {"status": status, "accounts": committed,
+               "compute_units": meta.compute_units_consumed(), "fee": fee}
+    if batch:
+        receipt.update(failed_index=failed_index, count=len(calls),
+                       transaction_sha256=sha256(signed_bytes).hexdigest())
+    return receipt

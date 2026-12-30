@@ -65,4 +65,14 @@ def serve():
         """Run once in fresh LiteSVM with exact u8/u64 fields. Status zero means committed."""
         return invoke("simulate", source, inputs=inputs, accounts=accounts)
 
+    @server.tool()
+    def rootbit_simulate_batch(source: str, instructions: list[dict[str, Any]],
+                               accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        """Run 1–8 ordered inputs on one program in a signed atomic LiteSVM transaction.
+
+        Use the same fixed account fixture as rootbit_simulate. A nonzero program status
+        rolls back all writes. failed_index is zero-based and null on success.
+        """
+        return invoke("simulate_batch", source, instructions=instructions, accounts=accounts)
+
     server.run(transport="stdio")

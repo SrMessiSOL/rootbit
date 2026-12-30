@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from rb import ir
-from rb.agent_vm import simulate
+from rb.agent_vm import simulate, simulate_batch
 from rb.compiler import Compiler
 from rb.language import Program, check
 
@@ -20,9 +20,20 @@ def replay(label, program, inputs, before, code, after, fee):
     print(label, result)
 
 
-def invalid(label, program, inputs, before, reason):
+def batch(label, program, amounts, before, code, index, after):
+    inputs = [{"amount": value} for value in amounts]
+    result = simulate_batch(*program, inputs, before)
+    check(result["status"] == code and result["failed_index"] == index, label)
+    check(result["count"] == len(inputs) and result["accounts"] == after, label)
+    check(result["compute_units"] > 0 and result["fee"] == 10000, label)
+    check(len(bytes.fromhex(result["transaction_sha256"])) == 32, label)
+    print(label, result)
+    return result
+
+
+def invalid(label, program, inputs, before, reason, runner=simulate):
     try:
-        simulate(*program, inputs, before)
+        runner(*program, inputs, before)
     except ValueError as exc:
         check(reason in str(exc), f"{label}: unexpected error {exc}")
         print(label, str(exc))
@@ -54,6 +65,35 @@ def main():
            {"source": {"value": 7}, "destination": {"value": maximum}}, 11,
            {"source": {"value": 7}, "destination": {"value": maximum}}, 10000)
 
+    one = batch("one counter", counter, [2], state, 0, None, {"state": {"value": 9}})
+    single = simulate(*counter, {"amount": 2}, state)
+    check(set(single) == {"status", "accounts", "compute_units", "fee"}
+          and all(one[k] == value for k, value in single.items()), "single compatibility")
+    batch("eight increments", counter, [1] * 8, state, 0, None, {"state": {"value": 15}})
+    batch("eighth fails", counter, [1] * 7 + [0], state, 13, 7, state)
+    batch("first fails before overflow", counter, [0, maximum], state, 13, 0, state)
+    batch("late addition overflow", counter, [1, maximum], state, 11, 1, state)
+
+    balances = {"source": {"value": 7}, "destination": {"value": 2}}
+    final = {"source": {"value": 0}, "destination": {"value": 9}}
+    first = batch("two moves", move, [3, 4], balances, 0, None, final)
+    reverse = batch("reversed order", move, [4, 3], balances, 0, None, final)
+    check(first["transaction_sha256"] != reverse["transaction_sha256"], "order lost in digest")
+    batch("late underflow", move, [6, 2, 0], balances, 11, 1, balances)
+    batch("first fails before invalid amount", move, [8, 0], balances, 11, 0, balances)
+    full = {"source": {"value": 7}, "destination": {"value": maximum - 1}}
+    batch("late overflow after debit", move, [1, 2], full, 11, 1, full)
+
+    for inputs in ([], [{"amount": 1}] * 9, {"amount": 1}, None):
+        invalid("invalid batch", counter, inputs, state, "1 to 8", simulate_batch)
+    for item in ({}, None, {"amount": True}, {"amount": maximum + 1}, {"amount": 1, "x": 0}):
+        invalid("malformed second input", counter, [{"amount": 0}, item], state,
+                "instructions[1]", simulate_batch)
+    fields = {f"x{i}": i for i in range(16)}
+    wide = build("program large_packet\ninput " + " ".join(f"{k}:u64" for k in fields)
+                 + "\naccount state signer mut owned value:u64\nstate.value = x0\naccept\n")
+    invalid("oversized batch", wide, [fields] * 8, state, "packet limit", simulate_batch)
+
     for value in (True, 1.0, "1", -1, maximum + 1):
         invalid(f"invalid amount {value!r}", counter, {"amount": value}, state, "u64")
     invalid("missing input", counter, {}, state, "inputs")
@@ -67,6 +107,8 @@ def main():
                           if not line.startswith("ensures ")) + "\n")
     invalid("external call", cpi, {"amount": 1}, {"user": {}, "ledger": {"value": 0},
                                                "service": {}}, "effects")
+    invalid("external call in batch", cpi, [{"amount": 1}],
+            {"user": {}, "ledger": {"value": 0}, "service": {}}, "effects", simulate_batch)
 
 
 if __name__ == "__main__":

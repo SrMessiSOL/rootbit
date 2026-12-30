@@ -1,0 +1,16 @@
+{
+  "name": "rootbit-kit-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --strict --noEmit --target ES2023 --module NodeNext --allowImportingTsExtensions --types node sign.ts"
+  },
+  "dependencies": {
+    "@solana/kit": "8.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

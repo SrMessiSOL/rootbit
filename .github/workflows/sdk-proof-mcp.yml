@@ -1,14 +1,14 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp, experiment/flow-values]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow]
 permissions:
   contents: read
 env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   compare:
-    name: Signed frame, shift and known-bit comparisons
+    name: Signed operand reuse vs original compiler builds
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -24,6 +24,7 @@ jobs:
           git merge-base --is-ancestor deabb295c384a14aad04182a901cc7c5075e9979 HEAD
           git merge-base --is-ancestor af0316ba1d80df97d455b3c9344eaaa52acde3cd HEAD
           git merge-base --is-ancestor 848fb2d7c97dba7594dff7a445a2cd56007ed5dc HEAD
+          git merge-base --is-ancestor f80d2ec987a3987a97457caf3fc386f2a49b254e HEAD
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -32,15 +33,23 @@ jobs:
           set -euo pipefail
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
           export PYTHONPATH="$PWD:$PWD/tests"
-          python -B -m unittest -v test_frame_values test_known_bits test_shift_pairs
+          python -B -m unittest -v test_frame_values test_known_bits test_shift_pairs test_operand_reuse
           python -B -u -m test_flow_division -v > "$RUNNER_TEMP/division.txt"
-          cat "$RUNNER_TEMP/division.txt"
+          grep '_division {' "$RUNNER_TEMP/division.txt"
           git worktree add --detach "$RUNNER_TEMP/pr125" 848fb2d7c97dba7594dff7a445a2cd56007ed5dc
           (
             cd "$RUNNER_TEMP/pr125"
             PYTHONPATH="$PWD:$PWD/tests" python -B -u -m scale.matrix.frame_values --out "$RUNNER_TEMP/frame-values.json"
           )
-          python -B -u -m scale.matrix.flow_values --out "$RUNNER_TEMP/flow-values.json" --reference "$RUNNER_TEMP/frame-values.json"
+          git worktree add --detach "$RUNNER_TEMP/pr127" f80d2ec987a3987a97457caf3fc386f2a49b254e
+          (
+            cd "$RUNNER_TEMP/pr127"
+            export PYTHONPATH="$PWD:$PWD/tests"
+            python -B -u -m test_flow_division -v > "$RUNNER_TEMP/division-127.txt"
+            python -B -u -m scale.matrix.flow_values --out "$RUNNER_TEMP/flow-values.json" --reference "$RUNNER_TEMP/frame-values.json"
+          )
+          grep -v '^operand' "$RUNNER_TEMP/division.txt" | cmp - "$RUNNER_TEMP/division-127.txt"
+          python -B -u -m scale.matrix.operand_reuse --out "$RUNNER_TEMP/operand-reuse.json" --reference "$RUNNER_TEMP/flow-values.json"
       - name: Recheck path partitions and the original decision certificate
         run: |
           set -euo pipefail
@@ -54,6 +63,48 @@ jobs:
             ${{ runner.temp }}/frame-values.json
             ${{ runner.temp }}/flow-values.json
             ${{ runner.temp }}/division.txt
+            ${{ runner.temp }}/division-127.txt
+            ${{ runner.temp }}/operand-reuse.json
+          if-no-files-found: error
+  kit:
+    name: MCP to generated TypeScript, Solana Kit signatures and LiteSVM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install hash-pinned Python packages and locked Kit example
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
+          python -m pip check
+          cp -R sdk/kit "$RUNNER_TEMP/kit"
+          cp sdk/index.ts "$RUNNER_TEMP/kit/sdk.ts"
+          cd "$RUNNER_TEMP/kit"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the existing SDK example
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/kit/node_modules/.bin/tsc" --strict --target ES2020 --module commonjs --outDir "$RUNNER_TEMP/legacy" sdk/index.ts sdk/finance.ts
+          node sdk/integration.cjs "$RUNNER_TEMP/legacy/index.js" "$RUNNER_TEMP/legacy/finance.js"
+      - name: Generate, type-check, sign with Kit, compare bytes and replay
+        run: python -B -u tools/kit/roundtrip.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/roundtrip.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kit-roundtrip-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/roundtrip.json
+            ${{ runner.temp }}/kit/*.ts
+            ${{ runner.temp }}/kit/package*.json
+            ${{ runner.temp }}/kit/README.md
           if-no-files-found: error
   mcp:
     name: MCP stdio, CLI artifacts and LiteSVM

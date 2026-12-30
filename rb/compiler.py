@@ -89,6 +89,7 @@ class Compiler(Assembler):
         self.frame_values = False
         self.shift_pairs = False
         self.flow_values = False
+        self.operand_reuse = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2518,6 +2519,9 @@ class Compiler(Assembler):
         if self.flow_values:
             from .known_bits import simplify
             simplify(self)
+        if self.operand_reuse and self.typed_integers:
+            from .operands import reuse
+            reuse(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -2536,7 +2540,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
                     quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
-                    shift_pairs=False, flow_values=False):
+                    shift_pairs=False, flow_values=False, operand_reuse=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2566,6 +2570,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           "flow values require frame values")
     compiler.shift_pairs = shift_pairs
     compiler.flow_values = flow_values
+    check(type(operand_reuse) is bool and (not operand_reuse or flow_values),
+          "operand reuse requires flow values")
+    compiler.operand_reuse = operand_reuse
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")

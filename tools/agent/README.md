@@ -41,6 +41,7 @@ three tools, and pass the whole example to `rootbit_simulate`.
 | `rootbit_verify` | Z3 report on decoded IR, including assumptions or a counterexample |
 | `rootbit_client` | ABI and generated TypeScript as returned by the CLI |
 | `rootbit_simulate` | Program status, committed accounts, measured compute units and fee in lamports |
+| `rootbit_simulate_batch` | One signed transaction, committed state, first failure index, CU, fee and signed transaction digest |
 
 Check that the ELF digests agree. The quote should become 1,994. Repeat
 with amount 1,000,001. Status 13 should leave the quote at 1 and charge the
@@ -57,6 +58,38 @@ Supply exactly the declared physical u8/u64 fields on fixed data accounts,
 with mut, signer and owned flags as applicable. Accounts start with one
 billion lamports. CPI, PDA, aliases, remaining accounts, external calls
 and dynamic layouts are outside this simulator.
+
+## Simulate one atomic transaction
+
+Call `rootbit_simulate_batch` with the source, an ordered list of one to
+eight input objects and one initial account snapshot. Each instruction
+runs the same program with the same account list. All input objects must
+match the declared fields. Validation covers the entire list before the
+transaction is submitted to the local bank. The signed transaction must
+fit within 1,232 bytes.
+
+```json
+{
+  "source": "program counter\ninput amount:u64\naccount state signer mut owned value:u64\nrequire amount > 0\nstate.value = state.value + amount\naccept\n",
+  "instructions": [{"amount": 2}, {"amount": 0}],
+  "accounts": {"state": {"value": 7}}
+}
+```
+
+The first instruction increments the value to 9. The second rejects with
+`status=13` and `failed_index=1`, so the committed value is still 7. Change
+the second amount to 3 and the committed value is 12, with `status=0` and
+`failed_index=null`. Both transactions pay the two-signature fee once.
+The zero-based failure index identifies the first program error. The
+`count` field includes all submitted instructions, even those after a
+failure. The `transaction_sha256` field hashes the serialized signed
+transaction. It does not cover the initial account contents or the ELF.
+Check the account snapshot and `elf_sha256` separately when replaying.
+
+The fixture programs use 32 bytes of 92 as program ID, 32 zero bytes as
+the payer seed and 32 copies of the one-based declaration index as each
+account seed. These values are public test data. Never fund them. Every
+request starts with a new LiteSVM bank and its latest blockhash.
 
 ## Limits and evidence
 
@@ -75,3 +108,7 @@ The `mcp-<commit>` artifact includes the round trip and negative checks.
 `check_vm.py` covers multi-account rollback, rejected layouts and malformed
 inputs separately. No RPC endpoints, wallet credentials or real assets are
 needed.
+
+The [Kit test](../kit/roundtrip.py) uses the official Python MCP client to
+generate TypeScript, then checks the [Kit example](../../sdk/kit/README.md)
+against batch simulation for the same inputs. Keys stay in the test fixtures.

@@ -26,6 +26,11 @@ To inspect a local fixture use `python3 rootbit.py debug compare/full.root sdk/r
 
 ## Solana adapters in 3.1
 
+The [experimental Solana Kit example](kit/README.md) checks generated
+clients against Kit 8.7.0, compiles legacy messages and signs transactions
+with disposable fixture keys on GitHub Actions. Use the adapter from this
+checkout when reproducing that example.
+
 Install the TypeScript tarball from the [3.4 release](https://github.com/SrMessiSOL/rootbit/releases/tag/v3.4.0) with `npm install ./rootbit-solana-client-3.4.0.tgz`. The package includes the finance example. Generate a client for another program using the CLI above.
 
 ```ts

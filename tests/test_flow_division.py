@@ -1,4 +1,4 @@
-"""Compare frame and flow reuse on signed u128 division, independent of the matrix.
+"""Compare frame, flow and operand reuse on signed u128 division.
 
 Each successful instruction must commit the Python integer model's exact
 bytes. A rejection must retain the full initial account and the two-signature
@@ -18,7 +18,8 @@ from test_compact_families import LiteSVM, execute, word
 
 
 CONTROL = dict(OPTIONS, frame_registers=True, source_reuse=True, frame_values=True)
-PROFILES = (CONTROL, dict(CONTROL, flow_values=True))
+FLOW = dict(CONTROL, flow_values=True)
+PROFILES = (CONTROL, FLOW, dict(FLOW, operand_reuse=True))
 
 
 def charge_cases(bound):
@@ -68,40 +69,57 @@ class FlowDivision(unittest.TestCase):
         images = [compile_program(blob, **opts)[0] for opts in PROFILES]
         for image, opts in zip(images, PROFILES, strict=True):
             self.assertEqual(image, compile_program(blob, **opts)[0])
-        base, trial = images
-        self.assertLessEqual(len(trial), len(base), name)
-        totals = Counter(builds=1, base_bytes=len(base), test_bytes=len(trial),
-                         smaller=int(len(trial) < len(base)))
-        costs = []
+        pairs = []
+        for base, trial in zip(images, images[1:]):
+            self.assertLessEqual(len(trial), len(base), name)
+            totals = Counter(builds=1, base_bytes=len(base), test_bytes=len(trial),
+                             smaller=int(len(trial) < len(base)))
+            pairs.append(dict(totals=totals, costs=[],
+                              elf_sha256=[sha256(x).hexdigest() for x in (base, trial)]))
+        receipts = []
         for message, initial, error, expected in cases:
             label = (name, message.hex(), initial.hex())
-            (a, old), (b, new) = (execute(image, message, initial) for image in images)
-            self.assertEqual(a, b, label)  # Includes the complete signed transaction.
-            self.check_receipt(b, error, expected)
-            self.assertGreater(new, 0, label)
-            self.assertLessEqual(new, old, label)
-            totals.update(cases=1, accepted=int(error is None), rejected=int(error is not None),
-                          cheaper=int(new < old), base_cu=old, test_cu=new)
-            costs.append((error, old, new))
+            results = [execute(image, message, initial) for image in images]
+            receipt = results[0][0]
+            self.check_receipt(receipt, error, expected)
+            for pair, (a, old), (b, new) in zip(pairs, results[:-1], results[1:], strict=True):
+                self.assertEqual(a, b, label)  # Includes the complete signed transaction.
+                self.assertGreater(new, 0, label)
+                self.assertLessEqual(new, old, label)
+                pair["totals"].update(cases=1, accepted=int(error is None), rejected=int(error is not None),
+                                      cheaper=int(new < old), base_cu=old, test_cu=new)
+                pair["costs"].append((error, old, new))
+            receipts.append(dict(tx_sha256=sha256(receipt[3]).hexdigest(), fee=receipt[2],
+                                 before=initial.hex(), after=receipt[1].hex(), error=error))
         if __name__ == "__main__":
-            print(name, json.dumps(dict(totals=totals, costs=costs,
-                                        elf_sha256=[sha256(x).hexdigest() for x in images])))
-        return totals
+            print(name, json.dumps(pairs[0]))
+            print("operand-" + name, json.dumps(dict(**pairs[1], receipts=receipts,
+                  source_sha256=sha256(source.encode()).hexdigest(), ir_sha256=sha256(blob).hexdigest())))
+        return pairs
 
     def test_signed_division(self):
-        total = Counter()
+        total, operand = Counter(), Counter()
+
+        def add(name, source, cases):
+            previous, current = self.compare(name, source, cases)
+            total.update(previous["totals"])
+            operand.update(current["totals"])
+
         for bits in (32, 42, 48, 56, 60, 62):
             bound = 1 << bits
             source = CHARGE.replace(str(1 << 42), str(bound))
-            total.update(self.compare(f"charge-{bits}", source, charge_cases(bound)))
+            add(f"charge-{bits}", source, charge_cases(bound))
         for unit in (10000, 10**18):
             source = INVOICE.replace("9999", str(unit-1)).replace("10000", str(unit))
-            total.update(self.compare(f"invoice-{unit}", source, invoice_cases(unit)))
-        self.assertEqual((total["cases"], total["accepted"], total["rejected"]), (192, 142, 50))
+            add(f"invoice-{unit}", source, invoice_cases(unit))
+        for counts in (total, operand):
+            self.assertEqual((counts["cases"], counts["accepted"], counts["rejected"]), (192, 142, 50))
+        self.assertEqual((operand["base_bytes"], operand["base_cu"]), (11304, 31319))
         if __name__ == "__main__":
             print("flow_division", json.dumps(total, sort_keys=True), flush=True)
+            print("operand_division", json.dumps(operand, sort_keys=True), flush=True)
 
-    def test_both_profiles_reject_shared_wrong_remainder(self):
+    def test_all_profiles_reject_shared_wrong_remainder(self):
         # Identical signed receipts alone would miss this wrong program.
         wrong = ir.encode(INVOICE.replace("amount % 10000", "amount / 10000"))
         for opts in PROFILES:

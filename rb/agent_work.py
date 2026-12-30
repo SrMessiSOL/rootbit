@@ -28,11 +28,14 @@ def run(action, source, **args):
     elif action == "client":
         abi = client.interface(compiler.p, metadata)
         report.update(abi=abi, typescript=client.typed(abi, False))
-    elif action == "simulate":
-        from .agent_vm import simulate
+    elif action in ("simulate", "simulate_batch"):
+        from .agent_vm import simulate, simulate_batch
         if metadata.get("arrays") or metadata.get("integerFields"):
             raise ValueError("Simulation needs plain scalar u8 or u64 fields")
-        report.update(simulate(compiler, elf, args["inputs"], args["accounts"]))
+        if action == "simulate_batch":
+            report.update(simulate_batch(compiler, elf, args["instructions"], args["accounts"]))
+        else:
+            report.update(simulate(compiler, elf, args["inputs"], args["accounts"]))
     else:
         raise ValueError("Unknown compiler operation")
     return report

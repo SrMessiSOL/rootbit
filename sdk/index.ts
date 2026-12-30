@@ -18,14 +18,23 @@ export function toWeb3<Key, Data extends Uint8Array>(
   }
 }
 
+// These are the four numeric members of Kit's AccountRole. Keep Kit optional.
+function kitRole(signer: boolean, writable: boolean): 0 | 1 | 2 | 3 {
+  if (typeof signer !== 'boolean' || typeof writable !== 'boolean') {
+    throw new TypeError('Expected boolean account privileges')
+  }
+  return signer ? (writable ? 3 : 2) : (writable ? 1 : 0)
+}
+
 export function toKit<Address extends string>(ix: WireInstruction, address: (s: string) => Address) {
   return {
     programAddress: address(ix.programId),
     accounts: ix.keys.map(({pubkey, isSigner, isWritable}) => ({
       address: address(pubkey),
-      role: (Number(isSigner) * 2 + Number(isWritable)) as 0 | 1 | 2 | 3
+      role: kitRole(isSigner, isWritable)
     })),
-    data: ix.data.slice()
+    // Buffer.slice() can expose the caller's mutable bytes through a view.
+    data: Uint8Array.from(ix.data)
   }
 }
 

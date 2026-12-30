@@ -1,0 +1,76 @@
+# Rootbit clients with Solana Kit
+
+For the same blockhash, fee payer and ordered amounts, a client generated
+by Rootbit should produce the exact instruction metadata, message and signed
+transaction bytes expected by an independent Solana implementation. An invalid
+address must fail before signing. A late failing instruction must roll back
+the earlier instructions in the same transaction.
+
+This example pins [@solana/kit 8.7.0](https://github.com/anza-xyz/kit/tree/v8.7.0)
+and TypeScript 5.9.3. The [SDK](../index.ts) still has no runtime dependency
+on Kit. The application supplies Kit's address parser. The resulting
+instruction satisfies Kit's `Instruction` type directly.
+
+## Use a generated client
+
+The [adapter](adapter.ts) accepts any Rootbit wire instruction. The example
+below assumes that the generated counter client and the SDK entry point
+are available as `counter.ts` and `sdk.ts` in the same directory.
+
+```ts
+import { type Address, type BlockhashLifetimeConstraint } from '@solana/kit'
+import { instruction } from './counter.ts'
+import { kitInstruction, compileLegacy } from './adapter.ts'
+
+export function increment(
+  programId: Address,
+  state: Address,
+  payer: Address,
+  lifetime: BlockhashLifetimeConstraint,
+  amount: bigint,
+) {
+  const ix = kitInstruction(instruction(programId, { state }, { amount }))
+  return compileLegacy(payer, lifetime, [ix])
+}
+```
+
+The caller supplies the lifetime and chooses how to sign. For a counter,
+the writable state account must also sign. Account order and access roles
+come from the generated client. Amounts are raw integers, represented by
+`bigint` throughout the encoder.
+
+## GitHub Actions fixture
+
+The [round trip](../../tools/kit/roundtrip.py) requests TypeScript over MCP,
+compares it with CLI output, and checks the signed bytes against solders.
+It replays those bytes in a fresh LiteSVM and compares the result to
+[`rootbit_simulate_batch`](../../tools/agent/README.md). This includes a
+rejection after an earlier successful instruction in the same transaction.
+
+On the disposable Node 24 runner, copy this directory into the temporary
+workspace and add `sdk/index.ts` as `sdk.ts` plus the two trusted generated
+clients as `counter.ts` and `move.ts`. The programs are
+[the counter template](../../rb/templates/counter.root) and
+[the two-account transfer](../../examples/v24/move.root). Run in that
+temporary directory.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+node sign.ts < request.json
+```
+
+The [signing fixture](sign.ts) accepts one JSON request per process.
+Supply `program` (`counter` or `move`), `programId`, `blockhash`, `accounts`
+and `amounts` (an array of unsigned decimal strings). Use `state` for the
+counter and `source`, `destination` for the transfer. The fixture requires
+the public test actor as state or source. All amounts become instructions
+in a single legacy transaction. The output records the message and signed
+transaction in base64 and each instruction's data in hex, with ordered keys.
+
+Kit checks all four account roles and parses addresses. The fixture also
+checks that mutating the original byte buffer cannot change the instruction,
+rejects an invalid address and a duplicate account, and exercises the u64
+limit. Both signing keys come from public test seeds. Never fund these
+addresses. The fixture uses no RPC, wallet or externally supplied key.
+The synthetic block height applies only in this disposable test environment.

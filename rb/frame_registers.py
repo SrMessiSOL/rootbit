@@ -31,8 +31,8 @@ def _live(c):
     return liveness(c, _outside_reads(c), effect=_effect)
 
 
-def _regions(c, *, protect_bases=False, reads=()):
-    """Single entry and fallthrough, except for exits returning literal errors."""
+def _regions(c, *, protect_bases=False, reads=(), operands=False):
+    """Single entry with fallthrough. Only operand substitution accepts forward side exits."""
     entries = set(c.labels.values())
     blocked = protected(c) | set(c.repeat_bounds)
     # A register copy of an account pointer does not replace the explicit
@@ -50,11 +50,13 @@ def _regions(c, *, protect_bases=False, reads=()):
     start = 0
     for pc, (op, d, s, off, imm, _) in enumerate(c.insns):
         valid = (op in ARITH or op in (MOV, 0xb7, 0x67, 0x77)
+                 or operands and op in (0x18, 0)
                  or op == 0xbc and d == s and off == imm == 0
                  or op == LD and s == FP and word(off)
                  or op in READ and s != FP and d != FP and pc in reads
                  or op == ST and d == FP and word(off)
-                 or op in BRANCH and op != 5 and off in failures)
+                 or op in BRANCH and op != 5 and (off in failures or
+                    operands and off in c.labels and c.labels[off] > pc))
         if pc in blocked or not valid:
             if start < pc:
                 yield start, pc

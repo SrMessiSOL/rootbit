@@ -47,7 +47,7 @@ def run(server, directory):
     listing = request("tools/list", {})["tools"]
     names = sorted(t["name"] for t in listing)
     assert names == ["rootbit_client", "rootbit_compile", "rootbit_example",
-                     "rootbit_simulate", "rootbit_verify"], names
+                     "rootbit_simulate", "rootbit_simulate_batch", "rootbit_verify"], names
 
     fixture = call("example")
     source = fixture["source"]
@@ -79,9 +79,34 @@ def run(server, directory):
     assert rejected["accounts"] == fixture["accounts"] and rejected["fee"] == 10000
     for result in (compiled, verified, client, success, rejected):
         assert result["elf_sha256"] == expected
+
+    def batch(program, accounts, amounts, status, index, committed):
+        result = call("simulate_batch", source=program, accounts=accounts,
+                      instructions=[{"amount": n} for n in amounts])
+        assert result["ok"] and result["count"] == len(amounts), result
+        assert result["status"] == status and result["failed_index"] == index, result
+        assert result["accounts"] == committed and result["fee"] == 10000, result
+        assert result["compute_units"] > 0 and len(bytes.fromhex(result["transaction_sha256"])) == 32
+        return result
+
+    counter = (ROOT / "rb/templates/counter.root").read_text()
+    state = {"state": {"value": 7}}
+    move = (ROOT / "examples/v24/move.root").read_text()
+    balances = {"source": {"value": 7}, "destination": {"value": 2}}
+    batches = {
+        "counter": batch(counter, state, [2, 3], 0, None, {"state": {"value": 12}}),
+        "counter_rollback": batch(counter, state, [2, 0], 13, 1, state),
+        "move": batch(move, balances, [3, 4], 0, None,
+                      {"source": {"value": 0}, "destination": {"value": 9}}),
+        "move_rollback": batch(move, balances, [6, 2], 11, 1, balances),
+        "move_first_failure": batch(move, balances, [0, 8], 13, 0, balances),
+    }
+    for instructions in ([], [{"amount": 2}] * 9, [{"amount": 2}, {"amount": False}]):
+        invalid_batch = call("simulate_batch", source=counter, accounts=state, instructions=instructions)
+        assert not invalid_batch["ok"] and "transaction_sha256" not in invalid_batch, invalid_batch
     bad = call("verify", source=source.replace("997000000", "996999999"))
     assert not bad["ok"] and bad["verification"]["status"] == "counterexample", bad
-    empty = call("verify", source=(ROOT / "rb/templates/counter.root").read_text())
+    empty = call("verify", source=counter)
     assert not empty["ok"] and empty["verification"]["status"] == "inconclusive", empty
     for invalid in (str(path), "program invalid\nnot_a_statement\n", "x" * 16385):
         assert not call("compile", source=invalid)["ok"]
@@ -90,7 +115,7 @@ def run(server, directory):
     final = call("compile", source=source)
     assert final["elf_sha256"] == expected and "elf_base64" not in final
     return dict(protocol=handshake["protocolVersion"], tools=names, elf_bytes=len(image),
-                elf_sha256=expected, requests=count, success=success, rejected=rejected,
+                elf_sha256=expected, requests=count, success=success, rejected=rejected, batches=batches,
                 verification=verified["verification"], counterexample=bad["verification"],
                 no_obligation=empty["verification"])
 
