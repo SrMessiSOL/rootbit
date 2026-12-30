@@ -19,7 +19,7 @@ def entry(program, image):
         return fixed_multi_entry(program, image)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
-    code, memory, env, _, fields = _fixed_abi(program, image)
+    code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
     memory[1, 8, 1] = word(255)
     permissions = {}
     for offset, name in ((9, "signer"), (10, "writable")):
@@ -46,7 +46,7 @@ def fixed_multi_entry(program, image):
     require an explicit proof budget.
     """
     check(2 <= len(program.accounts) <= 4 and not program.remaining and not program.group
-          and not program.functions and not program.pdas, "expected two to four fixed accounts")
+          and not program.pdas, "expected two to four fixed accounts")
     check(image == elf(image[120:]) and len(image) % 8 == 0, "unsupported ELF")
     code = list(struct.iter_unpack("<BBhi", image[120:]))
     mem = {(1,0,8):word(len(program.accounts))}
@@ -122,8 +122,9 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None):
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
+    check(type(local_calls) is bool, "expected explicit local-call policy")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
           "expected bounded proof budget from 0 to 64")
     def dead_path(guard):
@@ -137,10 +138,10 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None)
 
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
-    pending = [(0, regs, memory.copy(), z.BoolVal(True), 0)]
+    pending = [(0, regs, memory.copy(), z.BoolVal(True), 0, ())]
     visits = 0
     while pending:
-        pc, regs, mem, guard, back_edges = pending.pop()
+        pc, regs, mem, guard, back_edges, frames = pending.pop()
         while True:
             visits += 1
             check(0 <= pc < len(code) and visits <= 20000, "unsupported or excessive paths")
@@ -150,8 +151,36 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None)
             base = op & ~8
             check(dst <= 10 and src <= 10, "invalid register")
             if op == 0x95:
-                yield guard, scalar(regs[0]), mem
-                break
+                check(pair == off == imm == 0, "invalid exit")
+                scalar(regs[0])
+                if not frames:
+                    yield guard, regs[0], mem
+                    break
+                # sBPFv3 uses fixed frames and restores r6-r9, r10 and the
+                # return PC. r0-r5 retain the actual callee result/registers.
+                active_frame = 10 + len(frames)
+                pc, saved = frames[-1]
+                frames = frames[:-1]
+                for loc in list(mem):
+                    if loc[0] == active_frame:
+                        del mem[loc]
+                for reg in range(6):
+                    if isinstance(regs[reg], tuple) and regs[reg][0] == active_frame:
+                        regs[reg] = None  # no escaped pointers to a retired frame
+                for reg, value in enumerate(saved, 6):
+                    regs[reg] = value
+                continue
+            if op == 0x85:
+                # Only direct relative local calls. An external syscall
+                # (src=0), indirect call or recursive/backward call is not
+                # covered by this model.
+                check(local_calls and src == 1 and dst == off == 0
+                      and 0 <= imm and pc + imm < len(code) and len(frames) < 8,
+                      "unsupported external or local call")
+                frames += ((pc, tuple(regs[r] for r in range(6, 11))),)
+                regs[10] = (10 + len(frames), 0)
+                pc += imm
+                continue
             if op == 5 or base in BRANCH:
                 check((back_edge_limit is not None or off >= 0) and 0 <= pc + off < len(code),
                       "expected a forward jump or explicit bounded proof")
@@ -179,7 +208,7 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None)
                         # path condition is UNSAT. SAT and UNKNOWN fail closed.
                         dead_path(taken)
                     else:
-                        pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost))
+                        pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost, frames))
                     guard = z.And(guard, z.Not(take))
                 continue
             if op in WRITE or op == 0x7a:
@@ -190,14 +219,14 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None)
                     check(writable_fields is None or loc in writable_fields, "write to read-only field")
                     mem[loc] = scalar(value) & word((1 << (size * 8)) - 1)
                 else:
-                    check(loc[0] == 10 and loc[1] in range(-4096, 0, 8) and size == 8,
+                    check(loc[0] == 10 + len(frames) and loc[1] in range(-4096, 0, 8) and size == 8,
                           "write outside fields or private stack")
                     mem[loc] = value
                 continue
             check(dst != 10, "modified stack base")
             if op in READ:
                 loc = address(regs[src], off, READ[op])
-                check(loc in mem, "unsupported or uninitialized load")
+                check(loc in mem and loc[0] in (1, 10 + len(frames)), "unsupported or uninitialized load")
                 regs[dst] = mem[loc]
             elif op == 0xbf:
                 regs[dst] = regs[src]

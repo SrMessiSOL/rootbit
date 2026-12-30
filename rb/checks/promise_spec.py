@@ -121,7 +121,7 @@ def parse(raw):
 def match_layout(program, declared):
     (inputs, size), roles = declared
     check(list(program.accounts) == [x[0] for x in roles] and not program.pdas
-          and not program.functions and not program.remaining and not program.group
+          and not program.remaining and not program.group
           and size == program.input_size and inputs == program.inputs,
           "expected exact fixed account ABI")
     for name,flags,fields,end in roles:

@@ -392,11 +392,11 @@ def canonical_words(expr):
     return visit(expr)
 
 
-def _fixed_abi(p,binary,operation=None):
+def _fixed_abi(p,binary,operation=None,*,allow_functions=False):
     check(binary==elf(binary[120:]) and len(binary)%8==0,'unsupported ELF')
     code=list(struct.iter_unpack('<BBhi',binary[120:]))
     a,=p.accounts.values()
-    check(a.flags<= {'mut','owned','signer'} and not p.functions and not p.pdas,'unsupported layout')
+    check(a.flags<= {'mut','owned','signer'} and (allow_functions or not p.functions) and not p.pdas,'unsupported layout')
     start=10352+((a.size+7)&~7)
     mem={(1,0,8):word(1),(1,88,8):word(a.size),(1,start-8,8):word(p.input_size)}
     for offset,flag in [(9,'signer'),(10,'mut')]:

@@ -27,9 +27,9 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     if len(program.accounts) > 1:
         mutable = {loc for loc,name in fields.items()
                    if "mut" in program.accounts[name.split(".",1)[0]].flags}
-        exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit))
+        exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit, local_calls=bool(program.functions)))
     else:
-        exits = list(vm.execute(code, mem, fields, back_edge_limit=back_edge_limit))
+        exits = list(vm.execute(code, mem, fields, back_edge_limit=back_edge_limit, local_calls=bool(program.functions)))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
     def witness(goal):
@@ -64,7 +64,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         "All scalar inputs and initial fields on two to four valid distinct fixed-size accounts; "
         "declared signer, writable and owner constraints vary independently. "
         "Exact loader count, sizes and input extent, sufficient compute and valid VM assumed. "
-        "No internal calls, CPI, exact errors, rollback or deployment proof.")
+        "No CPI, exact errors, rollback or deployment proof.")
     if partial:
         sample = example(statements[-1], env)
         check(witness(z.And(sample, eligible, success)) is not None,
@@ -95,6 +95,9 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                                             for k, (v, ok) in updated.items()}
                     break
             examples[name] = case
+    if program.functions:
+        scope += (" Direct forward local sBPFv3 calls executed with fixed frames, saved registers and exact returns; "
+                  "maximum depth eight, no recursion or external calls.")
     if back_edge_limit is not None:
         scope += (" Native loops checked by exhaustive bounded symbolic execution; "
                   "all feasible paths must exit within the proof budget. Not an inductive invariant proof.")
