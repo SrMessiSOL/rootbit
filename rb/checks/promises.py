@@ -60,9 +60,15 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                    if "mut" in program.accounts[name.split(".",1)[0]].flags and name not in read_views}
     else:
         mutable = None
-    exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit,
-                            local_calls=bool(program.functions) or selector is not None,
-                            clock=clock, observe_event=event_rule is not None))
+    options = dict(writable_fields=mutable, back_edge_limit=back_edge_limit,
+                   local_calls=bool(program.functions) or selector is not None,
+                   clock=clock, observe_event=event_rule is not None)
+    groups = []
+    if selector is not None:
+        direct, groups = vm.execute_composed(code, mem, fields, **options)
+        exits = direct + [row for _, rows in groups for row in rows]
+    else:
+        exits = list(vm.execute(code, mem, fields, **options))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
     def witness(goal, label):
@@ -82,8 +88,18 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     check(witness(eligible, "eligible domain") is not None, "no eligible inputs")
     check(witness(z.And(eligible, z.Not(z.And(*(ok for _, ok in updated.values())))), "post-state defined") is None,
           "undefined post-state on eligible input")
-    coverage = z.Or(*(g for g, _, _ in exits))
-    check(witness(z.Not(coverage), "execution coverage") is None, "execution may trap or fail to exit")
+    if selector is not None:
+        prefix = z.Or(*(g for g, _, _ in direct), *(cut.state[3] for cut, _ in groups))
+        check(witness(z.Not(prefix), "linked prefix coverage") is None,
+              "execution may trap before a call or exit")
+        for i, (cut, rows) in enumerate(groups):
+            guard = cut.state[3]
+            missing = vm.guarded_goal(guard, z.Not(z.Or(*(g for g, _, _ in rows))))
+            check(witness(missing, f"linked continuation {i} coverage") is None,
+                  "execution may trap or fail to return after call")
+    else:
+        coverage = z.Or(*(g for g, _, _ in exits))
+        check(witness(z.Not(coverage), "execution coverage") is None, "execution may trap or fail to exit")
     wrong, effect_labels = [], []
     for index,(guard, status, state) in enumerate(exits):
         for name, (expected, valid) in updated.items():
@@ -93,7 +109,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                 continue
             # Effect is a conjunction over fields. Proving the failure
             # predicate per field/exit is equivalent to the combined OR.
-            wrong.append(z.And(guard, status == 0, mismatch))
+            wrong.append(vm.guarded_goal(guard, z.And(status == 0, mismatch)))
             effect_labels.append(f"exit {index} field {name}")
     claims, examples = {}, {}
     scope = SCOPE if len(program.accounts) == 1 else (
@@ -113,8 +129,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         # Coverage is established above. On a complete deterministic path
         # partition, disprove each claim on every individual exit rather
         # than bit-blast the entire disjunction. No path is omitted.
-        goals = {"OnlyIf": [z.And(g,status==0,z.Not(eligible)) for g,status,_ in exits],
-                 "Works": [z.And(eligible,g,status!=0) for g,status,_ in exits],
+        goals = {"OnlyIf": [vm.guarded_goal(g,z.And(status==0,z.Not(eligible))) for g,status,_ in exits],
+                 "Works": [vm.guarded_goal(g,z.And(eligible,status!=0)) for g,status,_ in exits],
                  "Effect": wrong}
     expected_event = None
     if event_rule is not None:
@@ -131,7 +147,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                     a,b = align(actual,expected)
                     differences.append(z.Or(z.Not(valid),a != b))
                 mismatch = z.Or(*differences)
-            wrong_events.append(z.And(guard,z.Or(z.And(status == 0,mismatch),
+            wrong_events.append(vm.guarded_goal(guard,z.Or(z.And(status == 0,mismatch),
                                                 z.And(status != 0,z.BoolVal(bool(logs))))))
         goals["Event"] = wrong_events
     for name, partitions in goals.items():
@@ -193,8 +209,18 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     if back_edge_limit is not None:
         scope += (" Native loops checked by exhaustive bounded symbolic execution; "
                   "all feasible paths must exit within the proof budget. Not an inductive invariant proof.")
-    return dict(status="refuted" if examples else "proved", claims=claims, counterexamples=examples,
-                exits=len(exits), scope=scope)
+    report = dict(status="refuted" if examples else "proved", claims=claims, counterexamples=examples,
+                  exits=len(exits), scope=scope)
+    if selector is not None:
+        report["linked_execution"] = {
+            "prefix_direct_exits":len(direct),
+            "prefix_coverage":"proved",
+            "continuations":[{"call_pc":cut.call_pc,"entry_pc":cut.state[0],
+                              "return_pc":cut.state[5][-1][0],
+                              "coverage":"proved","exits":len(rows)}
+                             for cut,rows in groups],
+            "state_transfer":"exact_symbolic_state"}
+    return report
 
 
 def certify(path, against=None, *, compact=False, back_edge_limit=None):

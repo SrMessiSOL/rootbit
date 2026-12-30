@@ -1,5 +1,6 @@
 """Forward execution of a fixed-account ELF with relocatable ABI pointers."""
 import struct
+from dataclasses import dataclass
 import z3 as z
 
 from rb.branches import _fixed_abi, compare, math, word
@@ -157,7 +158,75 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False):
+@dataclass
+class CallBoundary:
+    """An actual reached call entry, with the complete symbolic VM state."""
+    call_pc: int
+    state: tuple
+
+
+def guarded_goal(guard, violation):
+    """Specialize a violation using facts from its own path, never globally.
+
+    Keep the original guard in the solver formula, so every SAT witness
+    remains a witness of the original obligation. Concat equalities are
+    split into their component lanes (for any bit-vector aggregate).
+    """
+    guard = z.simplify(guard, split_concat_eq=True)
+    violation = z.simplify(violation, split_concat_eq=True)
+    facts = []
+    def flatten(term):
+        if z.is_and(term):
+            for child in term.children():
+                flatten(child)
+        else:
+            facts.append(term)
+    flatten(guard)
+    substitutions = {}
+    for fact in facts:
+        if z.is_not(fact):
+            atom = fact.arg(0)
+            substitutions[atom.get_id()] = (atom, z.BoolVal(False))
+        elif not z.is_true(fact) and not z.is_false(fact):
+            substitutions[fact.get_id()] = (fact, z.BoolVal(True))
+            if z.is_eq(fact):
+                left, right = fact.children()
+                if z.is_bv_value(left):
+                    left, right = right, left
+                if z.is_bv(left) and not z.is_bv_value(left) and z.is_bv_value(right):
+                    substitutions[left.get_id()] = (left, right)
+    if substitutions:
+        violation = z.substitute(violation, *substitutions.values())
+    return z.simplify(z.And(guard, violation), local_ctx=True, split_concat_eq=True)
+
+
+def execute_composed(code, memory, fields, **options):
+    """Split at reached first local calls, without recompiling or slicing ELF.
+
+    Returns direct prefix exits and (boundary, suffix exits) groups. The
+    caller must prove prefix coverage and coverage conditional on every
+    boundary guard. All state, including frame and return PC, is transferred.
+    A prefix may reject directly; no presumed route is introduced.
+    """
+    visits = [0]
+    direct, groups = [], []
+    for row in execute(code, memory, fields, _cut=True, _visits=visits, **options):
+        if isinstance(row, CallBoundary):
+            # The dispatcher/call prefix must not modify user-visible fields
+            # or emit events. All actual machine state still flows onward.
+            _, _, state, _, _, _ = row.state
+            check(all(z.eq(state[loc], memory[loc]) for loc in fields)
+                  and state.get(EVENT_KEY, ()) == memory.get(EVENT_KEY, ()),
+                  "call prefix modified observable state")
+            groups.append((row, list(execute(code, memory, fields, _initial=row.state,
+                                             _visits=visits, **options))))
+        else:
+            direct.append(row)
+    return direct, groups
+
+
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False,
+            _cut=False, _initial=None, _visits=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
     check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
           "invalid syscall observation context")
@@ -175,13 +244,17 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
 
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
-    pending = [(0, regs, memory.copy(), z.BoolVal(True), 0, ())]
-    visits = 0
+    if _initial is not None:
+        pc, r, m, guard, budget, frames = _initial
+        pending = [(pc, r.copy(), m.copy(), guard, budget, frames)]
+    else:
+        pending = [(0, regs, memory.copy(), z.BoolVal(True), 0, ())]
+    visits = _visits if _visits is not None else [0]
     while pending:
         pc, regs, mem, guard, back_edges, frames = pending.pop()
         while True:
-            visits += 1
-            check(0 <= pc < len(code) and visits <= 20000, "unsupported or excessive paths")
+            visits[0] += 1
+            check(0 <= pc < len(code) and visits[0] <= 20000, "unsupported or excessive paths")
             op, pair, off, imm = code[pc]
             pc += 1
             dst, src = pair & 15, pair >> 4
@@ -237,7 +310,11 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                       "unsupported external or local call")
                 frames += ((pc, tuple(regs[r] for r in range(6, 11))),)
                 regs[10] = (10 + len(frames), 0)
+                call_pc = pc - 1
                 pc += imm
+                if _cut and len(frames) == 1:
+                    yield CallBoundary(call_pc, (pc, regs, mem, guard, back_edges, frames))
+                    break
                 continue
             if op == 5 or base in BRANCH:
                 check((back_edge_limit is not None or off >= 0) and 0 <= pc + off < len(code),
