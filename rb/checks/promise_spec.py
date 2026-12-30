@@ -137,18 +137,25 @@ def match_layout(program, declared):
           and not program.remaining and not program.group
           and size == program.input_size and inputs == program.inputs,
           "expected exact fixed account ABI")
-    lengths = {}
+    lengths, views = {}, set()
     for name,flags,fields,end,metadata_size in roles:
         a = program.accounts[name]
         check(a.flags == flags and not a.alias and not a.target and not a.pinned
-              and not a.interface and fields == a.fields,
+              and not a.interface and fields.keys() == a.fields.keys(),
               "ABI differs from promise")
+        for field,(offset,kind) in fields.items():
+            actual_offset,actual_kind=a.fields[field]
+            check(offset==actual_offset,"ABI field offset differs")
+            if kind!=actual_kind:
+                check(kind=="pubkey" and actual_kind=="opaque32",
+                      "only read-only 32-byte key view supported")
+                views.add(name+"."+field)
         if metadata_size is None:
             check(a.size == end-88,"ABI differs from promise")
         else:
             check(a.size is None and not a.fields and "mut" not in a.flags,"expected metadata-only source account")
             lengths[name]=metadata_size
-    return lengths
+    return lengths, views
 
 
 def example(line, env):

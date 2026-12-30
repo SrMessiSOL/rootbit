@@ -16,13 +16,13 @@ BRANCH = {v: compare[k] for k, v in JUMPS.items()}
 ARITH = {v: math[k] for k, v in ALU.items()}
 
 
-def entry(program, image, *, context=False, metadata_sizes=None):
+def entry(program, image, *, context=False, metadata_sizes=None, read_views=None):
     """Use a valid serialized layout, varying privileges independently of declarations."""
-    extended = context or bool(metadata_sizes) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
+    extended = context or bool(metadata_sizes) or bool(read_views) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
         next(iter(program.accounts.values())).flags != {"signer", "mut", "owned"}
         or any(t not in ("u8","u64") for _,t in next(iter(program.accounts.values())).fields.values()))
     if len(program.accounts) > 1 or extended:
-        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes)
+        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes, read_views=read_views)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
@@ -42,7 +42,7 @@ def entry(program, image, *, context=False, metadata_sizes=None):
 
 
 
-def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None):
+def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, read_views=None):
     """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
 
     Count, sizes, non-duplicate encoding and input extent are assumptions.
@@ -59,6 +59,8 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None):
     env, fields, permissions = {}, {}, {}
     pid = [z.FreshConst(z.BitVecSort(64)) for _ in range(4)]
     cursor = 8
+    read_views=frozenset(read_views or ())
+    matched_views=set()
     metadata_sizes = dict(metadata_sizes or {})
     check(set(metadata_sizes) <= set(program.accounts), "unknown metadata-only account")
     def put(offset, width, value):
@@ -106,14 +108,19 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None):
             scalar_field(name+".lamports",cursor+72,"u64")
         put(cursor+80,8,word(size))
         for field,(offset,kind) in a.fields.items():
-            if kind.startswith("opaque"):
-                check(metadata, "opaque fields require extended fixed ABI")
-                continue  # no memory operations into opaque regions are admitted
             key = name+"."+field
+            if key in read_views:
+                check(kind=="opaque32","expected exact read-only key view")
+                matched_views.add(key)
+                kind="pubkey"
+            elif kind.startswith("opaque"):
+                check(metadata, "opaque fields require extended fixed ABI")
+                continue  # no memory operations into other opaque regions are admitted
             cells = key_field(key,cursor+offset) if kind == "pubkey" else [scalar_field(key,cursor+offset,kind)]
             for loc in cells:
                 fields[loc] = key
         cursor += 10336 + ((size + 7) & ~7)
+    check(matched_views==read_views,"unknown read-only key view")
     put(cursor,8,word(program.input_size))
     cursor += 8
     for name,(offset,kind) in program.inputs.items():
