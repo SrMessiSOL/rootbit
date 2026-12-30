@@ -3,13 +3,15 @@ on:
   push:
     branches: [experiment/interop-replays]
     paths:
-      - 'interop/rootscript/**'
-      - 'interop/mycelium/**'
+      - 'interop/**'
+      - '.github/workflows/interop-engines.yml'
       - '.github/workflows/interop.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  engines:
+    uses: ./.github/workflows/interop-engines.yml
   compatibility:
     name: ${{ matrix.project }} on unified compiler
     runs-on: ubuntu-24.04
@@ -43,4 +45,42 @@ jobs:
         with:
           name: ${{ matrix.project }}-${{ github.sha }}
           path: ${{ runner.temp }}/interop
+          if-no-files-found: error
+  differential:
+    name: Compare Rattlesnake with both Agave modes
+    needs: [compatibility, engines]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: interop-engine-*
+          path: ${{ runner.temp }}/engines
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: mycelium-${{ github.sha }}
+          path: ${{ runner.temp }}/corpus
+      - name: Replay ELF, compare all output, check independent results
+        env:
+          CORPUS: ${{ runner.temp }}/corpus
+          ENGINES: ${{ runner.temp }}/engines
+          OUT_DIR: ${{ runner.temp }}/replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          (cd "$ENGINES" && sha256sum -c agave-run.sha256 runner.sha256)
+          chmod +x "$ENGINES/runner" "$ENGINES/agave-run"
+          bash interop/rattlesnake/run.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sbpf-replay-${{ github.sha }}
+          path: ${{ runner.temp }}/replay
           if-no-files-found: error

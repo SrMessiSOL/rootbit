@@ -1,11 +1,6 @@
 name: Pinned sBPF runners
 on:
   workflow_call:
-  push:
-    branches: [experiment/interop-replays]
-    paths:
-      - '.github/workflows/interop-engines.yml'
-      - 'interop/rattlesnake/fetch.sh'
 permissions:
   contents: read
 jobs:
