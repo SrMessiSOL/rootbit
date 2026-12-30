@@ -21,6 +21,17 @@ preserve equality on fallthrough. After forwarding, at most three rounds
 remove private transfers whose destinations are dead on every successor,
 including loop edges. Inconclusive liveness stops deletion.
 
+## Pass ordering
+
+The [first Actions run](https://github.com/SrMessiSOL/rootbit/actions/runs/52858343051/job/163633229917)
+extended register lifetimes before baseline copy coalescing finished.
+It made 19 transactions more expensive across three independent workloads.
+The matrix shrank in aggregate but failed its per-transaction gate. Finish
+ordinary allocation and forwarding first. Then reuse equal registers
+across reads before considering any new live ranges. These last operations
+can replace transfers one for one or remove them. No workload names,
+input vectors or measurements enter the choice.
+
 ## Reproduce on GitHub Actions
 
 Use an Ubuntu 24.04 runner, Python 3.13 and the revision recorded in the

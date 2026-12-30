@@ -238,29 +238,7 @@ def _retire_frame_values(c):
         compact(c, skip)
 
 
-def promote(c):
-    if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
-            or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
-        return
-    live = _live(c)
-    if live is None:
-        return
-    for lo, hi in _regions(c):
-        _promote(c.insns, lo, hi, live)
-
-    if getattr(c, "frame_values", False):
-        # Promote residual lifetimes across proven non-frame reads only.
-        # The destination and base are both busy at the crossing. Unknown
-        # aliases could observe the store and therefore split this scan.
-        reads = _outside_reads(c)
-        if reads:
-            live = _live(c)
-            if live is None:
-                return
-            for lo, hi in _regions(c, protect_bases=True, reads=reads):
-                if not reads.isdisjoint(range(lo, hi)):
-                    _promote(c.insns, lo, hi, live)
-
+def _coalesce_moves(c):
     # Moving a spill to a register can make both the save and the reload
     # redundant. Recompute liveness between rounds, using disjoint edits
     # within each round. Never insert or move an instruction across a guard.
@@ -281,8 +259,35 @@ def promote(c):
         if not skip:
             break
         compact(c, skip)
-    if getattr(c, "source_reuse", False):
-        _reuse_sources(c)
-        if getattr(c, "frame_values", False):
-            _reuse_sources(c, through_reads=True)
-            _retire_frame_values(c)
+
+
+def promote(c):
+    if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
+            or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
+        return
+    live = _live(c)
+    if live is None:
+        return
+    for lo, hi in _regions(c):
+        _promote(c.insns, lo, hi, live)
+    _coalesce_moves(c)
+    if not getattr(c, "source_reuse", False):
+        return
+    _reuse_sources(c)
+    if not getattr(c, "frame_values", False):
+        return
+
+    # Complete the baseline first. A longer live range introduced earlier
+    # can occupy the register that would have removed a local pair of moves.
+    # Prefer an existing equal register over allocating a new one.
+    _reuse_sources(c, through_reads=True)
+    reads = _outside_reads(c)
+    if reads:
+        live = _live(c)
+        if live is None:
+            return
+        for lo, hi in _regions(c, protect_bases=True, reads=reads):
+            if not reads.isdisjoint(range(lo, hi)):
+                _promote(c.insns, lo, hi, live)
+        _coalesce_moves(c)
+    _retire_frame_values(c)

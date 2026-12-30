@@ -98,11 +98,13 @@ def run(server, directory):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--server", type=Path, help="Packaged Rootbit CLI to compare against source")
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("CI requires assertions")
+    command = [str(args.server.resolve())] if args.server else CLI
     with TemporaryDirectory() as tmp, subprocess.Popen(
-        [*CLI, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=tmp
+        [*command, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=tmp
     ) as server:
         try:
             report = run(server, Path(tmp))

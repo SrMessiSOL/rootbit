@@ -27,7 +27,7 @@ For example, replace the path below with the absolute path in that environment.
 To use a source checkout with dependencies already installed, launch its
 Python with `-B /absolute/path/to/rootbit.py mcp`. The optional SDK stays
 outside the ordinary CLI import path. CI uses the pinned Linux wheels in
-`tools/security/{litesvm,z3,mcp}.lock`.
+`tools/security/{litesvm,distribution,mcp}.lock`.
 
 ## Try one program
 
@@ -69,6 +69,8 @@ source, 48 KiB total and 256 KiB of serialized result.
 
 [GitHub Actions](../../.github/workflows/sdk-proof-mcp.yml) drives the CLI
 from a separate working directory with an independent JSON-RPC client.
+Source, the Python zipapp and the installed console script must return
+identical reports, including measured CU and verification outcomes.
 The `mcp-<commit>` artifact includes the round trip and negative checks.
 `check_vm.py` covers multi-account rollback, rejected layouts and malformed
 inputs separately. No RPC endpoints, wallet credentials or real assets are
