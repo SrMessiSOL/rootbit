@@ -87,6 +87,8 @@ class Compiler(Assembler):
         self.frame_registers = False
         self.source_reuse = False
         self.frame_values = False
+        self.shift_pairs = False
+        self.flow_values = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2510,6 +2512,12 @@ class Compiler(Assembler):
         if self.frame_registers:
             from .frame_registers import promote
             promote(self)
+        if self.shift_pairs or self.flow_values:
+            from .shift_pairs import compact_shifts
+            compact_shifts(self)
+        if self.flow_values:
+            from .known_bits import simplify
+            simplify(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -2527,7 +2535,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
-                    quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False):
+                    quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
+                    shift_pairs=False, flow_values=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2551,6 +2560,12 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(frame_values) is bool and (not frame_values or source_reuse),
           "frame values require source reuse")
     compiler.frame_values = frame_values
+    check(type(shift_pairs) is bool and (not shift_pairs or frame_values),
+          "shift pairs require frame values")
+    check(type(flow_values) is bool and (not flow_values or frame_values),
+          "flow values require frame values")
+    compiler.shift_pairs = shift_pairs
+    compiler.flow_values = flow_values
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")

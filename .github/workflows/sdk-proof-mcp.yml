@@ -1,14 +1,14 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values]
 permissions:
   contents: read
 env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
   compare:
-    name: Signed frame-value comparison
+    name: Signed frame, shift and known-bit comparisons
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -23,6 +23,7 @@ jobs:
           git merge-base --is-ancestor 9fcf2cce2d0385064d722dbfd11483d684bfc77f HEAD
           git merge-base --is-ancestor deabb295c384a14aad04182a901cc7c5075e9979 HEAD
           git merge-base --is-ancestor af0316ba1d80df97d455b3c9344eaaa52acde3cd HEAD
+          git merge-base --is-ancestor 848fb2d7c97dba7594dff7a445a2cd56007ed5dc HEAD
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -31,8 +32,15 @@ jobs:
           set -euo pipefail
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
           export PYTHONPATH="$PWD:$PWD/tests"
-          python -B -m unittest -v test_frame_values
-          python -B -u -m scale.matrix.frame_values --out "$RUNNER_TEMP/frame-values.json"
+          python -B -m unittest -v test_frame_values test_known_bits test_shift_pairs
+          python -B -u -m test_flow_division -v > "$RUNNER_TEMP/division.txt"
+          cat "$RUNNER_TEMP/division.txt"
+          git worktree add --detach "$RUNNER_TEMP/pr125" 848fb2d7c97dba7594dff7a445a2cd56007ed5dc
+          (
+            cd "$RUNNER_TEMP/pr125"
+            PYTHONPATH="$PWD:$PWD/tests" python -B -u -m scale.matrix.frame_values --out "$RUNNER_TEMP/frame-values.json"
+          )
+          python -B -u -m scale.matrix.flow_values --out "$RUNNER_TEMP/flow-values.json" --reference "$RUNNER_TEMP/frame-values.json"
       - name: Recheck path partitions and the original decision certificate
         run: |
           set -euo pipefail
@@ -42,7 +50,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: frame-values-${{ github.sha }}
-          path: ${{ runner.temp }}/frame-values.json
+          path: |
+            ${{ runner.temp }}/frame-values.json
+            ${{ runner.temp }}/flow-values.json
+            ${{ runner.temp }}/division.txt
           if-no-files-found: error
   mcp:
     name: MCP stdio, CLI artifacts and LiteSVM

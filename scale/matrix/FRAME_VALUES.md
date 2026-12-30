@@ -56,3 +56,6 @@ the artifact. The report records tool versions, options, dispatch seed
 and each case's CU. Direct stack loads and stores are static instruction
 counts. They exclude indirect memory operations. These are finite examples,
 with no guarantee of improvement or equivalence for untested programs.
+
+The [next comparison](FLOW_VALUES.md) pins this pass as its control and
+measures two optional simplifications after register allocation.
