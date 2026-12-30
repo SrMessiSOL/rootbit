@@ -1,7 +1,7 @@
-name: Private frame registers
+name: Unified arithmetic and reserve ledger
 on:
   pull_request:
-    branches: [experiment/word-size]
+    branches: [experiment/frame-registers]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [test_word_quotients, scale.matrix.word_small, test_frame_examples]
+        suite: [test_word_quotients, test_frame_examples]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

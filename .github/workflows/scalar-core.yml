@@ -1,0 +1,93 @@
+name: Unified compiler on Percolator Lean Core
+on:
+  pull_request:
+    branches: [experiment/frame-registers]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  COMPILER: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  integrated-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      ROOTBIT_HOME: ${{ github.workspace }}/rootbit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.COMPILER }}
+          path: rootbit
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1ad011a072759d62c075f1038efbe9330b6c0a3b
+          path: frozen
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: f751be7944f89d2f388af8ffc865ff0a96c91820
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: SrMessiSOL/percolator-rootbit
+          ref: 7e89ef30fc145c05bf813ab591c0c40cfb3e4e16
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Verify the comparison harness and compiler revision
+        working-directory: rootbit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMPILER"
+          echo "Compiler and harness commit $COMPILER" >> "$GITHUB_STEP_SUMMARY"
+          python -IS tools/security/check-pins.py
+          python tools/refresh.py --check
+      - name: Install pinned VM and solver
+        working-directory: rootbit
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Require the previous ELF under the original compiler options
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
+        working-directory: control/lean_core
+        run: |
+          python -I - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          import integrated
+          Path(os.environ["RUNNER_TEMP"], "baseline.elf").write_bytes(integrated.build())
+          PY
+      - name: Verify both frozen ELF hashes, all 23 selectors and continuous state
+        env:
+          ROOTBIT_HOME: ${{ github.workspace }}/frozen
+        run: |
+          set -euo pipefail
+          mkdir report
+          python -I core/lean_core/integrated.py --baseline "$RUNNER_TEMP/baseline.elf" \
+            --costs report/costs.csv --output report/core.elf | tee report/core.md
+          python -I core/tests/test_matcher_slots.py --image report/core.elf
+          cat report/core.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check current codegen against frozen Core, then isolate field ranges
+        run: |
+          set -euo pipefail
+          python -I rootbit/scale/matrix/field_core.py core report | tee report/field-core.md
+          cat report/field-core.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Replay the corrected scalar and unified profiles on 23-selector Lean Core
+        run: |
+          set -euo pipefail
+          python -I -B rootbit/scale/matrix/scalar_core.py core report \
+            "$RUNNER_TEMP/baseline.elf" "$COMPILER" | tee report/scalar-core.md
+          cat report/scalar-core.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: scalar-core-${{ env.COMPILER }}
+          path: report/
+          if-no-files-found: error
