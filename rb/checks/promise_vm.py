@@ -376,14 +376,19 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                     pc += off
                     back_edges += cost
                 elif not z.is_false(take):
-                    taken = z.And(guard, take)
-                    if exhausted:
-                        # An exhausted branch may be dropped only if its complete
-                        # path condition is UNSAT. SAT and UNKNOWN fail closed.
-                        dead_path(taken)
-                    else:
-                        pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost, frames))
-                    guard = z.And(guard, z.Not(take))
+                    # A repeated or implied test may be constant under this
+                    # path. Keep the entire specialized guard; discard only
+                    # syntactic false, never SAT/UNKNOWN or a heuristic guess.
+                    taken = guarded_goal(guard, take)
+                    remaining = guarded_goal(guard, z.Not(take))
+                    if not z.is_false(taken):
+                        if exhausted:
+                            dead_path(taken)
+                        else:
+                            pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost, frames))
+                    if z.is_false(remaining):
+                        break
+                    guard = remaining
                 continue
             if op in WRITE or op == 0x7a:
                 size = 8 if op == 0x7a else WRITE[op]
