@@ -1,11 +1,11 @@
 """Opt-in relational proofs for checked unsigned scalar lowering.
 
-Uses affine integer expressions and optional constant-divisor relations.
+Uses affine integer expressions and optional quotient and field relations.
 An operation contributes its checked range only *after* its own proof query.
 No program-specific rules; unknown IR disables the pass for the remainder.
 """
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 MAX=(1 << 64)-1
 
@@ -20,16 +20,19 @@ def require(ok):
 class State:
     names: dict
     reach: object
+    reads: dict = field(default_factory=dict)
     def fork(self):
-        return State(self.names.copy(),self.reach)
+        return State(self.names.copy(),self.reach,self.reads.copy())
 
 class RelationalBounds:
     # Elapsed time depends on machine load and must never select ELF bytes.
     # Bound solver work per query, in a context local to this compilation.
     def __init__(self,program,*,work_limit=100000,max_queries=192,max_rows=768,
-                 quotient_relations=False):
+                 quotient_relations=False,extended_bounds=False):
         if type(quotient_relations) is not bool:
             raise ValueError("expected explicit quotient relations policy")
+        if type(extended_bounds) is not bool or (extended_bounds and not quotient_relations):
+            raise ValueError("extended bounds require quotient relations")
         try:
             import z3
         except ModuleNotFoundError as exc:
@@ -39,6 +42,11 @@ class RelationalBounds:
         self.z=z3
         self.program=program
         self.quotient_relations=quotient_relations
+        self.extended_bounds=extended_bounds
+        self.members={}
+        if extended_bounds and not any(a.alias for a in program.accounts.values()):
+            from .field_ranges import FieldRanges
+            self.members=FieldRanges(program).members
         self.ctx=z3.Context()
         self.work_limit=work_limit
         self.max_queries=max_queries
@@ -82,9 +90,14 @@ class RelationalBounds:
             require(a is not None and a.size is not None and node.attr in a.fields)
             _,kind=a.fields[node.attr]
             require(kind in ('u8','u32','u64'))
-            # Every field read is a fresh word. Only a local snapshot
-            # links later values; memory writes or aliasing cannot stale it.
-            return self.word(2**{'u8':8,'u32':32,'u64':64}[kind]-1)
+            key=node.value.id,node.attr
+            if key in self.state.reads:
+                return self.state.reads[key]
+            value=self.word(2**{'u8':8,'u32':32,'u64':64}[kind]-1)
+            # Share the symbolic value only. Account loads still execute.
+            if key in self.members:
+                self.state.reads[key]=value
+            return value
         require(isinstance(node,ast.BinOp))
         # Evaluation order matches value() in the checked compiler.
         a,b=self.value(node.left),self.value(node.right)
@@ -95,14 +108,22 @@ class RelationalBounds:
         elif isinstance(node.op,ast.Mult) and (z.is_int_value(a) or z.is_int_value(b)):
             v=a*b
         elif (self.quotient_relations and isinstance(node.op,ast.BitOr)
-              and isinstance(node.left,ast.Constant) and isinstance(node.right,ast.Constant)
-              and node.right.value==0 and node.left.value>0):
-            # The checked integer lowerer emits (literal | 0) != 0
+              and isinstance(node.right,ast.Constant) and node.right.value==0
+              and (self.extended_bounds or isinstance(node.left,ast.Constant) and node.left.value>0)):
+            # The checked integer lowerer emits (divisor | 0) != 0
             # before a single-word division. Keep the runtime guard.
             return a
         elif self.quotient_relations and isinstance(node.op,(ast.Div,ast.Mod)):
-            # Only a positive literal in the checked IR. Never infer a
-            # nonzero divisor from a later guard or a simplified variable.
+            if self.extended_bounds and not isinstance(node.right,ast.Constant):
+                # Both operands have already been evaluated. On successful
+                # unsigned division a = q*b + r with b >= 1 and 0 <= r < b.
+                # Overapproximate each result independently. Do not propose
+                # removal of the divisor guard or infer a nonlinear identity.
+                result=self.word()
+                self.assume(z.And(b>0,result<=a))
+                if isinstance(node.op,ast.Mod):
+                    self.assume(result<b)
+                return result
             require(isinstance(node.right,ast.Constant) and node.right.value>0)
             # The dividend is a nonnegative word after its own checks.
             # Z3 Int division therefore agrees with unsigned floor division.
@@ -143,7 +164,8 @@ class RelationalBounds:
             require(name in a.names and name in b.names)
             left,right=a.names[name],b.names[name]
             names[name]=left if z.eq(left,right) else z.If(pick,left,right)
-        return State(names,reach)
+        reads={k:v for k,v in a.reads.items() if k in b.reads and z.eq(v,b.reads[k])}
+        return State(names,reach,reads)
 
     def before(self,row,line):
         self.candidates.clear()
@@ -190,6 +212,9 @@ class RelationalBounds:
                 require(account is not None and account.size is not None and row[2] in account.fields
                         and account.fields[row[2]][1] in ('u8','u32','u64'))
                 self.value(row[4])
+                # A store follows evaluation of the entire RHS. Invalidate
+                # every possible alias, including other roles and fields.
+                self.state.reads.clear()
             else:
                 raise OutsideSubset()
         except OutsideSubset:

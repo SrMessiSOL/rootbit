@@ -1,7 +1,7 @@
 name: Rootbit optimization evidence
 on:
   pull_request:
-    branches: [experiment/frame-registers, experiment/unified-checked]
+    branches: [experiment/frame-registers, experiment/unified-checked, experiment/checked-ratios-and-reloads]
   workflow_dispatch:
 permissions:
   contents: read
@@ -91,6 +91,11 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          path: prior
+          ref: 3cb2a2462ebc49af16afe012b29dac45da4e4f28
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
           path: compiler
           ref: ${{ env.LAYOUT_SHA }}
           persist-credentials: false
@@ -112,6 +117,15 @@ jobs:
             test "$(git rev-parse HEAD)" = dde90cf76ed637b6a69bcbff7d57d4ff9e291f60
             PYTHONPATH="$PWD:$PWD/tests" python -m scale.matrix.unified --out "$report/reference-113.json"
           )
+          (
+            cd ../prior
+            test "$(git rev-parse HEAD)" = 3cb2a2462ebc49af16afe012b29dac45da4e4f28
+            export PYTHONPATH="$PWD:$PWD/tests"
+            mkdir -p "$report/prior"
+            cp "$report/reference-113.json" "$report/prior/"
+            python -m scale.matrix.unified --out "$report/prior/unified.json"
+            python -m scale.matrix.checked_trials "$report/prior"
+          )
           python -m scale.matrix.scalar_cleanup --out "$report/scalar.json"
           python -m scale.matrix.fixed_layout --out "$report/isolated.json"
           python -m scale.matrix.fixed_layout --combined --out "$report/incremental.json"
@@ -121,6 +135,7 @@ jobs:
           python -m scale.matrix.word_small --out "$report/frames-112.json"
           python -m scale.matrix.unified --reference "$report/frames-112.json" --out "$report/unified.json" | tee -a "$GITHUB_STEP_SUMMARY"
           python -m scale.matrix.checked_trials "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m scale.matrix.checked_trials "$report" --extend | tee -a "$GITHUB_STEP_SUMMARY"
           python scale/matrix/ci_summary.py --out "$report" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify the harness manifest
         working-directory: compiler

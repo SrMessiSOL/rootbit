@@ -21,11 +21,15 @@ def main(folder):
         assert json.loads((linked.ROOT / f"{name}.contract.json").read_bytes()) == contract
         source = (linked.ROOT / "sources" / (name + ".root")).read_bytes()
         images, identity = unified.build(source, name, profiles=(unified.TRIAL, PROFILES["together"]))
+        (control_image, candidate), expanded = unified.build(
+            source, name, profiles=(PROFILES["together"],
+                                    dict(PROFILES["together"], extended_bounds=True, fused_borrow=True)))
+        assert control_image == images[-1]
         vectors = replay.gen(name)
         assert vectors == prior[name]["cases"] and len(vectors) == unified.word_small.PINS[name][0]
         control = prior[name]["receipts"]["rootbit-proof"]
         results[name] = {}
-        for profile, image in zip(("integrated", "together"), images, strict=True):
+        for profile, image in zip(("integrated", "together", "extended"), [*images, candidate], strict=True):
             view = linked.canonical_code_view(image)
             queries = []
             proof = linked.verify(view, contract, merged=True, timeout_ms=30000, queries=queries)
@@ -43,7 +47,8 @@ def main(folder):
             print(name, profile, len(image), "bytes", ok["mean"], "CU per success,",
                   reject["mean"], "CU per rejection,", len(queries), "linked queries")
             (folder / f"{name}-{profile}.so").write_bytes(image)
-            results[name][profile] = dict(**identity, source_sha256=linked.sha(source),
+            ir_hash = expanded["candidate_ir_sha256"] if profile == "extended" else identity["ir_sha256"]
+            results[name][profile] = dict(ir_sha256=ir_hash, source_sha256=linked.sha(source),
                                           elf_sha256=linked.sha(image), proof=proof, queries=queries,
                                           accepted=ok, rejected=reject, receipts=rows)
             control = rows

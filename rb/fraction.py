@@ -283,6 +283,15 @@ def _blocks(lower, z, digits, base):
     # (B-1)*q + borrow fits a word. Bias the top digit by B.
     borrow = "0"
     for word, d in zip(z[3:-1], den, strict=True):
+        if lower.fused_borrow:
+            # 0 <= borrow <= q < B and d,w < B. Before subtraction
+            # q <= (B-d)*q+w < B*(q+1) <= B^2. Split the saved value
+            # once. Its high digit is the complement of the new borrow
+            # relative to q, so the next iteration has the same bound.
+            t = bind(f"({base} - {d}) * {q} + {word} - {borrow}")
+            emit(f"{word} = {t} % {base}")
+            borrow = bind(f"{q} - {t} / {base}")
+            continue
         product = bind(f"{d} * {q} + {borrow}")
         diff = bind(f"{word} + {base} - ({product} % {base})")
         emit(f"{word} = {diff} % {base}")

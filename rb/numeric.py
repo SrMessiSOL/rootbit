@@ -63,6 +63,7 @@ class Lower:
         self.signed_word = False
         self.skip_quotient_zeros = False
         self.word_quotients = False
+        self.fused_borrow = False
         self.out = []
         self.serial = 0
         self.types = {}
@@ -896,7 +897,7 @@ class Lower:
 
 
 def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_word=False,
-                   skip_quotient_zeros=False, word_quotients=False):
+                   skip_quotient_zeros=False, word_quotients=False, fused_borrow=False):
     """Physical scalar lowering. No source parser or function type inference."""
     from .typed_calls import CheckedProgram
     check(analysis.entry is not None and not analysis.fallback, "incomplete semantic model")
@@ -915,8 +916,9 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_wo
     c.signed_word = signed_word and _word_entry(analysis)
     check(type(skip_quotient_zeros) is bool, "expected explicit quotient zero policy")
     c.skip_quotient_zeros = skip_quotient_zeros
-    _check_quotient_policy(skip_quotient_zeros, word_quotients)
+    _check_quotient_policy(skip_quotient_zeros, word_quotients, fused_borrow)
     c.word_quotients = word_quotients
+    c.fused_borrow = fused_borrow
     # Structured code with more statements than a frame has word slots
     # benefits from avoiding materialized three-way comparisons.
     c.large_body = compact_predicates or len(analysis.entry.statements) > 4096 // 8
@@ -956,17 +958,19 @@ def lower_analyzed(analysis, models=None, *, compact_predicates=False, signed_wo
     return "\n".join(c.out),c.layouts
 
 
-def _check_quotient_policy(prefix, blocks):
+def _check_quotient_policy(prefix, blocks, fused):
     check(type(blocks) is bool and not (blocks and prefix),
           "expected one explicit word quotient policy")
+    check(type(fused) is bool and (not fused or blocks),
+          "fused borrow requires word quotients")
 
 
 def lower(source, *, models=None, compact_predicates=False, signed_word=False, byte_stores=False,
-          skip_quotient_zeros=False, word_quotients=False):
+          skip_quotient_zeros=False, word_quotients=False, fused_borrow=False):
     # The explicit mode gives old u8/u64/u128 programs byte stability.
     check(type(signed_word) is bool, "expected explicit signed word policy")
     check(type(skip_quotient_zeros) is bool, "expected explicit quotient zero policy")
-    _check_quotient_policy(skip_quotient_zeros, word_quotients)
+    _check_quotient_policy(skip_quotient_zeros, word_quotients, fused_borrow)
     code = re.sub(r"#.*", "", source)
     if not re.search(r"(?m)^\s*checked integers\s*$", code):
         check("__rbi_marker" not in code.split(), "reserved integer marker")
@@ -980,7 +984,7 @@ def lower(source, *, models=None, compact_predicates=False, signed_word=False, b
     if analysis.entry:
         return lower_analyzed(analysis, models, compact_predicates=compact_predicates,
                               signed_word=signed_word, skip_quotient_zeros=skip_quotient_zeros,
-                              word_quotients=word_quotients)
+                              word_quotients=word_quotients, fused_borrow=fused_borrow)
     leaves = {}
     original_source = source
     if re.search(r"(?m)^\s*(?:native fn |endfn\b|with mut )", code):
@@ -1010,6 +1014,7 @@ def lower(source, *, models=None, compact_predicates=False, signed_word=False, b
         c = Lower()
     c.skip_quotient_zeros = skip_quotient_zeros
     c.word_quotients = word_quotients
+    c.fused_borrow = fused_borrow
     started = False
     c.typed_calls = []
     for i, raw in enumerate(source.splitlines(), 1):

@@ -40,12 +40,21 @@ def build(source, name, *, loop=False, profiles=None):
     blob = ir.encode_typed(source.decode(), **lowering)[0]
     repeat = ir.encode_typed(source.decode(), **lowering)[0]
     require(blob == repeat, f"{name}: non-reproducible IR")
-    images = []
+    images, hashes = [], dict(ir_sha256=digest(blob))
     for opts in profiles or (LOOP_BASE if loop else BASE, TRIAL):
-        raw = compile_program(blob, **opts)[0]
-        require(raw == compile_program(repeat, **opts)[0], f"{name}: non-reproducible ELF")
+        opts = dict(opts)
+        current, rebuilt = blob, repeat
+        if opts.pop("fused_borrow", False):
+            # This option acts during checked integer lowering, before codegen.
+            require(len(images) == 1, "use the original IR for the control")
+            current = ir.encode_typed(source.decode(), **lowering, fused_borrow=True)[0]
+            rebuilt = ir.encode_typed(source.decode(), **lowering, fused_borrow=True)[0]
+            require(current == rebuilt, f"{name}: non-reproducible candidate IR")
+            hashes["candidate_ir_sha256"] = digest(current)
+        raw = compile_program(current, **opts)[0]
+        require(raw == compile_program(rebuilt, **opts)[0], f"{name}: non-reproducible ELF")
         images.append(raw)
-    return images, dict(ir_sha256=digest(blob))
+    return images, hashes
 
 
 def metrics(rows):

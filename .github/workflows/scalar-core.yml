@@ -1,7 +1,7 @@
 name: Unified compiler on Percolator Lean Core
 on:
   pull_request:
-    branches: [experiment/frame-registers, experiment/unified-checked]
+    branches: [experiment/frame-registers, experiment/unified-checked, experiment/checked-ratios-and-reloads]
   workflow_dispatch:
 permissions:
   contents: read
