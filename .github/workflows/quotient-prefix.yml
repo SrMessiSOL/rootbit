@@ -1,15 +1,44 @@
-name: Quotient prefix experiment
+name: Word quotient experiment
 on:
   pull_request:
-    branches: [experiment/reserve-peer]
+    branches: [experiment/quotient-prefix]
   workflow_dispatch:
 permissions:
   contents: read
 env:
   COMPILER: 5ed6346e2b94e39e344d87d6368cab38aa481890
+  PROFILER: 72c8d2aaf5af8b832c8c9a38ed17948a33510cc9
   HARNESS: ${{ github.event.pull_request.head.sha || github.sha }}
   PYTHONDONTWRITEBYTECODE: "1"
 jobs:
+  signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [test_word_quotients, scale.matrix.word_small]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.HARNESS }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Replay signed transactions with independent oracles
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HARNESS"
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          PYTHONPATH="$PWD:$PWD/tests" python -B -u -m "$SUITE" --out "$RUNNER_TEMP/$SUITE.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.suite }}-${{ env.HARNESS }}
+          path: ${{ runner.temp }}/${{ matrix.suite }}.json
+          if-no-files-found: error
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -59,6 +88,11 @@ jobs:
           path: harness
           ref: ${{ env.HARNESS }}
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: profiler
+          ref: ${{ env.PROFILER }}
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -70,6 +104,7 @@ jobs:
           exec > >(tee results/build.log) 2>&1
           test "$(git -C compiler rev-parse HEAD)" = "$COMPILER"
           test "$(git -C harness rev-parse HEAD)" = "$HARNESS"
+          test "$(git -C profiler rev-parse HEAD)" = "$PROFILER"
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r compiler/tools/security/z3.lock -r compiler/tools/security/litesvm.lock
           platform="$RUNNER_TEMP/platform"
           mkdir "$platform"
@@ -81,6 +116,7 @@ jobs:
           {
             echo "Compiler $COMPILER"
             echo "Harness $HARNESS"
+            echo "Profiler $PROFILER"
             python --version
             python -m pip list
             "$platform/rust/bin/rustc" --version --verbose
@@ -114,6 +150,11 @@ jobs:
         run: |
           set -euo pipefail
           python -B -m scale.matrix.quotient_prefix ../results | tee -a ../results/summary.md "$GITHUB_STEP_SUMMARY"
+      - name: Check word quotients and account for every direct stack access
+        working-directory: harness
+        run: |
+          set -euo pipefail
+          python -B -u -m scale.matrix.word_ledger ../results | tee -a ../results/summary.md "$GITHUB_STEP_SUMMARY"
       - name: Verify action pins and generated manifests
         if: always()
         shell: bash
@@ -125,6 +166,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: quotient-ledger-${{ env.HARNESS }}
+          name: word-ledger-${{ env.HARNESS }}
           path: results/
           if-no-files-found: error
