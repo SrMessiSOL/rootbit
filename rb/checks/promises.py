@@ -37,7 +37,9 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         if z.is_false(goal):
             return None
         solver = z.SolverFor("QF_BV")
-        solver.set(timeout=12000)
+        # Keep a bounded but sufficient budget for nonlinear bit-vector goals.
+        # UNKNOWN still fails closed; no claim is accepted on timeout.
+        solver.set(timeout=30000)
         solver.add(goal)
         result = solver.check()
         check(result != z.unknown, "inconclusive solver result")
