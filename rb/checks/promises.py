@@ -71,16 +71,24 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         exits = list(vm.execute(code, mem, fields, **options))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
+    linear_proofs = [0]
     def witness(goal, label):
         goal = z.simplify(goal)
         if z.is_false(goal):
             return None
         solver = z.SolverFor("QF_BV")
-        # Keep a bounded but sufficient budget for nonlinear bit-vector goals.
-        # UNKNOWN still fails closed; no claim is accepted on timeout.
-        solver.set(timeout=30000)
+        solver.set(timeout=500)
         solver.add(goal)
         result = solver.check()
+        if result == z.unknown:
+            # A conservative arithmetic abstraction can establish UNSAT
+            # without bit-blasting every carry. Never use an abstract model.
+            from .promise_linear import abstract_unsat
+            if abstract_unsat(goal):
+                linear_proofs[0] += 1
+                return None
+            solver.set(timeout=30000)
+            result = solver.check()
         check(result != z.unknown, f"inconclusive solver result: {label}: {solver.reason_unknown()}")
         return solver.model() if result == z.sat else None
 
@@ -229,7 +237,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         scope += (" Native loops checked by exhaustive bounded symbolic execution; "
                   "all feasible paths must exit within the proof budget. Not an inductive invariant proof.")
     report = dict(status="refuted" if examples else "proved", claims=claims, counterexamples=examples,
-                  exits=len(exits), scope=scope)
+                  exits=len(exits), scope=scope, linear_unsat_obligations=linear_proofs[0])
     if selector is not None:
         report["linked_execution"] = {
             "prefix_direct_exits":len(direct),
