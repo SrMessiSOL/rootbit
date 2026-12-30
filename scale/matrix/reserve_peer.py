@@ -54,7 +54,29 @@ def main(out):
     negative_control(source.decode(), options, histories[0])
     rows = baseline["cases"]
     assert len(rows) == 48 and sum(r["error"] is not None for r in rows) == 29
-    for name, image in (("scalar", candidate), ("rust", rust)):
+    images = {"scalar": candidate, "rust": rust}
+    # Retain both controls and change only the named arithmetic flags.
+    for name, flags in (
+        ("wide", dict(wide_ratio=True)),
+        ("compact", dict(compact_ratios=True)),
+        ("wide_compact", dict(wide_ratio=True, compact_ratios=True)),
+        ("bounded", dict(wide_ratio=True, compact_ratios=True, path_bounds=True,
+                         bounded_ratios=True, field_ranges=True)),
+    ):
+        trial = dict(options, **flags)
+        image = ledger.bundle(routes, **trial)
+        linked = ledger.check_bundle(routes, image, records=True, reads=True, **trial)
+        assert image == ledger.bundle(routes, **trial)
+        assert linked["elf_sha256"] == digest(image)
+        selected, = linked["handlers"]
+        for field, keys in (("assignments", ("field", "offset", "stride")),
+                            ("scalar_reads", ("account", "kind", "width"))):
+            assert [[a[k] for k in keys] for a in selected[field]] == [
+                [a[k] for k in keys] for a in handler[field]]
+        images[name] = image
+        baseline["builds"][name] = dict(elf_bytes=len(image), sha256=digest(image), options=trial)
+        (out / (name + ".so")).write_bytes(image)
+    for name, image in images.items():
         receipts = (result for h in histories for result in ledger.replay(h, image))
         for row, (actual, cost) in zip(rows, receipts, strict=True):
             expected = {k: v for k, v in row.items() if k != "cu"}
@@ -72,13 +94,19 @@ def main(out):
     print("Two independent wrong-store probes detected. Token transfers and interest accrual are outside this model.\n")
     print("| Build | ELF bytes | Success CU | Reject CU | Lower / tied / higher CU vs combined |")
     print("|---|---:|---:|---:|---:|")
-    for name in ("combined", "scalar", "rust"):
+    for name in ("combined", *images):
         size = baseline["builds"][name]["elf_bytes"]
         ok, err = (sum(r["cu"][name] for r in rows if (r["error"] is None) == success)
                    for success in (True, False))
         delta = [r["cu"][name] - r["cu"]["combined"] for r in rows]
         print(f"| {name} | {size} | {ok} | {err} | {sum(d < 0 for d in delta)} / "
               f"{delta.count(0)} / {sum(d > 0 for d in delta)} |")
+    print("\n| Probe | " + " | ".join(images) + " |")
+    print("|---|" + "---:|" * len(images))
+    for row in rows:
+        if row["label"] in ("capacity 1000", "fractional debt", "wide conversion", "batch 22"):
+            print(f"| {row['label']} step {row['step']} | " +
+                  " | ".join(str(row["cu"][name]) for name in images) + " |")
     if len(candidate) > control["elf_bytes"] or any(r["cu"]["scalar"] > r["cu"]["combined"] for r in rows):
         raise ValueError("scalar cleanup regression")
 
