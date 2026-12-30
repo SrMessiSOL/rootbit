@@ -33,6 +33,11 @@ jobs:
           export PYTHONPATH="$PWD:$PWD/tests"
           python -B -m unittest -v test_frame_values
           python -B -u -m scale.matrix.frame_values --out "$RUNNER_TEMP/frame-values.json"
+      - name: Recheck path partitions and the original decision certificate
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest discover -s tests -p 'test_certify*.py' -v
+          python -B rootbit.py certify scale/promises/decision.promise
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -52,15 +57,48 @@ jobs:
           python-version: '3.13'
       - name: Install pinned MCP SDK, Z3 and LiteSVM
         run: |
-          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/distribution.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
           python -m pip check
       - name: Exercise signed transactions and independent JSON-RPC client
         run: |
           set -euo pipefail
           PYTHONPATH="$PWD" python -B tools/agent/check_vm.py
           python -B tools/agent/check_stdio.py --out "$RUNNER_TEMP/mcp.json"
+      - name: Compare the zipapp and the installed CLI from an empty directory
+        run: |
+          set -euo pipefail
+          python -B tools/package.py
+          python -B tools/agent/check_stdio.py --server dist/rootbit --out "$RUNNER_TEMP/zipapp.json"
+          cmp "$RUNNER_TEMP/mcp.json" "$RUNNER_TEMP/zipapp.json"
+          python -m pip install --no-index --no-build-isolation '.[mcp]'
+          python -m pip check
+          python -B tools/agent/check_stdio.py --server "$(command -v rootbit)" --out "$RUNNER_TEMP/installed.json"
+          cmp "$RUNNER_TEMP/mcp.json" "$RUNNER_TEMP/installed.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mcp-${{ github.sha }}
-          path: ${{ runner.temp }}/mcp.json
+          path: |
+            ${{ runner.temp }}/mcp.json
+            ${{ runner.temp }}/zipapp.json
+            ${{ runner.temp }}/installed.json
           if-no-files-found: error
+  packaging:
+    name: Editor syntax and DeFi feature replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Exercise ordinary CLI without MCP packages
+        run: |
+          set -euo pipefail
+          node --check editor/extension.js
+          bash defi/features.sh

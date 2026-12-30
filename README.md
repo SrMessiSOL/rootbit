@@ -6,6 +6,8 @@
 
 **Rootbit 4.1 RC1** | [Migration and review](RC1.md) | [Changes and tests](STATUS.md) | [Language design](ARCHITECTURE.md)
 
+**Experimental branch** · [Run a signed transfer with RootScript and TypeScript](interop/rootscript/README.md) · [Connect an MCP client](tools/agent/README.md) · [Review compiler measurements](scale/matrix/FRAME_VALUES.md)
+
 This source candidate reports `4.1.0-rc.1`. The published compiler linked above remains 4.0.0. Check [compatibility limits](RC1.md) before rebuilding a program. Historical benchmark results and verification claims apply only to the builds that produced them.
 
 Rootbit compiles account declarations, checked arithmetic, program-derived addresses (PDAs) and cross-program invocations (CPIs) directly to Solana sBPF. You can inspect the binary IR, read the emitted assembly and check supported state transitions with Z3.
