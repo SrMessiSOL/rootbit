@@ -35,13 +35,13 @@ LOOP_BASE = dict(BASE, fixed_layout=False)
 ORIGINAL = "9c34df844a4ef09c9f4a7d93516bc34bce32f8ea"
 
 
-def build(source, name, *, loop=False):
+def build(source, name, *, loop=False, profiles=None):
     lowering = dict(word_small.LOWERING, native_loops=loop)
     blob = ir.encode_typed(source.decode(), **lowering)[0]
     repeat = ir.encode_typed(source.decode(), **lowering)[0]
     require(blob == repeat, f"{name}: non-reproducible IR")
     images = []
-    for opts in (LOOP_BASE if loop else BASE, TRIAL):
+    for opts in profiles or (LOOP_BASE if loop else BASE, TRIAL):
         raw = compile_program(blob, **opts)[0]
         require(raw == compile_program(repeat, **opts)[0], f"{name}: non-reproducible ELF")
         images.append(raw)
@@ -67,13 +67,13 @@ def record(row):
     return row
 
 
-def matrix(archive):
+def matrix(archive, profiles=None):
     rows = []
     for program, ref in zip(inputs(set(range(1, 50))), archive["combined"]["matrix"], strict=True):
         source = (ROOT / program.path).read_bytes()
         require(program.number == ref["number"] and digest(source) == ref["source_sha256"],
                 f"{program.name}: matrix source changed")
-        images, hashes = build(source, program.name)
+        images, hashes = build(source, program.name, profiles=profiles)
         row = measure_pair(program, source, images, hashes)
         require(all(c["fee"] == 10000 for c in row["cases"]), f"{program.name}: wrong fee")
         rows.append(record(row))
@@ -81,14 +81,16 @@ def matrix(archive):
     return rows
 
 
-def peers(archive):
+def peers(archive, profiles=None, pins=None):
     oracle = run_path(str(word_small.PEERS / "replay.py"))
     reports = {}
     for name, (count, pin) in word_small.PINS.items():
         path = word_small.PEERS / "sources" / (name + ".root")
         source = path.read_bytes()
         require(digest(source) == archive["source"][path.name], f"{name}: peer source changed")
-        (base, test), hashes = build(source, name)
+        (base, test), hashes = build(source, name, profiles=profiles)
+        if pins is not None:
+            pin = pins[name]
         require(digest(base) == pin, f"{name}: peer control ELF changed")
         vectors = oracle["gen"](name)
         require(len(vectors) == count, f"{name}: incomplete inputs")
@@ -107,7 +109,7 @@ def peers(archive):
     return reports
 
 
-def loops():
+def loops(profiles=None):
     from tests import test_fixed_layout_loops as examples
     vm = examples.fixed.LayoutVM()
     reports = {}
@@ -115,7 +117,7 @@ def loops():
         ("samples", examples.SAMPLE, examples.samples, 7),
         ("installments", examples.PAY, examples.installments, 8),
     ):
-        (base, trial), hashes = build(text.encode(), name, loop=True)
+        (base, trial), hashes = build(text.encode(), name, loop=True, profiles=profiles)
         cases = []
         for case in vectors():
             tx, old = vm.run_case(base, case)
@@ -152,12 +154,12 @@ def compare_reference(path, sha, rows, direct):
     return dict(revision=ref["revision"], report_sha256=digest(data))
 
 
-def negative_control():
+def negative_control(profiles=None):
     from tests.test_fixed_layout import LayoutVM, METER, vectors
     vm = LayoutVM()
     case = next(vectors(False))
     wrong = METER.replace("sensor.value = score", "sensor.value = 0").encode()
-    images, hashes = build(wrong, "wrong sensor write")
+    images, hashes = build(wrong, "wrong sensor write", profiles=profiles)
     for image in images:
         with vm.assertRaisesRegex(AssertionError, case[0]):
             vm.run_case(image, case)

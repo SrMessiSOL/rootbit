@@ -77,12 +77,14 @@ class Compiler(Assembler):
         self.path = None
         self.relational = None
         self.relational_bounds = False
+        self.quotient_relations = False
         self.relational_report = None
         self.compact_math = False
         self.register_alloc = False
         self.scalar_cleanup = False
         self.compact_words = False
         self.frame_registers = False
+        self.source_reuse = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2339,7 +2341,7 @@ class Compiler(Assembler):
                     and not self.outlining and not self.slot_reuse and not self.indexed
                     and not self.header_rows and not self.p.group):
                 from .relational_bounds import RelationalBounds
-                self.relational = RelationalBounds(self.p)
+                self.relational = RelationalBounds(self.p, quotient_relations=self.quotient_relations)
             for idx,(line, words) in enumerate(self.p.body[:-1]):
                 if idx in skipped or idx in self.scan_skips or idx in self.header_rows:
                     continue
@@ -2521,7 +2523,8 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
-                    fixed_layout=False, result_words=False, compact_words=False, frame_registers=False):
+                    fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
+                    quotient_relations=False, source_reuse=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2539,6 +2542,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and register_alloc and typed_ranges and compiler.typed_integers),
           "frame registers require optimized checked integers, registers and typed ranges")
     compiler.frame_registers = frame_registers
+    check(type(source_reuse) is bool and (not source_reuse or frame_registers),
+          "source reuse requires frame registers")
+    compiler.source_reuse = source_reuse
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")
@@ -2584,6 +2590,9 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and typed_ranges and compiler.typed_integers),
           "relational bounds require optimized checked integers with typed ranges")
     compiler.relational_bounds = relational_bounds
+    check(type(quotient_relations) is bool and (not quotient_relations or relational_bounds),
+          "quotient relations require relational bounds")
+    compiler.quotient_relations = quotient_relations
     check(type(tail_zero) is bool and (not tail_zero or typed_ranges),
           "tail zero requires typed ranges")
     compiler.tail_zero = tail_zero

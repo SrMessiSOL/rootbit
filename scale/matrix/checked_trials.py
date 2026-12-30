@@ -1,0 +1,61 @@
+"""Measure each option separately and their interaction on identical inputs."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from scale.matrix import unified as u
+from scale.matrix.run import ROOT, require
+
+
+PROFILES = {
+    "relations": dict(u.TRIAL, quotient_relations=True),
+    "reuse": dict(u.TRIAL, source_reuse=True),
+    "together": dict(u.TRIAL, quotient_relations=True, source_reuse=True),
+}
+
+
+def check_reference(before, after):
+    """A successful run must reproduce the same controls as unified.py."""
+    for a, b in zip(before, after, strict=True):
+        require((a["number"], a["source_sha256"], a["test_sha256"], a["verification"]) ==
+                (b["number"], b["source_sha256"], b["base_sha256"], b["verification"]),
+                f"{a['name']}: source, IR or control ELF changed")
+        for x, y in zip(a["cases"], b["cases"], strict=True):
+            require((x["tx_sha256"], x["success"], x["test_cu"]) ==
+                    (y["tx_sha256"], y["success"], y["base_cu"]),
+                    f"{a['name']}: changed input, outcome or CU")
+
+
+def main(folder):
+    sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    ref = json.loads((folder / "unified.json").read_bytes())
+    require(__debug__ and ref["revision"] == sha and ref["compile_program"]["test"] == u.TRIAL,
+            "run the unified profile first, on the same revision with assertions enabled")
+    totals = ref["summary"]["all"]
+    require((totals["programs"], totals["test_bytes"], totals["test_cu"], totals["cases"])
+            == (49, 144040, 84102, 278), "unexpected #113 reference")
+    archive = json.loads((u.word_small.PEERS / "expected.json").read_bytes())
+    pins = {k: v["test_sha256"] for k, v in ref["peers"].items()}
+    regressions = []
+    for label, policy in PROFILES.items():
+        options = (u.TRIAL, policy)
+        rows = u.matrix(archive, options)
+        peers = u.peers(archive, options, pins)
+        loops = u.loops(options)
+        all_rows = [*rows, *peers.values(), *loops.values()]
+        check_reference([*ref["workloads"], *(ref["peers"][k] for k in peers),
+                         *(ref["loops"][k] for k in loops)], all_rows)
+        stats = {k: u.metrics(v) for k, v in (("simple", rows[:20]), ("medium", rows[20:40]),
+                                              ("advanced", rows[40:]), ("all", rows))}
+        report = dict(revision=sha, control=u.TRIAL, experiment=policy, lowering=u.word_small.LOWERING,
+                      summary=stats, workloads=rows, peers=peers, loops=loops,
+                      negative_control=u.negative_control(options))
+        (folder / (label + ".json")).write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
+        print(label, "standalone", json.dumps(stats["all"], sort_keys=True), flush=True)
+        regressions.extend((label, r["name"]) for r in all_rows if r["decision"] == "retain")
+    require(not regressions, f"size or per-case CU regressions: {regressions}")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

@@ -132,6 +132,71 @@ def _coalesce(code, lo, pc, hi, live):
     return None
 
 
+def _reuse_sources(c):
+    """Forward residual reloads without allocating a scratch register."""
+    program = getattr(c, "p", None)
+    bases = {getattr(a, "slot", None)
+             for group in (getattr(program, "accounts", {}), getattr(program, "group", {}),
+                           getattr(c, "lookup_accounts", {}))
+             for a in group.values()}
+    entries = set(c.labels.values())
+    copies, stores = {}, set()
+    for lo, hi in _regions(c):
+        regs = {r: object() for r in TEMPS}
+        slots, writers = {}, {}
+        for pc in range(lo, hi):
+            op, d, s, off, _, _ = c.insns[pc]
+            # A token denotes a particular 64-bit value, never a register
+            # number. A copy can outlive a redefinition of its source.
+            if op == ST:
+                if off not in bases:
+                    slots[off] = regs.get(s, object())
+                    writers[off] = pc
+            elif op == LD and off not in bases and d in regs:
+                value = slots.setdefault(off, object())
+                src = d if regs[d] is value else next((r for r in TEMPS if regs[r] is value), None)
+                if src is not None:
+                    copies[pc] = _move(d, src)
+                    if off in writers and writers[off] not in entries:
+                        stores.add(writers[off])
+                regs[d] = value
+            elif op == MOV and d in regs and s in regs:
+                regs[d] = regs[s]
+            else:
+                _, defs = _effect(op, d, s, off)
+                if defs & (1 << FP):
+                    break
+                if d in regs and defs & (1 << d):
+                    regs[d] = object()
+    if not copies:
+        return
+
+    # Compute liveness on the forwarded code, keeping all stores until
+    # every remaining use (including a backedge or alias) has been seen.
+    original = c.insns
+    c.insns = original.copy()
+    for pc, row in copies.items():
+        c.insns[pc] = row
+    live = _live(c)
+    if live is None:
+        c.insns = original
+        return
+    skip = {pc for pc in stores if not live[pc+1] & word(original[pc][3])}
+    for lo, hi in _regions(c):
+        start = lo
+        for pc in range(lo, hi):
+            if pc < start or pc not in copies:
+                continue
+            end = _coalesce(c.insns, start, pc, hi, live)
+            if end is not None:
+                skip.add(pc)
+                start = end + 1
+    if skip:
+        compact(c, skip)
+    else:
+        c.insns = original
+
+
 def promote(c):
     if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
             or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
@@ -160,5 +225,7 @@ def promote(c):
                     skip.add(pc)
                     start = end + 1
         if not skip:
-            return
+            break
         compact(c, skip)
+    if getattr(c, "source_reuse", False):
+        _reuse_sources(c)

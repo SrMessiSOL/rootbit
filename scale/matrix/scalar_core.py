@@ -21,6 +21,7 @@ CURRENT = "b8842af5da9675df525a3380aab39e301c2a354434e3e4bda0d6fb630f099fcc"
 FIELD = "e813edca29272d99c02fe42fba936bb981dbe5f04ffe51908a4f18b64fd401d8"
 # The linked checker required the reload restored by #104, measured in #103.
 SCALAR = "148f1dff5ddcfef9524256210add0a5d23d64c5fed257de30518beb93635e0a5"
+UNIFIED = "78f9986fcdd635ee4ba073ac72c7c36e72efd4523f53124315ddf67e8e63ae0a"
 TAGS = {0, 2, *range(4, 18), 19, *range(21, 27)}
 ROLLBACKS = ["late failure after matcher", "reject dust", "wrong claim slot rolls back resolution"]
 
@@ -160,6 +161,7 @@ def main(port, report, previous, expected):
     for name, changes in (
         ("scalar", dict(scalar_cleanup=True)),
         ("unified", dict(field_ranges=True, word_quotients=True, compact_words=True, frame_registers=True)),
+        ("reuse", dict(source_reuse=True)),
     ):
         print(f"\nBuilding {name} against {control} with {changes}", flush=True)
         candidate_options = dict(options, **changes)
@@ -167,6 +169,8 @@ def main(port, report, previous, expected):
         digest = linked(core, routes, candidate_options, image)
         if name == "scalar":
             assert digest == SCALAR, digest
+        if name == "unified":
+            assert digest == UNIFIED, digest
         output = report / f"{name}-core"
         output.mkdir()
         info = dict(compiler=expected, port=PORT, lean_source=LEAN, python=platform.python_version(),

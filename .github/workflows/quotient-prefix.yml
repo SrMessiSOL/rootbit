@@ -1,7 +1,7 @@
 name: Unified arithmetic and reserve ledger
 on:
   pull_request:
-    branches: [experiment/frame-registers]
+    branches: [experiment/frame-registers, experiment/unified-checked]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$HARNESS"
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
           if [[ "$SUITE" == test_word_quotients ]]; then
-            PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_compact_words test_word_projection test_frame_registers test_frame_differential
+            PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_compact_words test_word_projection test_frame_registers test_frame_differential test_source_reuse test_quotient_relations
           fi
           PYTHONPATH="$PWD:$PWD/tests" python -B -u -m "$SUITE" --out "$RUNNER_TEMP/$SUITE.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -158,6 +158,11 @@ jobs:
         run: |
           set -euo pipefail
           python -B -u -m scale.matrix.word_ledger ../results | tee -a ../results/summary.md "$GITHUB_STEP_SUMMARY"
+      - name: Check additional source-register reuse against the unified compiler
+        working-directory: harness
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD:$PWD/tests" python -B -u -m scale.matrix.reuse_ledger ../results | tee -a ../results/summary.md "$GITHUB_STEP_SUMMARY"
       - name: Verify action pins and generated manifests
         if: always()
         shell: bash

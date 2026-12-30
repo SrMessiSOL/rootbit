@@ -1,7 +1,7 @@
 """Opt-in relational proofs for checked unsigned scalar lowering.
 
-Uses integer affine expressions at the exact evaluation point. A successful
-operation contributes its checked range only *after* its own proof query.
+Uses affine integer expressions and optional constant-divisor relations.
+An operation contributes its checked range only *after* its own proof query.
 No program-specific rules; unknown IR disables the pass for the remainder.
 """
 import ast
@@ -26,7 +26,10 @@ class State:
 class RelationalBounds:
     # Elapsed time depends on machine load and must never select ELF bytes.
     # Bound solver work per query, in a context local to this compilation.
-    def __init__(self,program,*,work_limit=100000,max_queries=192,max_rows=768):
+    def __init__(self,program,*,work_limit=100000,max_queries=192,max_rows=768,
+                 quotient_relations=False):
+        if type(quotient_relations) is not bool:
+            raise ValueError("expected explicit quotient relations policy")
         try:
             import z3
         except ModuleNotFoundError as exc:
@@ -35,6 +38,7 @@ class RelationalBounds:
             raise ValueError("relational bounds require z3-solver==4.13.4.0") from exc
         self.z=z3
         self.program=program
+        self.quotient_relations=quotient_relations
         self.ctx=z3.Context()
         self.work_limit=work_limit
         self.max_queries=max_queries
@@ -90,6 +94,21 @@ class RelationalBounds:
             v=a-b
         elif isinstance(node.op,ast.Mult) and (z.is_int_value(a) or z.is_int_value(b)):
             v=a*b
+        elif (self.quotient_relations and isinstance(node.op,ast.BitOr)
+              and isinstance(node.left,ast.Constant) and isinstance(node.right,ast.Constant)
+              and node.right.value==0 and node.left.value>0):
+            # The checked integer lowerer emits (literal | 0) != 0
+            # before a single-word division. Keep the runtime guard.
+            return a
+        elif self.quotient_relations and isinstance(node.op,(ast.Div,ast.Mod)):
+            # Only a positive literal in the checked IR. Never infer a
+            # nonzero divisor from a later guard or a simplified variable.
+            require(isinstance(node.right,ast.Constant) and node.right.value>0)
+            # The dividend is a nonnegative word after its own checks.
+            # Z3 Int division therefore agrees with unsigned floor division.
+            # Carry the expression to later queries without asking to
+            # remove this operation's guard or adding any new assumption.
+            return z.simplify(a/b if isinstance(node.op,ast.Div) else a%b)
         else:
             raise OutsideSubset()
         ok=z.And(v>=0,v<=MAX)
