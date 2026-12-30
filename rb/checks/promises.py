@@ -65,7 +65,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                             clock=clock, observe_event=event_rule is not None))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
-    def witness(goal):
+    def witness(goal, label):
         goal = z.simplify(goal)
         if z.is_false(goal):
             return None
@@ -75,15 +75,15 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         solver.set(timeout=30000)
         solver.add(goal)
         result = solver.check()
-        check(result != z.unknown, "inconclusive solver result")
+        check(result != z.unknown, f"inconclusive solver result: {label}: {solver.reason_unknown()}")
         return solver.model() if result == z.sat else None
 
-    check(witness(z.Not(defined)) is None, "undefined eligibility")
-    check(witness(eligible) is not None, "no eligible inputs")
-    check(witness(z.And(eligible, z.Not(z.And(*(ok for _, ok in updated.values()))))) is None,
+    check(witness(z.Not(defined), "eligibility defined") is None, "undefined eligibility")
+    check(witness(eligible, "eligible domain") is not None, "no eligible inputs")
+    check(witness(z.And(eligible, z.Not(z.And(*(ok for _, ok in updated.values())))), "post-state defined") is None,
           "undefined post-state on eligible input")
     coverage = z.Or(*(g for g, _, _ in exits))
-    check(witness(z.Not(coverage)) is None, "execution may trap or fail to exit")
+    check(witness(z.Not(coverage), "execution coverage") is None, "execution may trap or fail to exit")
     wrong = []
     for guard, status, state in exits:
         changes = []
@@ -99,15 +99,19 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         "No CPI, exact errors, rollback or deployment proof.")
     if partial:
         sample = example(statements[-1], env)
-        check(witness(z.And(sample, eligible, success)) is not None,
+        check(witness(z.And(sample, eligible, success), "example reaches success") is not None,
               "example does not reach an eligible success")
-        goals = {"ConditionalEffect": z.And(eligible, z.Or(*wrong))}
+        goals = {"ConditionalEffect": [z.And(eligible, term) for term in wrong]}
         scope = ("Only named fields on successful, authorized calls satisfying the predicate. "
                  "Correctly serialized fixed accounts, valid VM and sufficient compute assumed. "
                  "No admission, availability, history, rollback or deployment proof.")
     else:
-        goals = {"OnlyIf": z.And(success, z.Not(eligible)),
-                 "Works": z.And(eligible, z.Not(success)), "Effect": z.Or(*wrong)}
+        # Coverage is established above. On a complete deterministic path
+        # partition, disprove each claim on every individual exit rather
+        # than bit-blast the entire disjunction. No path is omitted.
+        goals = {"OnlyIf": [z.And(g,status==0,z.Not(eligible)) for g,status,_ in exits],
+                 "Works": [z.And(eligible,g,status!=0) for g,status,_ in exits],
+                 "Effect": wrong}
     expected_event = None
     if event_rule is not None:
         expected_event = [expression(text,env) for text in event_rule]
@@ -125,9 +129,20 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                 mismatch = z.Or(*differences)
             wrong_events.append(z.And(guard,z.Or(z.And(status == 0,mismatch),
                                                 z.And(status != 0,z.BoolVal(bool(logs))))))
-        goals["Event"] = z.Or(*wrong_events)
-    for name, goal in goals.items():
-        model = witness(goal)
+        goals["Event"] = wrong_events
+    for name, partitions in goals.items():
+        model = None
+        seen = {}
+        for index, goal in enumerate(partitions):
+            goal = z.simplify(goal)
+            if goal.get_id() in seen:
+                continue
+            # Keep the simplified expression alive so z3 AST IDs cannot
+            # be reused for a different goal.
+            seen[goal.get_id()] = goal
+            model = witness(goal, f"{name} exit {index}")
+            if model is not None:
+                break
         claims[name] = "proved" if model is None else "refuted"
         if model is not None:
             def value(term):
