@@ -84,13 +84,17 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
           "undefined post-state on eligible input")
     coverage = z.Or(*(g for g, _, _ in exits))
     check(witness(z.Not(coverage), "execution coverage") is None, "execution may trap or fail to exit")
-    wrong = []
-    for guard, status, state in exits:
-        changes = []
+    wrong, effect_labels = [], []
+    for index,(guard, status, state) in enumerate(exits):
         for name, (expected, valid) in updated.items():
             actual, expected = align(field_value(state,name), expected)
-            changes.append(z.Or(z.Not(valid), actual != expected))
-        wrong.append(z.And(guard, status == 0, z.Or(*changes)))
+            mismatch = z.simplify(z.Or(z.Not(valid), actual != expected))
+            if z.is_false(mismatch):
+                continue
+            # Effect is a conjunction over fields. Proving the failure
+            # predicate per field/exit is equivalent to the combined OR.
+            wrong.append(z.And(guard, status == 0, mismatch))
+            effect_labels.append(f"exit {index} field {name}")
     claims, examples = {}, {}
     scope = SCOPE if len(program.accounts) == 1 else (
         "All scalar inputs and initial fields on two to four valid distinct fixed-size accounts; "
@@ -140,7 +144,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             # Keep the simplified expression alive so z3 AST IDs cannot
             # be reused for a different goal.
             seen[goal.get_id()] = goal
-            model = witness(goal, f"{name} exit {index}")
+            label = effect_labels[index] if name in ("Effect","ConditionalEffect") else f"exit {index}"
+            model = witness(goal, f"{name} {label}")
             if model is not None:
                 break
         claims[name] = "proved" if model is None else "refuted"

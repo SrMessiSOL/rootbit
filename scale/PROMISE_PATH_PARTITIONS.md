@@ -9,3 +9,8 @@ failure message identifies the precise stage or exit. This is a general
 SMT scheduling change, not an optimization, new language or new axiom.
 The full existing promise suite includes independent wrong effects,
 wrong event, missing routes and bounded-loop negative controls.
+
+The second partition also checks each declared post-state field separately
+inside every exit. Identically preserved fields simplify away; the claim
+still requires all remaining failure predicates to be UNSAT. Failure labels
+identify the specific field and exit. No property is removed.
