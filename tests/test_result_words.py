@@ -17,8 +17,10 @@ def sample(reason):
     c.reserve(16)
     c.load(2, 1, 96)
     c.store(FP, -8, 2)
-    if reason == "clobbered":
+    if reason in ("clobbered", "early", "blocked"):
         c.const(2, 93)
+    if reason == "blocked":
+        c.check("==", 3, 0, 444)
     if reason == "join":
         c.mark("alternative")
     if reason == "read":
@@ -38,7 +40,7 @@ def sample(reason):
     c.store(1, 112, 2)
     c.load(3, FP, -8)
     c.store(1, 104, 3)
-    if reason == "live":
+    if reason in ("live", "early", "blocked"):
         c.store(1, 120, 3)
     if reason == "later":
         c.load(4, FP, -8)
@@ -65,11 +67,21 @@ class ResultWords(unittest.TestCase):
 
     def test_decline(self):
         for reason in ("join", "read", "partial", "indirect", "call", "busy",
-                       "protected", "live", "later"):
+                       "protected", "blocked", "later"):
             c = sample(reason)
             original = list(c.insns)
             promote(c)
             self.assertEqual(original, c.insns, reason)
+
+    def test_live_result_reconstructs_the_original_register(self):
+        for reason in ("live", "early"):
+            c = sample(reason)
+            old = list(c.insns)
+            promote(c)
+            self.assertEqual(len(c.insns), len(old) - 1)
+            self.assertEqual(c.insns[-2:], old[-2:])
+            position = 1 if reason == "early" else -3
+            self.assertEqual(c.insns[position][:3], (0xbf, 3, 2))
 
     def test_explicit_opt_in_only(self):
         blob = ir.encode(oracle.METER)

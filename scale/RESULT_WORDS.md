@@ -21,21 +21,31 @@ store consumers and cannot rescue a value when its register is overwritten.
 Folding frees registers previously used to address accounts. Only after
 this fold, and only with explicit `result_words=True` plus scalar cleanup
 and fixed layout, consider a scalar spilled to an aligned private slot
-and reloaded solely to feed a direct account write. Every memory base
+and reloaded once for its final uses. Every memory base
 must be either the input pointer or the frame pointer. Reject unsupported
 layouts, partial frame access, protected writes, calls and loops.
 
 Allow no intermediate slot reader, other entry or nonterminal branch.
-Require that neither the slot nor the reload destination is live after
-the output. Terminal failure edges set a literal status and exit. Reuse
+Require that the slot is dead after the reload. Terminal failure edges
+set a literal status and exit. For an immediate store whose source dies
+there, reuse
 the source if unchanged, otherwise snapshot its original value in a
 register dead on entry and exit and untouched throughout that interval.
+For a value used in subsequent calculations, keep the original destination
+and reproduce its exact value. Copy at the reload if the source survives
+or at the spill if the destination is untouched until the reload. Reject
+the interval if both conditions fail. This keeps the continuation unchanged.
 An unmatched case leaves the original instruction stream alone. This is
 a local translation argument with sufficient execution budget. No claim
 about reducing allocated frame size, arbitrary code, CPI, or external
 protocols is implied.
 
 ## CI experiment
+
+The first trial at 94b1add2 required an immediate account store. It reduced
+just one of 49 programs by 16 bytes and saved 8 CU across 278 cases, below
+the two-program threshold. Repeat the same tests and controls after
+allowing the final value to flow into subsequent calculations.
 
 GitHub Actions compares the candidate against #101 at 5ed6346e.
 Use Python 3.13, solders 0.29.0 and z3-solver 4.13.4.0 with an empty

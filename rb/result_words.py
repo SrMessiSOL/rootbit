@@ -6,11 +6,12 @@ from .schedule import compact
 
 
 def promote(c):
-    """Private full-word spill, unique reload, then one direct output store.
+    """Recover a private full-word spill with a unique final reload.
 
     Recheck canonical layout before using disjoint r1 and r10 addressing.
     No slot observer, alternate entry or nonterminal exit may intervene.
-    Both the old destination and the frame word must die at the output.
+    The frame word must die at the reload. Preserve the destination value
+    for every continuation unless its only use is a single output store.
     """
     code = c.insns
     failures = set(c.failures.values())
@@ -31,15 +32,33 @@ def promote(c):
                 or pc <= floor or pc in entries or pc + 1 in entries):
             continue
         store, addr, src, offset, _, _ = code[pc + 1]
-        if (store not in WRITE or addr != 1 or src != dst
-                or live[pc + 2] & (word(slot) | (1 << dst))):
+        if live[pc + 1] & word(slot):
             continue
+        direct = (store in WRITE and addr == 1 and src == dst
+                  and not live[pc + 2] & (1 << dst))
 
         # Restrict the search to short, disjoint instruction intervals.
         touched = changed = 0
         for start in range(pc - 1, max(floor, pc - 32) - 1, -1):
             k, d, s, off, _, _ = code[start]
             if (k, d, off) == (STORE[8], FP, slot):
+                if not direct:
+                    # Reconstruct the exact original reload destination.
+                    # In particular, an early copy cannot cross even a
+                    # read of the old destination on a rejecting path.
+                    if not changed & (1 << s):
+                        erase.add(start)
+                        if s == dst:
+                            erase.add(pc)
+                        else:
+                            code[pc] = (0xbf, dst, s, 0, 0, f"mov r{dst}, r{s}")
+                    elif not touched & (1 << dst):
+                        code[start] = (0xbf, dst, s, 0, 0, f"mov r{dst}, r{s}")
+                        erase.add(pc)
+                    else:
+                        break
+                    floor = pc + 1
+                    break
                 keep = s
                 if changed & (1 << s):
                     # The source was clobbered. Snapshot it in a register
