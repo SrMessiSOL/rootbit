@@ -250,7 +250,7 @@ def execute_composed(code, memory, fields, **options):
 
 
 def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False, clear_regions=False,
-            _cut=False, _initial=None, _visits=None):
+            _cut=False, _initial=None, _visits=None, initial_guard=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
     check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
           "invalid syscall observation context")
@@ -266,19 +266,21 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
         solver.add(guard)
         check(solver.check() == z.unsat, "inconclusive: feasible or unknown path exceeds backward-edge budget")
 
+    check(initial_guard is None or z.is_bool(initial_guard), "expected Boolean input partition")
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
     if _initial is not None:
         pc, r, m, guard, budget, frames = _initial
         pending = [(pc, r.copy(), m.copy(), guard, budget, frames)]
     else:
-        pending = [(0, regs, memory.copy(), z.BoolVal(True), 0, ())]
+        pending = [(0, regs, memory.copy(), z.BoolVal(True) if initial_guard is None else initial_guard, 0, ())]
     visits = _visits if _visits is not None else [0]
     while pending:
         pc, regs, mem, guard, back_edges, frames = pending.pop()
         while True:
             visits[0] += 1
-            check(0 <= pc < len(code) and visits[0] <= 20000, "unsupported or excessive paths")
+            check(0 <= pc < len(code), "program counter outside image")
+            check(visits[0] <= 20000, f"unsupported or excessive paths: symbolic path budget exhausted at pc {pc} with {len(pending)} pending states")
             op, pair, off, imm = code[pc]
             pc += 1
             dst, src = pair & 15, pair >> 4
