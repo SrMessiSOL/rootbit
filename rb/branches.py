@@ -333,6 +333,9 @@ def execute(code, memory, fields, targets=None, intervals=False, *, statuses=Fal
             check(d not in (1,10),'changed base register')
             if op in reads:regs[d]=mem[s,off,reads[op]]
             elif op==0xbf:regs[d]=regs[s]
+            elif op==0xbc:
+                check(d==s and d in regs and off==imm==0,'invalid self MOV32')
+                regs[d]=z.ZeroExt(32,z.Extract(31,0,regs[d]))
             elif op==0xb7:regs[d]=word(imm)
             elif op in (0x67,0x77):
                 check(0<=imm<64,"invalid shift")

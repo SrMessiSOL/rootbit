@@ -1,8 +1,7 @@
-"""Compare word division with the tuned fixed_layout --all-passes profile.
+"""Compare compact power-of-two operations with #110's tuned word profile.
 
-Both builds must satisfy the original receipt oracles. Outside mul_div_floor
-require identical executable bytes and identical CU for every transaction.
-Report the affected kernel separately, including increases in CU or size.
+Hold typed IR fixed. Both builds must satisfy the original receipt oracles.
+Reject larger ELF images and any CU increase on individual transactions.
 """
 import argparse
 from importlib.metadata import version
@@ -29,26 +28,25 @@ FLAGS = dict(compact_math=True, register_alloc=True, typed_ranges=True, word_pro
              private_spills=True, path_bounds=True, bounded_ratios=True, compact_ratios=True,
              field_ranges=True, wide_ratio=True, scalar_cleanup=True, relational_bounds=True,
              fixed_layout=True)
-LOWERING = {key: dict(skip_quotient_zeros=False, word_quotients=flag)
-            for key, flag in (("base", False), ("test", True))}
+LOWERING = dict(skip_quotient_zeros=False, word_quotients=True)
+BUILDS = {"base": FLAGS, "test": dict(FLAGS, compact_words=True)}
 
 
 def build(source, name):
     text = source.decode("utf-8")
-    images, hashes = [], {}
-    for key, options in LOWERING.items():
-        blob = ir.encode_typed(text, **options)[0]
-        if key == "base":
-            require(blob == ir.encode(text), f"{name}: default lowering changed")
-        image = compile_program(blob, **FLAGS)[0]
-        repeat = ir.encode_typed(text, **options)[0]
-        require(blob == repeat and image == compile_program(repeat, **FLAGS)[0],
+    blob = ir.encode_typed(text, **LOWERING)[0]
+    repeat = ir.encode_typed(text, **LOWERING)[0]
+    require(blob == repeat, f"{name}: non-reproducible IR")
+    if b"mul_div_floor" not in source:
+        require(blob == ir.encode(text), f"{name}: unrelated lowering changed")
+    images = []
+    for key, options in BUILDS.items():
+        image = compile_program(blob, **options)[0]
+        require(image == compile_program(repeat, **options)[0],
                 f"{name}: non-reproducible {key} build")
         images.append(image)
-        hashes[key + "_ir_sha256"] = digest(blob)
-    if b"mul_div_floor" not in source:
-        require(images[0] == images[1], f"{name}: unrelated ELF changed")
-    return images, hashes
+    require(len(images[1]) <= len(images[0]), f"{name}: ELF grew")
+    return images, dict(ir_sha256=digest(blob))
 
 
 def matrix(archive):
@@ -65,10 +63,8 @@ def matrix(archive):
         row["mul_div_floor"] = b"mul_div_floor" in source
         for c in cases:
             c["delta"] = c["test_cu"] - c["base_cu"]
-            require(row["mul_div_floor"] or c["delta"] == 0,
-                    f"{program.name} {c['label']}: unrelated transaction cost changed")
-        if row["mul_div_floor"]:
-            require(images[0] != images[1], f"{program.name}: inactive word division")
+            require(c["delta"] <= 0, f"{program.name} {c['label']}: transaction cost increased")
+        if images[0] != images[1]:
             print(program.name, "ELF bytes", row["base_bytes"], row["test_bytes"])
             for c in cases:
                 print(c["label"], c["base_cu"], c["test_cu"], "CU")
@@ -89,18 +85,21 @@ def peers(archive):
         source = path.read_bytes()
         require(digest(source) == archive["source"][path.name], f"{name}: source changed")
         images, hashes = build(source, name)
-        require(all(digest(im) == pin for im in images), f"{name}: fixed-layout ELF changed")
+        require(digest(images[0]) == pin, f"{name}: fixed-layout control ELF changed")
         cases = oracle["gen"](name)
         base, test = [oracle["replay"](name, image, cases, key)
-                      for key, image in zip(LOWERING, images, strict=True)]
-        require(len(cases) == len(base) == count and base == test,
-                f"{name}: missing or different signed receipts, including CU")
-        for case, row in zip(cases, base, strict=True):
-            require(case["id"] == row["id"] and row["match"], f"{name}: wrong result {row}")
-        # Store identical receipts once, including each signed transaction digest.
-        reports[name] = dict(source_sha256=digest(source), elf_sha256=pin, elf_bytes=len(images[0]),
-                             inputs=cases, identical_receipts=base, **hashes)
-        print(name, count, "identical signed receipts and CU,", len(images[0]), "ELF bytes")
+                      for key, image in zip(BUILDS, images, strict=True)]
+        require(len(cases) == count, f"{name}: incomplete inputs")
+        for case, a, b in zip(cases, base, test, strict=True):
+            old, new = a.pop("cu"), b.pop("cu")
+            require(a == b and case["id"] == a["id"] and a["match"], f"{name}: wrong result {a}")
+            require(new <= old, f"{name} {a['id']}: transaction cost increased")
+            a.update(base_cu=old, test_cu=new, delta=new-old)
+        cheaper = sum(r["delta"] < 0 for r in base)
+        reports[name] = dict(source_sha256=digest(source), base_sha256=pin, test_sha256=digest(images[1]),
+                             base_bytes=len(images[0]), test_bytes=len(images[1]), cheaper=cheaper,
+                             inputs=cases, receipts=base, **hashes)
+        print(name, count, "matching signed receipts,", cheaper, "cheaper, ELF bytes", *map(len, images))
     return reports
 
 
@@ -115,12 +114,15 @@ def negative_control():
         with check.assertRaisesRegex(AssertionError, case[0]):
             check.run_case(image, case)
     return dict(case=case[0], wrong_source_sha256=digest(wrong.encode()),
-                elf_sha256=digest(images[0]), rejected_by_oracle=len(images), **hashes)
+                base_sha256=digest(images[0]), test_sha256=digest(images[1]),
+                rejected_by_oracle=len(images), **hashes)
 
 
 def summary(rows):
     cases = [case for row in rows for case in row["cases"]]
     return dict(programs=len(rows), identical_elf=sum(r["base_sha256"] == r["test_sha256"] for r in rows),
+                base_bytes=sum(r["base_bytes"] for r in rows), test_bytes=sum(r["test_bytes"] for r in rows),
+                base_cu=sum(c["base_cu"] for c in cases), test_cu=sum(c["test_cu"] for c in cases),
                 cases=len(cases), accepted=sum(c["success"] for c in cases),
                 rejected=sum(not c["success"] for c in cases),
                 cheaper=sum(c["delta"] < 0 for c in cases), equal=sum(c["delta"] == 0 for c in cases),
@@ -141,10 +143,12 @@ def main():
     groups = {"simple": rows[:20], "medium": rows[20:40], "advanced": rows[40:],
               "unrelated": [r for r in rows if not r["mul_div_floor"]], "all": rows}
     totals = {name: summary(group) for name, group in groups.items()}
+    require((totals["all"]["base_bytes"], totals["all"]["base_cu"]) == (153184, 88263),
+            "standalone control changed since #110 run 52809134289")
     for name, values in totals.items():
         print(name, json.dumps(values, sort_keys=True), flush=True)
     report = dict(revision=sha, python=platform.python_version(), solders=version("solders"),
-                  z3=version("z3-solver"), compile_program=FLAGS, encode_typed=LOWERING,
+                  z3=version("z3-solver"), compile_program=BUILDS, encode_typed=LOWERING,
                   summary=totals, workloads=rows, negative_control=negative_control(), peers=peers(archive))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n", encoding="utf-8")

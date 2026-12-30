@@ -1,6 +1,6 @@
 """Exact floor division with unchanged checked failures and transaction effects.
 
-Compare the #109 prefix policy with the word policy on identical transactions.
+Compare #109 prefix, #110 word and compact word ELFs on identical transactions.
 Keep the historical 106 cases separate from new boundaries and seeded inputs.
 The digit estimates below describe input properties, not an execution trace.
 """
@@ -26,6 +26,12 @@ SEED = 109321
 PROFILES = {
     "prefix": dict(prior.OPTS, skip_quotient_zeros=True),
     "word": dict(prior.OPTS, word_quotients=True),
+    "compact": dict(prior.OPTS, word_quotients=True, compact_words=True),
+}
+# Signed #110 controls, run 52809134289.
+WORD_PINS = {
+    3: "107090b149d29e2e15d99b5cb38340f2a77602d4d3402f0c3816dddd72575ebe",
+    4: "739f6a02de39e985d02cef32b150b5ff5fe58c26232f258d78e7360d43cbf3ee",
 }
 
 
@@ -97,6 +103,7 @@ def seeded(tag, count):
 def costs(rows):
     return dict(count=len(rows), prefix_cu=sum(r["prefix_cu"] for r in rows),
                 word_cu=sum(r["word_cu"] for r in rows),
+                compact_cu=sum(r["compact_cu"] for r in rows),
                 faster=sum(r["delta"] < 0 for r in rows),
                 equal=sum(r["delta"] == 0 for r in rows),
                 slower=sum(r["delta"] > 0 for r in rows),
@@ -147,14 +154,19 @@ class WordQuotients(unittest.TestCase):
         self.assertEqual(len({row[0] for row in rows}), len(rows))
         images = {name: bundle([(tag, source)], **opts) for name, opts in PROFILES.items()}
         self.assertNotEqual(images["prefix"], images["word"])
+        self.assertEqual(sha256(images["word"]).hexdigest(), WORD_PINS[tag])
+        self.assertLess(len(images["compact"]), len(images["word"]))
         # Each VM replay checks the mathematical integer result, the first
         # error and index, exact account bytes, signature fee and rollback.
-        base, candidate = [prior.QuotientPrefix().replay(tag, im, rows) for im in images.values()]
+        base, word, candidate = [prior.QuotientPrefix().replay(tag, im, rows) for im in images.values()]
         self.assertEqual(len(base), len(rows))
-        for a, b in zip(base, candidate, strict=True):
-            old, new = a.pop("cu"), b.pop("cu")
+        for a, b, c in zip(base, word, candidate, strict=True):
+            old, current, new = a.pop("cu"), b.pop("cu"), c.pop("cu")
             self.assertEqual(a, b, a["name"])
-            a.update(prefix_cu=old, word_cu=new, delta=new-old)
+            self.assertEqual(b, c, a["name"])
+            self.assertLessEqual(current, old, a["name"])
+            self.assertLessEqual(new, current, a["name"])
+            a.update(prefix_cu=old, word_cu=current, compact_cu=new, delta=new-current)
         groups = {}
         for key, subset in (("original", base[:len(historical)]), ("additional", base[len(historical):])):
             groups[key] = dict(all=costs(subset),
@@ -184,21 +196,22 @@ def main():
     run.test_shared_wrong_product()
     report = dict(revision=os.getenv("HARNESS") or os.getenv("EVIDENCE_SHA") or os.getenv("GITHUB_SHA"),
                   python=platform.python_version(), solders=version("solders"), profiles=PROFILES,
-                  seed=SEED, original_seed=prior.SEED, samples_per_program=256, negative_controls=4,
+                  seed=SEED, original_seed=prior.SEED, samples_per_program=256,
+                  negative_controls=len(PROFILES)*len(prior.PROGRAMS),
                   programs={})
     print("### Signed quotient comparisons\n")
-    print("| Program | Set | Cases | Prefix to word ELF bytes | Prefix to word CU | Faster / tied / slower |")
+    print("| Program | Set | Cases | Word to compact ELF bytes | Word to compact CU | Faster / tied / slower |")
     print("|---|---|---:|---:|---:|---:|")
     for tag, source in prior.PROGRAMS.items():
         name = source.splitlines()[0].split()[1]
         data = report["programs"][name] = run.compare(tag, source, report["samples_per_program"])
-        sizes = [v["bytes"] for v in data["images"].values()]
+        sizes = [data["images"][p]["bytes"] for p in ("word", "compact")]
         for group, results in data["groups"].items():
             t = results["all"]
             print(f"| {name} | {group} | {t['count']} | {sizes[0]} to {sizes[1]} | "
-                  f"{t['prefix_cu']} to {t['word_cu']} | {t['faster']} / {t['equal']} / {t['slower']} |")
+                  f"{t['word_cu']} to {t['compact_cu']} | {t['faster']} / {t['equal']} / {t['slower']} |")
             run.assertEqual(t["slower"], 0, (name, group, t))
-    print("\nOriginal rows reuse all 106 cases from #109. Four incorrect-product controls detected.")
+    print(f"\nOriginal rows reuse all 106 cases from #109. {report['negative_controls']} wrong products detected.")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
 

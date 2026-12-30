@@ -60,6 +60,10 @@ def simulate(c,binary,case,step=False,trace_limit=100000):
         counts[label]=counts.get(label,0)+1
         if step and len(trace)<trace_limit:trace.append(dict(pc=pc,section=label,registers=r.copy(),instruction=c.insns[pc][-1]))
         pc+=1
+        if op==0xbc:
+            check(d==s and d<10 and off==imm==0,'invalid self MOV32')
+            r[d]&=0xffffffff
+            continue
         rhs=r[s] if op&8 else imm&MASK
         kind=op&~8
         if op==0x85 and s==1:

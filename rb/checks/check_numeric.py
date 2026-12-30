@@ -219,7 +219,7 @@ def preserve_bases(program, code, incoming, body, limit, sites, slots):
             continue
         seen.add(pc)
         require(body <= pc < limit, "unexpected numeric predecessor")
-        op, d, s, off, _ = code[pc]
+        op, d, s, off, imm = code[pc]
         if op in (0x73, 0x6b, 0x63, 0x7b):
             width = {0x73: 1, 0x6b: 2, 0x63: 4, 0x7b: 8}[op]
             if d == 10:
@@ -235,6 +235,7 @@ def preserve_bases(program, code, incoming, body, limit, sites, slots):
                 require(pc in writes, "unknown indirect store before numeric use")
         elif op not in BRANCHES and pc not in calls:
             require(op in (0, 0x79, 0x71, 0x69, 0x61, 0xb7, 0xbf, 0x18)
+                    or (op == 0xbc and d == s and off == imm == 0)
                     or op & 0xf7 in (0x07, 0x17, 0x27, 0x37, 0x47, 0x57, 0x67, 0x77, 0x97, 0xa7),
                     f"unsupported numeric predecessor at PC {pc}")
             require(d not in bases and d < 10, f"numeric base overwritten at PC {pc}")

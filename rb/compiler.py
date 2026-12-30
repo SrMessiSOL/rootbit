@@ -81,6 +81,7 @@ class Compiler(Assembler):
         self.compact_math = False
         self.register_alloc = False
         self.scalar_cleanup = False
+        self.compact_words = False
         self.private_spills = False
         self.field_ranges = False
         self.field_facts = None
@@ -2496,6 +2497,9 @@ class Compiler(Assembler):
         if self.fixed_layout:
             from .fixed_layout import fold
             fold(self)
+        if self.compact_words:
+            from .word_ops import compact_words
+            compact_words(self)
         check(not self.p.remaining or self.tail_used,"unused remaining signer list")
         code, assembly = self.link()
         if self.verify_all:
@@ -2512,7 +2516,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
                     field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
-                    fixed_layout=False):
+                    fixed_layout=False, compact_words=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2522,6 +2526,10 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
           optimize and register_alloc and typed_ranges and compiler.typed_integers),
           "scalar cleanup requires checked integers, registers and typed ranges")
     compiler.scalar_cleanup = scalar_cleanup
+    check(type(compact_words) is bool and (not compact_words or
+          optimize and register_alloc and typed_ranges and compiler.typed_integers),
+          "compact words require checked integers, registers and typed ranges")
+    compiler.compact_words = compact_words
     check(type(fixed_layout) is bool and (not fixed_layout or
           optimize and typed_ranges and compiler.typed_integers),
           "fixed layout requires optimized checked integers with typed ranges")

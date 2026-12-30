@@ -106,6 +106,9 @@ def execute(code, memory, fields):
                 regs[dst] = mem[loc]
             elif op == 0xbf:
                 regs[dst] = regs[src]
+            elif op == 0xbc:
+                check(dst == src and off == imm == 0, "invalid self MOV32")
+                regs[dst] = z.ZeroExt(32, z.Extract(31, 0, scalar(regs[dst])))
             elif op == 0xb7:
                 regs[dst] = word(imm)
             elif op == 0x18:
