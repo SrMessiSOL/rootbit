@@ -32,10 +32,9 @@ def run(action, source, **args):
         from .agent_vm import simulate, simulate_batch
         if metadata.get("arrays") or metadata.get("integerFields"):
             raise ValueError("Simulation needs plain scalar u8 or u64 fields")
-        if action == "simulate_batch":
-            report.update(simulate_batch(compiler, elf, args["instructions"], args["accounts"]))
-        else:
-            report.update(simulate(compiler, elf, args["inputs"], args["accounts"]))
+        execute, key = (simulate_batch, "instructions") if action == "simulate_batch" else (simulate, "inputs")
+        report.update(execute(compiler, elf, args[key], args["accounts"],
+                              field_encoding=args.get("field_encoding", "integer")))
     else:
         raise ValueError("Unknown compiler operation")
     return report

@@ -101,6 +101,14 @@ def main():
     invalid("missing field", counter, {"amount": 1}, {"state": {}}, "state")
     invalid("extra field", counter, {"amount": 1}, {"state": {"value": 1, "x": 2}}, "state")
     invalid("boolean state", counter, {"amount": 1}, {"state": {"value": False}}, "u64")
+    narrow = build("program byte_value\ninput amount:u8\naccount state signer mut owned value:u8\n"
+                   "state.value = amount\naccept\n")
+    strings = {"state": {"value": "0"}}
+    result = simulate(*narrow, {"amount": "255"}, strings, field_encoding="decimal")
+    check(result["accounts"] == {"state": {"value": "255"}}, "decimal u8")
+    for value in ("256", "1.0", "+1", " 1", "1\n", "９", "", True, None):
+        invalid("invalid decimal field", narrow, {"amount": value}, strings, "u8",
+                lambda *args: simulate(*args, field_encoding="decimal"))
     prefix = build("program view_data\naccount state owned prefix value:u64\naccept\n")
     invalid("dynamic data", prefix, {}, state, "fixed")
     cpi = build("\n".join(line for line in Path("examples/v15/custom.root").read_text().splitlines()

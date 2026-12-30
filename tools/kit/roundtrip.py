@@ -164,6 +164,27 @@ async def replay(client, kit, product, name, before, amounts, after, status, fai
                 message_sha256=digest(bytes(transaction.message)))
 
 
+def decimal_roundtrip(kit, products, results):
+    # Send the same vectors through Node's native JSON parser and stringifier.
+    # Store string amounts in the downloadable fixture as well.
+    def decimal(accounts):
+        return {role: {"value": str(fields["value"])} for role, fields in accounts.items()}
+
+    fixtures = []
+    for row in results:
+        request, expected = row["request"], row["result"]
+        row["initial"] = decimal(row["initial"])
+        expected["accounts"] = decimal(expected["accounts"])
+        fixtures.append(dict(source=products[request["program"]][0],
+                             instructions=[{"amount": n} for n in request["amounts"]],
+                             accounts=row["initial"], expected=expected))
+    raw = subprocess.check_output(["node", str(Path(__file__).resolve().with_name("decimal.mjs")),
+                                   sys.executable, str(ROOT / "rootbit.py")],
+                                  cwd=kit, text=True, input=json.dumps(fixtures), timeout=110)
+    require(json.loads(raw) == {"cases": len(results)}, "Node MCP decimal replay incomplete")
+    print("Node MCP decimal receipts matched", len(results))
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kit", required=True, type=Path)
@@ -175,12 +196,13 @@ async def main():
     async with Client(server) as client:
         products = await generate(client, kit)
         results = [await replay(client, kit, products[case[0]], *case) for case in cases()]
+    decimal_roundtrip(kit, products, results)
     info = json.loads((kit / "node_modules/@solana/kit/package.json").read_bytes())
     report = dict(revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                   kit=info["version"], mcp=version("mcp"), solders=version("solders"),
                   node=subprocess.check_output(["node", "--version"], text=True).strip(),
                   clients={name: digest((kit / (name + ".ts")).read_bytes()) for name in products},
-                  cases=results)
+                  mcp_field_encodings=["integer", "decimal"], cases=results)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     print("MCP and Kit", info["version"], len(results), "signed transactions matched")
 

@@ -46,6 +46,11 @@ compares it with CLI output, and checks the signed bytes against solders.
 It replays those bytes in a fresh LiteSVM and compares the result to
 [`rootbit_simulate_batch`](../../tools/agent/README.md). This includes a
 rejection after an earlier successful instruction in the same transaction.
+An [independent Node client](../../tools/kit/decimal.mjs) also drives MCP
+with `field_encoding: "decimal"`. Decimal strings carry every account
+field and input through JSON, even above JavaScript's safe integer limit.
+CI checks the same transaction digests and committed balances with both
+MCP encodings.
 
 On the disposable Node 24 runner, copy this directory into the temporary
 workspace and add `sdk/index.ts` as `sdk.ts` plus the two trusted generated

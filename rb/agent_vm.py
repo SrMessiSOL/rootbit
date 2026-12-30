@@ -1,10 +1,11 @@
 """One signed transaction in a fresh bank, using only synthetic fixture keys."""
 from hashlib import sha256
+import re
 
 from .language import SIZES, check
 
 
-def _pack(label, layout, values, size, base=0):
+def _pack(label, layout, values, size, base=0, *, decimal):
     check(type(values) is dict and values.keys() == layout.keys(),
           f"{label}: expected exactly the declared fields")
     data = bytearray(size)
@@ -13,6 +14,10 @@ def _pack(label, layout, values, size, base=0):
               f"{label}: expected scalar u8 or u64 fields")
         width = SIZES[kind]
         value = values[name]
+        if decimal:
+            check(type(value) is str and re.fullmatch(r"0|[1-9][0-9]{0,19}", value) is not None,
+                  f"{label}.{name}: expected canonical unsigned decimal {kind} string")
+            value = int(value)
         check(type(value) is int and 0 <= value < 1 << (8 * width),
               f"{label}.{name}: expected {kind} integer")
         start = offset - base
@@ -20,7 +25,7 @@ def _pack(label, layout, values, size, base=0):
     return bytes(data)
 
 
-def _fixture(compiler, instructions, accounts, *, batch):
+def _fixture(compiler, instructions, accounts, *, batch, decimal):
     p = compiler.p
     check(type(instructions) is list and 1 <= len(instructions) <= 8,
           "instructions: expected 1 to 8 input objects")
@@ -31,29 +36,31 @@ def _fixture(compiler, instructions, accounts, *, batch):
           "unsupported effects: expected data only, without syscalls or remaining accounts")
     check(type(accounts) is dict and accounts.keys() == p.accounts.keys(),
           "accounts: expected exactly the declared accounts")
-    data = [_pack(f"instructions[{i}]" if batch else "inputs", p.inputs, inputs, p.input_size)
+    data = [_pack(f"instructions[{i}]" if batch else "inputs", p.inputs, inputs, p.input_size, decimal=decimal)
             for i, inputs in enumerate(instructions)]
     initial = {}
     for name, role in p.accounts.items():
         check(role.flags <= {"mut", "owned", "signer"} and role.size is not None
               and not (role.target or role.alias or role.interface or role.pinned),
               f"{name}: expected fixed data account")
-        initial[name] = _pack(name, role.fields, accounts[name], role.size, 88)
+        initial[name] = _pack(name, role.fields, accounts[name], role.size, 88, decimal=decimal)
     return data, initial
 
 
-def simulate(compiler, elf, inputs, accounts):
+def simulate(compiler, elf, inputs, accounts, *, field_encoding="integer"):
     """Run the matching Compiler.build() image. Only program errors are statuses."""
-    return _run(compiler, elf, [inputs], accounts, batch=False)
+    return _run(compiler, elf, [inputs], accounts, batch=False, field_encoding=field_encoding)
 
 
-def simulate_batch(compiler, elf, instructions, accounts):
+def simulate_batch(compiler, elf, instructions, accounts, *, field_encoding="integer"):
     """Validate all inputs first, then execute one atomic transaction."""
-    return _run(compiler, elf, instructions, accounts, batch=True)
+    return _run(compiler, elf, instructions, accounts, batch=True, field_encoding=field_encoding)
 
 
-def _run(compiler, elf, instructions, accounts, *, batch):
-    data, initial = _fixture(compiler, instructions, accounts, batch=batch)
+def _run(compiler, elf, instructions, accounts, *, batch, field_encoding):
+    check(field_encoding in ("integer", "decimal"), "unknown field encoding")
+    decimal = field_encoding == "decimal"
+    data, initial = _fixture(compiler, instructions, accounts, batch=batch, decimal=decimal)
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
@@ -117,6 +124,8 @@ def _run(compiler, elf, instructions, accounts, *, batch):
             field: int.from_bytes(after.data[pos - 88:pos - 88 + SIZES[kind]], "little")
             for field, (pos, kind) in role.fields.items()
         }
+        if decimal:
+            committed[name] = {field: str(value) for field, value in committed[name].items()}
     receipt = {"status": status, "accounts": committed,
                "compute_units": meta.compute_units_consumed(), "fee": fee}
     if batch:

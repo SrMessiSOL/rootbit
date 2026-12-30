@@ -52,12 +52,37 @@ assumptions. Comparing digests only establishes which bytes were tested.
 
 For compiler operations, check `ok` first. A simulation with `ok=true`
 can still report a program rejection. Only `status=0` indicates success.
-Use a JSON client that preserves integer precision for large u64 values.
 The simulator uses a fresh bank and deterministic public fixture keys.
 Supply exactly the declared physical u8/u64 fields on fixed data accounts,
 with mut, signer and owned flags as applicable. Accounts start with one
 billion lamports. CPI, PDA, aliases, remaining accounts, external calls
 and dynamic layouts are outside this simulator.
+
+## Preserve u64 amounts in JavaScript
+
+Both simulation tools default to JSON integers. For clients using JavaScript
+numbers, pass `field_encoding: "decimal"`. Supply **every** input and account
+field (u8 and u64) as an unsigned decimal string, using `"0"` for zero.
+Leading zeros, separators, signs, mixed encodings and values outside the
+declared width are rejected before signing. Returned account fields are
+also strings. Status, fees, CU, count and the optional failure index keep
+their original types.
+
+```js
+const amount = 9_007_199_254_740_993n
+const args = {
+  source, // the counter below
+  field_encoding: 'decimal',
+  instructions: [{ amount: amount.toString() }],
+  accounts: { state: { value: '0' } },
+}
+// Pass args to rootbit_simulate_batch, then read the committed value as
+// BigInt(result.structuredContent.accounts.state.value) after checking status.
+```
+
+Start with a string or bigint. Converting an already rounded Number to a
+string cannot recover lost digits. The [Node client](../kit/decimal.mjs)
+replays the same Kit transactions over stdio using this encoding.
 
 ## Simulate one atomic transaction
 

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from typing import Any
+from typing import Any, Literal
 
 MAX_BYTES = 16 * 1024
 # Use our interpreter and package directory even if a client starts in another project.
@@ -61,18 +61,27 @@ def serve():
 
     @server.tool()
     def rootbit_simulate(source: str, inputs: dict[str, Any],
-                         accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
-        """Run once in fresh LiteSVM with exact u8/u64 fields. Status zero means committed."""
-        return invoke("simulate", source, inputs=inputs, accounts=accounts)
+                         accounts: dict[str, dict[str, Any]],
+                         field_encoding: Literal["integer", "decimal"] = "integer") -> dict[str, Any]:
+        """Run once in fresh LiteSVM. Status zero means committed.
+
+        Use field_encoding="decimal" for unsigned decimal strings in all u8/u64
+        inputs and account fields, including returned accounts, to preserve precision.
+        """
+        return invoke("simulate", source, inputs=inputs, accounts=accounts, field_encoding=field_encoding)
 
     @server.tool()
     def rootbit_simulate_batch(source: str, instructions: list[dict[str, Any]],
-                               accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
+                               accounts: dict[str, dict[str, Any]],
+                               field_encoding: Literal["integer", "decimal"] = "integer") -> dict[str, Any]:
         """Run 1–8 ordered inputs on one program in a signed atomic LiteSVM transaction.
 
         Use the same fixed account fixture as rootbit_simulate. A nonzero program status
         rolls back all writes. failed_index is zero-based and null on success.
+        Use field_encoding="decimal" for unsigned decimal strings in all u8/u64
+        inputs and account fields, including returned accounts, to preserve precision.
         """
-        return invoke("simulate_batch", source, instructions=instructions, accounts=accounts)
+        return invoke("simulate_batch", source, instructions=instructions, accounts=accounts,
+                      field_encoding=field_encoding)
 
     server.run(transport="stdio")

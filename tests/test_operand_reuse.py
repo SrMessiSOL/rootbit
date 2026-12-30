@@ -129,6 +129,21 @@ class Operands(unittest.TestCase):
         c.store(1, 72, 4)
         self.unchanged(c)
 
+        # Force a net saving. r4's original value is live only on the
+        # taken edge and the target must relocate past the removed copy.
+        c = body()
+        c.const(4, 12)
+        c.mov(5, 4)
+        c.branch("<", 2, 5, "commit", reg=True)
+        c.const(4, 0)
+        c.mark("commit")
+        c.store(1, 72, 4)
+        before = c.insns.copy()
+        reuse(c)
+        self.assertEqual(c.insns[1][:5], (JUMPS["<"], 2, 0, "commit", 12))
+        self.assertEqual(c.labels["commit"], 3)
+        self.assertEqual(c.insns[:1] + c.insns[2:], [before[0], before[3], before[4]])
+
     def test_protected_account_slot_and_high_literal(self):
         c = body()
         c.p = SimpleNamespace(accounts={"user": SimpleNamespace(slot=-8)})

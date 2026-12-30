@@ -104,6 +104,13 @@ def run(server, directory):
     for instructions in ([], [{"amount": 2}] * 9, [{"amount": 2}, {"amount": False}]):
         invalid_batch = call("simulate_batch", source=counter, accounts=state, instructions=instructions)
         assert not invalid_batch["ok"] and "transaction_sha256" not in invalid_batch, invalid_batch
+    strings = dict(field_encoding="decimal", source=counter, accounts={"state": {"value": "0"}})
+    exact = call("simulate", **strings, inputs={"amount": "18446744073709551615"})
+    assert exact["ok"] and exact["status"] == 0 and exact["accounts"]["state"]["value"] == "18446744073709551615"
+    for value in ("01", "-1", "1e3", "18446744073709551616", 1):
+        malformed = call("simulate_batch", **strings, instructions=[{"amount": "1"}, {"amount": value}])
+        assert not malformed["ok"] and "transaction_sha256" not in malformed, malformed
+    assert not call("simulate", **{**strings, "accounts": state}, inputs={"amount": "1"})["ok"]
     bad = call("verify", source=source.replace("997000000", "996999999"))
     assert not bad["ok"] and bad["verification"]["status"] == "counterexample", bad
     empty = call("verify", source=counter)
