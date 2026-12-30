@@ -18,18 +18,33 @@ SCOPE = ("All scalar inputs and initial field values on one correctly serialized
 def establish(program, image, statements, *, partial=False, back_edge_limit=None):
     import z3 as z
     from . import promise_vm as vm
-    from .promise_spec import align, example, policy
+    from .promise_spec import align, example, expression, policy
 
-    code, mem, env, fields, permissions = vm.entry(program, image)
+    clock_assumed = bool(statements and statements[0] == "clock success")
+    if clock_assumed:
+        statements = statements[1:]
+    event_rule = None
+    if statements and statements[-1].startswith("event "):
+        event_rule = [s.strip() for s in statements[-1][6:].split(";")]
+        check(len(event_rule) == 5 and all(event_rule), "expected five semicolon-separated event expressions")
+        statements = statements[:-1]
+    check(not partial or not (clock_assumed or event_rule), "context requires complete promise")
+    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None)
+    clock = None
+    if clock_assumed:
+        check("clock" not in env, "reserved clock context name")
+        env["clock"] = clock = z.FreshConst(z.BitVecSort(64))
     admission, defined, updated = policy(statements[:-1] if partial else statements,
                                          env, set(fields.values()), partial)
     eligible = z.And(admission, *permissions.values())
     if len(program.accounts) > 1:
         mutable = {loc for loc,name in fields.items()
                    if "mut" in program.accounts[name.split(".",1)[0]].flags}
-        exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit, local_calls=bool(program.functions)))
+        exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit, local_calls=bool(program.functions),
+                                clock=clock, observe_event=event_rule is not None))
     else:
-        exits = list(vm.execute(code, mem, fields, back_edge_limit=back_edge_limit, local_calls=bool(program.functions)))
+        exits = list(vm.execute(code, mem, fields, back_edge_limit=back_edge_limit, local_calls=bool(program.functions),
+                                clock=clock, observe_event=event_rule is not None))
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
     def witness(goal):
@@ -78,6 +93,24 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     else:
         goals = {"OnlyIf": z.And(success, z.Not(eligible)),
                  "Works": z.And(eligible, z.Not(success)), "Effect": z.Or(*wrong)}
+    expected_event = None
+    if event_rule is not None:
+        expected_event = [expression(text,env) for text in event_rule]
+        check(all(z.is_bv(v) for v,_ in expected_event), "expected five unsigned event words")
+        wrong_events = []
+        for guard,status,state in exits:
+            logs = state.get(vm.EVENT_KEY,())
+            if len(logs) != 1:
+                mismatch = z.BoolVal(True)
+            else:
+                differences = []
+                for actual,(expected,valid) in zip(logs[0],expected_event,strict=True):
+                    a,b = align(actual,expected)
+                    differences.append(z.Or(z.Not(valid),a != b))
+                mismatch = z.Or(*differences)
+            wrong_events.append(z.And(guard,z.Or(z.And(status == 0,mismatch),
+                                                z.And(status != 0,z.BoolVal(bool(logs))))))
+        goals["Event"] = z.Or(*wrong_events)
     for name, goal in goals.items():
         model = witness(goal)
         claims[name] = "proved" if model is None else "refuted"
@@ -91,15 +124,27 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             for guard, status, state in exits:
                 if value(guard):
                     case["exit"] = value(status)
+                    if name == "Event":
+                        case["actual_event"] = [[value(v) for v in event] for event in state.get(vm.EVENT_KEY,())]
+                        case["expected_event"] = ([value(v) if value(ok) else None for v,ok in expected_event]
+                                                  if case["exit"] == 0 else [])
                     if name in ("Effect", "ConditionalEffect"):
                         case["actual"] = {k: value(state[loc]) for loc, k in fields.items() if k in updated}
                         case["expected"] = {k: value(v) if value(ok) else None
                                             for k, (v, ok) in updated.items()}
                     break
             examples[name] = case
+    if clock_assumed or event_rule is not None:
+        scope = ("All scalar fields and declared permissions on one to four correctly serialized fixed accounts; "
+                 "opaque regions may not be accessed. Sufficient compute and valid VM assumed. "
+                 "No precise errors, transaction rollback, history, CPI or deployment proof.")
+        if clock_assumed:
+            scope += " Assumes a successful clock sysvar read of an immutable arbitrary u64 slot."
+        if event_rule is not None:
+            scope += " Exact single log64 on success; no log64 on rejection within this instruction."
     if program.functions:
         scope += (" Direct forward local sBPFv3 calls executed with fixed frames, saved registers and exact returns; "
-                  "maximum depth eight, no recursion or external calls.")
+                  "maximum depth eight, no recursion or other external calls.")
     if back_edge_limit is not None:
         scope += (" Native loops checked by exhaustive bounded symbolic execution; "
                   "all feasible paths must exit within the proof budget. Not an inductive invariant proof.")

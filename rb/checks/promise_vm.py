@@ -4,7 +4,10 @@ import z3 as z
 
 from rb.branches import _fixed_abi, compare, math, word
 from rb.language import check
-from rb.sbpf import ALU, JUMPS, LOAD, STORE, elf
+from rb.sbpf import ALU, JUMPS, LOAD, STORE, LOG64, elf
+
+CLOCK_SYSVAR = 0xd56b5fe9
+EVENT_KEY = (0, 0, 0)
 
 
 READ = {v: k for k, v in LOAD.items()}
@@ -13,10 +16,13 @@ BRANCH = {v: compare[k] for k, v in JUMPS.items()}
 ARITH = {v: math[k] for k, v in ALU.items()}
 
 
-def entry(program, image):
+def entry(program, image, *, context=False):
     """Use a valid serialized layout, varying privileges independently of declarations."""
-    if len(program.accounts) > 1:
-        return fixed_multi_entry(program, image)
+    extended = context or len(program.accounts) == 1 and (
+        next(iter(program.accounts.values())).flags != {"signer", "mut", "owned"}
+        or any(t not in ("u8","u64") for _,t in next(iter(program.accounts.values())).fields.values()))
+    if len(program.accounts) > 1 or extended:
+        return fixed_multi_entry(program, image, metadata=extended)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
@@ -36,7 +42,7 @@ def entry(program, image):
 
 
 
-def fixed_multi_entry(program, image):
+def fixed_multi_entry(program, image, *, metadata=False):
     """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
 
     Count, sizes, non-duplicate encoding and input extent are assumptions.
@@ -45,8 +51,8 @@ def fixed_multi_entry(program, image):
     loads, syscalls and unsupported stores fail closed. Backward branches
     require an explicit proof budget.
     """
-    check(2 <= len(program.accounts) <= 4 and not program.remaining and not program.group
-          and not program.pdas, "expected two to four fixed accounts")
+    check(1 <= len(program.accounts) <= 4 and not program.remaining and not program.group
+          and not program.pdas, "expected one to four fixed accounts")
     check(image == elf(image[120:]) and len(image) % 8 == 0, "unsupported ELF")
     code = list(struct.iter_unpack("<BBhi", image[120:]))
     mem = {(1,0,8):word(len(program.accounts))}
@@ -59,8 +65,8 @@ def fixed_multi_entry(program, image):
         mem[loc] = value
         return loc
     def scalar_field(key, at, kind):
-        check(kind in ("u8","u64"), "unsupported scalar field")
-        width = 1 if kind == "u8" else 8
+        check(kind in ("u8","u16","u32","u64"), "unsupported scalar field")
+        width = int(kind[1:]) // 8
         v = z.FreshConst(z.BitVecSort(width*8))
         value = z.ZeroExt(64-width*8,v) if width < 8 else v
         env[key] = value
@@ -83,8 +89,13 @@ def fixed_multi_entry(program, image):
             own.append(value == pid[j])
         if "owned" in a.flags:
             permissions[name+".owned"] = z.And(*own)
+        if metadata:
+            scalar_field(name+".lamports",cursor+72,"u64")
         put(cursor+80,8,word(a.size))
         for field,(offset,kind) in a.fields.items():
+            if kind.startswith("opaque"):
+                check(metadata, "opaque fields require extended fixed ABI")
+                continue  # no memory operations into opaque regions are admitted
             key = name+"."+field
             loc = scalar_field(key,cursor+offset,kind)
             fields[loc] = key
@@ -122,8 +133,10 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False):
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
+    check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
+          "invalid syscall observation context")
     check(type(local_calls) is bool, "expected explicit local-call policy")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
           "expected bounded proof budget from 0 to 64")
@@ -169,6 +182,27 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                         regs[reg] = None  # no escaped pointers to a retired frame
                 for reg, value in enumerate(saved, 6):
                     regs[reg] = value
+                continue
+            if op == 0x85 and src == 0:
+                check(dst == off == 0, "invalid syscall")
+                syscall = imm & 0xffffffff
+                if syscall == CLOCK_SYSVAR and clock is not None:
+                    # Clock is a single immutable transaction context; assume
+                    # a successful sysvar read. Represent all five ABI words.
+                    loc = address(regs[1],0,8)
+                    check(loc[0] == 10 + len(frames) and -4096 <= loc[1] <= -40
+                          and loc[1] % 8 == 0, "clock buffer outside private frame")
+                    for i in range(5):
+                        mem[loc[0],loc[1]+8*i,8] = clock if i == 0 else z.FreshConst(z.BitVecSort(64))
+                elif syscall == LOG64 and observe_event:
+                    event = tuple(scalar(regs[i]) for i in range(1,6))
+                    mem[EVENT_KEY] = (*mem.get(EVENT_KEY,()),event)
+                else:
+                    raise ValueError("unsupported external or local call")
+                regs[0] = word(0)
+                # Caller-saved r1-r5 are deliberately unconstrained afterward.
+                for reg in range(1,6):
+                    regs[reg] = z.FreshConst(z.BitVecSort(64))
                 continue
             if op == 0x85:
                 # Only direct relative local calls. An external syscall
@@ -226,8 +260,17 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
             check(dst != 10, "modified stack base")
             if op in READ:
                 loc = address(regs[src], off, READ[op])
-                check(loc in mem and loc[0] in (1, 10 + len(frames)), "unsupported or uninitialized load")
-                regs[dst] = mem[loc]
+                check(loc[0] in (1, 10 + len(frames)), "unsupported memory frame")
+                if loc in mem:
+                    regs[dst] = mem[loc]
+                elif loc[0] == 1 and loc[2] in (2,4,8):
+                    # A packed read can span consecutive declared bytes.
+                    keys = [(1,loc[1]+i,1) for i in range(loc[2])]
+                    check(all(k in mem for k in keys), "unsupported or uninitialized load")
+                    v = z.Concat(*(z.Extract(7,0,scalar(mem[k])) for k in reversed(keys)))
+                    regs[dst] = z.ZeroExt(64-v.size(),v)
+                else:
+                    raise ValueError("unsupported or uninitialized load")
             elif op == 0xbf:
                 regs[dst] = regs[src]
             elif op == 0xbc:

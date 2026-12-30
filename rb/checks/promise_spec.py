@@ -81,12 +81,17 @@ def expression(text, env):
 
 
 def schema(items, start):
+    account = start == 88
     layout = {}
     for item in items:
-        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u64)", item)
+        m = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(u8|u16|u32|u64|opaque[1-9][0-9]{0,6})", item)
         check(m and m[1] not in layout, "invalid or repeated ABI field")
         layout[m[1]] = start, m[2]
-        start += 1 if m[2] == "u8" else 8
+        if m[2].startswith("opaque"):
+            check(account, "opaque regions are account-only")
+            start += int(m[2][6:])
+        else:
+            start += int(m[2][1:]) // 8
     return layout, start
 
 
@@ -113,8 +118,6 @@ def parse(raw):
         roles.append((name,set(flags),fields,end))
         pos += 1
     check(1 <= len(roles) <= 4 and any("mut" in x[1] for x in roles), "expected one to four fixed accounts")
-    if len(roles) == 1:
-        check(roles[0][1] == {"signer","mut","owned"}, "expected one signer mut owned account")
     return path, (schema(inputs[1:],0), roles), lines[pos:]
 
 
