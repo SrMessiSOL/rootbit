@@ -13,17 +13,24 @@ PROBE = WORD.pack(0xbf, 0x11, 0, 0)  # mov64 r1, r1
 
 
 class Image:
-    """Only the static, call-free, single executable segments in this comparison."""
+    """One executable load segment, with an optional separate read-only prefix."""
 
     def __init__(self, raw):
         self.raw = raw
-        self.text = raw[120:]
         entry = unpack_from("<Q", raw, 24)[0]
-        seg = unpack_from("<IIQQQQQQ", raw, 64)
-        print("ELF", len(raw), sha256(raw).hexdigest(), entry, seg, flush=True)
-        assert raw[:7] == b"\x7fELF\x02\x01\x01" and len(self.text) % 8 == 0
-        assert unpack_from("<QQIHHH", raw, 32) == (64, 0, 3, 64, 56, 1)
-        assert seg == (1, 1, 120, 1 << 32, 1 << 32, len(self.text), len(self.text), 8)
+        phoff, shoff, flags, ehsize, entsize, n = unpack_from("<QQIHHH", raw, 32)
+        assert raw[:7] == b"\x7fELF\x02\x01\x01"
+        assert (phoff, shoff, flags, ehsize, entsize) == (64, 0, 3, 64, 56)
+        headers = {64+56*i: unpack_from("<IIQQQQQQ", raw, 64+56*i) for i in range(n)}
+        print("ELF", len(raw), sha256(raw).hexdigest(), entry, headers, flush=True)
+        (self.ph, seg), = [(p, h) for p,h in headers.items() if h[:2] == (1, 1)]
+        self.offset = seg[2]
+        self.text = raw[self.offset:]
+        assert self.offset >= phoff + n*entsize and len(self.text) % 8 == 0
+        assert seg[3:7] == (1 << 32, 1 << 32, len(self.text), len(self.text))
+        for p, h in headers.items():
+            if p != self.ph and h[0] == 1:
+                assert h[1] == 4 and h[2]+h[5] <= self.offset
         self.entry, rem = divmod(entry - (1 << 32), 8)
         self.code, self.jumps, self.edges = {}, {}, {}
         pc = 0
@@ -32,9 +39,13 @@ class Image:
             size = 2 if op == 0x18 else 1
             if size == 2:
                 assert self.text[8*pc+8:8*pc+12] == bytes(4)
-            assert op not in (0, 0x85, 0x8d), (pc, hex(op))
+            assert op not in (0, 0x8d), (pc, hex(op))
             dest = set() if op in (5, 0x95) else {pc+size}
-            if op & 7 in (5, 6) and op != 0x95:
+            if op == 0x85:
+                assert regs == 0x10 and off == 0, (pc, regs, imm)
+                self.jumps[pc] = pc + 1 + imm
+                dest.add(self.jumps[pc])
+            elif op & 7 in (5, 6) and op != 0x95:
                 assert op == 5 or op >> 4 in (1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13)
                 self.jumps[pc] = pc + 1 + off
                 dest.add(self.jumps[pc])
@@ -52,16 +63,18 @@ class Image:
         for pc in self.code:
             final[pc] = pc + at
             at += copies * (pc in selected)
-        buf = bytearray(self.raw[:120])
+        buf = bytearray(self.raw[:self.offset])
         pack_into("<Q", buf, 24, (1 << 32) + final[self.entry] * 8)
         size = len(self.text) + at * 8
-        pack_into("<QQ", buf, 96, size, size)
+        pack_into("<QQ", buf, self.ph + 32, size, size)
         for pc, (op, regs, off, imm) in self.code.items():
-            assert len(buf) == 120 + 8*final[pc]
+            assert len(buf) == self.offset + 8*final[pc]
             if pc in selected:
                 buf.extend(PROBE * copies)
-            here = (len(buf) - 120) // 8
-            if pc in self.jumps:
+            here = (len(buf) - self.offset) // 8
+            if op == 0x85:
+                imm = final[self.jumps[pc]] - here - 1
+            elif pc in self.jumps:
                 off = final[self.jumps[pc]] - here - 1
             buf.extend(WORD.pack(op, regs, off, imm))
             if op == 0x18:
@@ -70,17 +83,19 @@ class Image:
         original = {new: old for old, new in final.items()}
         restored = bytearray()
         for pc, start in final.items():
-            i = 120 + start * 8
+            i = self.offset + start * 8
             if pc in selected:
                 assert buf[i:i+8*copies] == PROBE * copies
                 i += 8 * copies
             op, regs, off, imm = WORD.unpack_from(buf, i)
-            if pc in self.jumps:
-                off = original[(i-120)//8 + 1 + off] - pc - 1
+            if op == 0x85:
+                imm = original[(i-self.offset)//8 + 1 + imm] - pc - 1
+            elif pc in self.jumps:
+                off = original[(i-self.offset)//8 + 1 + off] - pc - 1
             restored.extend(WORD.pack(op, regs, off, imm))
             if op == 0x18:
                 restored.extend(buf[i+8:i+16])
-        assert restored == self.text and len(buf) == 120 + size
+        assert restored == self.text and len(buf) == self.offset + size
         return bytes(buf)
 
     def cycles(self):
