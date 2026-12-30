@@ -107,7 +107,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            private_spills=False, field_ranges=False, inline_bump=False, compact_cpi=False,
            writable_after_guards=False, compact_ratios=False, path_bounds=False,
            bounded_ratios=False, group_input_strides=None, group_wire_bounds=False, scalar_cleanup=False,
-           _trace=None, _layout=None):
+           skip_quotient_zeros=False, _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -126,6 +126,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "compact scan requires decode_first")
     check(type(register_alloc) is bool, "expected explicit register policy")
     check(type(typed_ranges) is bool, "expected explicit typed range policy")
+    check(type(skip_quotient_zeros) is bool and (not skip_quotient_zeros or typed_ranges),
+          "skipping quotient zeros requires typed ranges")
     check(type(scalar_cleanup) is bool and (not scalar_cleanup or register_alloc and typed_ranges and not outline),
           "scalar cleanup requires registers and typed ranges without outlining")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
@@ -257,14 +259,15 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
-                                      signed_word=signed_word, byte_stores=byte_stores)
+                                      signed_word=signed_word, byte_stores=byte_stores,
+                                      skip_quotient_zeros=skip_quotient_zeros)
         # Preserve the automatic frame-pressure fallback independently
         # of the signed representation requested by the caller.
         if (not compact_predicates and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word,
-                                          byte_stores=byte_stores)
+                                          byte_stores=byte_stores, skip_quotient_zeros=skip_quotient_zeros)
         p = Program(blob)
         if unused_targets:
             seen_targets = set()

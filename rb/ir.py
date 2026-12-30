@@ -100,14 +100,15 @@ def encode(source,metadata=None,*,native_loops=False):
 
 
 def encode_typed(source, metadata=None, *, native_loops=False, compact_predicates=False, signed_word=False,
-                 byte_stores=False):
+                 byte_stores=False, skip_quotient_zeros=False):
     from .language import expression
     from .frontend import lower
     from .wide import lower as lower_wide
     from .numeric import lower as lower_numeric
     models = []
     source, integer_layout = lower_numeric(source, models=models, compact_predicates=compact_predicates,
-                                          signed_word=signed_word, byte_stores=byte_stores)
+                                          signed_word=signed_word, byte_stores=byte_stores,
+                                          skip_quotient_zeros=skip_quotient_zeros)
     source=lower_wide(lower(source,metadata,native_loops=native_loops or integer_layout is not None,
                           typed_spans=integer_layout is not None))
     if metadata is not None and integer_layout is not None:

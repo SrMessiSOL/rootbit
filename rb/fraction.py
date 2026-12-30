@@ -87,10 +87,10 @@ def _full(lower, x, y, d, extra):
         z.append(bind("0", True))
     rem = z[4:]
 
-    def subtract():
+    def subtract(high=rem):
         carry = "1"
         diff = []
-        for v, w in zip(rem, den):
+        for v, w in zip(high, den, strict=True):
             tmp = bind(f"{v} + {base - 1} - {w} + {carry}")
             diff.append(tmp)
             carry = bind(f"{tmp} / {base}")
@@ -121,6 +121,27 @@ def _full(lower, x, y, d, extra):
             emit(f"{z[i]} = {digit}")
         emit(f"{count} = {bits}")
         emit("end")
+        rounds = f"{bind(count)} limit 128"
+    elif lower.skip_quotient_zeros:
+        # The high half R passed the original nonzero/fit guard. The
+        # next base-B digit is zero iff R*B + z[3] < D. Test the extra
+        # top limb separately, then compare all m lower limbs with D
+        # using the original carry chain (including bit 128 of d+extra).
+        # In that case 32 restoring rounds are exactly one digit shift.
+        # Otherwise leave the current words untouched. The remaining
+        # bit loop can handle every quotient, including the full 128 bits.
+        count = bind("128", True)
+        lower.serial += 1
+        emit(f"for __rbi_prefix{lower.serial} in 0..3")
+        enough, _ = subtract(z[3:-1])
+        emit(f"if ({z[-1]} | {enough}) != 0")
+        emit("break")
+        emit("end")
+        for i in reversed(range(1, len(z))):
+            emit(f"{z[i]} = {z[i-1]}")
+        emit(f"{z[0]} = 0")
+        emit(f"{count} = {count} - 32")
+        emit("done")
         rounds = f"{bind(count)} limit 128"
     lower.serial += 1
     emit(f"for __rbi_div{lower.serial} in 0..{rounds}")
