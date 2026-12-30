@@ -28,10 +28,21 @@ def _live(c):
     return liveness(c, outside, effect=_effect)
 
 
-def _regions(c):
+def _regions(c, *, protect_bases=False):
     """Single entry and fallthrough, except for exits returning literal errors."""
     entries = set(c.labels.values())
     blocked = protected(c) | set(c.repeat_bounds)
+    # A register copy of an account pointer does not replace the explicit
+    # reload that a linked account proof can require. Make these barriers
+    # for promotion, register renaming and final forwarding alike.
+    if protect_bases or getattr(c, "source_reuse", False):
+        program = getattr(c, "p", None)
+        bases = {a.slot for group in (getattr(program, "accounts", {}),
+                                      getattr(program, "group", {}),
+                                      getattr(c, "lookup_accounts", {}))
+                 for a in group.values() if getattr(a, "slot", None) is not None}
+        blocked.update(pc for pc, (op, d, s, off, _, _) in enumerate(c.insns)
+                       if off in bases and (op == ST and d == FP or op == LD and s == FP))
     failures = set(c.failures.values())
     start = 0
     for pc, (op, d, s, off, imm, _) in enumerate(c.insns):
@@ -134,14 +145,9 @@ def _coalesce(code, lo, pc, hi, live):
 
 def _reuse_sources(c):
     """Forward residual reloads without allocating a scratch register."""
-    program = getattr(c, "p", None)
-    bases = {getattr(a, "slot", None)
-             for group in (getattr(program, "accounts", {}), getattr(program, "group", {}),
-                           getattr(c, "lookup_accounts", {}))
-             for a in group.values()}
     entries = set(c.labels.values())
     copies, stores = {}, set()
-    for lo, hi in _regions(c):
+    for lo, hi in _regions(c, protect_bases=True):
         regs = {r: object() for r in TEMPS}
         slots, writers = {}, {}
         for pc in range(lo, hi):
@@ -149,10 +155,9 @@ def _reuse_sources(c):
             # A token denotes a particular 64-bit value, never a register
             # number. A copy can outlive a redefinition of its source.
             if op == ST:
-                if off not in bases:
-                    slots[off] = regs.get(s, object())
-                    writers[off] = pc
-            elif op == LD and off not in bases and d in regs:
+                slots[off] = regs.get(s, object())
+                writers[off] = pc
+            elif op == LD and d in regs:
                 value = slots.setdefault(off, object())
                 src = d if regs[d] is value else next((r for r in TEMPS if regs[r] is value), None)
                 if src is not None:
@@ -182,7 +187,7 @@ def _reuse_sources(c):
         c.insns = original
         return
     skip = {pc for pc in stores if not live[pc+1] & word(original[pc][3])}
-    for lo, hi in _regions(c):
+    for lo, hi in _regions(c, protect_bases=True):
         start = lo
         for pc in range(lo, hi):
             if pc < start or pc not in copies:

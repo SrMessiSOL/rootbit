@@ -162,6 +162,7 @@ class SignedRelations(unittest.TestCase):
 
         vm = test_fixed_layout.LayoutVM()
         profiles = dict(control=TRIAL, proof=dict(TRIAL, quotient_relations=True),
+                        reuse=dict(TRIAL, source_reuse=True),
                         combined=dict(TRIAL, quotient_relations=True, source_reuse=True))
         for name, source, wrong in (
             ("lots", LOTS, LOTS.replace("budget - spent", "budget + 1")),
@@ -175,7 +176,7 @@ class SignedRelations(unittest.TestCase):
                 for key, flag in policy.items():
                     setattr(compiler, key, flag)
                 self.assertEqual(image, compiler.build()[0])
-                if label != "control":
+                if policy.get("quotient_relations"):
                     proofs = compiler.relational_report["proofs"]
                     self.assertTrue(any(" - " in p["expression"] for p in proofs), proofs)
                     for proof in proofs:
@@ -197,13 +198,14 @@ class SignedRelations(unittest.TestCase):
                 transaction, reference = vm.run_case(images["control"], case)
                 key = "rejected_cu" if case[-1] else "success_cu"
                 report["control"][key] += reference
-                for label in ("proof", "combined"):
+                for label in ("proof", "reuse", "combined"):
                     other, cost = vm.run_case(images[label], case)
                     self.assertEqual(other, transaction)
                     self.assertLessEqual(cost, reference, (name, label, case[0]))
                     report[label][key] += cost
             print("quotient_relations", name, count, json.dumps(report, sort_keys=True), flush=True)
             self.assertEqual(count, 107)
+            self.assertLessEqual(len(images["reuse"]), len(images["control"]))
             for label in ("proof", "combined"):
                 self.assertLess(len(images[label]), len(images["control"]))
                 self.assertLess(report[label]["success_cu"], report["control"]["success_cu"])

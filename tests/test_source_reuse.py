@@ -82,6 +82,9 @@ class SourceReuse(unittest.TestCase):
             before = list(c.insns)
             _reuse_sources(c)
             self.assertEqual(c.insns, before)
+            c.source_reuse = True
+            promote(c)
+            self.assertEqual(c.insns, before, attr)
 
     def test_keep_save_for_other_observers(self):
         for observer in ("partial", "call", "loop", "indirect", "later", "clobber"):

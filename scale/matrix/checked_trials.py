@@ -32,6 +32,12 @@ def main(folder):
     ref = json.loads((folder / "unified.json").read_bytes())
     require(__debug__ and ref["revision"] == sha and ref["compile_program"]["test"] == u.TRIAL,
             "run the unified profile first, on the same revision with assertions enabled")
+    frozen = json.loads((folder / "reference-113.json").read_bytes())
+    require(frozen["revision"] == "dde90cf76ed637b6a69bcbff7d57d4ff9e291f60",
+            "wrong reference compiler")
+    for field in ("workloads", "peers", "loops", "negative_control", "compile_program",
+                  "loop_lowering", "loop_control", "encode_typed"):
+        require(ref[field] == frozen[field], f"unified {field} changed from pinned #113")
     totals = ref["summary"]["all"]
     require((totals["programs"], totals["test_bytes"], totals["test_cu"], totals["cases"])
             == (49, 144040, 84102, 278), "unexpected #113 reference")

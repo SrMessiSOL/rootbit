@@ -19,7 +19,10 @@ same head. They pin the runtime, solver and peer toolchains. Retain each
 input and output hash with its profile. Repeating a transaction across
 profiles does not increase the number of distinct cases.
 
-* The [matrix](matrix/checked_trials.py) takes the previous profile,
+* The [matrix](matrix/checked_trials.py) rebuilds the signed #113
+  revision in an independent checkout. It checks the full control
+  rows including every ELF hash, signed input and outcome against the
+  candidate with both new flags disabled. It takes the previous profile,
   adds each option separately, then enables both. Keep the program,
   lowering policy, signed transactions, error order and state fixed.
   Reject any individual CU or ELF size increase. The 49 programs,
@@ -28,7 +31,8 @@ profiles does not increase the number of distinct cases.
   both integrated and combined images against the same contracts and
   inputs as the Rust and Lean peers. Recheck each linked solver query.
   The earlier exact guard-deletion experiment remains a separate control.
-* The checked division examples have independent integer oracles,
+* The checked division examples use all four flag combinations,
+  independent integer oracles,
   late failures, invalid arithmetic and deliberately wrong writes.
   The frame tests include synthetic instruction streams. Interpreter
   observations are separate from signed LiteSVM costs.

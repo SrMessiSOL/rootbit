@@ -86,8 +86,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          path: harness
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: integrated
+          ref: dde90cf76ed637b6a69bcbff7d57d4ff9e291f60
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -107,6 +107,11 @@ jobs:
           report="$GITHUB_WORKSPACE/results"
           mkdir -p "$report"
           git rev-parse HEAD > "$report/compiler.txt"
+          (
+            cd ../integrated
+            test "$(git rev-parse HEAD)" = dde90cf76ed637b6a69bcbff7d57d4ff9e291f60
+            PYTHONPATH="$PWD:$PWD/tests" python -m scale.matrix.unified --out "$report/reference-113.json"
+          )
           python -m scale.matrix.scalar_cleanup --out "$report/scalar.json"
           python -m scale.matrix.fixed_layout --out "$report/isolated.json"
           python -m scale.matrix.fixed_layout --combined --out "$report/incremental.json"
@@ -116,9 +121,9 @@ jobs:
           python -m scale.matrix.word_small --out "$report/frames-112.json"
           python -m scale.matrix.unified --reference "$report/frames-112.json" --out "$report/unified.json" | tee -a "$GITHUB_STEP_SUMMARY"
           python -m scale.matrix.checked_trials "$report" | tee -a "$GITHUB_STEP_SUMMARY"
-          python ../harness/scale/matrix/ci_summary.py --out "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          python scale/matrix/ci_summary.py --out "$report" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify the harness manifest
-        working-directory: harness
+        working-directory: compiler
         run: |
           python -IS tools/security/check-pins.py
           python tools/refresh.py --check

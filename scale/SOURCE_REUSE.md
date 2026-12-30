@@ -15,7 +15,9 @@ temporaries in use, the register that supplied a store may still hold its value.
 
 1. Work on the residual code after frame allocation and copy coalescing.
    Use the existing straight-line regions. Start with no frame facts at each
-   entry. Exclude account bases, protected sections, loop latches, calls,
+   entry. With source reuse enabled, treat saved account bases as region
+   boundaries throughout promotion, copy coalescing and forwarding.
+   Exclude protected sections, loop latches, calls,
    indirect memory accesses and partial word accesses. A conditional exit
    to a literal error epilogue cannot observe a private spill.
 2. Give every definition a fresh identity unless a full-width copy, an
