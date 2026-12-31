@@ -543,10 +543,12 @@ class Analyzer:
                         elif bound_close:
                             key = call.args[2]
                             public = isinstance(key, ast.Call)
+                            bounty = False
                             if public:
-                                check(isinstance(key.func, ast.Name) and key.func.id == "public_refund"
+                                check(isinstance(key.func, ast.Name) and key.func.id in ("public_refund", "public_bounty")
                                       and not key.keywords and len(key.args) == 1,
-                                      "expected public_refund(source.field)")
+                                      "expected public_refund(source.field) or public_bounty(source.flag)")
+                                bounty = key.func.id == "public_bounty"
                                 key = key.args[0]
                             check(not scopes and rows[-1][1] == "accept" and
                                   (line == rows[-2][0] or (len(rows) >= 3 and line == rows[-3][0]
@@ -557,7 +559,8 @@ class Analyzer:
                                   "stored-key close requires fixed source and signed recipient or public_refund")
                             check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
                                   and key.value.id == src and key.attr not in ("key", "owner")
-                                  and self.lookup(ast.unparse(key)) == "pubkey",
+                                  and self.lookup(ast.unparse(key)) == ("u8" if bounty else "pubkey"),
+                                  "public_bounty requires a stored source u8 field" if bounty else
                                   "close requires a stored source pubkey field")
                             check(not writes and not any(t.op == "invoke" for t in statements)
                                   and not any(role.layout == "grow" for role in roles.values()),
