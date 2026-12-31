@@ -83,7 +83,47 @@ check a bounded search. Invariant initiation and preservation, a decreasing
 measure for unbounded loops, and modular call contracts with explicit
 write sets remain open.
 
-### A narrower experiment on the current branch
+### SSA for forward machine code on the current branch
+
+The [shared machine analysis](rb/machine_ssa.py) assigns a fresh version to
+each write to a register or an aligned, direct frame word. At a merge, it
+creates a phi node only when a live location has different definitions
+on the incoming edges. Each operand names the exact predecessor and its
+version. The graph also records immediate dominators and read-before-write
+dependencies. The two slots of a wide literal belong to one instruction.
+
+* **Before linking**, [scalar cleanup](rb/known_bits.py) resolves labels
+  on a copy. Implicit returns and failures overwrite the return register.
+  On supported bodies, the graph vetoes a proposed batch of deletions
+  if any removed definition has a use, including a phi operand. It can
+  never authorize an additional deletion. The existing liveness check
+  still handles bodies outside this subset.
+* **After linking**, the checker rebuilds the graph from the ELF. It
+  requires the arithmetic decision to be dominated by a merge and
+  its comparison to depend on a phi created there. The report identifies
+  the two incoming definitions. A register location is numbered 0 through
+  10. A negative location denotes a frame offset. This is a structural
+  dependency. The independent symbolic checks below still decide status
+  and effect against the contract.
+
+The [path tests](tests/test_machine_ssa.py) independently follow both arms
+of 24 diamonds and compare the last writer with the selected phi operand.
+They include equal constants from different instructions, dead definitions,
+nested branches, stack words, wide constants and a deliberately wrong
+liveness result. A third Rootbit example records a branch-dependent marker
+but checks the original input for overflow. Dominance and error order
+alone cannot justify attributing the check to the marker.
+
+The graph assumes fixed register inputs and a private frame. It treats
+external loads as fresh values, and traces no data through account memory.
+It excludes calls, backedges, escaping frame pointers and partial frame
+accesses. A missing frame definition on any path or an exceeded analysis
+budget stops the SSA check. The exact-image join checker rejects such a
+request. The compiler retains its previous behavior for unsupported bodies.
+This covers one scalar cleanup pass and the join checker. A general typed
+SSA pipeline for the language, loops and calls remains open.
+
+### Semantic checks on the emitted image
 
 The [join checker](rb/checks/join_guard.py) asks whether a checked operation
 still rejects an invalid value after only one branch replaces a bounded
@@ -94,15 +134,14 @@ and every successful field value. In separate copies, forcing one direction
 of a dominated branch must admit a failing input. Forcing the other must
 reject a valid input from each edge with arithmetic error 11.
 
-The [two examples](tests/test_join_guard.py) cover a resumed sensor reading
+The [two positive examples](tests/test_join_guard.py) cover a resumed sensor reading
 that can overflow and a replacement seat count that can underflow. Signed
 LiteSVM transactions check boundary cases, fees and rollback after late
 failure. The tests remove the reported guard in a copy of each ELF and
 require the resulting status or effect mismatch to be detected.
 
-This experiment assumes forward control flow, a valid fixed account layout
-and declared permissions. It uses the existing symbolic VM and Z3. It adds
-no compiler optimization, common SSA representation or proof for loops.
+These examples assume forward control flow, a valid fixed account layout
+and declared permissions. They use the existing symbolic VM and Z3.
 
 ## 4. Machine assurance a developer can rely on
 

@@ -7,6 +7,9 @@ on:
     paths:
       - 'rb/checks/promise*.py'
       - 'rb/checks/join_guard.py'
+      - 'rb/machine_ssa.py'
+      - 'rb/known_bits.py'
+      - 'tests/test_machine_ssa.py'
       - 'tests/test_join_guard.py'
       - 'rb/branches.py'
       - 'tests/test_certify*.py'
@@ -34,6 +37,10 @@ jobs:
           cat "$RUNNER_TEMP/linked-promise-composition.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Run the earlier standalone decision certificate
         run: python rootbit.py certify scale/promises/decision.promise
+      - name: Compare SSA with independent paths and check dead register decisions
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_machine_ssa test_known_bits 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check branch joins, negative controls and signed paths for issue 48
         run: |
           set -euo pipefail

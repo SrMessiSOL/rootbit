@@ -74,6 +74,39 @@ def build(source):
 
 @unittest.skipUnless(find_spec("z3"), "requires z3-solver")
 class JoinGuard(unittest.TestCase):
+    def test_unrelated_live_merge_cannot_explain_a_guard(self):
+        import z3 as z
+        from rb.branches import word
+        from rb.checks.join_guard import prove_join
+        from rb.checks.promise_vm import entry
+        from rb.machine_ssa import analyze
+
+        program, image, _ = build("""program journal_entry
+checked integers
+input amount:u64
+account journal signer mut owned marker:u64 total:u64
+var tag_value:u64 = 5
+if amount > 100
+    tag_value = 9
+end
+journal.marker = tag_value
+journal.total = amount + 1
+accept
+""")
+
+        def contract(fields):
+            amount = fields["amount"]
+            changed = z.UGT(amount, 100)
+            return (z.Not(changed), changed, z.If(amount == MAX, word(11), word(0)),
+                    {"journal.marker": z.If(changed, word(9), word(5)), "journal.total": amount + 1})
+
+        # The marker merges. Overflow occurs only on the changed path,
+        # but its guard checks the input directly, independently of marker.
+        graph = analyze(entry(program, image)[0])
+        self.assertTrue(graph.phis)
+        with self.assertRaisesRegex(ValueError, "no necessary checked guard"):
+            prove_join(program, image, contract)
+
     def test_necessary_guard(self):
         from rb.checks.join_guard import prove_join
 
@@ -84,6 +117,9 @@ class JoinGuard(unittest.TestCase):
                 proof = prove_join(program, image, oracle)
                 self.assertNotEqual(proof["kept_pc"], proof["changed_pc"])
                 self.assertLessEqual(proof["join_pc"], proof["guard_pc"])
+                self.assertTrue(proof["guard_phis"])
+                for phi in proof["guard_phis"]:
+                    self.assertNotEqual(phi["kept"], phi["changed"])
                 # Delete exactly the reported decision in a copy of the ELF.
                 mutant = bytearray(image)
                 pack_into("<BBhi", mutant, 120 + proof["guard_pc"] * 8,
@@ -112,12 +148,12 @@ class JoinGuard(unittest.TestCase):
             prove_join(program, image, wrong)
 
     def test_reject_back_edge_and_jump_into_literal(self):
-        from rb.checks.join_guard import _graph
+        from rb.machine_ssa import analyze
 
         with self.assertRaisesRegex(ValueError, "forward"):
-            _graph([(5, 0, -1, 0)])
+            analyze([(5, 0, -1, 0)])
         with self.assertRaisesRegex(ValueError, "continuation"):
-            _graph([(0x15, 1, 1, 5), (0x18, 0, 0, 7), (0, 0, 0, 3), (0x95, 0, 0, 0)])
+            analyze([(0x15, 1, 1, 5), (0x18, 0, 0, 7), (0, 0, 0, 3), (0x95, 0, 0, 0)])
 
 
 @unittest.skipUnless(find_spec("solders"), "requires solders")

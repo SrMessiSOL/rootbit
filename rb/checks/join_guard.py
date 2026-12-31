@@ -7,6 +7,7 @@ import z3 as z
 
 from rb.checks.promise_vm import BRANCH, entry, execute
 from rb.language import check
+from rb.machine_ssa import analyze
 
 
 def _possible(condition):
@@ -16,30 +17,6 @@ def _possible(condition):
     answer = solver.check()
     check(answer != z.unknown, "inconclusive join query")
     return answer == z.sat
-
-
-def _graph(code):
-    """Reachable predecessors and dominators in instruction-slot order."""
-    incoming, dom = {0: set()}, {}
-    for pc, (op, _, offset, _) in enumerate(code):
-        if pc not in incoming:
-            continue
-        check(op not in (0, 0x85, 0x8d), "unsupported continuation or call")
-        parents = incoming[pc]
-        dom[pc] = {pc}
-        if parents:
-            dom[pc].update(set.intersection(*(dom[p] for p in parents)))
-        if op == 0x95:
-            continue
-        targets = set()
-        if op != 5:
-            targets.add(pc + (2 if op == 0x18 else 1))
-        if op == 5 or op & ~8 in BRANCH:
-            targets.add(pc + 1 + offset)
-        for target in targets:
-            check(pc < target < len(code), "expected forward control flow")
-            incoming.setdefault(target, set()).add(pc)
-    return incoming, dom
 
 
 def _edge_probe(code, join, selected):
@@ -74,7 +51,7 @@ def prove_join(program, image, contract):
     The latter must be the sole possible source of checked error 11.
     """
     code, memory, env, fields, permissions = entry(program, image)
-    incoming, dom = _graph(code)
+    graph = analyze(code)
     valid = z.And(*permissions.values())
     kept, changed, status, effects = contract(env)
     check(z.is_bv(status) and status.size() == 64 and
@@ -100,7 +77,7 @@ def prove_join(program, image, contract):
     for condition in (z.And(kept, status == 0), z.And(changed, status == 0), status == 11):
         check(_possible(z.And(valid, condition)), "empty join case")
 
-    for join, parents in incoming.items():
+    for join, parents in graph.parents.items():
         if len(parents) != 2:
             continue
         edges = {p: returns(paths(_edge_probe(code, join, p)), 1) for p in parents}
@@ -114,12 +91,14 @@ def prove_join(program, image, contract):
         if len(order) != 2:
             continue
 
-        # A conditional must be dominated by this particular merge. Forcing
-        # one direction must admit an arithmetic failure. Forcing the other
-        # must turn successful inputs from both incoming edges into error 11.
-        for pc, ancestors in dom.items():
+        # Dominance alone could select a decision on an unrelated register.
+        # Require both a data dependency and the two semantic interventions.
+        for pc in graph.reads:
             op, _, offset, _ = code[pc]
-            if join not in ancestors or op & ~8 not in BRANCH or not offset:
+            if op & ~8 not in BRANCH or not offset or not graph.dominates(join, pc):
+                continue
+            merged = sorted(loc for at, loc in graph.origins(pc) if at == join)
+            if not merged:
                 continue
             outcomes = {}
             for jump in (0, offset):
@@ -131,6 +110,8 @@ def prove_join(program, image, contract):
                     continue
                 reject = returns(outcomes[offset - bypass], 11)
                 if all(_possible(z.And(part, status == 0, reject)) for part in (kept, changed)):
+                    phis = [dict(location=loc, kept=graph.phis[join, loc][order[0]],
+                                 changed=graph.phis[join, loc][order[1]]) for loc in merged]
                     return dict(join_pc=join, kept_pc=order[0], changed_pc=order[1],
-                                guard_pc=pc, bypass_offset=bypass)
+                                guard_pc=pc, bypass_offset=bypass, guard_phis=phis)
     raise ValueError("no necessary checked guard after the specified join")
