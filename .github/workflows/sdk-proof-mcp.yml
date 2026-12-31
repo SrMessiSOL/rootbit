@@ -122,6 +122,11 @@ jobs:
           )
           grep -v '^operand' "$RUNNER_TEMP/division.txt" | cmp - "$RUNNER_TEMP/division-127.txt"
           python -B -u -m scale.matrix.operand_reuse --out "$RUNNER_TEMP/operand-reuse.json" --reference "$RUNNER_TEMP/flow-values.json"
+      - name: Isolate repeated arithmetic within the shared profile
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -u -m scale.matrix.arithmetic_reuse --reference "$RUNNER_TEMP/operand-reuse.json" --out "$RUNNER_TEMP/arithmetic-reuse.json"
       - name: Recheck path partitions and the original decision certificate
         run: |
           set -euo pipefail
@@ -137,6 +142,7 @@ jobs:
             ${{ runner.temp }}/division.txt
             ${{ runner.temp }}/division-127.txt
             ${{ runner.temp }}/operand-reuse.json
+            ${{ runner.temp }}/arithmetic-reuse.json
           if-no-files-found: error
   kit:
     name: MCP to generated TypeScript, Solana Kit signatures and LiteSVM

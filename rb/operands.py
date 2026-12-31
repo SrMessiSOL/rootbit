@@ -53,6 +53,11 @@ def _alu(row, value, replacement):
     return op, d, replacement, 0, 0, f"r{d} {NAMES[base]}= r{replacement}"
 
 
+def _expression_key(base, left, right):
+    """Exact word identities in operand order. The caller checks totality."""
+    return base, left, right
+
+
 def _region(code, start, end, entries, erase):
     # Each fresh object is a distinct, unknown word. Only exact constants
     # use integers. An old value survives only while a holder still has it.
@@ -101,7 +106,7 @@ def _region(code, start, end, entries, erase):
                 code[i] = _alu(row, right, source(s))
             # Only total scalar expressions can be replaced by a prior result.
             if op in PURE and d in regs:
-                key = (op & ~8, regs[d], right)
+                key = _expression_key(op & ~8, regs[d], right)
                 value = expressions.setdefault(key, object())
             else:
                 value = object()

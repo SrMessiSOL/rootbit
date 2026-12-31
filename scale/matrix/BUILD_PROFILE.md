@@ -51,3 +51,21 @@ accepts the same promise inline and requires the expected binary digest.
 The [dispatch comparison](SCAN_PROFILE.md) keeps the historical account-first
 entry point separate from the decode-first experiments. It measures account
 scanning, operand reuse and a final branch rewrite on identical signed inputs.
+
+## How much comes from repeated arithmetic?
+
+The [arithmetic study](arithmetic_reuse.py) replays all 49 standalone
+programs. First it gives each scalar expression a fresh identity to
+disable only arithmetic reuse. It then checks whether treating reversed
+operands as equal for commutative operations offers additional savings.
+The runner changes only the expression key inside a temporary test
+context. Both controls retain the same lowering, immediate folding,
+frame policies, liveness analysis and signed inputs. Neither control
+is selectable by the compiler user.
+
+Inspect `arithmetic-reuse.json` in the frame-values artifact. Each row
+checks the named image, signed receipts and CU against the original run.
+The controls include repeated sums, reversed sums and reversed differences.
+Report any cost increase separately. These measurements establish the
+marginal effect of this pass in the current pipeline, without assuming
+that every repeated sequence is safe or profitable to share.
