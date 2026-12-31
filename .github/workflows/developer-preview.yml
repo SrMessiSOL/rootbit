@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install pinned build tools
-        run: python -m pip install --require-hashes --only-binary=:all: --no-deps -r tools/security/distribution.lock
+        run: python -m pip install --require-hashes --only-binary=':all:' --no-deps -r tools/security/distribution.lock
       - name: Package the unmodified compiler sources
         run: python -I -B tools/preview/build.py "$RUNNER_TEMP/preview"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
