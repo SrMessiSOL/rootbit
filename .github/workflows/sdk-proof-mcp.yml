@@ -1,7 +1,7 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow, experiment/custody-machine]
 permissions:
   contents: read
 env:
@@ -33,7 +33,11 @@ jobs:
           cp sdk/index.ts "$RUNNER_TEMP/kit/sdk.ts"
           (cd "$RUNNER_TEMP/kit" && npm ci --ignore-scripts --no-audit --no-fund)
           git worktree add --detach "$RUNNER_TEMP/profile-129" 8e9d1820617833bec9a7260a8fb23917e7ae7504
-          python -B -u tools/custody/check.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/custody" --reference "$RUNNER_TEMP/profile-129"
+          git worktree add --detach "$RUNNER_TEMP/profile-130" 542e5aa8ab029565c204ae90226eac12cf3fa593
+          python -B -u tools/custody/check.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/custody" --reference "$RUNNER_TEMP/profile-129" --prior "$RUNNER_TEMP/profile-130"
+      - name: Inspect linked instructions
+        if: always()
+        run: cat "$RUNNER_TEMP"/custody/*/program.lst
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: custody-${{ github.sha }}

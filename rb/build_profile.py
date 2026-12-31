@@ -8,13 +8,14 @@ from .compiler import configured_program
 
 NAME = "experimental"
 LOWERING = MappingProxyType(dict(skip_quotient_zeros=False, word_quotients=True))
+CALLS = MappingProxyType(dict(wire_seeds=True, cpi_slots=True))
 CHECKED = MappingProxyType(dict(
     compact_math=True, register_alloc=True, typed_ranges=True, word_proofs=True,
     private_spills=True, path_bounds=True, bounded_ratios=True, compact_ratios=True,
     field_ranges=True, wide_ratio=True, scalar_cleanup=True, relational_bounds=True,
     fixed_layout=True, compact_words=True, frame_registers=True, result_words=True,
     quotient_relations=True, source_reuse=True, extended_bounds=True, frame_values=True,
-    flow_values=True, operand_reuse=True,
+    flow_values=True, operand_reuse=True, **CALLS,
 ))
 
 # Decode-first bundles have their own entry ABI. Only options applicable
@@ -26,7 +27,8 @@ SCAN_DISPATCH = MappingProxyType(dict(
     compact_scan=True, arity_fallthrough=True,
 ))
 WIDTH_DISPATCH = MappingProxyType(dict(SCAN_DISPATCH, shared_width=True))
-DISPATCH = MappingProxyType(dict(WIDTH_DISPATCH, reuse_arity=True))
+ARITY_DISPATCH = MappingProxyType(dict(WIDTH_DISPATCH, reuse_arity=True))
+DISPATCH = MappingProxyType(dict(ARITY_DISPATCH, **CALLS))
 
 
 def digest(raw):

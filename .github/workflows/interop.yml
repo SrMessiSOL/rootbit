@@ -1,7 +1,7 @@
 name: Rootbit external compatibility
 on:
   push:
-    branches: [experiment/interop-replays, experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow]
+    branches: [experiment/interop-replays, experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow, experiment/custody-machine]
   workflow_dispatch:
 permissions:
   contents: read

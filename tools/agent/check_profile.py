@@ -21,7 +21,7 @@ from tests.test_frame_examples import DEPOSIT
 
 CLI = [sys.executable, "-B", str(ROOT / "rootbit.py")]
 PROFILE = ["--profile", "experimental"]
-CHECKED = operand_reuse.pair(frame.PROFILES[1])[1]
+CHECKED = dict(operand_reuse.pair(frame.PROFILES[1])[1], wire_seeds=True, cpi_slots=True)
 BOUNDED = """program bounded
 input amount:u64
 account state mut signer owned quote:u64

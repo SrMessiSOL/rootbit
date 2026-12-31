@@ -110,7 +110,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
            frame_registers=False, source_reuse=False, frame_values=False, fused_borrow=False,
            shift_pairs=False, flow_values=False, operand_reuse=False, arity_fallthrough=False,
-           shared_width=False, reuse_arity=False, _trace=None, _layout=None, _interfaces=None):
+           shared_width=False, reuse_arity=False, wire_seeds=False, cpi_slots=False,
+           _trace=None, _layout=None, _interfaces=None):
+    check(type(wire_seeds) is bool and type(cpi_slots) is bool, "expected explicit seed and CPI policy")
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -362,6 +364,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         compiler.packed_loads = packed_loads
         compiler.inline_bump = inline_bump
         compiler.compact_cpi = compact_cpi
+        compiler.wire_seeds = wire_seeds
+        compiler.cpi_slots = cpi_slots
         if writable_after_guards:
             from .header_guards import writable_boundary
             compiler.writable_guard = writable_boundary(p, typed)

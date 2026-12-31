@@ -1,6 +1,6 @@
 """A common fixed data length is a sufficient guard for the selector load."""
 import unittest
-from rb.build_profile import DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH
+from rb.build_profile import ARITY_DISPATCH as DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH
 from rb.bundle_cli import build
 from rb.dispatch import bundle
 from tests import test_dispatch_envelope as shop

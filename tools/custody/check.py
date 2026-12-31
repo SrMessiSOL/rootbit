@@ -3,6 +3,7 @@ import argparse
 import asyncio
 from base64 import b64decode
 import json
+from struct import iter_unpack
 from pathlib import Path
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 from mcp import Client, StdioServerParameters
 
-from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH, digest
+from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH, ARITY_DISPATCH, digest
 from rb.dispatch import bundle
 from tools.custody.dispatch_proof import inspect, prove_dispatch
 from tools.custody.kit import run_kit
@@ -23,7 +24,7 @@ CLI = [sys.executable, "-B", str(ROOT / "rootbit.py")]
 PROGRAMS = ("escrow", "vault", "vesting")
 
 
-def compiled(name, out, reference):
+def compiled(name, out, reference, prior):
     base = ROOT / "examples" / "custody" / name
     paths = {int(p.stem.split("_")[0]): p for p in sorted(base.glob("*.root"))}
     sources = {tag: path.read_bytes().decode() for tag, path in paths.items()}
@@ -34,6 +35,10 @@ def compiled(name, out, reference):
     subprocess.run([*command, "-o", out], check=True, timeout=45)
     manifest = json.loads((out / "manifest.json").read_bytes())
     image = (out / "program.so").read_bytes()
+    with (out / "program.lst").open("w") as listing:
+        print(name, digest(image), manifest["sections"], file=listing)
+        for pc, (op, ds, off, imm) in enumerate(iter_unpack("<BBhi", image[120:])):
+            print(pc, hex(op), ds & 15, ds >> 4, off, imm, file=listing)
     assert manifest["options"] == DISPATCH and manifest["elf_sha256"] == digest(image)
     assert manifest == json.loads(subprocess.check_output([*command, "--against", out / "program.so"], timeout=45))
     with TemporaryDirectory() as directory:
@@ -52,6 +57,15 @@ def compiled(name, out, reference):
     original = subprocess.check_output([sys.executable, "-I", "-B", "-c", program, str(reference.resolve())],
                                        input=json.dumps(routes).encode(), cwd=reference, timeout=45)
     assert old == original, "control differs from #129"
+    baseline = bundle(routes, **ARITY_DISPATCH)
+    assert baseline == subprocess.check_output(
+        [sys.executable, "-I", "-B", "-c", program, str(prior.resolve())],
+        input=json.dumps(routes).encode(), cwd=prior, timeout=45), "control differs from #130"
+    ablation = {"baseline": baseline,
+                "seeds": bundle(routes, **ARITY_DISPATCH, wire_seeds=True),
+                "calls": bundle(routes, **ARITY_DISPATCH, cpi_slots=True),
+                "both": image}
+    print("codegen bytes", name, {k: len(v) for k, v in ablation.items()}, flush=True)
     width = bundle(routes, **WIDTH_DISPATCH, _layout=intermediate)
     assert image == bundle(routes, **DISPATCH, _layout=current)
     # Derive arity and byte length from the intended instruction contract.
@@ -65,7 +79,7 @@ def compiled(name, out, reference):
     assert len(old) - len(width) == 8 * len(routes)
     assert len(width) - len(image) >= 16 * len(routes)
     print("proved routing", name, len(old), "->", len(width), "->", len(image), "bytes", digest(image), flush=True)
-    return sources, old, width, image, manifest
+    return sources, old, width, image, manifest, ablation
 
 
 async def compare(session, sources, image, manifest, out):
@@ -99,10 +113,28 @@ def certify(name, sources, manifest, out):
           len(proof["negative_controls"]), "mutants refuted", flush=True)
 
 
-def replay(name, old, width, image, clients, kit, out):
-    control, shared, trial = run(name, old), run(name, width), run(name, image)
+def replay(name, old, width, image, clients, kit, ablation, out):
+    control, shared = run(name, old), run(name, width)
+    results = {k: run(name, value) for k, value in ablation.items()}
+    trial = results["both"]
     def noncost(row):
         return {k: v for k, v in row.items() if k != "cu"}
+    costs = {}
+    for before, after in (("baseline", "seeds"), ("baseline", "calls"), ("seeds", "both"),
+                          ("calls", "both"), ("baseline", "both")):
+        savings = []
+        for a, b in zip(results[before]["cases"], results[after]["cases"], strict=True):
+            assert noncost(a) == noncost(b), (a, b)
+            savings.append(a["cu"] - b["cu"])
+        delta = len(ablation[before]) - len(ablation[after])
+        info = dict(bytes_saved=delta, cu_saved=sum(savings), lower=sum(x > 0 for x in savings),
+                    tied=savings.count(0), higher=sum(x < 0 for x in savings))
+        print("codegen", name, before, after, info, flush=True)
+        assert not info["higher"] and info["lower"] and delta > 0
+        costs[before + "-" + after] = info
+    report = dict(builds={k: dict(bytes=len(v), elf_sha256=digest(v), receipts=results[k])
+                          for k, v in ablation.items()}, changes=costs)
+    (out / "codegen.json").write_text(json.dumps(report, indent=2) + "\n")
     for before, middle, after in zip(control["cases"], shared["cases"], trial["cases"], strict=True):
         assert noncost(before) == noncost(middle) == noncost(after), (before, middle, after)
         assert after["cu"] <= middle["cu"] <= before["cu"], (before, middle, after)
@@ -128,20 +160,24 @@ async def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--kit", type=Path, required=True)
     parser.add_argument("--reference", type=Path, required=True)
+    parser.add_argument("--prior", type=Path, required=True)
     args = parser.parse_args()
     assert __debug__
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.reference, text=True).strip()
     assert revision == "8e9d1820617833bec9a7260a8fb23917e7ae7504"
+    assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.prior, text=True).strip() == (
+        "542e5aa8ab029565c204ae90226eac12cf3fa593")
     args.out.mkdir(exist_ok=True, parents=True)
     server = StdioServerParameters(command=CLI[0], args=[*CLI[1:], "mcp"], cwd=str(args.out))
     failures = []
     async with Client(server) as session:
         for name in PROGRAMS:
             out = args.out / name
-            sources, old, width, image, manifest = compiled(name, out, args.reference)
+            sources, old, width, image, manifest, ablation = compiled(name, out, args.reference, args.prior)
             clients = await compare(session, sources, image, manifest, out)
             print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
-            for fn, params in ((certify, (sources, manifest)), (replay, (old, width, image, clients, args.kit))):
+            for fn, params in ((certify, (sources, manifest)),
+                               (replay, (old, width, image, clients, args.kit, ablation))):
                 try:
                     fn(name, *params, out)
                 except Exception:

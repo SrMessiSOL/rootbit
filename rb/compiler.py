@@ -103,6 +103,8 @@ class Compiler(Assembler):
         self.packed_loads = False
         self.inline_bump = False
         self.compact_cpi = False
+        self.wire_seeds = False
+        self.cpi_slots = False
         self.writable_guard = None
         self.wide_ratio = False
         self.tail_zero = False
@@ -661,11 +663,23 @@ class Compiler(Assembler):
                 check(self.typed_integers and len(seed.args)==1,"expected le64(field)")
                 field=seed.args[0]
                 check((isinstance(field,ast.Name) and field.id in self.p.inputs and self.p.inputs[field.id][1]=="u64") or (isinstance(field,ast.Attribute) and self.field(field)[2]=="u64"),"expected u64 seed")
-                self.value(field)
                 size=8
-                slot=self.reserve(size)
-                self.store(FP,slot,2)
-                self.frame_ptr(desc,FP,slot)
+                # A checked u64 input is already eight immutable LE bytes.
+                # Seed slices have byte alignment. Mutable fields still need
+                # a snapshot for later signers, even in a readonly expression.
+                if (self.wire_seeds and isinstance(field, ast.Name) and not self.fixed
+                        and not self.counted_input and field.id not in self.locals
+                        and field.id not in self.pinned and self.p.inputs[field.id][0] <= 32760):
+                    self.load(2, FP, self.in_data)
+                    offset = self.p.inputs[field.id][0]
+                    if offset:
+                        self.alu("+", 2, offset)
+                    self.store(FP, desc, 2)
+                else:
+                    self.value(field)
+                    slot=self.reserve(size)
+                    self.store(FP,slot,2)
+                    self.frame_ptr(desc,FP,slot)
             else:
                 ref = self.key(seed, 5)
                 check(ref is not None, "PDA seed must be a string or pubkey")
@@ -1309,8 +1323,20 @@ class Compiler(Assembler):
                     and len(used) == len(metas) and not any(a.alias for a, _, _ in metas)):
                 layout = cpi_frame.signature(callee, metas, ix, meta, infos)
                 retain = cpi_frame.adjacent(self, layout)
+        transfer_layout, kept = None, ()
+        if (self.cpi_slots and not bound and not self.p.remaining and not self.ata_calls
+                and not self.loops and not self.blocks and not self.token_creation and not prefix
+                and self.p.body[self.body_index][1][0] == "invoke"
+                and callee.target == address(SPL) and not callee.alias
+                and len(used) == len(metas) and not any(a.alias for a, _, _ in metas)):
+            from . import cpi_frame
+            transfer_layout = cpi_frame.signature(callee, metas, ix, meta, infos)
+            kept = cpi_frame.retained_roles(self, transfer_layout)
         emitted = set()
         for i, (a, writable, signer) in enumerate(metas):
+            if i in kept and a.size is not None:
+                emitted.add(a.name)
+                continue
             if retain:
                 # Pointers still reference the live accounts. Length is a value.
                 if a.size is None:
@@ -1402,10 +1428,17 @@ class Compiler(Assembler):
                 self.store(FP, off, 2, width)
             off += width
         for i, (descriptor, count, bump) in enumerate(signers):
+            bump_ptr = False
             if not self.late or descriptor not in self.ready_descriptors:
                 self.frame_ptr(descriptor + (count-1)*16, FP, bump)
                 self.frame_const(descriptor + (count-1)*16 + 8, 1)
-            self.frame_ptr(seeds+16*i, FP, descriptor)
+                # The immediate length store leaves r2 at the bump byte.
+                bump_ptr = self.cpi_slots and self.optimize
+            if bump_ptr:
+                self.alu("+", 2, descriptor - bump)
+                self.store(FP, seeds+16*i, 2)
+            else:
+                self.frame_ptr(seeds+16*i, FP, descriptor)
             self.frame_const(seeds+16*i+8, count)
         if retain:
             # The new data slice may have a different width and frame address.
@@ -1452,6 +1485,8 @@ class Compiler(Assembler):
         self.check("!=", 0, 0, 12)
         if layout and self.next_transfer:
             self._cpi_frame = (self.body_index, layout, len(self.insns))
+        if transfer_layout and self.next_transfer and self.classic_payment(node):
+            self._transfer_frame = (self.body_index, transfer_layout, len(self.insns))
         if bound:
             owner_call.resume(self, callee, writer, infos)
         elif retirement is not None:
@@ -2548,7 +2583,7 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
                     quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
-                    shift_pairs=False, flow_values=False, operand_reuse=False):
+                    shift_pairs=False, flow_values=False, operand_reuse=False, wire_seeds=False, cpi_slots=False):
     """Keep the public option defaults visible and use the shared validation path."""
     return configured_program(**locals()).build()
 
@@ -2560,7 +2595,7 @@ def configured_program(blob, optimize=True, *, compact_math=False, register_allo
                     path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
                     quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
-                    shift_pairs=False, flow_values=False, operand_reuse=False):
+                    shift_pairs=False, flow_values=False, operand_reuse=False, wire_seeds=False, cpi_slots=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2621,6 +2656,9 @@ def configured_program(blob, optimize=True, *, compact_math=False, register_allo
     compiler.inline_bump = inline_bump
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     compiler.compact_cpi = compact_cpi
+    check(type(wire_seeds) is bool and type(cpi_slots) is bool, "expected explicit seed and CPI policy")
+    compiler.wire_seeds = wire_seeds and optimize and compiler.typed_integers
+    compiler.cpi_slots = cpi_slots and optimize and compiler.typed_integers
     check(type(wide_ratio) is bool and (not wide_ratio or typed_ranges),
           "wide ratio requires typed ranges")
     compiler.wide_ratio = wide_ratio

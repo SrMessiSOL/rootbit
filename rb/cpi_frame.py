@@ -4,6 +4,29 @@ import ast
 from .sbpf import FP, LOAD
 
 
+def retained_roles(c, layout):
+    """Reuse fixed records in the same slots after a completed classic Transfer.
+
+    Account data and lamports stay behind pointers. Never reuse their values.
+    A successful classic transfer preserves the data lengths and account
+    privileges. An unchanged role therefore has exactly the required metadata.
+    """
+    prior = getattr(c, "_transfer_frame", None)
+    if not prior or not c.payment_pending:
+        return ()
+    idx, previous, end = prior
+    if idx + 1 != c.body_index or layout[:-1] != previous[:-1]:
+        return ()
+    if len(layout[-1]) != len(previous[-1]):
+        return ()
+    # Only reads and branches to an existing failure exit may intervene.
+    # This includes the mandatory empty-account check before retirement.
+    for op, _, _, offset, _, _ in c.insns[end:]:
+        if op not in LOAD.values() and not (op == 0x55 and offset in c.failures.values()):
+            return ()
+    return {i for i, (old, new) in enumerate(zip(previous[-1], layout[-1])) if old == new}
+
+
 def signature(callee, metas, ix, meta, infos):
     return (callee.name, ix, meta, infos,
             tuple((a.name, writable, signer) for a, writable, signer in metas))
