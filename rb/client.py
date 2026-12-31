@@ -161,6 +161,8 @@ def typed(abi,rust=False):
             kind=abi.get('enumFields',{}).get(f['name'])
             if kind:out.append(f'if(x>={len(abi["enums"][kind])})throw RangeError("{kind}");')
             out.append('}')
+        if 'linkedSelector' in abi:
+            out.append('if(data[0]!=='+json.dumps(abi['linkedSelector'])+')throw RangeError("selector");')
         out+=['return data;}','export function instruction(programId:string, accounts:Accounts,args:Args){'+
               ('const keys=[' if len(acc)>1 else 'return {programId,data:encode(args),keys:[')]
         for a in acc:
@@ -181,6 +183,8 @@ def decoders(abi):
     def reader(name,size,fields):
         out.append(f'export function {name}(data:Uint8Array) {{')
         out.append(f'if(data.byteLength!=={size}) throw RangeError("{name} length");')
+        if name == 'decodeInstruction' and 'linkedSelector' in abi:
+            out.append('if(data[0]!=='+json.dumps(abi['linkedSelector'])+')throw RangeError("selector");')
         out.append('const v=new DataView(data.buffer,data.byteOffset,data.byteLength);')
         out.append('return {')
         for field in fields:

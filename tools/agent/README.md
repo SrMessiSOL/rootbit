@@ -45,6 +45,7 @@ three tools, and pass the whole example to `rootbit_simulate`.
 | --- | --- |
 | `rootbit_example` | Inline bounded quote, amount 2, initial quote 1 |
 | `rootbit_compile` | IR and ELF SHA-256, ELF bytes, static cost profile, optional ELF via `include_elf` |
+| `rootbit_bundle` | Linked checked ELF manifest and per-selector ABI and TypeScript bindings for inline `routes` |
 | `rootbit_verify` | Z3 report on decoded IR, including assumptions or a counterexample |
 | `rootbit_certify` | Independent inline promise on a rebuilt experimental ELF matching a supplied SHA-256 |
 | `rootbit_client` | ABI and generated TypeScript as returned by the CLI |
@@ -66,6 +67,17 @@ Supply exactly the declared physical u8/u64 fields on fixed data accounts,
 with mut, signer and owned flags as applicable. Accounts start with one
 billion lamports. CPI, PDA, aliases, remaining accounts, external calls
 and dynamic layouts are outside the two scalar simulation tools.
+
+## Build a linked program
+
+For a multi-instruction program pass `routes` as a list of objects with an
+integer `tag` and inline `source` each. The experimental bundle tool sorts
+unique byte selectors, requires a leading u8 input and supports fixed
+account lists. Pass `include_elf: true` for the image. Compare its SHA-256
+to `build_manifest.elf_sha256`. The combined source request is limited to
+16 KiB of serialized route data. The [custody example](../../examples/custody/README.md)
+drives this tool over stdio, signs the generated instructions independently
+of the server and submits them to a disposable LiteSVM bank.
 
 ## Check the exact experimental binary
 

@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -31,7 +32,8 @@ jobs:
           cp -R sdk/kit "$RUNNER_TEMP/kit"
           cp sdk/index.ts "$RUNNER_TEMP/kit/sdk.ts"
           (cd "$RUNNER_TEMP/kit" && npm ci --ignore-scripts --no-audit --no-fund)
-          python -B -u tools/custody/check.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/custody"
+          git worktree add --detach "$RUNNER_TEMP/profile-129" 8e9d1820617833bec9a7260a8fb23917e7ae7504
+          python -B -u tools/custody/check.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/custody" --reference "$RUNNER_TEMP/profile-129"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: custody-${{ github.sha }}

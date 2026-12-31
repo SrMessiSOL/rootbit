@@ -75,6 +75,11 @@ export function bind<const A extends Layout>(client: {
     validate(client.idl, values)
     const wire = client.instruction(call.programId, values.keys, values.args)
     assert.deepEqual(client.decodeInstruction(wire.data), args)
+    const wrong = Uint8Array.from(wire.data)
+    wrong[0] ^= 1
+    assert.throws(() => client.decodeInstruction(wrong), /selector/)
+    const changed = { ...values.args, tag: wrong[0] }
+    assert.throws(() => client.instruction(call.programId, values.keys, changed), /selector/)
     return wire
   }
 }

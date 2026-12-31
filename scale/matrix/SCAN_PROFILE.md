@@ -1,10 +1,14 @@
 # Dispatch with a compact account scan
 
-Use `bundle(routes, **DISPATCH)` with the experimental mapping from
+Use `bundle(routes, **SCAN_DISPATCH)` to reproduce the #129 baseline from
 `rb.build_profile`. This profile decodes the selector and input width before
 validating account roles. The accounts-first API keeps its existing error
 order and remains the default. The two modes can return different errors
 when more than one part of a request is invalid.
+
+The current experimental `DISPATCH` mapping additionally shares the exact
+instruction width and reuses the verified account count where applicable.
+See the [three-program comparison](../../examples/custody/README.md).
 
 ## Which branch changes
 

@@ -29,7 +29,8 @@ def build(routes, profile):
     image = bundle(ordered, **DISPATCH, _interfaces=interfaces, _layout=layout)
     bindings, handlers = [], []
     for tag, source in ordered:
-        blob, abi = interfaces[source]
+        blob, original = interfaces[source]
+        abi = dict(original, linkedSelector=tag)
         ts = client.typed(abi)
         idl = (json.dumps(abi, indent=2) + "\n").encode()
         handlers.append(dict(tag=tag, source_sha256=digest(source.encode()), ir_sha256=digest(blob),

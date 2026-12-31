@@ -23,7 +23,7 @@ CLI = [sys.executable, "-B", str(ROOT / "rootbit.py")]
 PROGRAMS = ("escrow", "vault", "vesting")
 
 
-def compiled(name, out):
+def compiled(name, out, reference):
     base = ROOT / "examples" / "custody" / name
     paths = {int(p.stem.split("_")[0]): p for p in sorted(base.glob("*.root"))}
     sources = {tag: path.read_bytes().decode() for tag, path in paths.items()}
@@ -44,6 +44,14 @@ def compiled(name, out):
 
     past, intermediate, current = [], [], []
     old = bundle(routes, **SCAN_DISPATCH, _layout=past)
+    # Import only the pinned checkout in the reference interpreter. It
+    # receives inline sources in the same order, with its original policy.
+    program = ("import json, sys; sys.path.insert(0, sys.argv[1]); "
+               "from rb.dispatch import bundle; from rb.build_profile import DISPATCH; "
+               "sys.stdout.buffer.write(bundle(json.load(sys.stdin), **DISPATCH))")
+    original = subprocess.check_output([sys.executable, "-I", "-B", "-c", program, str(reference.resolve())],
+                                       input=json.dumps(routes).encode(), cwd=reference, timeout=45)
+    assert old == original, "control differs from #129"
     width = bundle(routes, **WIDTH_DISPATCH, _layout=intermediate)
     assert image == bundle(routes, **DISPATCH, _layout=current)
     # Derive arity and byte length from the intended instruction contract.
@@ -73,6 +81,7 @@ async def compare(session, sources, image, manifest, out):
         idl = (out / f"{tag}.idl").read_bytes()
         ts = (out / f"{tag}.ts").read_bytes()
         assert part["abi_sha256"] == digest(idl) and item["abi"] == json.loads(idl)
+        assert item["abi"]["linkedSelector"] == tag
         assert part["typescript_sha256"] == digest(ts) and item["typescript"].encode() == ts
         clients[tag] = item["typescript"]
     assert set(clients) == set(sources)
@@ -103,6 +112,11 @@ def replay(name, old, width, image, clients, kit, out):
     for row in trial["cases"]:
         if row["error"] is None:
             print(name, row["label"], row["cu"], "CU", flush=True)
+    for accepted in (True, False):
+        deltas = [a["cu"] - b["cu"] for a, b in zip(control["cases"], trial["cases"], strict=True)
+                  if (a["error"] is None) == accepted]
+        print(name, "accepted" if accepted else "rejected", "CU saved", sum(deltas),
+              "cheaper", sum(d > 0 for d in deltas), "tied", deltas.count(0), flush=True)
     signed = run_kit(name, image, kit, clients)
     report = dict(control_elf=digest(old), width_elf=digest(width), elf=digest(image),
                   control=control, width=shared, trial=trial, kit=signed)
@@ -113,15 +127,18 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--kit", type=Path, required=True)
+    parser.add_argument("--reference", type=Path, required=True)
     args = parser.parse_args()
     assert __debug__
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.reference, text=True).strip()
+    assert revision == "8e9d1820617833bec9a7260a8fb23917e7ae7504"
     args.out.mkdir(exist_ok=True, parents=True)
     server = StdioServerParameters(command=CLI[0], args=[*CLI[1:], "mcp"], cwd=str(args.out))
     failures = []
     async with Client(server) as session:
         for name in PROGRAMS:
             out = args.out / name
-            sources, old, width, image, manifest = compiled(name, out)
+            sources, old, width, image, manifest = compiled(name, out, args.reference)
             clients = await compare(session, sources, image, manifest, out)
             print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
             for fn, params in ((certify, (sources, manifest)), (replay, (old, width, image, clients, args.kit))):
