@@ -15,7 +15,7 @@ SCOPE = ("All scalar inputs and initial field values on one correctly serialized
          "No proof of transaction rollback, precise error codes, history, deployment or upgrades.")
 
 
-def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None, metadata_sizes=None, read_views=None):
+def establish(program, image, statements, *, partial=False, back_edge_limit=None, selector=None, metadata_sizes=None, read_views=None, tails=None, word_views=None, partition_admission=False):
     import z3 as z
     from . import promise_vm as vm
     from .promise_spec import align, example, expression, policy
@@ -30,7 +30,9 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         statements = statements[:-1]
     check(not partial or not (clock_assumed or event_rule), "context requires complete promise")
     read_views=frozenset(read_views or ())
-    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None, metadata_sizes=metadata_sizes, read_views=read_views)
+    tails=dict(tails or {})
+    word_views=dict(word_views or {})
+    code, mem, env, fields, permissions = vm.entry(program, image, context=clock_assumed or event_rule is not None or selector is not None, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     if selector is not None:
         check(not partial and type(selector) is int and 0 <= selector <= 255,
               "expected one byte selector and complete promise")
@@ -53,28 +55,77 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         return state[cells[0]] if len(cells)==1 else z.Concat(*(state[loc] for loc in reversed(cells)))
     check(not partial or all(len(cells)==1 for cells in by_name.values()),"partial pubkey promise unsupported")
     admission, defined, updated = policy(statements[:-1] if partial else statements,
-                                         env, set(fields.values()), partial)
+                                         env, set(fields.values()), partial, tails=tails, word_views=word_views)
     eligible = z.And(admission, *permissions.values())
-    if len(program.accounts) > 1 or selector is not None or clock_assumed or event_rule is not None or read_views:
+    check(type(partition_admission) is bool and not (partial and partition_admission),
+          "admission partitions require a complete promise")
+    if len(program.accounts) > 1 or selector is not None or clock_assumed or event_rule is not None or read_views or tails or word_views:
         mutable = {loc for loc,name in fields.items()
                    if "mut" in program.accounts[name.split(".",1)[0]].flags and name not in read_views}
     else:
         mutable = None
-    exits = list(vm.execute(code, mem, fields, writable_fields=mutable, back_edge_limit=back_edge_limit,
-                            local_calls=bool(program.functions) or selector is not None,
-                            clock=clock, observe_event=event_rule is not None))
+    options = dict(writable_fields=mutable, back_edge_limit=back_edge_limit,
+                   local_calls=bool(program.functions) or selector is not None,
+                   clock=clock, observe_event=event_rule is not None, clear_regions=bool(tails or word_views))
+    def conjuncts(term):
+        if z.is_and(term):
+            for child in term.children():
+                yield from conjuncts(child)
+        else:
+            yield term
+    predicates = list(conjuncts(eligible))
+    # First-failed predicate partitions plus the fully admitted partition
+    # are exhaustive. Permissions are part of the partition, not assumed.
+    initial_guards = [z.BoolVal(True)]
+    if partition_admission:
+        initial_guards = []
+        prefix = z.BoolVal(True)
+        for predicate in predicates:
+            reject_guard = vm.guarded_goal(prefix, z.Not(predicate))
+            if not z.is_false(reject_guard):
+                initial_guards.append(reject_guard)
+            prefix = vm.guarded_goal(prefix, predicate)
+        if not z.is_false(prefix):
+            initial_guards.append(prefix)
+        check(0 < len(initial_guards) <= 256, "too many input partitions")
+    executions=[]
+    direct, groups, exits = [], [], []
+    for index,initial in enumerate(initial_guards):
+        try:
+            if selector is not None:
+                head, calls = vm.execute_composed(code, mem, fields, initial_guard=initial, **options)
+                direct.extend(head)
+                groups.extend(calls)
+                current = head + [row for _, rows in calls for row in rows]
+            else:
+                current = list(vm.execute(code, mem, fields, initial_guard=initial, **options))
+                head, calls = current, []
+        except ValueError as exc:
+            if not partition_admission:
+                raise
+            raise ValueError(f"input partition {index+1}/{len(initial_guards)}: {exc}") from exc
+        executions.append((initial, head, calls))
+        exits.extend(current)
     success = z.Or(*(z.And(g, status == 0) for g, status, _ in exits))
 
+    linear_proofs = [0]
     def witness(goal, label):
         goal = z.simplify(goal)
         if z.is_false(goal):
             return None
         solver = z.SolverFor("QF_BV")
-        # Keep a bounded but sufficient budget for nonlinear bit-vector goals.
-        # UNKNOWN still fails closed; no claim is accepted on timeout.
-        solver.set(timeout=30000)
+        solver.set(timeout=500)
         solver.add(goal)
         result = solver.check()
+        if result == z.unknown:
+            # A conservative arithmetic abstraction can establish UNSAT
+            # without bit-blasting every carry. Never use an abstract model.
+            from .promise_linear import abstract_unsat
+            if abstract_unsat(goal):
+                linear_proofs[0] += 1
+                return None
+            solver.set(timeout=30000)
+            result = solver.check()
         check(result != z.unknown, f"inconclusive solver result: {label}: {solver.reason_unknown()}")
         return solver.model() if result == z.sat else None
 
@@ -82,8 +133,19 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     check(witness(eligible, "eligible domain") is not None, "no eligible inputs")
     check(witness(z.And(eligible, z.Not(z.And(*(ok for _, ok in updated.values())))), "post-state defined") is None,
           "undefined post-state on eligible input")
-    coverage = z.Or(*(g for g, _, _ in exits))
-    check(witness(z.Not(coverage), "execution coverage") is None, "execution may trap or fail to exit")
+    check(witness(z.Not(z.Or(*initial_guards)), "input partition coverage") is None,
+          "input partitions do not cover all inputs")
+    for i,(initial,head,calls) in enumerate(executions):
+        covered = z.Or(*(g for g, _, _ in head), *(cut.state[3] for cut, _ in calls))
+        missing = vm.guarded_goal(initial, z.Not(covered))
+        label = f"input partition {i} execution coverage" if partition_admission else ("linked prefix coverage" if selector is not None else "execution coverage")
+        check(witness(missing, label) is None,
+              "execution may trap before a call or exit" if selector is not None else "execution may trap or fail to exit")
+    for i,(cut,rows) in enumerate(groups):
+        guard=cut.state[3]
+        missing=vm.guarded_goal(guard,z.Not(z.Or(*(g for g,_,_ in rows))))
+        check(witness(missing,f"linked continuation {i} coverage") is None,
+              "execution may trap or fail to return after call")
     wrong, effect_labels = [], []
     for index,(guard, status, state) in enumerate(exits):
         for name, (expected, valid) in updated.items():
@@ -93,7 +155,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                 continue
             # Effect is a conjunction over fields. Proving the failure
             # predicate per field/exit is equivalent to the combined OR.
-            wrong.append(z.And(guard, status == 0, mismatch))
+            wrong.append(vm.guarded_goal(guard, z.And(status == 0, mismatch)))
             effect_labels.append(f"exit {index} field {name}")
     claims, examples = {}, {}
     scope = SCOPE if len(program.accounts) == 1 else (
@@ -113,8 +175,19 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
         # Coverage is established above. On a complete deterministic path
         # partition, disprove each claim on every individual exit rather
         # than bit-blast the entire disjunction. No path is omitted.
-        goals = {"OnlyIf": [z.And(g,status==0,z.Not(eligible)) for g,status,_ in exits],
-                 "Works": [z.And(eligible,g,status!=0) for g,status,_ in exits],
+        # Admission is itself a conjunction of independent promises.
+        # Prove each admitted predicate separately on each successful
+        # exit. This is exactly success => And(predicates), not a weaker
+        # condition or a changed policy. Rejecting exits remain in Works.
+        only_if, admission_labels = [], []
+        for i,(guard,status,_) in enumerate(exits):
+            if z.is_false(z.simplify(status==0)):
+                continue
+            for j,predicate in enumerate(predicates):
+                only_if.append(vm.guarded_goal(guard,z.And(status==0,z.Not(predicate))))
+                admission_labels.append(f"exit {i} admission predicate {j}")
+        goals = {"OnlyIf": only_if,
+                 "Works": [vm.guarded_goal(g,z.And(eligible,status!=0)) for g,status,_ in exits],
                  "Effect": wrong}
     expected_event = None
     if event_rule is not None:
@@ -131,7 +204,7 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                     a,b = align(actual,expected)
                     differences.append(z.Or(z.Not(valid),a != b))
                 mismatch = z.Or(*differences)
-            wrong_events.append(z.And(guard,z.Or(z.And(status == 0,mismatch),
+            wrong_events.append(vm.guarded_goal(guard,z.Or(z.And(status == 0,mismatch),
                                                 z.And(status != 0,z.BoolVal(bool(logs))))))
         goals["Event"] = wrong_events
     for name, partitions in goals.items():
@@ -144,7 +217,8 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             # Keep the simplified expression alive so z3 AST IDs cannot
             # be reused for a different goal.
             seen[goal.get_id()] = goal
-            label = effect_labels[index] if name in ("Effect","ConditionalEffect") else f"exit {index}"
+            label = (effect_labels[index] if name in ("Effect","ConditionalEffect") else
+                     admission_labels[index] if name == "OnlyIf" else f"exit {index}")
             model = witness(goal, f"{name} {label}")
             if model is not None:
                 break
@@ -177,6 +251,10 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
             scope += " Assumes a successful clock sysvar read of an immutable arbitrary u64 slot."
         if event_rule is not None:
             scope += " Exact single log64 on success; no log64 on rejection within this instruction."
+    if tails:
+        scope += " Explicit fixed prefix-tail extents: " + str(tails) + ". All tail words modeled; only exact bounded zero fills of writable cells assumed successful. No variable extent proof."
+    if word_views:
+        scope += " Explicit fixed opaque word views: " + str(word_views) + ". Every word in each declared region modeled; no unmodeled accesses admitted."
     if read_views:
         scope += " Read-only complete key views of explicitly named opaque32 regions: " + str(sorted(read_views)) + "."
     if metadata_sizes:
@@ -193,11 +271,24 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
     if back_edge_limit is not None:
         scope += (" Native loops checked by exhaustive bounded symbolic execution; "
                   "all feasible paths must exit within the proof budget. Not an inductive invariant proof.")
-    return dict(status="refuted" if examples else "proved", claims=claims, counterexamples=examples,
-                exits=len(exits), scope=scope)
+    report = dict(status="refuted" if examples else "proved", claims=claims, counterexamples=examples,
+                  exits=len(exits), scope=scope, linear_unsat_obligations=linear_proofs[0])
+    if partition_admission:
+        report["input_partitions"]={"count":len(initial_guards),"coverage":"proved","policy":"first failed predicate or admitted; includes missing permissions"}
+        report["scope"]+=" Exhaustive first-failed admission partitions, including rejecting inputs and permissions; no weakened admission domain."
+    if selector is not None:
+        report["linked_execution"] = {
+            "prefix_direct_exits":len(direct),
+            "prefix_coverage":"proved",
+            "continuations":[{"call_pc":cut.call_pc,"entry_pc":cut.state[0],
+                              "return_pc":cut.state[5][-1][0],
+                              "coverage":"proved","exits":len(rows)}
+                             for cut,rows in groups],
+            "state_transfer":"exact_symbolic_state"}
+    return report
 
 
-def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=None):
+def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=None, partition_admission=False):
     from .promise_spec import match_layout, parse
     check(path.suffix in (".promise", ".property"), "expected .promise or .property")
     check(type(compact) is bool, "expected explicit compact predicate option")
@@ -220,7 +311,7 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=
         blob, compiler = build_profile.prepare(text, metadata, profile)
     # Decode the ABI independently of any in-place changes during code generation.
     program = Program(blob)
-    metadata_sizes, read_views = match_layout(program, layout)
+    metadata_sizes, read_views, tails, word_views = match_layout(program, layout)
     image = compile_program(blob, **PROFILE)[0] if profile is None else compiler.build(verify_all=False)[0]
     if against is not None:
         if profile is not None:
@@ -228,12 +319,15 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=
         supplied = against.read_bytes()
         check(supplied == image, "ELF differs from candidate build")
         image = supplied
-    report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views)
+    report = establish(program, image, statements, partial=path.suffix == ".property",
+                       back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views,
+                       tails=tails, word_views=word_views, partition_admission=partition_admission)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(), solver=z3.get_version_string(),
                   profile=profile if profile is not None else dict(PROFILE, compact_predicates=compact),
                   promise_sha256=sha256(raw).hexdigest(), source_sha256=sha256(source).hexdigest(),
-                  metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views))
+                  metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views),
+                  prefix_tail_bytes=tails, fixed_word_views=word_views)
     if profile is not None:
         report.update(build_manifest=build_profile.manifest(blob, compiler, metadata, image),
                       image_kind="standalone_profile_elf", entry_pc=0)
@@ -243,7 +337,7 @@ def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=
     return image, report
 
 
-def certify_linked(path, against, *, selector, back_edge_limit=8):
+def certify_linked(path, against, *, selector, back_edge_limit=8, partition_admission=False):
     """Prove one fixed-ABI route from PC zero of an externally linked ELF.
     
     The source is an ABI witness only; the machine proof uses the supplied
@@ -258,14 +352,14 @@ def certify_linked(path, against, *, selector, back_edge_limit=8):
     file, layout, statements = parse(raw)
     source = (path.parent / file).read_bytes()
     program = Program(ir.encode_typed(source.decode("utf8"))[0])
-    metadata_sizes, read_views = match_layout(program, layout)
+    metadata_sizes, read_views, tails, word_views = match_layout(program, layout)
     image = against.read_bytes()
-    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views)
+    report = establish(program, image, statements, selector=selector, back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views, partition_admission=partition_admission)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(),
                   solver=z3.get_version_string(), promise_sha256=sha256(raw).hexdigest(),
                   source_sha256=sha256(source).hexdigest(), selected_input_byte=selector,
-                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf", metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views))
+                  entry_pc=0, proof_back_edge_limit=back_edge_limit, image_kind="supplied_full_elf", metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views), prefix_tail_bytes=tails, fixed_word_views=word_views)
     return image, report
 
 

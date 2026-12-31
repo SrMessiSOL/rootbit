@@ -3,49 +3,36 @@
 <p align="center"><strong>Write it. Prove it. Run it.</strong></p>
 <p align="center">A verification-first programming language for Solana</p>
 
-**Experimental builds** · [Use one profile in the CLI, MCP and benchmarks](scale/matrix/BUILD_PROFILE.md) · [Certify the exact ELF](scale/PROFILE_PROMISES.md) · [Compare dispatch costs](scale/matrix/SCAN_PROFILE.md)
-
-<p align="center"><a href="https://github.com/SrMessiSOL/rootbit-tools/releases/tag/v4.0.0">Compiler v4.0.0</a> · <a href="CHANGELOG.md">Historical releases</a> · <a href="LANGUAGE.md">Language</a> · <a href="V15.md">Developer tools</a> · <a href="verified/README.md">Verification</a> · <a href="https://rootbit.org/4.0/#compute">Benchmark dashboard</a></p>
-
-**Rootbit 4.1 RC1** | [Migration and review](RC1.md) | [Changes and tests](STATUS.md) | [Language design](ARCHITECTURE.md)
-
-**Experimental branch** · [Run a signed transfer with RootScript and TypeScript](interop/rootscript/README.md) · [Connect an MCP client](tools/agent/README.md) · [Sign with Solana Kit](sdk/kit/README.md) · [Review compiler measurements](scale/matrix/OPERAND_REUSE.md)
-
-This source candidate reports `4.1.0-rc.1`. The published compiler linked above remains 4.0.0. Check [compatibility limits](RC1.md) before rebuilding a program. Historical benchmark results and verification claims apply only to the builds that produced them.
-
 Rootbit compiles account declarations, checked arithmetic, program-derived addresses (PDAs) and cross-program invocations (CPIs) directly to Solana sBPF. You can inspect the binary IR, read the emitted assembly and check supported state transitions with Z3.
 
-With Z3, run `python rootbit.py effects scale/effects/example.json` to [check declared fixed fields, record writes and retirement effects](scale/EFFECTS_CLI.md) in a linked ELF. The report identifies the exact bytes and the limits of each check. The candidate wheel and zipapp support the same command. Use `rootbit effects` with the locally installed candidate.
+[Language](LANGUAGE.md) · [Developer tools](V15.md) · [Verification](verified/README.md) · [Browser playground](https://rootbit.org/playground/) · [Escrow demo](apps/escrow/README.md)
 
-For a one-account decision, run `python rootbit.py certify scale/promises/decision.promise`.
-The [promise checker](scale/PROMISES.md) compares the final sBPF with an independent
-admission rule and post-state. A tie must lose. The [50-program report](scale/matrix/PROMISES.md)
-separates proofs about specific images from signed execution samples and open obligations.
+## Choose a version
 
-[Install Rootbit and try checked fee limits](https://rootbit.org/docs/) or try **Checked portfolio** in the [playground](https://rootbit.org/playground/). Step through a checked array write and inspect the registers, then change the index to 4 to trigger the bounds check. See the [language guide](LANGUAGE.md#checked-data-and-functions-in-24).
+| Version | Where to start |
+| --- | --- |
+| Published stable compiler **v4.0.0** | [Download the release](https://github.com/SrMessiSOL/rootbit-tools/releases/tag/v4.0.0) or [follow the installation guide](https://rootbit.org/docs/). |
+| **4.1 RC1** source | [`main`](https://github.com/SrMessiSOL/rootbit/tree/main) reports `4.1.0-rc.1`. Check [migration and compatibility](RC1.md), [tests](STATUS.md) and [language design](ARCHITECTURE.md). |
+| **Consolidated experiment** | [`experiment/consolidate-language`](https://github.com/SrMessiSOL/rootbit/tree/experiment/consolidate-language) contains the compiler, verifier, SDK, MCP server and escrow app described below. See the [revision map](CONSOLIDATION.md). |
 
-```sh
-python3 rootbit.py test examples/v24/portfolio.root examples/v24/portfolio.json
-bash compare/differential.sh
-```
-
-The differential test needs the [benchmark toolchain and Cargo cache](compare/README.md). It checks one portfolio fixture against a reference model with and without optimizations.
+The experiment retains the RC1 version string. Record the commit when comparing builds. Each benchmark and verification claim applies to the revision and artifacts it identifies.
 
 > [!WARNING]
 > Rootbit is experimental and unaudited. Use trusted source and disposable test accounts. See [security boundaries](SECURITY.md) and the [review packet](REVIEW.md).
 
-## First program
+## Run the counter from the experimental checkout
 
-From the repository root, use a Python 3.10+ virtual environment. The verification extra installs Z3.
+Start in a fresh directory with Git and Python 3.10 or newer. The counter runs offline with the Python standard library. Calling `rootbit.py` selects the compiler in this checkout even if another version is installed.
 
 ~~~sh
-python3 -m pip install '.[verify]'
-rootbit template counter demo
-rootbit test demo/src/main.root examples/counter_cases.json
-rootbit build demo/src/main.root --emit asm
+git clone --single-branch --branch experiment/consolidate-language https://github.com/SrMessiSOL/rootbit.git
+cd rootbit
+python -B rootbit.py template counter demo
+python -B rootbit.py test demo/src/main.root demo/tests/cases.json
+python -B rootbit.py build demo/src/main.root -o demo/counter.so
 ~~~
 
-The [counter](rb/templates/counter.root) requires a positive increment and a writable, program-owned account that signed the transaction. The test suite covers success, zero input, missing authorization and overflow.
+The template writes the [counter](rb/templates/counter.root) and its own four cases. Expect one JSON result per case. Adding 1 to 41 produces 42 (status 0). The other cases reject zero (13), a missing signature (3) and overflow (11). The build writes the Solana ELF to `demo/counter.so`.
 
 ~~~text
 program counter
@@ -56,33 +43,54 @@ state.value = state.value + amount
 accept
 ~~~
 
+## Build an application
+
+| Goal | Next step |
+| --- | --- |
+| Try an SPL token escrow | Download `Rootbit-Escrow-<commit>` from the [experimental Actions run](https://github.com/SrMessiSOL/rootbit/actions/workflows/sdk-proof-mcp.yml?query=branch%3Aexperiment%2Fconsolidate-language) and [open the standalone demo](apps/escrow/README.md). Demo mode uses unsigned transactions and in-tab state. The distributed app has no configured devnet program. |
+| Build the escrow program | Use the [four escrow handlers](examples/custody/README.md) with `bundle --profile experimental`. The maker signs each step to open, pay before expiry or refund from expiry, then close and recover surplus. The older [`template escrow`](rb/templates/escrow.root) assumes initialized accounts and has a different two-action ABI. |
+| Connect a TypeScript client | [Generate an IDL and SDK client](sdk/README.md), then [derive the PDA, create the associated token account and build the transaction with Solana Kit](sdk/kit/README.md). |
+| Use an agent | [Connect the MCP server over stdio](tools/agent/README.md). Pass inline source and `"profile": "experimental"` to match the [CLI profile](scale/matrix/BUILD_PROFILE.md). |
+| Start from RootScript | [Replay a signed SPL transfer](interop/rootscript/README.md) with the pinned upstream compiler, a generated Rootbit client and LiteSVM. |
+
+Standalone builds keep their default policy unless you select a profile. For a reproducible experiment, compare manifests from the same sources and commit. See [integration and evidence](INTEGRATION.md).
+
 ## Verify a transfer
 
-The [transfer example](verified/transfer.root) requires the sum of the two balances to remain unchanged on successful execution.
+The [transfer example](verified/transfer.root) requires the sum of the two balances to remain unchanged on successful execution. Use a Python virtual environment for the optional Z3 dependency.
 
 ~~~text
 invariant source.balance + destination.balance == old(source.balance) + old(destination.balance)
 ~~~
 
 ~~~sh
-rootbit verify verified/transfer.root --equivalence
+python -m pip install '.[verify]'
+python -B rootbit.py verify verified/transfer.root --equivalence
 ~~~
 
 Inspect the report for assumptions, instruction ranges and hashes before and after late optimization. The verifier checks supported instruction patterns and symbolic state transitions. It assumes correct runtime syscalls. Read [what the proofs cover](verified/README.md) before relying on them.
+
+For a one-account decision, run `python -B rootbit.py certify scale/promises/decision.promise`.
+The [promise checker](scale/PROMISES.md) compares the final sBPF with an independent
+admission rule and post-state. A tie must lose. See [how to certify an exact experimental ELF](scale/PROFILE_PROMISES.md)
+and the [50-program report](scale/matrix/PROMISES.md) for the scope of each result.
 
 ## Build and inspect
 
 | Task | Command |
 |---|---|
-| Compile a swap to ELF | `rootbit build integrated/swap.root` |
-| Generate a TypeScript client | `rootbit build integrated/swap.root --emit ts` |
-| Generate a Rust client | `rootbit build integrated/swap.root --emit rs` |
-| Step through local test cases | `rootbit debug demo/src/main.root examples/counter_cases.json` |
-| Open the local playground | `rootbit play` |
+| Step through the counter | `python -B rootbit.py debug demo/src/main.root demo/tests/cases.json --case 0` |
+| Inspect its assembly | `python -B rootbit.py build demo/src/main.root --emit asm -o demo/counter.asm` |
+| Generate a TypeScript client | `python -B rootbit.py build demo/src/main.root --emit ts -o demo/counter.ts` |
+| Generate a Rust client | `python -B rootbit.py build demo/src/main.root --emit rs -o demo/counter.rs` |
+| [Check declared effects](scale/EFFECTS_CLI.md) on a linked ELF with Z3 | `python -B rootbit.py effects scale/effects/example.json` |
+| Open the local playground | `python -B rootbit.py play` |
 
 See [binary architecture](BINARY.md), [editor support](editor/README.md) and the [developer guide](V15.md). The standalone C++ backend supports a subset of the language.
 
 ## Compute benchmarks
+
+[4.0 dashboard](https://rootbit.org/4.0/#compute) · [Experimental compiler measurements](scale/matrix/OPERAND_REUSE.md) · [Dispatch costs](scale/matrix/SCAN_PROFILE.md)
 
 [Enter the community benchmark challenge](CHALLENGE.md) · [Interactive dashboard](https://rootbit.org/benchmarks/#full)
 
@@ -118,6 +126,8 @@ The 5.75 CU difference applies to the tested binaries and preinitialized states.
 [Interactive dashboard](https://rootbit.org/) · [Method and reproduction](integrated/README.md) · [Input fixtures](integrated/random/cases.csv) · [Raw measurements](integrated/random/results.csv)
 
 ## Development
+
+For an array bounds example, run `python -B rootbit.py test examples/v24/portfolio.root examples/v24/portfolio.json` or try **Checked portfolio** in the [playground](https://rootbit.org/playground/). Set the index to 4 to trigger the bounds check. The [differential test](compare/differential.sh) compares optimized and unoptimized execution against a reference model and requires the [benchmark toolchain and Cargo cache](compare/README.md).
 
 ~~~sh
 python3 tools/bootstrap.py

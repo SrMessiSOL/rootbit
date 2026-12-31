@@ -131,6 +131,55 @@ def devnet(tx):
     print(json.dumps(result['result'],indent=2))
     if tx:check(result['result']['value']['err'] is None,'simulation failed')
 
+def template(name, folder):
+    # project.create makes a new directory and seeds the example for "new".
+    # Keep template data here so both the wheel and zipapp remain standalone.
+    src = pkgutil.get_data('rb', 'templates/' + name + '.root')
+    project.create(folder)
+    (folder / 'src/main.root').write_bytes(src)
+    path = folder / 'tests/cases.json'
+    if name == 'counter':
+        cases = [
+            dict(inputs=dict(amount=amount), accounts=dict(state=dict(value=before)),
+                 unsigned=unsigned, status=status, expect={'state.value': after})
+            for before, amount, unsigned, status, after in (
+                (41, 1, [], 0, 42),
+                (41, 0, [], 13, 41),
+                (41, 1, ['state'], 3, 41),
+                (MASK, 1, [], 11, MASK),
+            )
+        ]
+    elif name == 'transfer':
+        cases = [
+            dict(inputs=dict(amount=amount), accounts=dict(source=dict(balance=9), destination=dict(balance=dest)),
+                 unsigned=unsigned, status=status, expect={'source.balance': left, 'destination.balance': right})
+            for dest, amount, unsigned, status, left, right in (
+                (2, 4, [], 0, 5, 6),
+                (2, 10, [], 13, 9, 2),
+                (MASK, 1, [], 13, 9, MASK),
+                (2, 4, ['source'], 3, 9, 2),
+            )
+        ]
+    else:
+        path.unlink()
+        path.with_name('README.md').write_text(f"""# Test {name} in LiteSVM
+
+This template uses a program-derived address (PDA) and calls SPL Token.
+The fixed-account runner in `rootbit test` and `rootbit debug` cannot execute these calls.
+
+1. From the project directory, run `rootbit build` and `rootbit build --emit idl`.
+2. Load `build/main.so` into LiteSVM under a test program ID. Derive the PDA
+   using the seeds in `build/main.idl` and initialize the program state and
+   classic SPL token accounts to match the checks in `src/main.root`.
+3. Sign a test transaction using the account order and permissions in the IDL.
+   Check token balances and state after success. Repeat with an invalid amount
+   and check rejection and rollback.
+""", encoding='utf-8')
+        print(f'{name} requires LiteSVM. See {path.with_name("README.md")}')
+        return
+    path.write_text(json.dumps(cases, indent=2) + '\n', encoding='utf-8')
+
+
 def run(argv):
     parser=argparse.ArgumentParser(prog='rootbit')
     sub=parser.add_subparsers(dest='cmd',required=True)
@@ -154,11 +203,7 @@ def run(argv):
     for name in ('restore','audit-deps'):sub.add_parser(name).add_argument('--registry',default='builtin')
     a=parser.parse_args(argv)
     if a.cmd=='devnet':return devnet(a.simulate)
-    if a.cmd=='template':
-        src=pkgutil.get_data('rb','templates/'+a.name+'.root')
-        project.create(a.folder)
-        (a.folder/'src/main.root').write_bytes(src)
-        return
+    if a.cmd=='template':return template(a.name, a.folder)
     if a.cmd in ('restore','audit-deps'):return packages(a.cmd=='restore',a.registry)
     if a.cmd=='trace':
         c=Compiler(Program(ir.encode(project.source(a.source))))

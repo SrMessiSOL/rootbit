@@ -1,5 +1,11 @@
 # Rootbit 4.1 release candidate 1
 
+**Experimental checkout.** Start with the [revision map](CONSOLIDATION.md)
+and [first program](README.md#run-the-counter-from-the-experimental-checkout).
+The RC1 version string is shared by multiple trees. This page records the
+history of that source candidate and its experiments. Use the build manifest
+and exact commit to associate an ELF with any particular result.
+
 Rootbit is a Solana language. Its job is to let a developer describe account constraints, arithmetic, state transitions and calls in source, and to give those statements predictable runtime behavior. The [working principles](AGENTS.md) apply to this branch, including independent checks of compiler behavior, comparable implementations and reproducible results.
 
 The [integration guide](INTEGRATION.md) identifies the shared compiler,
