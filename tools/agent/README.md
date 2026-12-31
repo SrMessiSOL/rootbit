@@ -2,9 +2,8 @@
 
 An agent can take one inline Rootbit program from source to an ELF, a
 property check, a TypeScript client and a signed transaction in LiteSVM.
-This is an experimental checkout. For the external SPL demo with RootScript,
-use the [separate CLI and SDK workflow](../../interop/rootscript/README.md).
-The MCP simulator accepts a smaller set of programs.
+This is an experimental checkout. The [RootScript workflow](../../interop/rootscript/README.md)
+also exercises a bounded classic SPL Token fixture via MCP and Kit.
 
 ## Connect over stdio
 
@@ -47,9 +46,11 @@ three tools, and pass the whole example to `rootbit_simulate`.
 | `rootbit_example` | Inline bounded quote, amount 2, initial quote 1 |
 | `rootbit_compile` | IR and ELF SHA-256, ELF bytes, static cost profile, optional ELF via `include_elf` |
 | `rootbit_verify` | Z3 report on decoded IR, including assumptions or a counterexample |
+| `rootbit_certify` | Independent inline promise on a rebuilt experimental ELF matching a supplied SHA-256 |
 | `rootbit_client` | ABI and generated TypeScript as returned by the CLI |
 | `rootbit_simulate` | Program status, committed accounts, measured compute units and fee in lamports |
 | `rootbit_simulate_batch` | One signed transaction, committed state, first failure index, CU, fee and signed transaction digest |
+| `rootbit_simulate_spl` | Classic SPL Token transfer fixture, CPI amounts, committed balances, fee and failure index |
 
 Check that the ELF digests agree. The quote should become 1,994. Repeat
 with amount 1,000,001. Status 13 should leave the quote at 1 and charge the
@@ -64,7 +65,41 @@ The simulator uses a fresh bank and deterministic public fixture keys.
 Supply exactly the declared physical u8/u64 fields on fixed data accounts,
 with mut, signer and owned flags as applicable. Accounts start with one
 billion lamports. CPI, PDA, aliases, remaining accounts, external calls
-and dynamic layouts are outside this simulator.
+and dynamic layouts are outside the two scalar simulation tools.
+
+## Check the exact experimental binary
+
+1. Call `rootbit_compile` with the [counter](../../scale/matrix/simple/counter.root)
+   as inline source and `profile: "experimental"`.
+2. Call `rootbit_certify` with that same source, the full text of the
+   [counter promise](../../scale/promises/counter.promise) in `promise`, and
+   the ELF hash from step 1 in `expected_elf_sha256`. The source line in the
+   promise is just a label. The tool never opens the named file.
+3. Compare the two manifests and check `verification.status` and
+   `verification.scope`. The obligations cover necessary and sufficient
+   conditions for success and the specified effects on successful exits
+   under the modeled ABI. A false effect is refuted. A stale hash, unsupported
+   instruction or proof limit cannot count as a proof.
+
+This tool requires the experimental build. A promise is an independent
+specification and must itself be reviewed. The signed SPL examples below
+are execution tests with no claim of a general CPI or rollback theorem.
+
+## Reproduce a classic token transfer
+
+Use the generated `token-transfer.root` from the Kit artifact as inline
+`source`. Call `rootbit_simulate_spl` with `profile: "experimental"` and
+`amounts: ["3", "4"]`. The two initial balances of 7 and 5 become 0 and
+12. With `["6", "2"]` the second call fails. The token accounts retain
+their initial balances and the payer still pays for two signatures.
+The CPI trace records attempted transfers, including a failed invocation.
+
+The test bank accepts one to eight decimal u64 amounts and a fixed ABI.
+In order it expects the classic SPL program, two writable token accounts
+and one signer. The keys and initial state match the
+[RootScript example](../../interop/rootscript/check.py). Keys are public
+test data. No RPC, user credentials, supplied binaries, Token-2022,
+delegation, wallet signing or arbitrary call targets are supported here.
 
 ## Preserve u64 amounts in JavaScript
 

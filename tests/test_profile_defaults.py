@@ -43,6 +43,7 @@ class DefaultPolicy(unittest.TestCase):
         self.assertIs(compiler.fixed_layout, False)
 
     def test_public_switches_require_an_explicit_choice(self):
+        self.assertIs(signature(bundle).parameters["arity_fallthrough"].default, False)
         for api in (compile_program, bundle):
             for name in (*MATH, "compact_cpi", "inline_bump", "word_proofs"):
                 self.assertIs(signature(api).parameters[name].default, False, name)

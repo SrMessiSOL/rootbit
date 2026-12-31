@@ -55,9 +55,10 @@ def cases():
 
 
 async def call(client, tool, **arguments):
-    result = await client.call_tool("rootbit_" + tool, arguments)
+    result = await client.call_tool("rootbit_" + tool, dict(arguments, profile="experimental"))
     data = result.structured_content
     require(not result.is_error and data and data.get("ok"), f"{tool}: {result.content}")
+    require(data["build_manifest"]["elf_sha256"] == data["elf_sha256"], "profiled ELF mismatch")
     return data
 
 
@@ -70,11 +71,12 @@ async def generate(client, kit):
         image = b64decode(compiled["elf_base64"], validate=True)
         require(digest(image) == compiled["elf_sha256"] == generated["elf_sha256"], "ELF mismatch")
         require(compiled["ir_sha256"] == generated["ir_sha256"], "IR mismatch")
+        require(compiled["build_manifest"] == generated["build_manifest"], "manifest mismatch")
         path = kit / (name + ".ts")
         path.write_text(generated["typescript"], encoding="utf-8")
         cli = kit / (name + ".cli.ts")
         subprocess.run([sys.executable, "-B", str(ROOT / "rootbit.py"), str(ROOT / rel),
-                        "--emit", "ts", "-o", str(cli)], cwd=kit, check=True)
+                        "--profile", "experimental", "--emit", "ts", "-o", str(cli)], cwd=kit, check=True)
         require(path.read_bytes() == cli.read_bytes(), "MCP and CLI generated different TypeScript")
         products[name] = source, image
     subprocess.run(["npm", "run", "check"], cwd=kit, check=True, timeout=120)

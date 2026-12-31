@@ -7,6 +7,54 @@ permissions:
 env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
+  scan:
+    name: Decode-first scan and operand reuse on signed bundles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compare both passes individually and together on the same ABI
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -m unittest -v tests.test_dispatch_envelope tests.test_scan_profile
+          python -B -u -m scale.matrix.scan_profile --out "$RUNNER_TEMP/scan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scan-${{ github.sha }}
+          path: ${{ runner.temp }}/scan.json
+          if-no-files-found: error
+  promises:
+    name: Certify profiled ELF bytes and cross-check with the isolated verifier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Separate verifier checkout and exact-image replay
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+          export PYTHONPATH="$PWD:$PWD/tests"
+          export PROMISE_REFERENCE="$RUNNER_TEMP/promise-reference"
+          git worktree add --detach "$PROMISE_REFERENCE" 449fcdc73f5f0ccf3df4e62d7eb32b5d712f568a
+          python -B -u tools/check_profile_promises.py --out "$RUNNER_TEMP/profile-promises.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profiled-promises-${{ github.sha }}
+          path: ${{ runner.temp }}/profile-promises.json
+          if-no-files-found: error
   profile:
     name: Source profile across CLI, stdio MCP and the signed benchmark
     runs-on: ubuntu-24.04
@@ -121,11 +169,22 @@ jobs:
           node sdk/integration.cjs "$RUNNER_TEMP/legacy/index.js" "$RUNNER_TEMP/legacy/finance.js"
       - name: Generate, type-check, sign with Kit, compare bytes and replay
         run: python -B -u tools/kit/roundtrip.py --kit "$RUNNER_TEMP/kit" --out "$RUNNER_TEMP/roundtrip.json"
+      - name: Generate RootScript source and check signed SPL Token transfers
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.98.1 --profile minimal
+          export OUT_DIR="$RUNNER_TEMP/interop"
+          bash interop/rootscript/run.sh
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -u tools/kit/spl.py --kit "$RUNNER_TEMP/kit" --interop "$OUT_DIR" --out "$RUNNER_TEMP/spl.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: kit-roundtrip-${{ github.sha }}
           path: |
             ${{ runner.temp }}/roundtrip.json
+            ${{ runner.temp }}/spl.json
+            ${{ runner.temp }}/interop/rootscript.json
+            ${{ runner.temp }}/interop/token-transfer.*
             ${{ runner.temp }}/kit/*.ts
             ${{ runner.temp }}/kit/package*.json
             ${{ runner.temp }}/kit/README.md

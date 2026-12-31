@@ -109,7 +109,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            bounded_ratios=False, group_input_strides=None, group_wire_bounds=False, scalar_cleanup=False,
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
            frame_registers=False, source_reuse=False, frame_values=False, fused_borrow=False,
-           shift_pairs=False, flow_values=False, operand_reuse=False, _trace=None, _layout=None):
+           shift_pairs=False, flow_values=False, operand_reuse=False, arity_fallthrough=False,
+           _trace=None, _layout=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -148,6 +149,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "flow values require frame values")
     check(type(operand_reuse) is bool and (not operand_reuse or flow_values),
           "operand reuse requires flow values")
+    check(type(arity_fallthrough) is bool and (not arity_fallthrough or compact_scan and operand_reuse),
+          "arity fallthrough requires compact scan and operand reuse")
     check(type(scalar_cleanup) is bool and (not scalar_cleanup or register_alloc and typed_ranges and not outline),
           "scalar cleanup requires registers and typed ranges without outlining")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
@@ -501,7 +504,11 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             a.alu("+", 4, widths[handler])
             a.branch("<", 5, 4, "bad", reg=True)
 
-    def select_accounts(candidates):
+    def reject_arity():
+        a.mark("arity")
+        a.finish(errors.get("accounts", 1))
+
+    def select_accounts(candidates, *, fallthrough=False):
         check(len({arity[s] for s in candidates}) == len(candidates),
               "ambiguous selector and arity")
         if len(candidates) == 1 and candidates[0] in lookup_caps:
@@ -517,8 +524,14 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             a.branch(">", 2, max(arity[s] for s in candidates), "excess")
         if len(candidates) == 1:
             handler = candidates[0]
-            a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
-            a.jump(labels[handler])
+            if fallthrough:
+                # Only a matched selector and width can reach this test. Keep
+                # the selector miss label after the arity exit, next to bad.
+                a.branch(">=" if allow_extra_accounts else "==", 2, arity[handler], labels[handler])
+                reject_arity()
+            else:
+                a.branch("<" if allow_extra_accounts else "!=", 2, arity[handler], "arity")
+                a.jump(labels[handler])
         else:
             # Select once. Never retry a shorter layout on validation failure.
             for s in sorted(candidates, key=arity.get, reverse=True):
@@ -582,7 +595,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             extensible = allow_trailing_input or variants[0] in trailing_inputs
             if variants[0] not in header_guards:
                 a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
-            select_accounts(layouts_by_size[sizes[-1]])
+            last_fixed = (arity_fallthrough and tag == tags[-1] and len(variants) == 1
+                          and variants[0] not in counted_inputs and variants[0] not in lookup_caps)
+            select_accounts(layouts_by_size[sizes[-1]], fallthrough=last_fixed)
             a.mark(skip)
         elif any((tag,s) in choices for s in variants):
             skip=a.label()
@@ -622,8 +637,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     a.mark("bad")
     a.finish(errors.get("instruction", 8))
     if decode_first:
-        a.mark("arity")
-        a.finish(errors.get("accounts", 1))
+        if "arity" not in a.labels:
+            reject_arity()
         if split_arity:
             a.mark("excess")
             a.finish(errors["extra_accounts"])

@@ -2,6 +2,9 @@
 <h1 align="center">Rootbit</h1>
 <p align="center"><strong>Write it. Prove it. Run it.</strong></p>
 <p align="center">A verification-first programming language for Solana</p>
+
+**Experimental builds** · [Use one profile in the CLI, MCP and benchmarks](scale/matrix/BUILD_PROFILE.md) · [Certify the exact ELF](scale/PROFILE_PROMISES.md) · [Compare dispatch costs](scale/matrix/SCAN_PROFILE.md)
+
 <p align="center"><a href="https://github.com/SrMessiSOL/rootbit-tools/releases/tag/v4.0.0">Compiler v4.0.0</a> · <a href="CHANGELOG.md">Historical releases</a> · <a href="LANGUAGE.md">Language</a> · <a href="V15.md">Developer tools</a> · <a href="verified/README.md">Verification</a> · <a href="https://rootbit.org/4.0/#compute">Benchmark dashboard</a></p>
 
 **Rootbit 4.1 RC1** | [Migration and review](RC1.md) | [Changes and tests](STATUS.md) | [Language design](ARCHITECTURE.md)

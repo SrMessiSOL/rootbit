@@ -40,3 +40,14 @@ for each front end. It verifies the standard path and the checked matrix
 against the reference configuration. The tests keep IR proof scope separate
 from machine-level claims. Source verification and ordinary simulation
 still reject unsupported input instead of downgrading the chosen policy.
+
+## Certificate and dispatch evidence
+
+Use `rootbit certify CONTRACT.promise --profile experimental --against program.so`
+for a complete independent promise under the verifier's supported assumptions.
+Any byte mismatch blocks the certificate. The [MCP tool](../../tools/agent/README.md)
+accepts the same promise inline and requires the expected binary digest.
+
+The [dispatch comparison](SCAN_PROFILE.md) keeps the historical account-first
+entry point separate from the decode-first experiments. It measures account
+scanning, operand reuse and a final branch rewrite on identical signed inputs.

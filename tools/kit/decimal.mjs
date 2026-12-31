@@ -50,11 +50,12 @@ try {
   for (const { source, instructions, accounts, expected } of fixtures) {
     const result = await request('tools/call', {
       name: 'rootbit_simulate_batch',
-      arguments: { source, field_encoding: 'decimal', accounts: balances(accounts),
+      arguments: { source, profile: 'experimental', field_encoding: 'decimal', accounts: balances(accounts),
         instructions: instructions.map(({ amount }) => ({ amount: decimal(amount) })) },
     })
     const receipt = result.structuredContent
     assert(!result.isError && receipt?.ok, JSON.stringify(result.content))
+    assert.equal(receipt.build_manifest.elf_sha256, expected.elf_sha256)
     assert.deepEqual(balances(receipt.accounts), expected.accounts)
     for (const key of ['accounts', 'status', 'failed_index', 'transaction_sha256', 'fee',
                        'compute_units', 'count', 'elf_sha256']) {

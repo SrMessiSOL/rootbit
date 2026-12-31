@@ -1,6 +1,6 @@
 # Rootbit clients with Solana Kit
 
-For the same blockhash, fee payer and ordered amounts, a client generated
+For the same blockhash, key ordering, fee payer and ordered amounts, a client generated
 by Rootbit should produce the exact instruction metadata, message and signed
 transaction bytes expected by an independent Solana implementation. An invalid
 address must fail before signing. A late failing instruction must roll back
@@ -40,6 +40,14 @@ come from the generated client. Amounts are raw integers, represented by
 `bigint` throughout the encoder.
 
 ## GitHub Actions fixture
+
+The [classic SPL example](spl.ts) uses the same adapter with a generated
+RootScript transfer client. The [replay](../../tools/kit/spl.py) submits the
+original Kit-signed bytes to LiteSVM. Two message compilers can order keys of
+equal privilege differently. The test reconstructs the exact Kit message with
+solders, checks signatures, verifies instruction roles, CPI data, state and fees,
+and retains both serialized message digests. See the
+[MCP fixture](../../tools/agent/README.md) for inputs and scope.
 
 The [round trip](../../tools/kit/roundtrip.py) requests TypeScript over MCP,
 compares it with CLI output, and checks the signed bytes against solders.

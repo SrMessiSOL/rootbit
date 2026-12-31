@@ -56,6 +56,17 @@ def serve():
         return invoke("verify", source, profile=profile)
 
     @server.tool()
+    def rootbit_certify(source: str, promise: str, expected_elf_sha256: str,
+                        profile: Literal["experimental"] = "experimental") -> dict[str, Any]:
+        """Check a full inline .promise on the exact experimental build named by its ELF digest.
+
+        The source declaration in promise is only a label. The tool never resolves it.
+        Inspect verification.status and assumptions. Supports fixed modeled ABIs only.
+        """
+        return invoke("certify", source, promise=promise, expected_elf_sha256=expected_elf_sha256,
+                      profile=profile)
+
+    @server.tool()
     def rootbit_client(source: str, profile: BuildProfile = None) -> dict[str, Any]:
         """Generate the CLI's TypeScript client and ABI for a fixed account list."""
         return invoke("client", source, profile=profile)
@@ -87,5 +98,16 @@ def serve():
         """
         return invoke("simulate_batch", source, instructions=instructions, accounts=accounts,
                       field_encoding=field_encoding, profile=profile)
+
+    @server.tool()
+    def rootbit_simulate_spl(source: str, amounts: list[Any],
+                             profile: BuildProfile = None) -> dict[str, Any]:
+        """Simulate 1-8 classic SPL transfers in one signed LiteSVM transaction.
+
+        Use unsigned decimal strings, one u64 input, then ordered SPL program,
+        two writable token accounts and signer. Initial test balances are 7 and 5.
+        Returns committed balances, failure index, observed transfer CPIs and fee.
+        """
+        return invoke("simulate_spl", source, amounts=amounts, profile=profile)
 
     server.run(transport="stdio")

@@ -46,8 +46,8 @@ def run(server, directory):
     request("notifications/initialized", {})
     listing = request("tools/list", {})["tools"]
     names = sorted(t["name"] for t in listing)
-    assert names == ["rootbit_client", "rootbit_compile", "rootbit_example",
-                     "rootbit_simulate", "rootbit_simulate_batch", "rootbit_verify"], names
+    assert names == ["rootbit_certify", "rootbit_client", "rootbit_compile", "rootbit_example",
+                     "rootbit_simulate", "rootbit_simulate_batch", "rootbit_simulate_spl", "rootbit_verify"], names
 
     fixture = call("example")
     source = fixture["source"]
@@ -126,9 +126,52 @@ def run(server, directory):
     manifest = profiled["build_manifest"]
     assert manifest["policy"] == "standard" and manifest["elf_sha256"] == expected
     assert call("client", source=source, profile="experimental")["build_manifest"] == manifest
+    certificates = {}
+    for example in ("counter", "clamp"):
+        text = (ROOT / f"scale/matrix/simple/{example}.root").read_text()
+        promise = (ROOT / f"scale/promises/{example}.promise").read_text()
+        build = call("compile", source=text, profile="experimental")
+        cert = call("certify", source=text, promise=promise, expected_elf_sha256=build["elf_sha256"])
+        assert cert["ok"] and cert["verification"]["status"] == "proved", cert
+        assert cert["build_manifest"] == build["build_manifest"]
+        certificates[example] = dict(elf_sha256=cert["elf_sha256"], promise_sha256=cert["promise_sha256"],
+                                     claims=cert["verification"]["claims"])
+        stale = call("certify", source=text, promise=promise, expected_elf_sha256="0"*64)
+        assert not stale["ok"] and stale["verification"]["status"] == "inconclusive", stale
+        if example == "counter":
+            false = promise.replace("set state.count = state.count + step", "set state.count = state.count")
+            wrong = call("certify", source=text, promise=false, expected_elf_sha256=cert["elf_sha256"])
+            assert not wrong["ok"] and wrong["verification"]["status"] == "refuted", wrong
+
+    # A second application caps each classic SPL transfer at four units.
+    # Use distinct field names to check that the fixture follows wire roles.
+    capped = """program grant
+callee classic "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+input quantity:u64
+account pool mut token
+account recipient mut token
+account controller signer
+require quantity <= 4
+invoke(classic, [write(pool), write(recipient), sign(controller)], [u8(3),u64(quantity)])
+accept
+"""
+    spl = []
+    for amounts, status, index, calls, balances in (
+            (["3", "4"], 0, None, 2, ["0", "12"]),
+            (["3", "5"], 13, 1, 1, ["7", "5"]),
+            (["4", "4"], 1, 1, 2, ["7", "5"])):
+        result = call("simulate_spl", source=capped, amounts=amounts, profile="experimental")
+        assert result["ok"] and result["status"] == status and result["failed_index"] == index, result
+        assert result["cpis"] == calls and result["balances"] == balances and result["fee"] == 10000
+        assert result["transfers"] == [dict(index=i, amount=amounts[i]) for i in range(calls)]
+        spl.append(result)
+    for amounts in ([], ["1"]*9, ["0", "01"], [1], ["18446744073709551616"]):
+        invalid = call("simulate_spl", source=capped, amounts=amounts)
+        assert not invalid["ok"] and "transaction_sha256" not in invalid
+    assert not call("simulate_spl", source=counter, amounts=["1"])["ok"]
     return dict(protocol=handshake["protocolVersion"], tools=names, elf_bytes=len(image),
                 elf_sha256=expected, requests=count, success=success, rejected=rejected, batches=batches,
-                build_manifest=manifest,
+                build_manifest=manifest, certificates=certificates, spl=spl,
                 verification=verified["verification"], counterexample=bad["verification"],
                 no_obligation=empty["verification"])
 

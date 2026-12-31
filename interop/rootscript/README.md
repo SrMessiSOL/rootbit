@@ -66,3 +66,20 @@ order, both token accounts, authority and payer, including the fee on failure.
 and the Raydium caller are compile-only. The three fixtures and three
 diagnostics leave editor integrations, deployment, other instructions and
 formal equivalence outside the claim.
+
+## Check the same five transfers with Kit and MCP
+
+The standalone demo keeps the generated `.root` sources in its output
+directory. The separate [Kit replay](../../tools/kit/spl.py) passes that
+exact transfer source to the CLI and the MCP server over stdio with the
+`experimental` profile. It compares the build manifest, ELF, ABI and
+TypeScript, then type-checks the [Kit signer](../../sdk/kit/spl.ts) against
+the MCP-generated client. LiteSVM executes Kit's original signed bytes.
+
+Legacy transaction compilers can order equal-privilege account keys
+differently. The replay fixes both signers, checks the writable and
+read-only key groups separately, and independently rebuilds each message
+with solders in Kit's order. The complete signed bytes must match this
+rebuild. The original demo and MCP must agree on the default solders
+hashes. In `spl.json`, each case records both key lists and hashes, the
+Kit execution and the MCP receipt, including failed transfers and rollback.

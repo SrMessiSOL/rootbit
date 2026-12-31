@@ -40,6 +40,7 @@ def build(cli, project, out, original, mutation, expected_error):
     # Use stdout so a failed regeneration cannot pass by leaving the golden file behind.
     generated = subprocess.check_output([cli, "compile", source, "-o", "-"])
     check(generated, (project / "main.root").read_bytes(), project.name)
+    (out / f"{project.name}.root").write_bytes(generated)
     root = project / "generated.root"
     root.write_bytes(generated)
     command = [sys.executable, "-B", "rootbit.py", "build", root]
@@ -148,7 +149,7 @@ def reject_mutations(row, expected):
         raise ValueError(f"client comparison accepted altered {field}")
 
 
-def transfer(image, out, amounts, error):
+def transfer(image, out, amounts, error, *, sign=None):
     """Independent transfer contract. All mutations roll back on first failure."""
     spl = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
     mint, src, dst, recipient = (Pubkey.from_bytes(bytes([i]) * 32) for i in range(80, 84))
@@ -168,17 +169,22 @@ def transfer(image, out, amounts, error):
     reference = [Instruction(PROGRAM, pack("<Q", amount), metas) for amount in amounts]
     request = dict(programId=str(PROGRAM), amounts=list(map(str, amounts)),
                    accounts=dict(source=str(src), destination=str(dst), authority=str(owner)))
-    payload = json.dumps(request, indent=2) + "\n"
-    rows = json.loads(subprocess.check_output(["node", out / "transfer.mjs"], input=payload, text=True))
+    blockhash = vm.latest_blockhash()
+    oracle = Transaction.new_signed_with_payer(reference, payer, [PAYER, ACTOR], blockhash)
+    if sign is None:
+        payload = json.dumps(request, indent=2) + "\n"
+        rows = json.loads(subprocess.check_output(["node", out / "transfer.mjs"], input=payload, text=True))
+        if amounts == [3, 4]:
+            (out / "transfer.json").write_text(payload)
+    else:
+        rows, tx = sign(dict(request, blockhash=str(blockhash)), oracle, reference)
     instructions = [checked_instruction(row, ix) for row, ix in zip(rows, reference, strict=True)]
     if amounts == [3, 4]:
-        (out / "transfer.json").write_text(payload)
         reject_mutations(rows[0], reference[0])
-    blockhash = vm.latest_blockhash()
-    tx = Transaction.new_signed_with_payer(instructions, payer, [PAYER, ACTOR], blockhash)
-    oracle = Transaction.new_signed_with_payer(reference, payer, [PAYER, ACTOR], blockhash)
-    check(bytes(tx.message), bytes(oracle.message), "serialized transaction message")
-    check(bytes(tx), bytes(oracle), "signed transaction")
+    if sign is None:
+        tx = Transaction.new_signed_with_payer(instructions, payer, [PAYER, ACTOR], blockhash)
+        check(bytes(tx.message), bytes(oracle.message), "serialized transaction message")
+        check(bytes(tx), bytes(oracle), "signed transaction")
     result = vm.send_transaction(tx)
     failed = isinstance(result, FailedTransactionMetadata)
     expected = None if error is None else TransactionErrorInstructionError(

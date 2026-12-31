@@ -31,9 +31,26 @@ def run(action, source, profile=None, **args):
         if not compiler.verification or compiler.verification.get("status") != "proved":
             raise ValueError("No discharged verification obligations")
         report.update(verification=compiler.verification, scope="IR properties")
+    elif action == "certify":
+        from .checks.promise_spec import match_layout, parse
+        from .checks.promises import establish
+        if profile != "experimental" or args["expected_elf_sha256"] != report["elf_sha256"]:
+            raise ValueError("ELF digest differs from the requested experimental build")
+        raw = args["promise"].encode()
+        # Only the caller's inline program is compiled. Never resolve the
+        # source label from a promise as a local path or module.
+        _, layout, statements = parse(raw)
+        program = Program(blob)
+        sizes, views = match_layout(program, layout)
+        proof = establish(program, elf, statements, metadata_sizes=sizes, read_views=views)
+        report.update(verification=proof, ok=proof["status"] == "proved",
+                      scope="ELF under the declared fixed ABI", promise_sha256=sha256(raw).hexdigest())
     elif action == "client":
         abi = client.interface(compiler.p, metadata)
         report.update(abi=abi, typescript=client.typed(abi, False))
+    elif action == "simulate_spl":
+        from .agent_spl import simulate
+        report.update(simulate(compiler.p, elf, args["amounts"]))
     elif action in ("simulate", "simulate_batch"):
         from .agent_vm import simulate, simulate_batch
         if metadata.get("arrays") or metadata.get("integerFields"):
@@ -56,8 +73,9 @@ def main():
         response = run(**request)
     except (ValueError, ArithmeticError, SyntaxError, RecursionError, LookupError, TypeError) as exc:
         response = {"ok": False, "error": str(exc)[:1024]}
-        if request["action"] == "verify":
-            response.update(scope="IR properties", verification=getattr(
+        if request["action"] in ("verify", "certify"):
+            scope = "IR properties" if request["action"] == "verify" else "ELF under the declared fixed ABI"
+            response.update(scope=scope, verification=getattr(
                 exc, "result", {"status": "inconclusive", "reason": response["error"]}))
     payload = json.dumps(response, allow_nan=False)
     if len(payload) > 256 * 1024:

@@ -197,29 +197,46 @@ def establish(program, image, statements, *, partial=False, back_edge_limit=None
                 exits=len(exits), scope=scope)
 
 
-def certify(path, against=None, *, compact=False, back_edge_limit=None):
+def certify(path, against=None, *, compact=False, back_edge_limit=None, profile=None):
     from .promise_spec import match_layout, parse
     check(path.suffix in (".promise", ".property"), "expected .promise or .property")
-    raw = path.read_bytes()
-    file, layout, statements = parse(raw)
-    source = (path.parent / file).read_bytes()
     check(type(compact) is bool, "expected explicit compact predicate option")
-    text = source.decode("utf8")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
           "expected bounded proof budget from 0 to 64")
+    check(profile is None or not compact and back_edge_limit is None,
+          "--profile conflicts with --compact and --back-edge-limit")
+    raw = path.read_bytes()
+    file, layout, statements = parse(raw)
+    source_path = path.parent / file
     native = back_edge_limit is not None
-    blob = ir.encode_typed(text, compact_predicates=compact, native_loops=native)[0]
+    if profile is None:
+        source = source_path.read_bytes()
+        blob = ir.encode_typed(source.decode("utf8"), compact_predicates=compact, native_loops=native)[0]
+    else:
+        from rb import build_profile, project
+        source = project.read(source_path)
+        metadata = {}
+        text = project.source(source_path, text=source.decode("utf8"))
+        blob, compiler = build_profile.prepare(text, metadata, profile)
+    # Decode the ABI independently of any in-place changes during code generation.
     program = Program(blob)
     metadata_sizes, read_views = match_layout(program, layout)
-    image = compile_program(blob, **PROFILE)[0]
+    image = compile_program(blob, **PROFILE)[0] if profile is None else compiler.build(verify_all=False)[0]
     if against is not None:
-        check(against.read_bytes() == image, "ELF differs from candidate build")
+        if profile is not None:
+            check(against.is_file() and against.stat().st_size == len(image), "ELF differs from candidate build")
+        supplied = against.read_bytes()
+        check(supplied == image, "ELF differs from candidate build")
+        image = supplied
     report = establish(program, image, statements, partial=path.suffix == ".property", back_edge_limit=back_edge_limit, metadata_sizes=metadata_sizes, read_views=read_views)
     import z3
     report.update(elf_bytes=len(image), elf_sha256=sha256(image).hexdigest(), solver=z3.get_version_string(),
-                  profile=dict(PROFILE, compact_predicates=compact),
+                  profile=profile if profile is not None else dict(PROFILE, compact_predicates=compact),
                   promise_sha256=sha256(raw).hexdigest(), source_sha256=sha256(source).hexdigest(),
                   metadata_account_sizes=metadata_sizes, read_only_key_views=sorted(read_views))
+    if profile is not None:
+        report.update(build_manifest=build_profile.manifest(blob, compiler, metadata, image),
+                      image_kind="standalone_profile_elf", entry_pc=0)
     if native:
         report['profile']['native_loops'] = True
         report['proof_back_edge_limit'] = back_edge_limit
@@ -255,6 +272,7 @@ def certify_linked(path, against, *, selector, back_edge_limit=8):
 def run(argv):
     parser = argparse.ArgumentParser(prog="rootbit certify", description=__doc__, allow_abbrev=False)
     parser.add_argument("contract", type=Path)
+    parser.add_argument("--profile", choices=["experimental"], help="prove the shared standalone source build")
     parser.add_argument("--compact", action="store_true", help="prove the compact predicate build")
     parser.add_argument("--back-edge-limit", type=int, help="compile native loops; prove that all paths fit this total backward-edge budget (0 to 64)")
     parser.add_argument("--linked-selector", type=int, help="prove a selected leading byte from PC zero of the supplied linked ELF")
@@ -263,13 +281,15 @@ def run(argv):
     mode.add_argument("-o", type=Path, help="create a new ELF only on proof")
     args = parser.parse_args(argv)
     try:
+        check(args.profile is None or args.linked_selector is None, "--profile conflicts with --linked-selector")
         if args.linked_selector is not None:
             check(not args.compact and args.against is not None and args.o is None,
                   "linked proof requires --against, not standalone build flags")
             image, report = certify_linked(args.contract, args.against, selector=args.linked_selector,
                                            back_edge_limit=8 if args.back_edge_limit is None else args.back_edge_limit)
         else:
-            image, report = certify(args.contract, args.against, compact=args.compact, back_edge_limit=args.back_edge_limit)
+            image, report = certify(args.contract, args.against, compact=args.compact,
+                                    back_edge_limit=args.back_edge_limit, profile=args.profile)
         if report["status"] == "proved" and args.o:
             with args.o.open("xb") as out:
                 out.write(image)
