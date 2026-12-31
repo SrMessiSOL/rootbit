@@ -19,12 +19,13 @@ CHECKED = MappingProxyType(dict(
 
 # Decode-first bundles have their own entry ABI. Only options applicable
 # to the dispatcher are shared with standalone checked programs.
-DISPATCH = MappingProxyType(dict(
+SCAN_DISPATCH = MappingProxyType(dict(
     typed_ranges=True, compact_math=True, register_alloc=True, scalar_cleanup=True,
     compact_words=True, word_quotients=True, frame_registers=True, source_reuse=True,
     frame_values=True, flow_values=True, operand_reuse=True, decode_first=True,
     compact_scan=True, arity_fallthrough=True,
 ))
+DISPATCH = MappingProxyType(dict(SCAN_DISPATCH, shared_width=True))
 
 
 def digest(raw):

@@ -1,0 +1,21 @@
+program vault_pay
+checked integers
+input tag:u8 id:u64 amount:u64
+account maker signer
+account state mut owned custody:pubkey remaining:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["vault",maker.key,le64(id)]
+require tag == 1
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == maker.key
+require amount > 0 else 7002
+require amount <= state.remaining else 7004
+state.remaining = state.remaining - amount
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(amount)])
+accept

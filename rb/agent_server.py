@@ -51,6 +51,16 @@ def serve():
         return invoke("compile", source, include_elf=include_elf, profile=profile)
 
     @server.tool()
+    def rootbit_bundle(routes: list[dict[str, Any]], include_elf: bool = False,
+                       profile: Literal["experimental"] = "experimental") -> dict[str, Any]:
+        """Link checked inline {tag, source} handlers and generate per-selector TypeScript and ABIs.
+
+        Supply unique u8 tags. No filesystem paths, deployment or transaction signing.
+        """
+        return invoke("bundle", json.dumps(routes, ensure_ascii=False), include_elf=include_elf,
+                      profile=profile)
+
+    @server.tool()
     def rootbit_verify(source: str, profile: BuildProfile = None) -> dict[str, Any]:
         """Check explicit prove/contract obligations on IR with Z3. Inspect verification.status."""
         return invoke("verify", source, profile=profile)

@@ -1,0 +1,23 @@
+program escrow_pay
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker signer
+account state mut owned custody:pubkey payee:pubkey remaining:u64 until:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["escrow",maker.key,le64(id)]
+require tag == 1
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == state.payee
+require until == state.until else 7001
+require amount > 0 else 7002
+require amount == state.remaining else 7004
+require clock_slot() < until else 7003
+state.remaining = 0
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(amount)])
+accept

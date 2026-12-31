@@ -1,0 +1,84 @@
+"""Compare the linked CLI, stdio MCP and benchmark artifact before any VM replay."""
+import argparse
+import asyncio
+from base64 import b64decode
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from mcp import Client, StdioServerParameters
+
+from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, digest
+from rb.dispatch import bundle
+
+ROOT = Path(__file__).resolve().parents[2]
+CLI = [sys.executable, "-B", str(ROOT / "rootbit.py")]
+PROGRAMS = ("escrow", "vault", "vesting")
+
+
+def compiled(name, out):
+    base = ROOT / "examples" / "custody" / name
+    paths = {int(p.stem.split("_")[0]): p for p in sorted(base.glob("*.root"))}
+    sources = {tag: path.read_bytes().decode() for tag, path in paths.items()}
+    assert set(sources) == ({0, 1, 2, 3} if name == "escrow" else {0, 1, 3})
+    routes = list(sources.items())
+    command = [*CLI, "bundle", "--profile", NAME, *(f"{tag}={p}" for tag, p in paths.items())]
+    print("building", name, flush=True)
+    subprocess.run([*command, "-o", out], check=True, timeout=45)
+    manifest = json.loads((out / "manifest.json").read_bytes())
+    image = (out / "program.so").read_bytes()
+    assert manifest["options"] == DISPATCH and manifest["elf_sha256"] == digest(image)
+    assert manifest == json.loads(subprocess.check_output([*command, "--against", out / "program.so"], timeout=45))
+    with TemporaryDirectory() as directory:
+        wrong = Path(directory) / "wrong.so"
+        wrong.write_bytes(image[:-1] + bytes([image[-1] ^ 1]))
+        failed = subprocess.run([*command, "--against", wrong], capture_output=True, timeout=45)
+        assert failed.returncode and b"ELF differs" in failed.stderr
+
+    past, current = [], []
+    old = bundle(routes, **SCAN_DISPATCH, _layout=past)
+    assert image == bundle(routes, **DISPATCH, _layout=current)
+    assert old[120 + past[0][2] * 8:] == image[120 + current[0][2] * 8:]
+    assert len(old) - len(image) == 8 * len(routes)
+    print("linked", name, len(old), "->", len(image), "bytes", digest(image), flush=True)
+    return sources, old, image, manifest
+
+
+async def compare(session, sources, image, manifest, out):
+    rows = [dict(tag=k, source=s) for k, s in reversed(list(sources.items()))]
+    result = await session.call_tool("rootbit_bundle", dict(routes=rows, profile=NAME, include_elf=True))
+    data = result.structured_content
+    assert not result.is_error and data and data.get("ok"), str(result.content)[:1200]
+    assert data["build_manifest"] == manifest and b64decode(data["elf_base64"], validate=True) == image
+    clients = {}
+    for part, item in zip(manifest["handlers"], data["bindings"], strict=True):
+        tag = item["tag"]
+        assert part["tag"] == tag and part["source_sha256"] == digest(sources[tag].encode())
+        idl = (out / f"{tag}.idl").read_bytes()
+        ts = (out / f"{tag}.ts").read_bytes()
+        assert part["abi_sha256"] == digest(idl) and item["abi"] == json.loads(idl)
+        assert part["typescript_sha256"] == digest(ts) and item["typescript"].encode() == ts
+        clients[tag] = item["typescript"]
+    assert set(clients) == set(sources)
+    return clients
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    assert __debug__
+    args.out.mkdir(exist_ok=True, parents=True)
+    server = StdioServerParameters(command=CLI[0], args=[*CLI[1:], "mcp"], cwd=str(args.out))
+    async with Client(server) as session:
+        for name in PROGRAMS:
+            out = args.out / name
+            sources, old, image, manifest = compiled(name, out)
+            clients = await compare(session, sources, image, manifest, out)
+            print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

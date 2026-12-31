@@ -10,7 +10,7 @@ from pathlib import Path
 import platform
 import subprocess
 
-from rb.build_profile import DISPATCH
+from rb.build_profile import SCAN_DISPATCH as DISPATCH  # Preserve the #129 experiment.
 from scale.matrix import frame_values as frame, operand_reuse
 from scale.matrix.run import ROOT, require
 from tests import test_frame_examples as examples

@@ -1,0 +1,25 @@
+program vault_open
+checked integers
+input tag:u8 id:u64 amount:u64
+account maker signer mut
+account state fresh mut custody:pubkey remaining:u64
+account custody mut token
+account wallet mut token
+account mint
+callee system "11111111111111111111111111111111"
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["vault",maker.key,le64(id)]
+pda custody = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),state.key,spl.key,mint.key]
+require tag == 0
+require custody.mint == mint.key
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == maker.key
+require amount > 0 else 7002
+create_pda(maker,state,system)
+state.custody = custody.key
+state.remaining = amount
+invoke(spl,[write(wallet),write(custody),sign(maker)],[u8(3),u64(amount)])
+accept

@@ -1,12 +1,35 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow]
 permissions:
   contents: read
 env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
+  custody:
+    name: Linked escrow, vault and vesting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compare linked clients and program bytes
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -m unittest -v tests.test_shared_width
+          python -B -u tools/custody/check.py --out "$RUNNER_TEMP/custody"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: custody-${{ github.sha }}
+          path: ${{ runner.temp }}/custody/
+          if-no-files-found: error
   scan:
     name: Decode-first scan and operand reuse on signed bundles
     runs-on: ubuntu-24.04

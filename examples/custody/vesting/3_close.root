@@ -1,0 +1,23 @@
+program vesting_close
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker signer mut
+account state mut owned custody:pubkey payee:pubkey remaining:u64 until:u64 start:u64 total:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["vesting",maker.key,le64(id)]
+require tag == 3
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == maker.key
+require until == state.until else 7001
+require amount == 0 else 7002
+require state.remaining == 0 else 7004
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(custody.balance)])
+invoke(spl,[write(custody),write(maker),sign(state)],[u8(9)])
+close_pda(state,maker)
+accept

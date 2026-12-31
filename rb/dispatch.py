@@ -110,7 +110,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
            frame_registers=False, source_reuse=False, frame_values=False, fused_borrow=False,
            shift_pairs=False, flow_values=False, operand_reuse=False, arity_fallthrough=False,
-           _trace=None, _layout=None):
+           shared_width=False, _trace=None, _layout=None, _interfaces=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -151,6 +151,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "operand reuse requires flow values")
     check(type(arity_fallthrough) is bool and (not arity_fallthrough or compact_scan and operand_reuse),
           "arity fallthrough requires compact scan and operand reuse")
+    check(type(shared_width) is bool and (not shared_width or decode_first and typed_ranges),
+          "shared width requires typed decode-first dispatch")
     check(type(scalar_cleanup) is bool and (not scalar_cleanup or register_alloc and typed_ranges and not outline),
           "scalar cleanup requires registers and typed ranges without outlining")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
@@ -281,7 +283,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               or (not allow_extra_accounts and trailing_inputs.issuperset(variants))
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
-        blob, typed = ir.encode_typed(source, compact_predicates=compact_predicates,
+        metadata = {} if _interfaces is not None else None
+        blob, typed = ir.encode_typed(source, metadata, compact_predicates=compact_predicates,
                                       signed_word=signed_word, byte_stores=byte_stores,
                                       skip_quotient_zeros=skip_quotient_zeros, word_quotients=word_quotients,
                                       fused_borrow=fused_borrow)
@@ -290,10 +293,14 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if (not compact_predicates and outline and typed and typed.analysis.entry
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
-            blob, typed = ir.encode_typed(source, compact_predicates=True, signed_word=signed_word,
+            metadata = {} if _interfaces is not None else None
+            blob, typed = ir.encode_typed(source, metadata, compact_predicates=True, signed_word=signed_word,
                                           byte_stores=byte_stores, skip_quotient_zeros=skip_quotient_zeros,
                                           word_quotients=word_quotients, fused_borrow=fused_borrow)
         p = Program(blob)
+        if _interfaces is not None:
+            from .client import interface
+            _interfaces[source] = blob, interface(p, metadata)
         if unused_targets:
             seen_targets = set()
             for role in p.accounts.values():
@@ -489,7 +496,17 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
     keep_width = decode_first and typed_ranges
     width_reg = 5 if keep_width else 4
     a.load(width_reg, 3)
-    a.branch("==", width_reg, 0, "bad")
+    # Every checked handler begins with a u8. If the complete length set
+    # is a single positive constant, equality implies a safe selector load.
+    # Unknown selectors and wrong lengths already share the same rejection.
+    # Header checks and extensible layouts can have different error priority.
+    common_width = (shared_width and not (header_guards or allow_trailing_input
+                    or trailing_inputs or counted_inputs or wire_variants or lookup_caps)
+                    and len(set(widths.values())) == 1)
+    if common_width:
+        a.branch("!=", width_reg, next(iter(widths.values())), "bad")
+    else:
+        a.branch("==", width_reg, 0, "bad")
     a.load(4, 3, 8, 1)
     labels = {s: a.label() for s in bodies}
 
@@ -593,7 +610,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 select_accounts(layouts_by_size[width])
                 a.mark(following)
             extensible = allow_trailing_input or variants[0] in trailing_inputs
-            if variants[0] not in header_guards:
+            if not common_width and variants[0] not in header_guards:
                 a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
             last_fixed = (arity_fallthrough and tag == tags[-1] and len(variants) == 1
                           and variants[0] not in counted_inputs and variants[0] not in lookup_caps)

@@ -46,7 +46,7 @@ def run(server, directory):
     request("notifications/initialized", {})
     listing = request("tools/list", {})["tools"]
     names = sorted(t["name"] for t in listing)
-    assert names == ["rootbit_certify", "rootbit_client", "rootbit_compile", "rootbit_example",
+    assert names == ["rootbit_bundle", "rootbit_certify", "rootbit_client", "rootbit_compile", "rootbit_example",
                      "rootbit_simulate", "rootbit_simulate_batch", "rootbit_simulate_spl", "rootbit_verify"], names
 
     fixture = call("example")

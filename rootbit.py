@@ -11,6 +11,9 @@ from rb import legacy, project, registry, client
 import sys
 
 def main():
+    if sys.argv[1:2] == ["bundle"]:
+        from rb.bundle_cli import run
+        return run(sys.argv[2:])
     if sys.argv[1:] == ["mcp"]:
         from rb.agent_server import serve
         return serve()

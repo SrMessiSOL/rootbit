@@ -11,6 +11,12 @@ from .profile import analyze
 
 
 def run(action, source, profile=None, **args):
+    if action == "bundle":
+        from .bundle_cli import build
+        image, report = build(json.loads(source), profile)
+        if args["include_elf"]:
+            report["elf_base64"] = b64encode(image).decode("ascii")
+        return report
     metadata = {}
     if profile is None:
         blob = ir.encode(source, metadata)

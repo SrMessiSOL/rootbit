@@ -1,0 +1,34 @@
+program vesting_pay
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker
+account state mut owned custody:pubkey payee:pubkey remaining:u64 until:u64 start:u64 total:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["vesting",maker.key,le64(id)]
+require tag == 1
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == state.payee
+require until == state.until else 7001
+require amount == state.total else 7002
+let now:u64 = clock_slot()
+require state.start < until else 7003
+require now >= state.start else 7003
+var unlocked:u64 = amount
+if now < until
+    let elapsed:u64 = now - state.start
+    let duration:u64 = until - state.start
+    let accrued:u128 = u128(amount) * u128(elapsed)
+    unlocked = u64(accrued / u128(duration))
+end
+let claimed:u64 = amount - state.remaining
+require unlocked > claimed else 7004
+let payout:u64 = unlocked - claimed
+state.remaining = amount - unlocked
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(payout)])
+accept
