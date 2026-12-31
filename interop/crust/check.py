@@ -10,6 +10,7 @@ from pathlib import Path
 from struct import pack
 from urllib.request import urlopen
 
+from . import pilot
 from .runtime import replay
 
 
@@ -126,7 +127,8 @@ def main(out):
         print(f"Crust {language} receipt and Rootbit TypeScript match the model on 32 cases")
     print("Rejected mutations:", ", ".join(rejected))
     image = (out / "vault.so").read_bytes()
-    signed = replay(image, generated["cases"])
+    vectors = []
+    signed = replay(image, generated["cases"], vectors=vectors)
     report = dict(rootbit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                   python=platform.python_version(), solders=version("solders"),
                   node=subprocess.check_output(["node", "--version"], text=True).strip(),
@@ -134,6 +136,7 @@ def main(out):
                   inputs_revision=INPUT_REV, inputs_sha256=digest, receipts_revision=CRUST_REV,
                   peer_sha256=peers, encoding_cases=32, rejected_mutations=rejected,
                   rootbit_signed_replay=signed)
+    report["pilot"] = pilot.export(out, vectors, report)
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"Rootbit ELF only: {len(signed)} signed LiteSVM transactions including rollback")
 

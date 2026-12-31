@@ -288,11 +288,13 @@ jobs:
           set -euo pipefail
           python -B tools/package.py
           ROOTBIT_TEMPLATE_CLI="$PWD/dist/rootbit" python -B -m unittest discover -s tests -p 'test_templates.py' -v
+          ROOTBIT_TEMPLATE_CLI="$PWD/dist/rootbit" python -B -m unittest discover -s tests -p 'test_first_program.py' -v
           python -B tools/agent/check_stdio.py --server dist/rootbit --out "$RUNNER_TEMP/zipapp.json"
           cmp "$RUNNER_TEMP/mcp.json" "$RUNNER_TEMP/zipapp.json"
           python -m pip install --no-index --no-build-isolation '.[mcp]'
           python -m pip check
           ROOTBIT_TEMPLATE_CLI="$(command -v rootbit)" python -B -m unittest discover -s tests -p 'test_templates.py' -v
+          ROOTBIT_TEMPLATE_CLI="$(command -v rootbit)" python -B -m unittest discover -s tests -p 'test_first_program.py' -v
           python -B tools/agent/check_stdio.py --server "$(command -v rootbit)" --out "$RUNNER_TEMP/installed.json"
           cmp "$RUNNER_TEMP/mcp.json" "$RUNNER_TEMP/installed.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

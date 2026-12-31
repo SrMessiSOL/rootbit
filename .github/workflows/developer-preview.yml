@@ -1,0 +1,101 @@
+name: Rootbit Developer Preview
+on:
+  push:
+    branches: [experiment/consolidate-language]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the preview twice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install pinned build tools
+        run: python -m pip install --require-hashes --only-binary=:all: --no-deps -r tools/security/distribution.lock
+      - name: Package the unmodified compiler sources
+        run: python -I -B tools/preview/build.py "$RUNNER_TEMP/preview"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+          if-no-files-found: error
+
+  install:
+    needs: build
+    name: Clean install on ${{ matrix.os }} with Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: '3.10'
+          - os: ubuntu-24.04
+            python: '3.13'
+          - os: windows-2025
+            python: '3.13'
+          - os: macos-15
+            python: '3.13'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/preview
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+      - name: Install in two empty environments and certify the resulting program
+        run: python -I -B tools/preview/try_install.py "${{ runner.temp }}/preview" "${{ runner.temp }}/counter"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: counter-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/counter
+          if-no-files-found: error
+
+  replay:
+    name: Compare all four ELFs and execute the installed counter in LiteSVM
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: counter-*
+          path: ${{ runner.temp }}/counters
+      - name: Compare against the same checkout and replay the signed cases
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/litesvm.lock
+          reference="$RUNNER_TEMP/counters/counter-ubuntu-24.04-3.13/main.so"
+          python -B rootbit.py build rb/templates/counter.root --profile experimental -o "$RUNNER_TEMP/source.so"
+          images=("$RUNNER_TEMP"/counters/counter-*/main.so)
+          test "${#images[@]}" = 4
+          for image in "${images[@]}"; do
+            cmp "$RUNNER_TEMP/source.so" "$image"
+            sha256sum "$image"
+          done
+          python -I -B tools/preview/counter_replay.py "$reference" "$RUNNER_TEMP/counter-replay.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rootbit-Counter-Replay-${{ github.sha }}
+          path: ${{ runner.temp }}/counter-replay.json
+          if-no-files-found: error

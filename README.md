@@ -7,6 +7,21 @@ Rootbit compiles account declarations, checked arithmetic, program-derived addre
 
 [Language](LANGUAGE.md) · [Developer tools](V15.md) · [Verification](verified/README.md) · [Browser playground](https://rootbit.org/playground/) · [Escrow demo](apps/escrow/README.md)
 
+## Developer Preview
+
+[Install the preview and run your first program](PREVIEW.md) on Linux, macOS or Windows. The GitHub Actions package includes the compiler and project templates. Use Python and an empty virtual environment. After installation, try the following commands.
+
+~~~sh
+rootbit doctor
+rootbit template counter demo
+cd demo
+rootbit test
+rootbit build --profile experimental
+rootbit certify counter.promise --profile experimental --against build/main.so
+~~~
+
+Expect `41 -> 42`, three rejected calls and a certificate for the exact ELF under the fixed-account assumptions. [The guide](PREVIEW.md) explains what each result means, how to change a case and how to use the compiler offline.
+
 ## Choose a version
 
 | Version | Where to start |
@@ -28,8 +43,8 @@ Start in a fresh directory with Git and Python 3.10 or newer. The counter runs o
 git clone --single-branch --branch experiment/consolidate-language https://github.com/SrMessiSOL/rootbit.git
 cd rootbit
 python -B rootbit.py template counter demo
-python -B rootbit.py test demo/src/main.root demo/tests/cases.json
-python -B rootbit.py build demo/src/main.root -o demo/counter.so
+python -B rootbit.py test demo/src/main.root demo/tests/cases.json --profile experimental
+python -B rootbit.py build demo/src/main.root --profile experimental -o demo/counter.so
 ~~~
 
 The template writes the [counter](rb/templates/counter.root) and its own four cases. Expect one JSON result per case. Adding 1 to 41 produces 42 (status 0). The other cases reject zero (13), a missing signature (3) and overflow (11). The build writes the Solana ELF to `demo/counter.so`.

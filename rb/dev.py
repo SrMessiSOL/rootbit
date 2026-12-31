@@ -99,7 +99,9 @@ def simulate(c,binary,case,step=False,trace_limit=100000):
         for field,(off,typ) in a.fields.items():
             start=positions[k]+off
             actual[k+'.'+field]=case['accounts'][k][field] if r[0] else int.from_bytes(buf[start:start+SIZES[typ]],'little')
-    for k,v in case.get('expect',{}).items():check(actual[k]==v,'wrong state '+k)
+    for k,v in case.get('expect',{}).items():
+        check(k in actual, 'unknown expected field '+k)
+        check(actual[k]==v,f'wrong state {k}, expected {v}, got {actual[k]}')
     total=sum(counts.values())
     check(total<=case.get('max_local_cu',100000),'CU budget exceeded')
     return dict(status=r[0],state=actual,local_cu=total,by_section=counts,steps=trace)
@@ -163,14 +165,22 @@ def template(name, folder):
     (folder / 'src/main.root').write_bytes(src)
     path = folder / 'tests/cases.json'
     if name == 'counter':
+        # Keep the contract separate from executable source. Building and
+        # testing stay dependency-free. Certifying the exact ELF uses Z3.
+        (folder / 'counter.promise').write_text("""source src/main.root
+input amount:u64
+account state signer mut owned value:u64
+allow amount > 0 and state.value + amount <= 18446744073709551615
+set state.value = state.value + amount
+""", encoding='utf-8')
         cases = [
-            dict(inputs=dict(amount=amount), accounts=dict(state=dict(value=before)),
+            dict(name=label, inputs=dict(amount=amount), accounts=dict(state=dict(value=before)),
                  unsigned=unsigned, status=status, expect={'state.value': after})
-            for before, amount, unsigned, status, after in (
-                (41, 1, [], 0, 42),
-                (41, 0, [], 13, 41),
-                (41, 1, ['state'], 3, 41),
-                (MASK, 1, [], 11, MASK),
+            for label, before, amount, unsigned, status, after in (
+                ('increment', 41, 1, [], 0, 42),
+                ('zero amount', 41, 0, [], 13, 41),
+                ('missing signature', 41, 1, ['state'], 3, 41),
+                ('overflow', MASK, 1, [], 11, MASK),
             )
         ]
     elif name == 'transfer':
@@ -202,6 +212,40 @@ The fixed-account runner in `rootbit test` and `rootbit debug` cannot execute th
         print(f'{name} requires LiteSVM. See {path.with_name("README.md")}')
         return
     path.write_text(json.dumps(cases, indent=2) + '\n', encoding='utf-8')
+    print(f'Created {folder}. Run rootbit test from the project directory.')
+
+
+def project_suite():
+    root = Path.cwd()
+    check((root / project.MANIFEST).is_file(),
+          'Run rootbit test from the directory containing Rootbit.json or provide SOURCE CASES.')
+    project.check_lock(root)
+    source = project.local(root, 'src/main.root')
+    cases = project.local(root, 'tests/cases.json')
+    check(source.is_file(), 'Missing src/main.root in this project.')
+    if not cases.is_file() and project.local(root, 'tests/README.md').is_file():
+        raise ValueError('This project requires LiteSVM. Follow tests/README.md.')
+    check(cases.is_file(), 'Missing tests/cases.json in this project.')
+    return source, cases
+
+
+def project_case(c, binary, case, number):
+    """Show a case only after checking its expected status and state."""
+    try:
+        check(isinstance(case, dict), 'expected a JSON object')
+        result = simulate(c, binary, case)
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError(f'tests/cases.json case {number} failed: {exc}') from exc
+    label = case.get('name') or f'case {number}'
+    status = result['status']
+    outcome = f'rejected (status {status})' if status else 'accepted'
+    inputs = ', '.join(f'{key}={value}' for key, value in case.get('inputs', {}).items())
+    changes = []
+    for key, value in result['state'].items():
+        account, field = key.split('.', 1)
+        before = case['accounts'][account][field]
+        changes.append(f'{key} {before} -> {value}')
+    print(' | '.join(x for x in (f'PASS {label}', outcome, inputs, ', '.join(changes)) if x))
 
 
 def run(argv):
@@ -209,9 +253,14 @@ def run(argv):
     sub=parser.add_subparsers(dest='cmd',required=True)
     for name in ('test','debug'):
         p=sub.add_parser(name)
-        p.add_argument('source',type=Path)
-        p.add_argument('cases',type=Path)
+        if name=='test':
+            p.add_argument('source',type=Path,nargs='?',help='omit both paths for a project summary')
+            p.add_argument('cases',type=Path,nargs='?',help='provide both paths for JSON lines')
+            p.add_argument('--profile',choices=['experimental'],
+                           help='use the shared build profile (automatic in project mode)')
         if name=='debug':
+            p.add_argument('source',type=Path)
+            p.add_argument('cases',type=Path)
             p.add_argument('--line',type=int)
             p.add_argument('--case',type=int)
             p.add_argument('--compact-errors',action='store_true')
@@ -250,11 +299,27 @@ def run(argv):
                 print(json.dumps(dict(step=index,pc=pc,registers=row[:-1],instruction=c.insns[pc][-1])))
         print(json.dumps(dict(local_cu=sum(counts.values()),by_section=counts)))
         return
+    summary = a.cmd == 'test' and a.source is None
+    if summary:
+        a.source, a.cases = project_suite()
+        a.profile = 'experimental'
+    elif a.cases is None:
+        parser.error('provide both SOURCE and CASES, or omit both to test the current project')
     cases=json.loads(project.read(a.cases))
     check(isinstance(cases,list) and cases,'empty test suite')
-    c=Compiler(Program(ir.encode(project.source(a.source))))
+    if getattr(a, 'profile', None):
+        from .build_profile import prepare
+        _, c = prepare(project.source(a.source), {}, a.profile)
+    else:
+        c=Compiler(Program(ir.encode(project.source(a.source))))
     c.compact_errors=getattr(a,'compact_errors',False)
     binary,_=c.build()
+    if summary:
+        print(f'Offline simulation | profile {a.profile} | src/main.root')
+        for number, case in enumerate(cases, 1):
+            project_case(c, binary, case, number)
+        print(f"{len(cases)} {'case' if len(cases)==1 else 'cases'} passed")
+        return
     index=getattr(a,'case',None)
     check(index is None or 0<=index<len(cases),'case out of range')
     for i,case in enumerate(cases):

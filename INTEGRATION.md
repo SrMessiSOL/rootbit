@@ -1,5 +1,12 @@
 # Integrating Rootbit experiments
 
+For the installed CLI, start at [Developer Preview](PREVIEW.md). The
+wheel carries the checkout revision. The first counter uses the same
+experimental build profile as the CLI and MCP. Its ELF is compared across
+installations and replayed in [LiteSVM](tools/preview/counter_replay.py).
+The [Crust pilot](interop/crust/README.md) exports a separate 35-case
+fixture for independent execution using a fixed vault image.
+
 Use [`experiment/consolidate-language`](https://github.com/SrMessiSOL/rootbit/tree/experiment/consolidate-language)
 for this round of compiler and application work. Its signed integration
 commit builds on [#131](https://github.com/SrMessiSOL/rootbit/pull/131)

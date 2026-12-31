@@ -11,6 +11,9 @@ from rb import legacy, project, registry, client
 import sys
 
 def main():
+    if sys.argv[1:2] == ["doctor"]:
+        from rb.doctor import run
+        return run(sys.argv[2:])
     if sys.argv[1:2] == ["bundle"]:
         from rb.bundle_cli import run
         return run(sys.argv[2:])
@@ -47,7 +50,7 @@ def main():
         return
     commands=("verify","packages","install","new","add","remove","deps","build","check")
     cmd=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in commands else None
-    parser = argparse.ArgumentParser(description=f"Rootbit {__version__} direct sBPFv3 compiler. Commands: mcp, bundle TAG=FILE.root, test, debug, trace, template, devnet, restore, audit-deps, verify FILE, verify-wide, effects RECIPE, certify CONTRACT, packages, install NAME@VERSION, new DIR, add LIB.root, remove NAME, deps, build [FILE], check [FILE]")
+    parser = argparse.ArgumentParser(description=f"Rootbit {__version__} direct sBPFv3 compiler. Commands: doctor, mcp, bundle TAG=FILE.root, test, debug, trace, template, devnet, restore, audit-deps, verify FILE, verify-wide, effects RECIPE, certify CONTRACT, packages, install NAME@VERSION, new DIR, add LIB.root, remove NAME, deps, build [FILE], check [FILE]")
     parser.add_argument("--version", action="version",version=f"Rootbit {__version__}")
     parser.add_argument("--profile", choices=["experimental"],
                         help="use the shared experimental source build profile")

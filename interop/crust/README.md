@@ -43,3 +43,81 @@ python -B -m interop.crust.check "$RUNNER_TEMP/crust"
 The output directory includes the inputs, both peer receipts, the generated
 client and IDL, ELF, `rootbit.json` receipt and `report.json` with the checkout,
 tool versions, hashes, mutation labels and separate execution observations.
+
+## Rootbit × Crust runtime pilot
+
+**Status.** The agreed pilot covers 35 signed transactions. Cross-project
+execution results remain pending until Crust independently runs the cases.
+The existing Rust and TypeScript receipts cover encoding only.
+
+The Actions artifact `crust-<commit>` contains the following files.
+
+| File | Purpose |
+| --- | --- |
+| `pilot-inputs.json` | The ordered cases with signed transaction bytes and pre-execution account snapshots. Hash the exact bytes, including the final LF. |
+| `vault.so` | The single Rootbit ELF used by both runners. Check its SHA-256 against `elf_sha256`. |
+| `peer-inputs.json` and `vault.json` | Original ABI fixture and manifest. Their SHA-256 digests appear in the pilot inputs. |
+| `runtime-rootbit.json` | Rootbit's observed results in the shared receipt format. |
+| `report.json` | Provenance, tool versions, CU observations and negative controls. |
+
+### Reproduce on the Crust side
+
+1. Take the input bundle and ELF from one pinned run. Record its commit,
+   input digest and ELF digest. Use only the disposable public test accounts
+   in a fresh local VM. Never fund them or submit these bytes to a network.
+2. For **each** case create a fresh LiteSVM with the defaults in
+   [solders 0.29.0](../../tools/security/litesvm.lock). Load `vault.so`
+   under `program_id`. Restore `initial_accounts` in the order authority
+   (fee payer), delegate, vault, mint. Addresses and owners are base58,
+   data is standard padded base64, executable is boolean, and lamports
+   and rent epoch are unsigned decimal strings. The program and VM
+   built-ins come from the ELF and the pinned environment.
+3. Decode `signed_tx_b64` as a legacy transaction. Check its SHA-256
+   over the decoded bytes, its signatures and the fresh bank blockhash.
+   Use `instruction_cases` to index the 32 zero-based peer inputs.
+   Independently encode those instructions with Crust. Compare payloads,
+   program ID, ordered accounts and privileges with the signed message,
+   substituting the four public role keys above for the ABI fixture keys.
+   Submit the **original signed bytes** to the local VM. Do not replace
+   the blockhash or sign again. Stop on unexpected inputs.
+4. Record what the bank committed, including the payer fee for failures.
+   Cases 0–31 replay single debits. Cases 32–34 cover authorization,
+   insufficient funds and a two-debit transaction where the second fails.
+   The last case must preserve the original vault bytes after rollback.
+   The combination of ordinal and initial state matters because multiple
+   cases can use the same signed bytes.
+5. Emit `runtime-crust.json` from the independent observations. Publish
+   the pinned Crust runner revision, environment, run link and JSON digest
+   separately. Compare only after recording the independent result.
+
+### Receipt format and comparison
+
+Use the same JSON shape as `runtime-rootbit.json`. The top-level keys
+are `schema` (`rootbit-crust-runtime-v1`), `producer` (`crust`),
+`revision` (full lowercase Crust commit SHA), `inputs_sha256`,
+`elf_sha256` and `cases`. All SHA-256 digests use lowercase hex.
+
+Each row has exactly these fields, in any object-key order.
+
+| Field | Value |
+| --- | --- |
+| `id`, `transaction_sha256` | Zero-based case number in order and SHA-256 of the raw signed bytes. |
+| `error`, `failed_instruction` | The exact custom error number and first failing zero-based instruction. Both are JSON null for success. Any other error kind fails this pilot. |
+| `fee`, `inner_calls` | Integer fee in lamports and count of all inner instructions. |
+| `rolled_back_prior_instruction` | Boolean true only for the failed second debit, checked against the full account snapshots. |
+| `final_accounts` | The four observed post-transaction accounts in the same order and shape as `initial_accounts`, including unchanged accounts. |
+
+The [offline comparator](pilot.py) uses Python's standard library. In a
+GitHub Actions job, use a trusted Rootbit artifact directory and only
+the peer JSON, pinning the Crust revision independently.
+
+```sh
+python -B -m interop.crust.pilot "$RUNNER_TEMP/crust" runtime-crust.json --peer-revision "$CRUST_SHA"
+```
+
+The Rootbit workflow first replays each exported transaction without
+re-signing. Fourteen negative controls check that altered receipts fail.
+A comparison can establish agreement on these rows. It cannot establish
+who produced a JSON file or whether an independent implementation ran.
+Review the separate run and provenance before reporting interoperability.
+CU and logs stay outside this equality check.

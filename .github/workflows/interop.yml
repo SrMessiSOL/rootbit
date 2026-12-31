@@ -36,7 +36,23 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           export PYTHONPATH="$PWD:$PWD/tests"
           case "$SUITE" in
-            crust) python -B -m interop.crust.check "$RUNNER_TEMP/crust" ;;
+            crust)
+              python -B -m unittest -v test_crust_pilot
+              python -B -m interop.crust.check "$RUNNER_TEMP/crust"
+              ref=a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
+              git init -q "$RUNNER_TEMP/pilot-reference"
+              git -C "$RUNNER_TEMP/pilot-reference" fetch -q --depth=1 --no-tags https://github.com/SrMessiSOL/rootbit.git "$ref"
+              git -C "$RUNNER_TEMP/pilot-reference" checkout -q --detach FETCH_HEAD
+              (
+                cd "$RUNNER_TEMP/pilot-reference"
+                test "$(git rev-parse HEAD)" = "$ref"
+                unset PYTHONPATH
+                python -B rootbit.py build interop/crust/vault.root --profile experimental -o "$RUNNER_TEMP/reference.so"
+              )
+              cmp "$RUNNER_TEMP/reference.so" "$RUNNER_TEMP/crust/vault.so"
+              cp interop/crust/README.md "$RUNNER_TEMP/crust/README.md"
+              cd "$RUNNER_TEMP/crust"
+              sha256sum vault.so pilot-inputs.json runtime-rootbit.json | tee SHA256SUMS ;;
             ratum)
               python -B -m unittest -v test_ratum
               python -B rootbit.py verify interop/ratum/ratum_withdraw.root --equivalence ;;
