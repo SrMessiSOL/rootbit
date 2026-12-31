@@ -15,6 +15,7 @@ from mcp import Client, StdioServerParameters
 from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH, ARITY_DISPATCH, digest
 from rb.dispatch import bundle
 from tools.custody.dispatch_proof import inspect, prove_dispatch
+from tools.custody.machine import certify_machine
 from tools.custody.kit import run_kit
 from tools.custody.proofs import prove
 from tools.custody.replay import run
@@ -102,6 +103,20 @@ async def compare(session, sources, image, manifest, out):
     return clients
 
 
+def machine(name, sources, image, manifest, out):
+    layout = [(s["name"], s["start_pc"], s["end_pc"]) for s in manifest["sections"]]
+    proof = certify_machine(name, sources, image, layout)
+    assert proof["status"] == "proved" and proof["elf_sha256"] == manifest["elf_sha256"]
+    for row, handler, control in zip(proof["routes"], manifest["handlers"],
+                                     proof["negative_controls"], strict=True):
+        assert row["tag"] == control["tag"] == handler["tag"] and control["status"] == "refuted"
+        assert row["source_sha256"] == handler["source_sha256"] and row["ir_sha256"] == handler["ir_sha256"]
+        assert row["claims"] and set(row["claims"].values()) == {"proved"}
+        print("machine handler", name, row["tag"], "slots", row["visited_slots"], "claims",
+              len(row["claims"]), "cuts", row["cut_pcs"], "mutant rejected PC", control["pc"], flush=True)
+    (out / "machine.json").write_text(json.dumps(proof, indent=2) + "\n")
+
+
 def certify(name, sources, manifest, out):
     proof = prove(name, sources)
     for entry, handler in zip(proof["routes"], manifest["handlers"], strict=True):
@@ -177,6 +192,7 @@ async def main():
             clients = await compare(session, sources, image, manifest, out)
             print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
             for fn, params in ((certify, (sources, manifest)),
+                               (machine, (sources, image, manifest)),
                                (replay, (old, width, image, clients, args.kit, ablation))):
                 try:
                     fn(name, *params, out)

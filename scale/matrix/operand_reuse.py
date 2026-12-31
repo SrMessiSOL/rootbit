@@ -73,7 +73,8 @@ def main():
     raw = args.reference.read_bytes()
     ref = json.loads(raw)
     control, prior = pair(frame.PROFILES[1])
-    require(prior == build_profile.CHECKED, "shared profile no longer reproduces #128 options")
+    require(dict(prior, wire_seeds=True, cpi_slots=True) == build_profile.CHECKED,
+            "expected the #128 profile plus only wire seeds and CPI slot reuse")
     report = frame.compare((control, dict(build_profile.CHECKED)), pair(frame.ROUTES[1]))
     report["source_profile"] = build_profile.NAME
     report["reference"] = dict(revision=ref["revision"], sha256=digest(raw))
