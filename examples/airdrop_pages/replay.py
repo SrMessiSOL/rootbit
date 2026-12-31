@@ -103,11 +103,13 @@ class Distribution:
         data = pack("<BQQQQ", 4, f.ORDER, 0, until, number)
         return f.instruction(f.PID, keys, [MAKER, page], MAKER, data), []
 
-    def send(self, label, *steps, actor=f.MAKER, error=None, slot=None, index=None):
+    def send(self, label, *steps, actor=f.MAKER, cosigner=None, error=None, slot=None, index=None):
         if slot is not None:
             self.slot = slot
             set_slot(self.bank, slot)
         signers = [f.PAYER] if actor is None else [f.PAYER, actor]
+        if cosigner is not None:
+            signers.append(cosigner)
         tx = f.Transaction.new_signed_with_payer([s for s, _ in steps], f.FEE_ACCOUNT,
                                                  signers, self.vm.latest_blockhash())
         raw = bytes(tx)
@@ -200,7 +202,12 @@ def controls(image):
     d.verify(2, 17, 2, keys[4], 35, gift=3)
     d.send("return 15 unpaid plus 2 unassigned plus 3 extra", call("settle", sweep=20))
     d.verify(0, 0, 2, keys[4], 15, closed=True)
-    d.send("closed grant", alice, actor=people[0], error=7307)
+    # The closed custody ATA fails the account layout check before the handler.
+    # Recreate it in the same transaction to isolate the campaign's closed flag.
+    d.send("absent custody after settlement", alice, actor=people[0], error=6)
+    d.send("recreated custody cannot revive a grant", call("ata"), alice,
+           cosigner=people[0], error=7307)
+    d.verify(0, 0, 2, keys[4], 15, closed=True)
     d.send("closed allocation", last, error=7307)
     d.send("stale second retirement reverts first", d.retire(0), d.retire(1, until=f.END + 1), error=7301)
     d.send("retire both", d.retire(0), d.retire(1))

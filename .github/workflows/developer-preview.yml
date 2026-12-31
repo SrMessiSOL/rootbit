@@ -217,6 +217,8 @@ jobs:
           cd "$RUNNER_TEMP/airdrop-pages"
           rootbit bundle
           rootbit bundle --check
+          mkdir -p "$RUNNER_TEMP/airdrop/evidence/paged-program"
+          cp build/manifest.json build/program.so "$RUNNER_TEMP/airdrop/evidence/paged-program/"
           python -I -B "$GITHUB_WORKSPACE/examples/airdrop_pages/replay.py" "$RUNNER_TEMP/airdrop/evidence"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -227,8 +229,6 @@ jobs:
             ${{ runner.temp }}/airdrop/evidence/
             ${{ runner.temp }}/airdrop/generated/manifest.json
             ${{ runner.temp }}/airdrop/generated/program.so
-            ${{ runner.temp }}/airdrop-pages/build/manifest.json
-            ${{ runner.temp }}/airdrop-pages/build/program.so
           if-no-files-found: error
 
   toolkit:

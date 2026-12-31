@@ -241,7 +241,8 @@ jobs:
       - name: Replay bounded layouts and type-check the generated client
         run: |
           set -euo pipefail
-          python -B -c 'from interop.anchor_port.borsh import check_local_models; check_local_models()'
+          python -B -m unittest discover -v -s tests -p 'test_borsh_layout.py'
+          python -B -c 'from interop.anchor_port.borsh import check_local_models; check_local_models(clients=True)'
           python -B rootbit.py bundle 7=examples/guestbook/visit.root --profile experimental -o "$RUNNER_TEMP/guest"
           "$RUNNER_TEMP/kit/node_modules/.bin/tsc" --strict --target ES2020 --noEmit "$RUNNER_TEMP/guest/7.ts"
       - name: Check the existing SDK example

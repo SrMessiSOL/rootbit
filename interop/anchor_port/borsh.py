@@ -197,12 +197,14 @@ def target_for(name):
     return anchor_basics.target("preferences") if name == "favorites" else extra.target("lever")
 
 
-def check_local_models():
-    """Early Actions gate using the byte model, without Node or upstream builds."""
+def check_local_models(*, clients=False):
+    """Early Actions gate using the byte model and optionally both clients."""
     for name in HANDLERS:
         program = target_for(name)[2]
-        image, _, _ = build(name)
+        image, _, binding = build(name)
         trials = [*examples(name), *utf8_controls(name)]
+        if clients:
+            list(sdk_inputs(name, trials, binding))
         for label, bodies in trials:
             raw = (b.wire for b in bodies)
             expected = trial(name, program, label, bodies, raw)
