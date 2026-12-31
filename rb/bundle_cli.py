@@ -9,7 +9,20 @@ from .build_profile import NAME, DISPATCH, digest
 from .dispatch import bundle
 
 
-def build(routes, profile):
+def checked_errors(mapping):
+    """Only expose positive, representable custom codes at named validation sites."""
+    if not isinstance(mapping, dict) or not 1 <= len(mapping) <= 256:
+        raise ValueError("errors requires 1 to 256 named checks")
+    for key, code in mapping.items():
+        if not isinstance(key, str) or not re.fullmatch(
+                r"(?:accounts|instruction|(?:signer|mut|pda)\.[A-Za-z_][A-Za-z0-9_]*)", key):
+            raise ValueError(f"unsupported validation check {key!r}")
+        if type(code) is not int or not 0 < code < 2**31:
+            raise ValueError(f"{key} requires an integer error code from 1 to 2147483647")
+    return dict(sorted(mapping.items()))
+
+
+def build(routes, profile, *, errors=None):
     if profile != NAME:
         raise ValueError("unknown compilation profile")
     if not isinstance(routes, list) or not 1 <= len(routes) <= 256:
@@ -27,7 +40,19 @@ def build(routes, profile):
 
     ordered = sorted(sources.items())
     interfaces, layout = {}, []
-    image = bundle(ordered, **DISPATCH, _interfaces=interfaces, _layout=layout)
+    codes = checked_errors(errors) if errors is not None else {}
+    image = bundle(ordered, **DISPATCH, errors=codes, _interfaces=interfaces, _layout=layout)
+    if codes:
+        sites = {"accounts", "instruction"}
+        for _, abi in interfaces.values():
+            sites.update("pda." + pda["account"] for pda in abi["pdas"])
+            for account in abi["accounts"]:
+                for flag in ("signer", "mut"):
+                    if flag in account["flags"]:
+                        sites.add(flag + "." + account["name"])
+        unused = sorted(codes.keys() - sites)
+        if unused:
+            raise ValueError("no matching validation check for " + ", ".join(unused))
     bindings, handlers = [], []
     for tag, source in ordered:
         blob, original = interfaces[source]
@@ -40,6 +65,8 @@ def build(routes, profile):
     manifest = dict(profile=NAME, version=__version__, policy="checked-dispatch", options=dict(DISPATCH),
                     elf_bytes=len(image), elf_sha256=digest(image), handlers=handlers,
                     sections=[dict(name=name, start_pc=start, end_pc=end) for name, start, end in layout])
+    if codes:
+        manifest["errors"] = codes
     return image, dict(ok=True, build_manifest=manifest, bindings=bindings)
 
 
@@ -48,7 +75,7 @@ PROJECT = "Rootbit.bundle.json"
 
 def _unique(fields):
     if len(dict(fields)) != len(fields):
-        raise ValueError(f"duplicate JSON field in {PROJECT}")
+        raise ValueError(f"duplicate JSON field in {PROJECT} or error map")
     return dict(fields)
 
 
@@ -58,7 +85,7 @@ def load_project(root):
     if not path.is_file():
         raise ValueError(f"run in a directory containing {PROJECT} or supply TAG=FILE.root routes")
     spec = json.loads(project.read(path), object_pairs_hook=_unique)
-    if (not isinstance(spec, dict) or spec.keys() != {"profile", "handlers"}
+    if (not isinstance(spec, dict) or spec.keys() - {"errors"} != {"profile", "handlers"}
             or spec["profile"] != NAME or not isinstance(spec["handlers"], list)
             or not 1 <= len(spec["handlers"]) <= 256):
         raise ValueError(f"{PROJECT} requires profile {NAME} and 1 to 256 handlers")
@@ -76,7 +103,7 @@ def load_project(root):
             raise ValueError(f"expected a local .root path for {name}")
         names[tag] = name
         routes.append(dict(tag=tag, source=project.source(project.local(root, src))))
-    return routes, names
+    return routes, names, checked_errors(spec["errors"]) if "errors" in spec else None
 
 
 def instruction_index(bindings, names):
@@ -126,6 +153,8 @@ def run(argv):
     parser.add_argument("routes", nargs="*", metavar="TAG=FILE.root",
                         help=f"omit routes to use {PROJECT} and generate build/index.ts")
     parser.add_argument("--profile", choices=[NAME])
+    parser.add_argument("--error-map", type=Path, metavar="FILE.json",
+                        help="map validation checks to custom codes with explicit TAG=FILE.root routes")
     target = parser.add_mutually_exclusive_group()
     target.add_argument("-o", "--out", type=Path, help="create a new directory for the ELF, manifest and clients")
     target.add_argument("--against", type=Path, help="compare linked bytes with an existing ELF")
@@ -133,17 +162,21 @@ def run(argv):
                         help="compare all generated files with an existing directory (default build)")
     args = parser.parse_args(argv)
     try:
-        rows, names = [], {}
+        rows, names, errors = [], {}, None
         if not args.routes:
-            rows, names = load_project(Path.cwd())
+            if args.error_map:
+                parser.error(f"set errors in {PROJECT} or pass explicit routes with --error-map")
+            rows, names, errors = load_project(Path.cwd())
         elif not args.profile or not (args.out or args.against or args.check):
             parser.error("explicit routes require --profile and one of -o, --against or --check")
+        if args.error_map:
+            errors = checked_errors(json.loads(project.read(args.error_map), object_pairs_hook=_unique))
         for arg in args.routes:
             tag, sep, path = arg.partition("=")
             if not sep or not tag.isdecimal() or not path.endswith(".root"):
                 raise ValueError("expected TAG=FILE.root")
             rows.append(dict(tag=int(tag), source=Path(path).read_bytes().decode("utf-8")))
-        image, result = build(rows, args.profile or NAME)
+        image, result = build(rows, args.profile or NAME, errors=errors)
         if args.against:
             if image != args.against.read_bytes():
                 raise ValueError("ELF differs from linked experimental build")

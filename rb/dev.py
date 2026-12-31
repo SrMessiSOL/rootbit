@@ -236,7 +236,10 @@ def project_case(c, binary, case, number):
         check(isinstance(case, dict), 'expected a JSON object')
         result = simulate(c, binary, case)
     except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-        raise ValueError(f'tests/cases.json case {number} failed: {exc}') from exc
+        label = case.get("name") if isinstance(case, dict) else None
+        detail = f" ({label!r})" if label else ""
+        raise ValueError(f"tests/cases.json case {number} failed{detail}: {exc}\n"
+                         f"Replay: rootbit test --through {number}") from exc
     label = case.get('name') or f'case {number}'
     status = result['status']
     outcome = f'rejected (status {status})' if status else 'accepted'
@@ -257,6 +260,8 @@ def run(argv):
         if name=='test':
             p.add_argument('source',type=Path,nargs='?',help='omit both paths for a project summary')
             p.add_argument('cases',type=Path,nargs='?',help='provide both paths for JSON lines')
+            p.add_argument('--through', type=int, metavar='N',
+                           help='run project cases 1 through N in order, including any setup transactions')
             p.add_argument('--vm', choices=['litesvm'], help='run the current project tests/litesvm.json')
             p.add_argument('--profile',choices=['experimental'],
                            help='use the shared build profile (automatic in project mode)')
@@ -302,11 +307,13 @@ def run(argv):
         print(json.dumps(dict(local_cu=sum(counts.values()),by_section=counts)))
         return
     summary = a.cmd == 'test' and a.source is None
+    if a.cmd == 'test' and a.through is not None and not summary:
+        parser.error('--through requires project mode without positional paths')
     if a.cmd == 'test' and a.vm and not summary:
         parser.error('--vm litesvm requires a project directory without positional paths')
     if summary and (a.vm or (Path('tests/litesvm.json').is_file() and not Path('tests/cases.json').exists())):
         from .vm_test import run as vm_run
-        return vm_run()
+        return vm_run(through=a.through)
     if summary:
         a.source, a.cases = project_suite()
         a.profile = 'experimental'
@@ -314,6 +321,10 @@ def run(argv):
         parser.error('provide both SOURCE and CASES, or omit both to test the current project')
     cases=json.loads(project.read(a.cases))
     check(isinstance(cases,list) and cases,'empty test suite')
+    if summary and a.through is not None:
+        check(1 <= a.through <= len(cases), f'--through must be between 1 and {len(cases)}')
+        print(f'Partial run | cases 1 through {a.through} of {len(cases)}')
+        cases = cases[:a.through]
     if getattr(a, 'profile', None):
         from .build_profile import prepare
         _, c = prepare(project.source(a.source), {}, a.profile)

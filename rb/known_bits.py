@@ -6,7 +6,7 @@ Branch instructions, traps, memory operations and their order stay intact.
 """
 from .frame_registers import TEMPS, _live
 from .machine_ssa import OutsideSubset, before_link
-from .machine_ssa_ranges import intervals
+from .machine_ssa_ranges import identity_limit, intervals
 from .registers import ARITH, BRANCH, READ, WRITE, protected, word
 from .sbpf import ALU, FP, JUMPS, LOAD, STORE
 from .schedule import compact
@@ -235,12 +235,10 @@ def _loop_identities(c):
     for pc, (op, dst, src, off, imm, _) in enumerate(c.insns):
         if op in (*WRITE, 0x7a) and dst != FP and pc <= last:
             return  # An indirect write could invalidate a saved word.
-        if (pc not in blocked and dst in TEMPS and not off and not src
-                and 0 < imm < 1 << 31 and pc < last):
-            if op == ALU["&"] and imm & (imm + 1) == 0:
-                candidates[pc] = dst, imm
-            elif op == ALU["%"]:
-                candidates[pc] = dst, imm - 1
+        if pc not in blocked and dst in TEMPS and not off and not src and pc < last:
+            limit = identity_limit(op, imm)
+            if limit is not None:
+                candidates[pc] = dst, limit
     if not candidates:
         return
     resolved = before_link(c, with_code=True)

@@ -49,6 +49,23 @@ def run(server, directory):
     assert names == ["rootbit_bundle", "rootbit_certify", "rootbit_client", "rootbit_compile", "rootbit_example",
                      "rootbit_simulate", "rootbit_simulate_batch", "rootbit_simulate_spl", "rootbit_verify"], names
 
+    # One mapped program through the installed protocol and the ordinary CLI.
+    handler = (ROOT / "interop/anchor_port/visits.root").read_text(encoding="utf-8")
+    routes = [dict(tag=166, source=handler)]
+    errors = {"accounts": 3005, "signer.payer": 3010, "pda.page": 2006}
+    mapped = call("bundle", routes=routes, errors=errors, include_elf=True)
+    assert mapped["ok"] and mapped["build_manifest"]["errors"] == errors, mapped
+    invalid = call("bundle", routes=routes, errors={"signer.page": 4})
+    assert not invalid["ok"] and "no matching validation check" in invalid["error"], invalid
+    error_file = directory / "errors.json"
+    error_file.write_text(json.dumps(errors))
+    out = directory / "mapped"
+    subprocess.run([*CLI, "bundle", "166=" + str(ROOT / "interop/anchor_port/visits.root"),
+                    "--profile", "experimental", "--error-map", error_file, "-o", out], check=True)
+    assert (out / "program.so").read_bytes() == b64decode(mapped["elf_base64"], validate=True)
+    assert json.loads((out / "manifest.json").read_bytes()) == mapped["build_manifest"]
+    print("MCP and CLI emitted the same remapped ELF and manifest")
+
     fixture = call("example")
     source = fixture["source"]
     compiled = call("compile", source=source, include_elf=True)

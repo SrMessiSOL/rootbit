@@ -3,6 +3,7 @@ import json
 from importlib.util import find_spec
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -39,6 +40,49 @@ class ProjectBank(unittest.TestCase):
                 self.assertIn("rollback", report)
                 self.assertIn("profile experimental", report)
                 self.assertFalse((project / "build").exists())
+
+    def test_mapped_bundle_runs_the_same_error_policy_as_the_build(self):
+        project = self.base / "vault"
+        shutil.copytree(ROOT / "examples/custody/vault", project)
+        manifest = project / "Rootbit.bundle.json"
+        spec = json.loads(manifest.read_bytes())
+        spec["errors"] = {"signer.maker": 3010, "pda.state": 2006, "accounts": 3005}
+        manifest.write_text(json.dumps(spec))
+        path = project / "tests/litesvm.json"
+        fixtures = json.loads(path.read_bytes())
+        call = fixtures["transactions"][0]["calls"][0]
+        fixtures["transactions"].insert(0, dict(name="missing maker", calls=[dict(call, unsigned=["maker"])],
+                                                 expect={}, error=[0, 3010]))
+        path.write_text(json.dumps(fixtures))
+        self.cli(project, "bundle")
+        report = self.cli(project, "test")
+        self.assertIn("6 signed transactions passed", report)
+        build = json.loads((project / "build/manifest.json").read_bytes())
+        self.assertIn(build["elf_sha256"], report)
+        self.assertEqual(build["errors"], spec["errors"])
+        del spec["errors"]
+        manifest.write_text(json.dumps(spec))
+        self.cli(project, "test", error="instruction 0 (open)")
+
+    def test_replay_prefix_and_account_diagnostics(self):
+        self.cli(self.base, "template", "vault", "one")
+        project = self.base / "one"
+        path = project / "tests/litesvm.json"
+        fixtures = json.loads(path.read_bytes())
+        fixtures["transactions"][2]["expect"]["custody"] = 1
+        path.write_text(json.dumps(fixtures))
+        report = self.cli(project, "test", "--through", "2")
+        self.assertIn("Partial run | transactions 1 through 2 of 4", report)
+        self.assertIn("rollback after deposit", report)
+        self.assertNotIn("PASS withdraw", report)
+        for message in ("transaction 3 ('deposit')", "SPL amount expected 1, got 10",
+                        "Replay: rootbit test --vm litesvm --through 3"):
+            self.cli(project, "test", "--vm", "litesvm", "--through", "3", error=message)
+        fixtures["transactions"][2]["calls"][0]["args"]["typo"] = 2
+        path.write_text(json.dumps(fixtures))
+        self.cli(project, "test", error="instruction 0: main arguments")
+        self.cli(project, "test", "--through", "0", error="must be between 1 and 4")
+        self.cli(project, "test", "--through", "5", error="must be between 1 and 4")
 
     def test_disagrees_with_incorrect_expectations(self):
         self.cli(self.base, "template", "vault", "one")

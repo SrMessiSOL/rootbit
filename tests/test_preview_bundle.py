@@ -51,6 +51,41 @@ class PreviewBundle(unittest.TestCase):
         self.cli("--check")
         self.cli()
 
+    def test_validation_policy_has_one_meaning_across_cli_modes(self):
+        policy = {"accounts": 3005, "signer.tech": 3010, "mut.shop": 2000}
+        mapping = self.root / "errors.json"
+        mapping.write_text(json.dumps(policy))
+        self.cli("-o", "native")
+        spec = json.loads(self.config.read_bytes())
+        self.config.write_text(json.dumps(dict(spec, errors=policy)))
+        self.cli()
+        self.cli("--check")
+        self.cli("11=finish.root", "12=change.root", "--profile", "experimental",
+                 "--error-map", "errors.json", "--against", "build/program.so")
+        self.cli("--error-map", "errors.json", ok=False)
+        manifest = json.loads((self.build / "manifest.json").read_bytes())
+        native = json.loads((self.root / "native/manifest.json").read_bytes())
+        self.assertEqual(manifest["errors"], policy)
+        self.assertNotIn("errors", native)
+        for field in ("handlers", "profile", "options"):
+            self.assertEqual(manifest[field], native[field])
+        self.assertNotEqual(manifest["elf_sha256"], native["elf_sha256"])
+        self.config.write_text(json.dumps(spec))
+        self.cli("--check", ok=False)
+        mapping.write_text('{"accounts":3005,"accounts":2}')
+        self.assertIn("duplicate JSON", self.cli("11=finish.root", "--profile", "experimental",
+                      "--error-map", "errors.json", "-o", "bad", ok=False).stderr)
+
+    def test_invalid_and_unused_error_maps(self):
+        spec = json.loads(self.config.read_bytes())
+        for errors in (None, [], {}, {"accounts": 0}, {"accounts": True}, {"accounts": 2**31},
+                       {"signer.nobody": 3}, {"pda.shop": 4}, {"mut.tech": 7}, {"custom.3": 8},
+                       {"signer.tech": "3010"}, {"instruction": -1}, {"unknown": 1}):
+            with self.subTest(errors=errors):
+                self.config.write_text(json.dumps(dict(spec, errors=errors)))
+                self.cli(ok=False)
+                self.assertFalse(self.build.exists())
+
     def test_stale_builds_are_preserved(self):
         self.cli()
         for name in ["program.so", "manifest.json", "index.ts", "12.ts", "11.idl"]:

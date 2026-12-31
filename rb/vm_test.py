@@ -29,8 +29,8 @@ def uint(value, bits=64):
 def build(root):
     if project.local(root, bundle_cli.PROJECT).is_file():
         check(not project.local(root, project.MANIFEST).exists(), "ambiguous project")
-        routes, names = bundle_cli.load_project(root)
-        image, result = bundle_cli.build(routes, NAME)
+        routes, names, errors = bundle_cli.load_project(root)
+        image, result = bundle_cli.build(routes, NAME, errors=errors)
         return image, {names[b["tag"]]: b["abi"] for b in result["bindings"]}
     project.check_lock(root)
     metadata = {}
@@ -39,7 +39,30 @@ def build(root):
     return image, {"main": client.interface(compiler.p, metadata)}
 
 
-def run(root=None):
+def account_difference(before, after, spl):
+    """Summarize one mismatch without dumping keys or the whole account."""
+    if before is None:
+        return "expected no account, got an open account"
+    if after is None:
+        return "expected an open account, got no account"
+    def mismatch(label, x, y):
+        return f"{label} expected {x}, got {y}"
+    for attr in ("owner", "lamports", "executable", "rent_epoch"):
+        x, y = getattr(before, attr), getattr(after, attr)
+        if x != y:
+            return mismatch(attr, x, y)
+    x, y = before.data, after.data
+    if len(x) != len(y):
+        return mismatch("length", len(x), len(y))
+    if spl and len(x) >= 72 and x[64:72] != y[64:72]:
+        return mismatch("SPL amount", int.from_bytes(x[64:72], "little"), int.from_bytes(y[64:72], "little"))
+    for offset, (a, b) in enumerate(zip(x, y)):
+        if a != b:
+            return mismatch(f"data byte {offset}", a, b)
+    return "account metadata differs"
+
+
+def run(root=None, *, through=None):
     try:
         from solders.account import Account
         from solders.clock import Clock
@@ -65,6 +88,11 @@ def run(root=None):
           "expected object for each account group")
     check(isinstance(spec["keys"], list) and isinstance(spec["transactions"], list)
           and spec["transactions"], "expected keys and at least one transaction")
+    transactions = spec["transactions"]
+    if through is not None:
+        check(1 <= through <= len(transactions), f"--through must be between 1 and {len(transactions)}")
+        print(f"Partial run | transactions 1 through {through} of {len(transactions)}")
+        transactions = transactions[:through]
     image, handlers = build(root)
     pid = Pubkey.from_bytes(bytes([91]) * 32)
     vm = LiteSVM().with_transaction_history(0)
@@ -129,7 +157,9 @@ def run(root=None):
 
     def instruction(call, signing):
         schema(call, ("args",), ("handler", "accounts", "unsigned"))
-        abi = handlers[call.get("handler", "main")]
+        handler = call.get("handler", "main")
+        check(handler in handlers, f"unknown handler {handler!r}. Available: {', '.join(handlers)}")
+        abi = handlers[handler]
         args, mapping, omit = call["args"], call.get("accounts", {}), call.get("unsigned", [])
         fields = abi["inputs"]
         data = bytearray(abi["instructionBytes"])
@@ -137,7 +167,11 @@ def run(root=None):
             check(fields and fields[0]["type"] == "u8" and fields[0]["offset"] == 0, "missing selector")
             data[0] = abi["linkedSelector"]
             fields = fields[1:]
-        schema(args, [f["name"] for f in fields])
+        required = {f["name"] for f in fields}
+        check(isinstance(args, dict), "expected named arguments")
+        if args.keys() != required:
+            raise ValueError(f"{handler} arguments: missing {sorted(required - args.keys())}, "
+                             f"unexpected {sorted(args.keys() - required)}")
         for field in fields:
             value, kind, start = args[field["name"]], field["type"], field["offset"]
             if kind == "pubkey":
@@ -154,6 +188,7 @@ def run(root=None):
         for account in abi["accounts"]:
             role = account["name"]
             name = mapping.get(role, role)
+            check(account["address"] or name in keys, f"{handler} account {role} refers to unknown fixture {name!r}")
             address = Pubkey.from_string(account["address"]) if account["address"] else keys[name]
             signed = account["signer"] and role not in omit
             if signed:
@@ -164,7 +199,7 @@ def run(root=None):
         return Instruction(pid, bytes(data), metas)
 
     print(f"LiteSVM | profile {NAME} | ELF {sha256(image).hexdigest()}")
-    for index, case in enumerate(spec["transactions"], 1):
+    for index, case in enumerate(transactions, 1):
         try:
             schema(case, ("name", "calls", "expect"), ("slot", "error", "cpi", "rent"))
             calls = case["calls"]
@@ -179,7 +214,12 @@ def run(root=None):
             slot = uint(case.get("slot", 100), 63)
             vm.set_clock(Clock(slot, 0, 0, 0, slot))
             signing = {payer.pubkey(): payer}
-            instructions = [instruction(call, signing) for call in calls]
+            instructions = []
+            for position, call in enumerate(calls):
+                try:
+                    instructions.append(instruction(call, signing))
+                except (ValueError, KeyError, TypeError, IndexError) as exc:
+                    raise ValueError(f"instruction {position}: {exc}") from exc
             tx = Transaction.new_signed_with_payer(instructions, payer.pubkey(), list(signing.values()),
                                                   vm.latest_blockhash())
             check(len(bytes(tx)) <= 1232, "transaction exceeds the packet limit")
@@ -203,7 +243,14 @@ def run(root=None):
             failed = isinstance(result, FailedTransactionMetadata)
             actual = result.err() if failed else None
             meta = result.meta() if failed else result
-            check(actual == expected_error, f"expected {expected_error}, got {actual}")
+            if actual != expected_error:
+                failed_at = getattr(actual, "index", None)
+                if failed_at is None:
+                    failed_at = at if expected_error is not None else None
+                where = ""
+                if type(failed_at) is int and 0 <= failed_at < len(calls):
+                    where = f"instruction {failed_at} ({calls[failed_at].get('handler', 'main')}): "
+                raise ValueError(f"{where}expected {expected_error}, got {actual}")
             check(meta.fee() == 5000 * len(signing)
                   and vm.get_balance(payer.pubkey()) == cash - meta.fee(), "unexpected payer fee")
             trace = [str(tx.message.account_keys[i.instruction().program_id_index])
@@ -211,11 +258,16 @@ def run(root=None):
             if "cpi" in case:
                 check(isinstance(case["cpi"], list), "expected ordered CPI targets")
                 targets = [str({"spl": TOKEN, "system": SYSTEM}[t]) for t in case["cpi"]]
-                check(trace == targets, f"CPI target mismatch {trace}")
+                check(trace == targets, f"CPI target mismatch: expected {targets}, got {trace}")
             for name, address in keys.items():
-                check(vm.get_account(address) == expected[name], f"unexpected committed account {name}")
+                committed = vm.get_account(address)
+                if committed != expected[name]:
+                    detail = account_difference(expected[name], committed, name in spec["tokens"])
+                    raise ValueError(f"unexpected committed account {name}: {detail}")
             print(f"PASS {case['name']} | {case.get('error', 'accepted')} | {len(trace)} CPI | "
                   f"{meta.compute_units_consumed()} CU | fee {meta.fee()}")
         except (ValueError, KeyError, TypeError, IndexError) as exc:
-            raise ValueError(f"{SUITE} transaction {index}: {exc}") from exc
-    print(f"{len(spec['transactions'])} signed transactions passed")
+            label = case.get("name") if isinstance(case, dict) else None
+            raise ValueError(f"{SUITE} transaction {index} ({label!r}): {exc}\n"
+                             f"Replay: rootbit test --vm litesvm --through {index}") from exc
+    print(f"{len(transactions)} signed transactions passed")

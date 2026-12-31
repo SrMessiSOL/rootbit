@@ -4,17 +4,17 @@ Build a Solana counter, check four outcomes and verify the compiled program. You
 
 ## Get the preview
 
-Get the versioned download and SHA-256 from the [Developer Preview review](https://github.com/SrMessiSOL/rootbit/pull/133). Extract into an empty directory. Start at step 1 for a counter, or try the interactive app first.
+Use the [successful CI builds for this branch](https://github.com/SrMessiSOL/rootbit/actions?query=workflow%3A%22Rootbit+Developer+Preview%22+branch%3Aexperiment%2Fpreview-developer-tools). Choose the revision and download the `Rootbit-Developer-Preview-<commit>` artifact. Extract into an empty directory. Start at step 1 for a counter, or try the interactive app first. The older [versioned preview](https://github.com/SrMessiSOL/rootbit/pull/133) predates the new tests and SDK.
 
 ## Run Door without cloning Rootbit
 
 Use Python 3.13 with pip and venv, Node.js 24 with npm and an internet connection. Open your terminal in the extracted directory containing `preview.json`. Run `python3 start.py` on Linux and macOS or `py -3.13 start.py` on Windows. Open http://127.0.0.1:8787/ once the server is ready.
 
-Reserve two places, try a third, cancel one and check in a guest. Inspect a signed transaction in Activity. A temporary local LiteSVM bank signs for all roles. Press Ctrl+C to stop. The Door walkthrough covers the three handlers and replay command. Open `door/README.md` in the archive or [read it in the repository](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/apps/door/README.md).
+Reserve two places, try a third, cancel one and check in a guest. Inspect a signed transaction in Activity. A temporary local LiteSVM bank signs for all roles. Press Ctrl+C to stop. The Door walkthrough covers the three handlers and replay command. Open `door/README.md` in the archive or [read it in the repository](https://github.com/SrMessiSOL/rootbit/blob/experiment/preview-developer-tools/apps/door/README.md).
 
 ## Rebuild or retrieve a CI artifact
 
-From [GitHub Actions](https://github.com/SrMessiSOL/rootbit/actions?query=workflow%3A%22Rootbit+Developer+Preview%22+branch%3Aexperiment%2Fconsolidate-language), open a **successful** Rootbit Developer Preview run for the revision you want. Sign in to GitHub and download `Rootbit-Developer-Preview-<commit>` under Artifacts. Extract it into an empty directory and open a terminal there. Check the commit in `preview.json` and the wheel digest against the run summary. The archive includes a pure Python wheel, pinned requirements and checksums. Artifacts expire. A new run of the [workflow](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/.github/workflows/developer-preview.yml) can rebuild the package from a pinned checkout.
+From [GitHub Actions](https://github.com/SrMessiSOL/rootbit/actions?query=workflow%3A%22Rootbit+Developer+Preview%22+branch%3Aexperiment%2Fpreview-developer-tools), open a **successful** Rootbit Developer Preview run for the revision you want. Sign in to GitHub and download `Rootbit-Developer-Preview-<commit>` under Artifacts. Extract it into an empty directory and open a terminal there. Check the commit in `preview.json` and the wheel digest against the run summary. The archive includes a pure Python wheel, pinned requirements and checksums. Artifacts expire. A new run of the [workflow](https://github.com/SrMessiSOL/rootbit/blob/experiment/preview-developer-tools/.github/workflows/developer-preview.yml) can rebuild the package from a pinned checkout.
 
 ## 1. Install in an isolated directory
 
@@ -77,6 +77,10 @@ The test command reads `tests/cases.json` and uses the shared experimental profi
 | Add zero | 41, status 13 |
 | Missing signature | 41, status 3 |
 | Add 1 to the largest u64 | 18446744073709551615, status 11 |
+
+To repeat the first two cases, run `rootbit test --through 2`. A failure
+prints the case name, what differed and a command to reproduce the first
+failure. Remove `--through` for the complete run.
 
 The build writes a Solana ELF to `build/main.so`. The project test command is an offline simulator for supported fixed accounts. GitHub Actions separately replays this ELF in LiteSVM with signed transactions, including a two-instruction rollback.
 
@@ -147,6 +151,19 @@ folder for individual claims. See `LITESVM.md` for the suite format.
 The separate `rootbit template vault` command uses a single handler and
 preloaded accounts with a different ABI.
 
+### Test an existing client
+
+For an Anchor caller, `rootbit bundle` can preserve selected validation
+error numbers. The last section of `LITESVM.md` explains the `errors` map.
+`sdk/borsh.ts` covers variable-length strings and vectors on the TypeScript
+side. See `interop/anchor_port/BORSH.md` for the wire format and limits.
+The program must also support the layout.
+
+For the wallet version of the airdrop, use the separate
+`airdrop-wallet-<commit>` artifact of the same successful run. Read
+`evidence/scale.json` for the measured campaign sizes. Only use the
+disposable demo accounts.
+
 ## 7. Generate and use a Kit client
 
 From the vault folder, run the following with Node 24. The pinned dependencies
@@ -213,4 +230,4 @@ and reload the window. Open a trusted project. In the counter, change
 suggestion, restore the field, then type `state.` to list the available
 fields. See `EDITOR.md` in the ZIP for setup and limits.
 
-The [integration guide](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/INTEGRATION.md) covers the SDK, MCP and escrow example. See [verification scope](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/REVIEW48.md) before extrapolating from this example. The preview is experimental and unaudited. Do not fund test accounts or supply production keys.
+The [integration guide](https://github.com/SrMessiSOL/rootbit/blob/experiment/preview-developer-tools/INTEGRATION.md) covers the SDK, MCP and escrow example. See [verification scope](https://github.com/SrMessiSOL/rootbit/blob/experiment/preview-developer-tools/REVIEW48.md) before extrapolating from this example. The preview is experimental and unaudited. Do not fund test accounts or supply production keys.

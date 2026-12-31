@@ -1,7 +1,7 @@
 name: Rootbit Developer Preview
 on:
   push:
-    branches: [experiment/consolidate-language, experiment/preview-project-tests]
+    branches: [experiment/consolidate-language, experiment/preview-project-tests, experiment/preview-developer-tools]
   workflow_dispatch:
 permissions:
   contents: read
@@ -123,6 +123,7 @@ jobs:
           rootbit template counter demo
           (
             cd demo
+            rootbit test --through 2
             rootbit test
             rootbit build --profile experimental
             rootbit certify counter.promise --profile experimental --against build/main.so
@@ -136,6 +137,7 @@ jobs:
             cd airdrop
             rootbit bundle
             rootbit bundle --check
+            rootbit test --vm litesvm --through 3
             rootbit test --vm litesvm
             python -I -B replay.py "$RUNNER_TEMP/evidence/distribution.json"
           )
@@ -160,6 +162,57 @@ jobs:
           name: fresh-${{ matrix.os }}-${{ github.sha }}
           path: ${{ runner.temp }}/evidence
           if-no-files-found: warn
+
+  airdrop:
+    name: Wallet signing, browser walkthrough and distribution scale
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+      - name: Install the candidate and the pinned transaction VM
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/preview"
+          sha256sum --quiet --check SHA256SUMS
+          python -m venv "$RUNNER_TEMP/installed"
+          source "$RUNNER_TEMP/installed/bin/activate"
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+      - name: Sign with a disposable wallet and replay the browser receipts
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/installed/bin/activate"
+          export ROOTBIT_PREVIEW_CLI="$RUNNER_TEMP/installed/bin/rootbit"
+          bash apps/airdrop/ci.sh
+      - name: Measure distribution at 100, 1000 and 10000 recipients
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/installed/bin/activate"
+          python -I -B apps/airdrop/scale.py "$RUNNER_TEMP/airdrop"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: airdrop-wallet-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/airdrop/Rootbit-Airdrop.html
+            ${{ runner.temp }}/airdrop/evidence/
+            ${{ runner.temp }}/airdrop/generated/manifest.json
+            ${{ runner.temp }}/airdrop/generated/program.so
+          if-no-files-found: error
 
   toolkit:
     name: Check editor diagnostics and execute the packaged Kit client in LiteSVM

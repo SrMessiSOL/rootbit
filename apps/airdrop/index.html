@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Rootbit · Airdrop</title>
+  <link rel="icon" href="./favicon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Practice session">
+    <div class="wordmark"><img src="./mark.svg" width="34" height="28" alt=""> Rootbit</div>
+    <span class="offline"><i></i> Offline practice</span>
+    <button id="restart">Start over</button>
+  </nav>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Airdrop</h1>
+    <p>Fund a pool, split the tokens and claim them as a recipient.</p>
+  </div>
+  <div class="columns">
+    <article aria-label="Campaign overview">
+      <div class="hero">
+        <svg viewBox="0 0 280 214" class="scene" aria-hidden="true" fill="none">
+          <defs>
+            <linearGradient id="canopy" x1="0" y1="0" x2=".9" y2="1">
+              <stop stop-color="#e3ffcb"/><stop offset="1" stop-color="#62efb0"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(12 163 104)">
+            <circle cx="164" cy="102" r="91" stroke="#41715d" stroke-dasharray="4 8"/>
+            <circle cx="164" cy="102" r="72" fill="#285944" opacity=".6"/>
+            <path d="M72 100 159 164 249 100M123 94 159 164 203 95" stroke="#b1dfbf" stroke-width="1.6"/>
+            <path d="M72 100a89 86 0 0 1 177 0Q225 83 203 95Q184 79 162 94Q141 78 123 94Q96 81 72 100Z" fill="url(#canopy)"/>
+            <path d="M123 94Q126 34 161 24Q198 39 203 95Q184 79 162 94Q141 78 123 94Z" fill="#fff5d7"/>
+            <path d="M161 24Q175 49 162 94Q141 78 123 94Q126 34 161 24" fill="#ffbc73"/>
+            <path d="M72 100Q91 54 161 24Q126 34 123 94Q96 81 72 100" fill="#4ed396"/>
+            <path d="m138 155 22-9 22 9v24l-22 10-22-10Z" fill="#ffba6b"/>
+            <path d="m138 155 22-9 22 9-22 10Z" fill="#ffeba5"/>
+            <path d="m182 155-22 10v24l22-10Z" fill="#dc8451"/>
+            <path d="m149 151 22 9v11" stroke="#fff0cd" stroke-width="6"/>
+          </g>
+          <path stroke="#a0eccc" stroke-width="2" d="M64 51h12m-6-6v12M208 172h10m-5-5v10M246 42h13m-6-6v12"/>
+          <path d="M5 122h65m-37 12h20m178-9h43m-25 11h11" stroke="#589078" stroke-linecap="round" stroke-width="2"/>
+        </svg>
+        <span class="eyebrow" id="balance-label">Campaign budget</span>
+        <strong class="amount"><span id="pool">1,000</span> <small>DROP</small></strong>
+        <span class="phase" id="phase">Draft</span>
+      </div>
+      <div class="ledger">
+        <div class="line"><h2>Recipients</h2><span id="paid">0 of 2 claimed</span></div>
+        <div id="people"></div>
+        <div class="line clock"><span>Practice slot <b id="slot">90</b></span><span>Deadline <b>121</b></span></div>
+        <progress id="progress" max="121" value="90" aria-label="Campaign deadline"></progress>
+      </div>
+    </article>
+    <section class="paper" aria-labelledby="heading">
+      <span class="eyebrow" id="step">Getting ready</span>
+      <h2 id="heading" tabindex="-1">Preparing test wallets…</h2>
+      <p id="help"></p>
+      <div id="choices"></div>
+      <p id="error" role="alert"></p>
+      <div id="wallet"></div>
+    </section>
+  </div>
+  <section class="history" aria-label="Signed activity">
+    <div class="line">
+      <h2>Signed transactions <span id="count">0</span></h2>
+      <button id="export" disabled>Save JSON ↓</button>
+    </div>
+    <div id="log" aria-live="polite"><p>Review an action to get started.</p></div>
+  </section>
+</main>
+<footer class="wrap">Rootbit SDK · Solana Kit · Disposable wallets only. Balances are local projections. Nothing is broadcast.</footer>
+<dialog aria-labelledby="title">
+  <span class="eyebrow" id="label">Practice wallet</span>
+  <h2 id="title"></h2>
+  <p id="detail"></p>
+  <dl id="details"></dl>
+  <p id="sign-error" role="alert"></p>
+  <div class="line"><button id="cancel">Cancel</button><button id="approve" class="primary">Sign offline</button></div>
+</dialog>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

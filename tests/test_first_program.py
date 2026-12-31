@@ -53,6 +53,21 @@ class FirstProgram(unittest.TestCase):
             self.assertEqual([r["status"] for r in cases], [0, 13, 3, 11])
             self.assertEqual([r["state"]["state.value"] for r in cases], [42, 41, 41, 2**64-1])
 
+    def test_prefix_and_reproduction_command(self):
+        self.scaffold()
+        cases = self.demo / "tests/cases.json"
+        spec = json.loads(cases.read_bytes())
+        spec[2]["status"] = 0
+        cases.write_text(json.dumps(spec))
+        report = self.run_cli("test", "--through", "2").stdout
+        self.assertIn("Partial run | cases 1 through 2 of 4", report)
+        self.assertNotIn("missing signature", report)
+        failed = self.run_cli("test", "--through", "3", ok=False)
+        self.assertIn("missing signature", failed.stderr)
+        self.assertIn("Replay: rootbit test --through 3", failed.stderr)
+        self.assertIn("must be between 1 and 4", self.run_cli("test", "--through", "0", ok=False).stderr)
+        self.run_cli("test", "src/main.root", "tests/cases.json", "--through", "1", ok=False)
+
     def test_generic_project(self):
         self.run_cli("new", "demo", project=False)
         summary = self.run_cli("test").stdout

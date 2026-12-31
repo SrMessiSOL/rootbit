@@ -82,6 +82,8 @@ def main(out, app):
     copy("tools/preview/start.py", out / "start.py")
     copy("examples/custody/vault/tests/litesvm.json", out / "vault/tests/litesvm.json")
     copy("docs/LITESVM.md", out / "LITESVM.md")
+    copy("sdk/borsh.ts", out / "sdk/borsh.ts")
+    copy("interop/anchor_port/BORSH.md", out / "interop/anchor_port/BORSH.md")
     for pattern in ("*.root", "Rootbit.bundle.json", "README.md", "replay.py", "tests/litesvm.json"):
         folder = ROOT / "examples/airdrop"
         for path in folder.glob(pattern):

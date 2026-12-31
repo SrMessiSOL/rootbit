@@ -52,13 +52,15 @@ def serve():
 
     @server.tool()
     def rootbit_bundle(routes: list[dict[str, Any]], include_elf: bool = False,
-                       profile: Literal["experimental"] = "experimental") -> dict[str, Any]:
+                       profile: Literal["experimental"] = "experimental",
+                       errors: dict[str, Any] | None = None) -> dict[str, Any]:
         """Link checked inline {tag, source} handlers and generate per-selector TypeScript and ABIs.
 
-        Supply unique u8 tags. No filesystem paths, deployment or transaction signing.
+        Supply unique u8 tags. Optional errors map named checks such as signer.payer
+        to positive custom codes. No filesystem paths, deployment or transaction signing.
         """
         return invoke("bundle", json.dumps(routes, ensure_ascii=False), include_elf=include_elf,
-                      profile=profile)
+                      profile=profile, errors=errors)
 
     @server.tool()
     def rootbit_verify(source: str, profile: BuildProfile = None) -> dict[str, Any]:

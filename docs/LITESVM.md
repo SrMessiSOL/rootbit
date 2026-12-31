@@ -71,3 +71,45 @@ and `spl`). It does not compare instruction payloads.
 This fixture format covers classic SPL and system calls, direct program
 accounts and distinct instruction roles. Token-2022, arbitrary external
 program setup and unrestricted account layouts need a separate harness.
+
+## Replay a failure
+
+`rootbit test --vm litesvm --through 3` starts from a new bank and replays
+the first three transactions. This includes earlier deposits and grants.
+Numbers for `--through` start at one. Instruction indexes in `error` start
+at zero. Only the complete run checks the later transactions.
+
+A state mismatch identifies the changed account and reports the expected
+and observed SPL balance, metadata or first differing byte. For example,
+change the expected wallet balance in the vault's first transaction to 21
+and run `rootbit test --through 1`. The deposited amount leaves 20. Restore
+the original fixture before taking new measurements.
+
+## Keep validation codes stable for an existing client
+
+In a linked project add an optional `errors` object next to `profile`
+and `handlers` in `Rootbit.bundle.json`. For example, in the linked vault
+add the following property to the existing object.
+
+~~~json
+{
+  "errors": {"accounts": 3005, "signer.maker": 3010, "pda.state": 2006}
+}
+~~~
+
+This maps an account-count error, a missing maker signature and the
+state PDA check. The other supported names are `instruction` and
+`mut.<role>` for a writable role. A mapping applies to all handlers
+declaring that check. Use positive integer codes through 2147483647.
+The CLI rejects an unknown check or a role without that validation.
+Explicit application errors, checks inside other programs, and multiple
+simultaneous failures require their own compatibility tests.
+
+Build again with `rootbit bundle -o mapped` and inspect `mapped/manifest.json`.
+The names and numbers become part of the manifest and may change the ELF.
+`rootbit test` uses the same map and compiles the current source in memory.
+Update affected rejection cases to expect the new codes.
+
+With explicit `TAG=FILE.root` routes, use `--error-map errors.json` with the
+object of names and codes alone. For the MCP tool `rootbit_bundle`, send
+that object in `errors`. Neither mode changes the compiler profile.

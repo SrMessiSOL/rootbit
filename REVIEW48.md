@@ -123,9 +123,10 @@ request. The compiler retains its previous behavior for unsupported bodies.
 The shared machine graph also supports [declared loops and direct local
 calls](scale/SSA_CYCLES.md) under separate restrictions. A fixed point
 over unsigned intervals can remove redundant masks and remainders in
-loop bodies. Post-link call summaries are for inspection only. These
-checks leave a general typed language SSA pipeline and memory reasoning
-across calls open.
+loop bodies. The compiler now uses [direct scalar return summaries](scale/SSA_RETURNS.md)
+before final encoding to remove those same identities when every return
+fits. Indirect calls, general memory reasoning across calls and a full
+typed language SSA pipeline remain open.
 
 ### Semantic checks on the emitted image
 

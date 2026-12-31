@@ -11,6 +11,16 @@ TOP = (0, MAX)
 WIDTHS = {op: width for width, op in LOAD.items()}
 
 
+def identity_limit(op, imm):
+    """Largest unsigned input bound proving an immediate identity."""
+    if 0 < imm < 1 << 31:
+        if op == ALU["&"] and imm & (imm + 1) == 0:
+            return imm
+        if op == ALU["%"]:
+            return imm - 1
+    return None
+
+
 def _hull(values):
     lo, hi = MAX, -1
     for interval in values:

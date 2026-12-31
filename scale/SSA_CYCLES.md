@@ -39,9 +39,10 @@ It builds contiguous per-function graphs for forward acyclic calls up
 to depth eight. Each callee starts with unknown arguments and a private
 frame. Its summaries include all returns on r0 through r5. Calls read
 every non-frame register conservatively, introduce fresh versions for
-caller-saved registers and preserve r6 through r9. Summaries are for
-inspection only. The pre-link optimizer leaves bodies with unresolved
-calls unchanged. Unsupported control transfers, indirect calls, external
+caller-saved registers and preserve r6 through r9. The loop pass leaves
+bodies with unresolved calls unchanged. A later [scalar return pass](SSA_RETURNS.md)
+can use summaries after all callees are emitted. Unsupported control
+transfers, indirect calls, external
 writes in scalar callees and uninitialized frame words are rejected.
 The analysis assumes valid typed memory with external accounts separate
 from stack frames. It establishes neither general memory alias safety

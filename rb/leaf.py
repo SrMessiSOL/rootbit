@@ -107,3 +107,6 @@ def append(c):
             c.mark(label)
             c.finish(status)
     c.frame, c.failures = saved
+    if c.leaves and getattr(c, "flow_values", False):
+        from .machine_ssa_returns import simplify_returns
+        simplify_returns(c)

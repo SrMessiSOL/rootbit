@@ -1,7 +1,7 @@
 name: Compositional linked promise verification
 on:
   push:
-    branches: [experiment/linked-promise-composition, experiment/consolidate-language, experiment/preview-project-tests]
+    branches: [experiment/linked-promise-composition, experiment/consolidate-language, experiment/preview-project-tests, experiment/preview-developer-tools]
   pull_request:
     branches: [experiment/sdk-proof-mcp]
     paths:
@@ -10,6 +10,9 @@ on:
       - 'rb/machine_ssa.py'
       - 'rb/machine_ssa_ranges.py'
       - 'tests/test_ssa_cycles.py'
+      - 'tests/test_ssa_returns.py'
+      - 'rb/machine_ssa_returns.py'
+      - 'rb/leaf.py'
       - 'rb/known_bits.py'
       - 'tests/test_machine_ssa.py'
       - 'tests/test_join_guard.py'
@@ -42,7 +45,7 @@ jobs:
       - name: Compare SSA with independent paths and check dead register decisions
         run: |
           set -euo pipefail
-          PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_machine_ssa test_known_bits test_ssa_cycles 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_machine_ssa test_known_bits test_ssa_cycles test_ssa_returns 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check branch joins, negative controls and signed paths for issue 48
         run: |
           set -euo pipefail

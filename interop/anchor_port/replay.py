@@ -1,5 +1,9 @@
 """Same signed bytes on the pinned Anchor programs and the unified Rootbit compiler."""
 import argparse
+import json
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -12,15 +16,14 @@ from solders.litesvm import LiteSVM
 from solders.pubkey import Pubkey
 
 from rb import build_profile, bundle_cli
-from rb.dispatch import bundle
 from scale.foundation import anchor_basics, extra
 from scale.foundation.paired import ACTOR, HERE as FOUNDATION, STATE, SYSTEM
 
 
 HERE = Path(__file__).resolve().parent
 ROUTES = {"visits": "create_page_visits", "favorites": "set_favorites"}
-# The CLI reports native validation errors. The optional adapter changes
-# only the numbers exposed at the boundary for a migrating Anchor caller.
+# Expected numbers come from Anchor's observable first failures. Keep them
+# independent of the example maps passed to the CLI.
 ERRORS = {
     "visits": {"accounts": 3005, "signer.payer": 3010, "pda.page": 2006},
     "favorites": {"accounts": 3005, "signer.user": 3010, "pda.prefs": 2006},
@@ -43,7 +46,13 @@ def builds(name):
                        (FOUNDATION / "transition_visits.root").read_text(encoding="utf8")))
     routes.sort()
     image, info = bundle_cli.build([dict(tag=k, source=s) for k, s in routes], build_profile.NAME)
-    adapted = bundle(routes, errors=ERRORS[name], **build_profile.DISPATCH)
+    errors = json.loads((HERE / (name + ".errors.json")).read_bytes())
+    if errors != ERRORS[name]:
+        raise ValueError("unexpected example error mapping")
+    adapted, mapped = bundle_cli.build([dict(tag=k, source=s) for k, s in routes],
+                                       build_profile.NAME, errors=errors)
+    if mapped["build_manifest"]["errors"] != ERRORS[name]:
+        raise ValueError("manifest omitted validation policy")
     return image, info["build_manifest"], adapted
 
 
@@ -119,6 +128,20 @@ def cases(name):
 def compare(name, peer):
     path, _, program = target(name)
     image, manifest, adapted = builds(name)
+    # Reproduce the mapped ELF and policy through the CLI before scoring it.
+    with TemporaryDirectory() as folder:
+        output = Path(folder) / "build"
+        routes = [str(tag(ROUTES[name])[0]) + "=" + str(HERE / (name + ".root"))]
+        if name == "visits":
+            routes.append("36=" + str(FOUNDATION / "transition_visits.root"))
+        subprocess.run([sys.executable, "-B", str(HERE.parents[1] / "rootbit.py"), "bundle",
+                        *routes, "--profile", build_profile.NAME, "--error-map",
+                        HERE / (name + ".errors.json"), "-o", output], check=True)
+        if (output / "program.so").read_bytes() != adapted:
+            raise ValueError("mapped CLI bytes differ from the unified builder")
+        mapped_manifest = json.loads((output / "manifest.json").read_bytes())
+        if mapped_manifest["errors"] != ERRORS[name] or mapped_manifest["options"] != manifest["options"]:
+            raise ValueError("unexpected mapped CLI policy")
     trials = list(cases(name))
     native = extra.compare_cases(path, program, image, peer, trials)
     mapped = [replace(case, error=case.peer_error, peer_error=None)
@@ -133,9 +156,10 @@ def compare(name, peer):
     if messages(native) != messages(translated) or len(messages(native)) != len(trials):
         raise ValueError("changed trial identity")
     native.update(build_manifest=manifest, adapted_errors=ERRORS[name],
-                  adapted_sha256=sha256(adapted).hexdigest(), adapted_cases=translated["cases"])
+                  mapped_manifest=mapped_manifest, adapted_sha256=sha256(adapted).hexdigest(),
+                  adapted_cases=translated["cases"])
     print(name, len(trials), "signed cases,", len(native["cases"]), "exact CLI matches,",
-          len(native["differences"]), "error number differences,", len(mapped), "exact after mapping")
+          len(native["differences"]), "error number differences,", len(mapped), "exact with CLI --error-map")
     return native
 
 
@@ -147,7 +171,7 @@ def main():
     rows = extra.run_examples(ROUTES, target, compare, args.inventory, args.elf_dir)
     extra.save("anchor", rows, args.out, report="migration", description=(
         "Fresh PageVisits and Favorites PDAs. The table shows CLI results. The JSON also checks "
-        "a separate build with only the ABI error mapping changed on these same signed transactions. "
+        "a CLI --error-map build with only the ABI error mapping changed on these same signed transactions. "
         "Anchor contains additional behavior. Neither binary size nor CU is a language ranking."))
 
 
