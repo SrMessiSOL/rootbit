@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Door · Night Shift</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/door.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <svg width="31" height="32" viewBox="0 0 31 32" aria-hidden="true">
+          <path d="M2 30V3h16a11 11 0 0 1 11 11v16h-6V14a5 5 0 0 0-5-5H8v21z" fill="currentColor"/>
+          <path d="m11 12 9 2v18l-9-2z" fill="#ff5736"/>
+        </svg>Door
+      </div>
+      <span class="bank" id="bank">Connecting</span>
+      <button id="reset" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+        Reset demo
+      </button>
+    </div>
+  </header>
+  <template id="empty">
+    <p class="empty">
+      <svg width="65" height="56" viewBox="0 0 65 56" fill="none" aria-hidden="true">
+        <path d="m3 21 43-16 10 27L13 48Z" fill="#e5d9fc" stroke="#241831" stroke-width="1.6"/>
+        <g transform="translate(14 14) rotate(10)">
+          <path d="M0 0H49V11C43 11 43 20 49 20V31H0V20C6 20 6 11 0 11Z" fill="#def995" stroke="#241831" stroke-width="1.6"/>
+          <path d="M35 0V31" stroke="#241831" stroke-dasharray="3 3"/><circle cx="18" cy="15" r="8" fill="#241831"/><circle cx="18" cy="15" r="3" fill="#def995"/>
+        </g>
+      </svg>
+      Reserve a place to see the first signed transaction here.
+    </p>
+  </template>
+  <main>
+    <section class="ticket" aria-label="Event capacity">
+      <div class="poster">
+        <svg class="record" viewBox="0 0 395 290" aria-hidden="true">
+          <defs>
+            <pattern id="grooves" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v6" stroke="#492889" stroke-width="2"/></pattern>
+            <path id="spark" d="M0 -27Q2 -2 27 0Q2 2 0 27Q-2 2 -27 0Q-2 -2 0 -27"/>
+          </defs>
+          <g transform="translate(239 149) rotate(-24)">
+            <circle r="180" fill="#a99bfa"/><circle r="172" fill="url(#grooves)"/>
+            <path d="M0 -180A180 180 0 0 1 180 0H0Z" fill="#ff5a38"/>
+            <path d="M0 180A180 180 0 0 1 -180 0H0Z" fill="#ff5a38"/>
+            <circle r="142" fill="#221832"/>
+            <g stroke="#786298" fill="none" stroke-width="1">
+              <circle r="134"/><circle r="129"/><circle r="120"/><circle r="112"/><circle r="106"/><circle r="98"/><circle r="93"/><circle r="84"/><circle r="79"/><circle r="72"/>
+            </g>
+            <circle r="64" fill="#dcfb8b"/><circle r="51" fill="none" stroke="#221832"/>
+            <path d="M-47 0Q-39 -54 -31 0T-15 0T1 0T17 0T33 0T49 0" stroke="#221832" stroke-width="4" fill="none"/>
+            <circle r="8" fill="#221832"/>
+          </g>
+          <use href="#spark" x="60" y="58" fill="#dcfb8b"/><use href="#spark" x="328" y="250" fill="#ffe8d9"/>
+          <use href="#spark" transform="translate(28 107) scale(.36)" fill="#faf9f6"/>
+        </svg>
+        <div class="info">
+          <span class="caps"><i></i>Listening session 01</span>
+          <h1>Night Shift</h1>
+          <p>Studio 02 <span> / </span> Buenos Aires</p>
+        </div>
+      </div>
+      <div class="stub">
+        <span class="caps">Places left</span>
+        <div class="numbers"><b id="available">–</b><span id="total">/ 2</span></div>
+        <div class="meter" id="meter" aria-hidden="true"></div>
+        <div class="counts" id="counts">Waiting for the bank</div>
+      </div>
+    </section>
+    <div class="columns">
+      <section class="people">
+        <h2>Guest list</h2>
+        <p class="intro">Reserve a place, then check in at the door. Check-in is final.</p>
+        <ul id="guests"></ul>
+        <p role="status" id="notice"></p>
+      </section>
+      <section class="activity">
+        <div class="heading"><h2>Activity</h2><span class="chip" id="revision">Revision 0</span></div>
+        <div id="history" tabindex="0" aria-label="Transaction receipts">
+          <p class="empty">Loading the local bank…</p>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <p>Built with <strong>Rootbit</strong> · Local demo · No real tickets or funds</p>
+      <details><summary>Program details</summary><dl id="details"></dl></details>
+    </footer>
+  </main>
+</body>
+</html>

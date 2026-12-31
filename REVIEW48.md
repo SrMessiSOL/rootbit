@@ -81,9 +81,28 @@ bitwise operations do not imply general checked source shifts, arbitrary
 slices, tables or syscalls. The [loop controls](tests/test_certify_loops.py)
 check a bounded search. Invariant initiation and preservation, a decreasing
 measure for unbounded loops, and modular call contracts with explicit
-write sets remain open. A useful next experiment would carry one guarded
-arithmetic operation through an SSA join, invalidate its bound on one
-edge and show that the emitted code retains the necessary error check.
+write sets remain open.
+
+### A narrower experiment on the current branch
+
+The [join checker](rb/checks/join_guard.py) asks whether a checked operation
+still rejects an invalid value after only one branch replaces a bounded
+input. It computes predecessors and dominators from the emitted instructions.
+Two symbolic prefix probes must match the specified input partitions exactly.
+On the original ELF the checker requires coverage, the first error code
+and every successful field value. In separate copies, forcing one direction
+of a dominated branch must admit a failing input. Forcing the other must
+reject a valid input from each edge with arithmetic error 11.
+
+The [two examples](tests/test_join_guard.py) cover a resumed sensor reading
+that can overflow and a replacement seat count that can underflow. Signed
+LiteSVM transactions check boundary cases, fees and rollback after late
+failure. The tests remove the reported guard in a copy of each ELF and
+require the resulting status or effect mismatch to be detected.
+
+This experiment assumes forward control flow, a valid fixed account layout
+and declared permissions. It uses the existing symbolic VM and Z3. It adds
+no compiler optimization, common SSA representation or proof for loops.
 
 ## 4. Machine assurance a developer can rely on
 

@@ -37,9 +37,11 @@ jobs:
           export PYTHONPATH="$PWD:$PWD/tests"
           case "$SUITE" in
             crust)
-              python -B -m unittest -v test_crust_pilot
+              python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/mcp.lock
+              python -B -m unittest -v test_crust_pilot test_crust_draft2
               python -B -m interop.crust.check "$RUNNER_TEMP/crust"
               node interop/crust/audit-inputs.mjs "$RUNNER_TEMP/crust"
+              python -B -m interop.crust.draft2 "$RUNNER_TEMP/crust"
               ref=a66f6565d4667b5d0f6ad265cfb5f8d6a6551c47
               git init -q "$RUNNER_TEMP/pilot-reference"
               git -C "$RUNNER_TEMP/pilot-reference" fetch -q --depth=1 --no-tags https://github.com/SrMessiSOL/rootbit.git "$ref"

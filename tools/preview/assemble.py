@@ -74,7 +74,18 @@ def main(out, app):
     copy(vsix, out / vsix.name)
     copy("editor/README.md", out / "EDITOR.md")
     copy(app / "Rootbit-Escrow.html", out / "Rootbit-Escrow.html")
-    manifest.update(escrow_html_sha256=digest(out / "Rootbit-Escrow.html"), editor=vsix.name)
+    for filename in ("manrope-LICENSE.txt", "ibm-plex-sans-LICENSE.txt"):
+        copy("docs/" + filename, out / "licenses" / filename)
+    copy("docs/manrope.woff2", out / "door/web/manrope.woff2")
+    copy("tools/preview/start.py", out / "start.py")
+    source = ROOT / "apps/door"
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "apps/door"], cwd=ROOT)
+    for raw in tracked.split(b"\0"):
+        if raw:
+            path = ROOT / raw.decode()
+            copy(path, out / "door" / path.relative_to(source))
+    manifest.update(escrow_html_sha256=digest(out / "Rootbit-Escrow.html"), editor=vsix.name,
+                    channel="developer-preview", example="door")
     (out / "preview.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     inventory = "".join(f"{digest(p)}  {p.relative_to(out).as_posix()}\n"
                         for p in sorted(out.rglob("*")) if p.is_file())

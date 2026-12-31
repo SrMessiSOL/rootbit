@@ -9,6 +9,8 @@ Rootbit compiles account declarations, checked arithmetic, program-derived addre
 
 ## Developer Preview
 
+[Run Door from the extracted ZIP](apps/door/README.md) with Python 3.13 and Node 24. Make and cancel reservations, check in guests and inspect signed LiteSVM receipts. The preview uses the same experimental compiler profile for the app and the tutorials.
+
 [Install the preview and run your first program](PREVIEW.md) on Linux, macOS or Windows. The GitHub Actions package includes the compiler and project templates. Use Python and an empty virtual environment. After installation, try the following commands.
 
 ~~~sh

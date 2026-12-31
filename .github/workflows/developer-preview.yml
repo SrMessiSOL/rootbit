@@ -9,6 +9,9 @@ permissions:
 jobs:
   build:
     name: Build twice and replay both wallet paths from the installed CLI
+    outputs:
+      filename: ${{ steps.archive.outputs.filename }}
+      digest: ${{ steps.archive.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -35,6 +38,15 @@ jobs:
           (cd "$RUNNER_TEMP/preview" && "$RUNNER_TEMP/installed/bin/python" -m pip install --only-binary=:all: --require-hashes -r requirements.txt)
           bash apps/escrow/ci.sh
           python -I -B tools/preview/assemble.py "$RUNNER_TEMP/preview" "$RUNNER_TEMP/escrow"
+      - name: Seal the downloadable candidate
+        id: archive
+        run: python -I -B tools/preview/candidate.py "$RUNNER_TEMP/preview" "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -51,6 +63,92 @@ jobs:
           name: Rootbit-Developer-Preview-${{ github.sha }}
           path: ${{ runner.temp }}/preview
           if-no-files-found: error
+
+  fresh:
+    needs: build
+    name: ZIP only on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: preview-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify and extract in a new folder without a checkout
+        env:
+          FILENAME: ${{ needs.build.outputs.filename }}
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, zipfile
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          (temp / "evidence").mkdir()
+          root = temp / "Fresh Preview"
+          root.mkdir()
+          path = temp / "candidate" / os.environ["FILENAME"]
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          assert not pathlib.Path(".git").exists() and digest(path) == os.environ["EXPECTED"]
+          with zipfile.ZipFile(path) as archive:
+              archive.extractall(root)
+          assert json.loads((root / "preview.json").read_bytes())["revision"] == os.environ["GITHUB_SHA"]
+          expected = {line[66:]:line[:64] for line in (root / "SHA256SUMS").read_text().splitlines()}
+          assert expected == {p.relative_to(root).as_posix():digest(p) for p in root.rglob("*")
+                              if p.is_file() and p != root / "SHA256SUMS"}
+          print(path.name, digest(path), len(expected), "verified files")
+      - name: Install, compile and exercise Door with the packaged launcher
+        working-directory: ${{ runner.temp }}/Fresh Preview
+        run: python -I -B start.py --check --report "${{ runner.temp }}/evidence/door.json"
+      - name: Follow the counter and Kit tutorials and exercise the browser
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/Fresh Preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+          rootbit doctor
+          rootbit template counter demo
+          (
+            cd demo
+            rootbit test
+            rootbit build --profile experimental
+            rootbit certify counter.promise --profile experimental --against build/main.so
+          )
+          (cd vault && rootbit bundle && rootbit bundle --check)
+          (cd door && rootbit bundle && rootbit bundle --check)
+          (
+            cd vault/client
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run check -- ../../door/client.ts
+            node demo.ts
+          )
+          python -I -B tools/preview/vault_replay.py vault "$RUNNER_TEMP/evidence/vault.json"
+          npm install --prefix "$RUNNER_TEMP" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cd door
+          python -I -B -u door.py serve --port 8787 > "$RUNNER_TEMP/evidence/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api
+          node browser.mjs "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: fresh-${{ matrix.os }}-${{ github.sha }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
 
   toolkit:
     name: Check editor diagnostics and execute the packaged Kit client in LiteSVM

@@ -21,26 +21,35 @@ def write(path, obj):
     path.write_bytes((canonical(obj) + "\n").encode("utf-8"))
 
 
-def read(path):
+def read_with_digest(path, expected_sha256=None):
     def unique(pairs):
         entry = dict(pairs)
         if len(entry) != len(pairs):
             raise ValueError(f"duplicate key in {path.name}")
         return entry
-    if path.stat().st_size > 2_000_000:
+    with path.open("rb") as stream:
+        raw = stream.read(2_000_001)
+    if len(raw) > 2_000_000:
         raise ValueError("oversized pilot JSON")
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    digest = sha256(raw).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise ValueError(f"SHA-256 mismatch for {path.name}")
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique), digest
+
+
+def read(path):
+    return read_with_digest(path)[0]
 
 
 def reference(directory):
     """Bind the local receipt to its exact exported test vectors and ELF."""
     inputs = directory / "pilot-inputs.json"
-    vectors = read(inputs)
+    vectors, inputs_sha256 = read_with_digest(inputs)
     receipt = read(directory / "runtime-rootbit.json")
     digest = sha256((directory / "vault.so").read_bytes()).hexdigest()
     if (receipt["producer"] != "rootbit" or receipt["schema"] != SCHEMA
             or vectors["schema"] != SCHEMA or len(vectors["cases"]) != 35
-            or receipt["inputs_sha256"] != sha256(inputs.read_bytes()).hexdigest()
+            or receipt["inputs_sha256"] != inputs_sha256
             or vectors["elf_sha256"] != digest or receipt["elf_sha256"] != digest):
         raise ValueError("incorrect local pilot bundle")
     for i, (vector, row) in enumerate(zip(vectors["cases"], receipt["cases"], strict=True)):
@@ -147,11 +156,13 @@ def main():
     cli.add_argument("directory", type=Path, help="trusted Rootbit artifact directory")
     cli.add_argument("peer", type=Path, help="Crust runtime JSON receipt")
     cli.add_argument("--peer-revision", required=True)
+    cli.add_argument("--peer-sha256", help="independently recorded digest of the raw Crust JSON")
     args = cli.parse_args()
     _, receipt = reference(args.directory)
-    compare(receipt, read(args.peer), args.peer_revision)
+    peer, digest = read_with_digest(args.peer, args.peer_sha256)
+    compare(receipt, peer, args.peer_revision)
     print(f"35/35 matching receipt rows for Crust {args.peer_revision}")
-    print(f"Peer receipt SHA-256 {sha256(args.peer.read_bytes()).hexdigest()}")
+    print(f"Peer receipt SHA-256 {digest} ({'pinned' if args.peer_sha256 else 'unverified'})")
 
 
 if __name__ == "__main__":

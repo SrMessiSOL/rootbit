@@ -21,7 +21,10 @@ Run in a disposable Ubuntu checkout with Python 3.13, Node 24 and Git.
 
 ```sh
 python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/litesvm.lock
+python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/mcp.lock
 python -B -m interop.crust.check "$RUNNER_TEMP/crust"
+node interop/crust/audit-inputs.mjs "$RUNNER_TEMP/crust"
+python -B -m interop.crust.draft2 "$RUNNER_TEMP/crust"
 ```
 
 * **Encoding.** Compare a separately written Python model with the generated
@@ -43,6 +46,30 @@ python -B -m interop.crust.check "$RUNNER_TEMP/crust"
 The output directory includes the inputs, both peer receipts, the generated
 client and IDL, ELF, `rootbit.json` receipt and `report.json` with the checkout,
 tool versions, hashes, mutation labels and separate execution observations.
+
+## Draft 2 controls from rootbit-dev
+
+The [original receipt and source](https://github.com/SrMessiSOL/rootbit-dev/tree/b6f80ebcb9edcb0d93bb168b13f4a65561209752/protocols/rootbit-abi-1)
+are the baseline for [issue #2](https://github.com/SrMessiSOL/rootbit-dev/issues/2).
+The [supplemental data](https://github.com/SrMessiSOL/rootbit-dev/tree/689eaa5754409e560cdfce53517d835b8b3c326a/protocols/rootbit-abi-1)
+provide the inputs, receipt schema and runtime vectors. The job fetches
+only blob-pinned JSON. The reviewed [Draft 2 fixture](draft2.root) comes
+from the baseline under the [same MIT license](../../LICENSE). It exercises
+the ABI only. An instruction argument alone cannot authenticate a depositor.
+
+The separate `draft2/` artifact directory contains three reports.
+
+| Report | Required observations |
+| --- | --- |
+| `encoding.json` | The 32 distinct inputs reproduce the baseline in order. Both generated Rootbit clients and both pinned Crust receipts must satisfy JSON Schema Draft 7 and match the original expected values exactly. Eight schema mutations and four comparison mutations must fail. |
+| `runtime.json` | Eleven signed LiteSVM transactions against the Draft 2 ELF check amount first, then holder against the instruction owner, then funds. Verify exact custom errors, balances, full account effects, fees and inner calls. |
+| `entry.json` | Starting from the successful partial withdrawal, change one account or input condition per transaction. Record invocation, raw outcome and complete vault bytes. Require rejection for E01–E07, E09 and E11. Record decoder policy for E08, E10 and E12. |
+
+The 35-case pilot below authenticates the signing authority first.
+It has its own ELF and receipts. Neither the eleven Draft 2 vectors nor
+the twelve entry observations count toward an independent Crust replay.
+The job consumes Crust's saved Rust and TypeScript outputs. It does not
+build those clients or run a Crust VM.
 
 ## Rootbit × Crust runtime pilot
 
@@ -129,10 +156,12 @@ Each row has exactly these fields, in any object-key order.
 
 The [offline comparator](pilot.py) uses Python's standard library. In a
 GitHub Actions job, use a trusted Rootbit artifact directory and only
-the peer JSON, pinning the Crust revision independently.
+the peer JSON. Pin both the runner revision and digest of the raw file
+from the independently reviewed Crust run.
 
 ```sh
-python -B -m interop.crust.pilot "$RUNNER_TEMP/crust" runtime-crust.json --peer-revision "$CRUST_SHA"
+python -B -m interop.crust.pilot "$RUNNER_TEMP/crust" runtime-crust.json \
+  --peer-revision "$CRUST_SHA" --peer-sha256 "$CRUST_RECEIPT_SHA256"
 ```
 
 The Rootbit workflow first replays each exported transaction without

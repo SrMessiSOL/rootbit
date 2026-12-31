@@ -4,7 +4,15 @@ Build a Solana counter, check four outcomes and verify the compiled program. You
 
 ## Get the preview
 
-Already extracted the archive? Start at step 1.
+Already extracted the archive? Start at step 1 for a counter, or try the interactive app first.
+
+## Run Door without cloning Rootbit
+
+Use Python 3.13 with pip and venv, Node.js 24 with npm and an internet connection. Open your terminal in the extracted directory containing `preview.json`. Run `python3 start.py` on Linux and macOS or `py -3.13 start.py` on Windows. Open http://127.0.0.1:8787/ once the server is ready.
+
+Reserve two places, try a third, cancel one and check in a guest. Inspect a signed transaction in Activity. A temporary local LiteSVM bank signs for all roles. Press Ctrl+C to stop. [Door walkthrough](door/README.md) covers the three handlers and replay command. In a source checkout see [the app directory](apps/door/README.md).
+
+## Rebuild or retrieve a CI artifact
 
 From [GitHub Actions](https://github.com/SrMessiSOL/rootbit/actions?query=workflow%3A%22Rootbit+Developer+Preview%22+branch%3Aexperiment%2Fconsolidate-language), open a **successful** Rootbit Developer Preview run for the revision you want. Sign in to GitHub and download `Rootbit-Developer-Preview-<commit>` under Artifacts. Extract it into an empty directory and open a terminal there. Check the commit in `preview.json` and the wheel digest against the run summary. The archive includes a pure Python wheel, pinned requirements and checksums. Artifacts expire. A new run of the [workflow](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/.github/workflows/developer-preview.yml) can rebuild the package from a pinned checkout.
 

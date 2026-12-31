@@ -6,6 +6,8 @@ on:
     branches: [experiment/sdk-proof-mcp]
     paths:
       - 'rb/checks/promise*.py'
+      - 'rb/checks/join_guard.py'
+      - 'tests/test_join_guard.py'
       - 'rb/branches.py'
       - 'tests/test_certify*.py'
       - '.github/workflows/linked-promise-composition.yml'
@@ -32,3 +34,7 @@ jobs:
           cat "$RUNNER_TEMP/linked-promise-composition.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Run the earlier standalone decision certificate
         run: python rootbit.py certify scale/promises/decision.promise
+      - name: Check branch joins, negative controls and signed paths for issue 48
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest discover -s tests -p test_join_guard.py -v 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
