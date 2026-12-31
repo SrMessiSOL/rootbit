@@ -196,20 +196,21 @@ set state.value = state.value + amount
         ]
     else:
         path.unlink()
-        path.with_name('README.md').write_text(f"""# Test {name} in LiteSVM
+        from .vm_examples import example
+        fixture = path.with_name("litesvm.json")
+        fixture.write_text(json.dumps(example(name), indent=2) + "\n", encoding="utf-8")
+        path.with_name("README.md").write_text(f"""# Test {name} in LiteSVM
 
-This template uses a program-derived address (PDA) and calls SPL Token.
-The fixed-account runner in `rootbit test` and `rootbit debug` cannot execute these calls.
+Install solders 0.29.0 in the same Python environment as Rootbit. The Developer
+Preview ships tools/security/litesvm.lock with pinned hashes. From this folder
+run `rootbit test` or `rootbit test --vm litesvm`. Edit tests/litesvm.json to
+change the starting balances, transactions and expected account bytes.
 
-1. From the project directory, run `rootbit build` and `rootbit build --emit idl`.
-2. Load `build/main.so` into LiteSVM under a test program ID. Derive the PDA
-   using the seeds in `build/main.idl` and initialize the program state and
-   classic SPL token accounts to match the checks in `src/main.root`.
-3. Sign a test transaction using the account order and permissions in the IDL.
-   Check token balances and state after success. Repeat with an invalid amount
-   and check rejection and rollback.
+The CLI compiles src/main.root with the experimental profile and loads that
+ELF in a fresh in-memory bank. Fixture signers are public disposable keys.
+Never fund them. No external RPC or deployment is involved.
 """, encoding='utf-8')
-        print(f'{name} requires LiteSVM. See {path.with_name("README.md")}')
+        print(f'Created {folder}. Run rootbit test with LiteSVM. See tests/README.md')
         return
     path.write_text(json.dumps(cases, indent=2) + '\n', encoding='utf-8')
     print(f'Created {folder}. Run rootbit test from the project directory.')
@@ -256,6 +257,7 @@ def run(argv):
         if name=='test':
             p.add_argument('source',type=Path,nargs='?',help='omit both paths for a project summary')
             p.add_argument('cases',type=Path,nargs='?',help='provide both paths for JSON lines')
+            p.add_argument('--vm', choices=['litesvm'], help='run the current project tests/litesvm.json')
             p.add_argument('--profile',choices=['experimental'],
                            help='use the shared build profile (automatic in project mode)')
         if name=='debug':
@@ -300,6 +302,11 @@ def run(argv):
         print(json.dumps(dict(local_cu=sum(counts.values()),by_section=counts)))
         return
     summary = a.cmd == 'test' and a.source is None
+    if a.cmd == 'test' and a.vm and not summary:
+        parser.error('--vm litesvm requires a project directory without positional paths')
+    if summary and (a.vm or (Path('tests/litesvm.json').is_file() and not Path('tests/cases.json').exists())):
+        from .vm_test import run as vm_run
+        return vm_run()
     if summary:
         a.source, a.cases = project_suite()
         a.profile = 'experimental'

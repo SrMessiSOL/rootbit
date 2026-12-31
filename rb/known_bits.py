@@ -5,7 +5,8 @@ negative offsets of aligned private words. An absent key is unconstrained.
 Branch instructions, traps, memory operations and their order stay intact.
 """
 from .frame_registers import TEMPS, _live
-from .machine_ssa import before_link
+from .machine_ssa import OutsideSubset, before_link
+from .machine_ssa_ranges import intervals
 from .registers import ARITH, BRANCH, READ, WRITE, protected, word
 from .sbpf import ALU, FP, JUMPS, LOAD, STORE
 from .schedule import compact
@@ -218,6 +219,44 @@ def _retire(c):
         compact(c, erase)
 
 
+def _loop_identities(c):
+    """Drop low masks or positive constant remainders proved redundant.
+
+    Check all paths including zero trips and every latch. A fixed point
+    must hold regardless of the declared number of trips. Analyze the
+    unmodified body first, then compact one batch of independent identities.
+    """
+    if not c.repeat_bounds:
+        return
+    blocked = (protected(c) | set(c.labels.values()) | set(c.repeat_bounds)
+               | {pc for _, pc in c.sections})
+    candidates = {}
+    last = max(c.repeat_bounds)
+    for pc, (op, dst, src, off, imm, _) in enumerate(c.insns):
+        if op in (*WRITE, 0x7a) and dst != FP and pc <= last:
+            return  # An indirect write could invalidate a saved word.
+        if (pc not in blocked and dst in TEMPS and not off and not src
+                and 0 < imm < 1 << 31 and pc < last):
+            if op == ALU["&"] and imm & (imm + 1) == 0:
+                candidates[pc] = dst, imm
+            elif op == ALU["%"]:
+                candidates[pc] = dst, imm - 1
+    if not candidates:
+        return
+    resolved = before_link(c, with_code=True)
+    if resolved is None:
+        return
+    code, graph = resolved
+    try:
+        facts = intervals(code, graph)
+    except OutsideSubset:
+        return
+    erase = {pc for pc, (dst, limit) in candidates.items()
+             if pc in facts and facts[pc][dst][1] <= limit}
+    if erase:
+        compact(c, erase)
+
+
 def simplify(c):
     if (c.verify_all or c.outlining or getattr(c, "leaves", None) or c.store_bounds
             or c.fixed_store_checks or getattr(c, "expired_loop_slots", None)):
@@ -225,4 +264,5 @@ def simplify(c):
     if _live(c) is None:
         return
     if _forward(c):
+        _loop_identities(c)
         _retire(c)

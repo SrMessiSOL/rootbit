@@ -1,0 +1,29 @@
+program drop_claim
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker
+account state mut owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64
+account payee signer
+account ticket mut owned amount:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["drop",maker.key,le64(id)]
+pda ticket = ["grant",state.key,payee.key]
+require tag == 2
+require state.closed == 0 else 7307
+require until == state.until else 7301
+require clock_slot() < until else 7303
+require ticket.amount > 0 else 7305
+require amount == ticket.amount else 7306
+require amount <= state.remaining else 7304
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == payee.key else 7308
+ticket.amount = 0
+state.remaining = state.remaining - amount
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(amount)])
+accept

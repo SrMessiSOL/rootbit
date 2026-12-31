@@ -1,0 +1,30 @@
+program set_favorites
+checked integers
+input selector:u8 rest:u8[7] number:u64 color_len:u32 c0:u8 c1:u8 c2:u8 hobby_count:u32 hobby_len:u32 h0:u8 h1:u8 h2:u8
+account user signer mut
+account prefs fresh mut discriminator:u64 value:u64 color_length:u32 color0:u8 color1:u8 color2:u8 hobbies:u32 hobby_length:u32 hobby0:u8 hobby1:u8 hobby2:u8 padding:u8[310]
+callee system "11111111111111111111111111111111"
+pda prefs = ["favorites", user.key]
+require wire64(0) == 8699794089561262547 else 101
+require color_len == 3 else 102
+require hobby_count == 1 else 102
+require hobby_len == 3 else 102
+require c0 <= 127 else 102
+require c1 <= 127 else 102
+require c2 <= 127 else 102
+require h0 <= 127 else 102
+require h1 <= 127 else 102
+require h2 <= 127 else 102
+create_pda(user, prefs, system)
+prefs.discriminator = 1959172130179435820
+prefs.value = number
+prefs.color_length = color_len
+prefs.color0 = c0
+prefs.color1 = c1
+prefs.color2 = c2
+prefs.hobbies = hobby_count
+prefs.hobby_length = hobby_len
+prefs.hobby0 = h0
+prefs.hobby1 = h1
+prefs.hobby2 = h2
+accept

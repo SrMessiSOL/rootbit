@@ -1,0 +1,13 @@
+program create_page_visits
+checked integers
+input selector:u8 rest:u8[7]
+account payer signer mut
+account page fresh mut discriminator:u64 count:u32 bump:u8
+callee system "11111111111111111111111111111111"
+pda page = ["page_visits", payer.key]
+require wire64(0) == 11231296869311162022 else 101
+create_pda(payer, page, system)
+page.discriminator = 14115042946155741813
+page.count = 0
+page.bump = bump_of(page)
+accept

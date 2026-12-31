@@ -44,6 +44,10 @@ jobs:
           python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
           source scale/foundation/prepare.sh "$GROUP"
           python -B -m scale.foundation.run --source ../examples --build --group "$GROUP" --elf-dir ../elf --out ../report
+      - name: Replay Page Visits and Favorites from creation against the Anchor programs
+        if: matrix.group == 'anchor'
+        working-directory: rootbit
+        run: python -B -m interop.anchor_port.replay --elf-dir ../elf --inventory ../report/foundation.json --out ../report
       - name: Compare matching Rootbit subsets against the original ELFs
         if: matrix.group == 'core' && !cancelled()
         working-directory: rootbit

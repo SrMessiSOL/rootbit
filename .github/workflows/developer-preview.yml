@@ -1,7 +1,7 @@
 name: Rootbit Developer Preview
 on:
   push:
-    branches: [experiment/consolidate-language]
+    branches: [experiment/consolidate-language, experiment/preview-project-tests]
   workflow_dispatch:
 permissions:
   contents: read
@@ -127,7 +127,18 @@ jobs:
             rootbit build --profile experimental
             rootbit certify counter.promise --profile experimental --against build/main.so
           )
-          (cd vault && rootbit bundle && rootbit bundle --check)
+          for template in escrow vault fill repay stake swap; do
+            rootbit template "$template" "demo_$template"
+            (cd "demo_$template" && rootbit test)
+          done
+          (cd vault && rootbit bundle && rootbit bundle --check && rootbit test)
+          (
+            cd airdrop
+            rootbit bundle
+            rootbit bundle --check
+            rootbit test --vm litesvm
+            python -I -B replay.py "$RUNNER_TEMP/evidence/distribution.json"
+          )
           (cd door && rootbit bundle && rootbit bundle --check)
           (
             cd vault/client

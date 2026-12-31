@@ -77,9 +77,14 @@ class FirstProgram(unittest.TestCase):
 
     def test_token_project_points_to_vm(self):
         self.run_cli("template", "escrow", "demo", project=False)
-        error = self.run_cli("test", ok=False).stderr
-        self.assertIn("LiteSVM", error)
-        self.assertIn("tests/README.md", error)
+        self.assertTrue((self.demo / "tests/litesvm.json").is_file())
+        self.assertIn("LiteSVM", (self.demo / "tests/README.md").read_text())
+        if find_spec("solders"):
+            self.assertIn("4 signed transactions passed", self.run_cli("test").stdout)
+        else:
+            error = self.run_cli("test", ok=False).stderr
+            self.assertIn("LiteSVM", error)
+            self.assertIn("solders", error)
 
     @unittest.skipUnless(find_spec("z3"), "requires the verification extra")
     def test_counter_promise_and_two_negative_controls(self):

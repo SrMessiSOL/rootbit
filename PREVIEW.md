@@ -129,10 +129,23 @@ to compare every generated file with a fresh in-memory build. If you edit a
 handler, use `rootbit bundle -o next` to inspect the new output separately.
 The CLI preserves an existing build. The example client imports `build/`.
 
-This project uses a PDA and makes SPL calls, so the counter's fixed-account
-simulator cannot run it. Use LiteSVM for the lifecycle. The older
-`rootbit template vault` command has a different ABI and expects preloaded
-accounts. Use the folder from this ZIP for the linked example.
+In a CI archive from this branch, install the VM dependencies from the
+archive root and run the signed transaction suite. Previously published
+archives retain their original commands and examples.
+
+~~~sh
+cd ..
+python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+cd vault
+rootbit test --vm litesvm
+~~~
+
+Open `tests/litesvm.json` and find the transaction with two withdrawals.
+The second withdrawal fails with 7004. The next transaction spends tokens
+from the original balance. Try the same command in the archive's `airdrop`
+folder for individual claims. See `LITESVM.md` for the suite format.
+The separate `rootbit template vault` command uses a single handler and
+preloaded accounts with a different ABI.
 
 ## 7. Generate and use a Kit client
 

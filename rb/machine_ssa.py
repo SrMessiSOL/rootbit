@@ -1,4 +1,4 @@
-"""Pruned SSA over forward sBPF instruction slots, before or after linking.
+"""Pruned SSA over sBPF instruction slots, before or after linking.
 
 Track register versions and direct, aligned frame words. The frame pointer
 cannot escape. A load from external memory produces a fresh value. No
@@ -60,25 +60,38 @@ def _effect(op, pair, off, imm):
     raise OutsideSubset(f"unsupported instruction {op:#x}")
 
 
-def _flow(code):
+def _flow(code, latches, start, stop, linked):
     _require(code, "empty instruction stream")
-    parents, effects, successors = {0: set()}, {}, {}
-    for pc, row in enumerate(code):
+    parents, effects, successors = {start: set()}, {}, {}
+    for pc in range(start, stop):
+        row = code[pc]
         if pc not in parents:
             continue
         op, _, off, _ = row
         _require(op, "reachable continuation")
         if op == 0x18:
-            _require(pc + 1 < len(code) and code[pc + 1][:3] == (0, 0, 0),
+            _require(pc + 1 < stop and code[pc + 1][:3] == (0, 0, 0),
                      "invalid wide immediate continuation")
-        effects[pc] = _effect(*row)
+        if linked and op == 0x85:
+            _require(row[1:3] == (0x10, 0), "expected a direct local call")
+            # The callee has a private frame. Conservatively account for
+            # every incoming register and fresh caller-saved results.
+            effects[pc] = tuple(range(10)), tuple(range(6)), tuple(range(10))
+        elif linked and start and op == 0x95:
+            effects[pc] = tuple(range(6)), (), ()
+        else:
+            effects[pc] = _effect(*row)
         targets = set()
         if op not in (5, 0x95):
             targets.add(pc + (2 if op == 0x18 else 1))
         if op == 5 or op & ~8 in JUMPS.values():
             targets.add(pc + 1 + off)
         for target in targets:
-            _require(pc < target < len(code), "expected forward control flow")
+            if target <= pc:
+                bound = latches.get(pc)
+                _require(start < target < pc and target in parents and type(bound) is int
+                         and 0 < bound <= 65535, "expected forward control flow or declared latch")
+            _require(start <= target < stop, "unexpected control flow across function boundary")
             parents.setdefault(target, set()).add(pc)
         successors[pc] = targets
     return parents, effects, successors
@@ -116,31 +129,44 @@ class Graph:
         return result
 
 
-def analyze(code):
-    """Decoded (opcode, register pair, offset, immediate) tuples, entry at 0."""
-    parents, effects, successors = _flow(code)
-    # Effects were inserted in slot order. The order of discovery in parents
-    # can differ because a branch can discover its target before fallthrough.
-    live = {}
+def analyze(code, *, latches=None):
+    """Decode register and frame SSA, allowing only declared natural loops."""
+    return _region(code, latches or {}, 0, len(code), False)
+
+
+def _region(code, latches, start, stop, linked):
+    parents, effects, successors = _flow(code, latches, start, stop, linked)
+    # Liveness is a least fixed point. Never cut off an incoming path after
+    # a number of trips. A declared latch authorizes a cycle, not a proof of
+    # its trip count. A resource limit rejects the complete analysis.
+    live = {pc: set() for pc in effects}
     budget = 1_000_000
-    for pc in reversed(effects):
-        reads, writes, _ = effects[pc]
-        needed = set().union(*(live[t] for t in successors[pc]))
-        live[pc] = needed.difference(writes).union(reads)
-        budget -= len(live[pc])
-        _require(budget >= 0, "SSA live-set budget exceeded")
-    _require(all(loc >= 0 for loc in live[0]), "uninitialized frame word on an incoming edge")
+    changed = True
+    while changed:
+        changed = False
+        for pc in reversed(effects):
+            reads, writes, _ = effects[pc]
+            needed = set().union(*(live[t] for t in successors[pc]))
+            here = needed.difference(writes).union(reads)
+            budget -= len(here) + 1
+            _require(budget >= 0, "SSA live-set budget exceeded")
+            if here != live[pc]:
+                live[pc] = here
+                changed = changed or any(parent >= pc for parent in parents[pc])
+    _require(all(loc >= 0 for loc in live[start]), "uninitialized frame word on an incoming edge")
 
     graph = Graph(parents, {}, {}, {}, {}, set(), {})
     outgoing = {}
     remaining = {pc: len(edges) for pc, edges in successors.items()}
+    headers = set()
     for pc, (reads, writes, operands) in effects.items():
-        preds = sorted(parents[pc])
+        preds = sorted(p for p in parents[pc] if p < pc)
         state = {}
         if not preds:
             state = {reg: ("input", -1, reg) for reg in live[pc]}
         else:
-            # In a DAG the common dominator of all predecessors is the idom.
+            # Compute idom without backedges. Validate below that each such
+            # edge returns to a dominator, so omitting it here was legal.
             common = preds[0]
             for parent in preds[1:]:
                 while parent != common:
@@ -149,9 +175,11 @@ def analyze(code):
                     else:
                         common = graph.idom[common]
             graph.idom[pc] = common
-            for loc in live.pop(pc):
+            if len(preds) != len(parents[pc]):
+                headers.add(pc)
+            for loc in live[pc]:
                 first = outgoing[preds[0]][loc]
-                if all(outgoing[p][loc] == first for p in preds[1:]):
+                if pc not in headers and all(outgoing[p][loc] == first for p in preds[1:]):
                     state[loc] = first
                 else:
                     args = {p: outgoing[p][loc] for p in preds}
@@ -171,10 +199,53 @@ def analyze(code):
         state.update(graph.writes[pc])
         if successors[pc]:
             outgoing[pc] = state
+    for header in headers:
+        for parent in parents[header]:
+            if parent < header:
+                continue
+            _require(graph.dominates(header, parent), "irreducible backedge")
+            for loc in live[header]:
+                arg = outgoing[parent][loc]
+                graph.phis[header, loc][parent] = arg
+                graph.dependencies["phi", header, loc] += (arg,)
+                graph.used.add(arg)
     return graph
 
 
-def before_link(c):
+def functions(code, *, latches=None):
+    """Linked, contiguous functions with actual forward call offsets.
+
+    Return per-entry SSA graphs. Reject recursion, cross-function jumps
+    and callees writing through anything other than their private frame.
+    """
+    targets = {0}
+    for pc, (op, pair, off, delta) in enumerate(code):
+        if op == 0x85:
+            target = pc + 1 + delta
+            _require(pair == 0x10 and off == 0 and pc < target < len(code)
+                     and code[target][0] != 0, "expected forward local call")
+            targets.add(target)
+    starts = sorted(targets)
+    result, depths = {}, {}
+    for start, stop in reversed(list(zip(starts, starts[1:] + [len(code)]))):
+        graph = _region(code, latches or {}, start, stop, True)
+        depths[start] = 0
+        returns = False
+        for pc in graph.reads:
+            op, pair, _, delta = code[pc]
+            if op == 0x85:
+                target = pc + 1 + delta
+                depths[start] = max(depths[start], 1 + depths[target])
+                _require(depths[start] <= 8, "local call depth exceeds eight")
+            if start and op in (*STORE.values(), 0x7a):
+                _require(pair & 15 == FP, "external write in scalar callee")
+            returns |= op == 0x95
+        _require(returns, "missing return")
+        result[start] = graph
+    return result
+
+
+def before_link(c, *, with_code=False):
     """Resolve symbolic branches on a copy. Return None outside the subset.
 
     In the unlinked body all failure and implicit success exits overwrite
@@ -192,6 +263,7 @@ def before_link(c):
         code.append((op, d | (s << 4), off, imm))
     code.extend([(0xb7, 0, 0, 0), (0x95, 0, 0, 0)])
     try:
-        return analyze(code)
+        graph = analyze(code, latches=c.repeat_bounds)
+        return (code, graph) if with_code else graph
     except OutsideSubset:
         return None

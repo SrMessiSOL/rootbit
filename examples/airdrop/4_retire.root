@@ -1,0 +1,15 @@
+program drop_retire
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker signer mut
+account state owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64
+account payee
+account ticket mut owned amount:u64
+pda state = ["drop",maker.key,le64(id)]
+pda ticket = ["grant",state.key,payee.key]
+require tag == 4
+require until == state.until else 7301
+require state.closed == 1 else 7307
+require amount == 0 else 7302
+close_pda(ticket,maker)
+accept

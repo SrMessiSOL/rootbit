@@ -1,7 +1,7 @@
 name: Cross-program generality gate
 on:
   push:
-    branches: [experiment/linked-promise-composition, experiment/consolidate-language]
+    branches: [experiment/linked-promise-composition, experiment/consolidate-language, experiment/preview-project-tests]
   pull_request:
     branches: [experiment/sdk-proof-mcp]
     paths:

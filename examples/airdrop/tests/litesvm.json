@@ -1,0 +1,186 @@
+{
+  "keys": [
+    "maker",
+    "payee"
+  ],
+  "pdas": {
+    "state": [
+      "drop",
+      "@maker",
+      7
+    ],
+    "ticket": [
+      "grant",
+      "@state",
+      "@payee"
+    ]
+  },
+  "mints": {
+    "mint": 100
+  },
+  "tokens": {
+    "wallet": [
+      "mint",
+      "maker",
+      100
+    ],
+    "custody": [
+      "mint",
+      "state",
+      0,
+      "ata"
+    ],
+    "recipient": [
+      "mint",
+      "payee",
+      0
+    ]
+  },
+  "owned": {},
+  "transactions": [
+    {
+      "name": "fund custody",
+      "calls": [
+        {
+          "handler": "fund",
+          "args": {
+            "id": 7,
+            "amount": 80,
+            "until": 200
+          }
+        }
+      ],
+      "expect": {
+        "state": [
+          "@custody",
+          80,
+          80,
+          200,
+          0
+        ],
+        "wallet": 20,
+        "custody": 80
+      },
+      "rent": "maker",
+      "cpi": [
+        "system",
+        "spl"
+      ]
+    },
+    {
+      "name": "reserve for payee",
+      "calls": [
+        {
+          "handler": "allocate",
+          "args": {
+            "id": 7,
+            "amount": 30,
+            "until": 200
+          }
+        }
+      ],
+      "expect": {
+        "state": [
+          "@custody",
+          80,
+          50,
+          200,
+          0
+        ],
+        "ticket": [
+          30
+        ]
+      },
+      "rent": "maker",
+      "cpi": [
+        "system"
+      ]
+    },
+    {
+      "name": "two claims in one transaction roll back",
+      "calls": [
+        {
+          "handler": "claim",
+          "args": {
+            "id": 7,
+            "amount": 30,
+            "until": 200
+          },
+          "accounts": {
+            "wallet": "recipient"
+          }
+        },
+        {
+          "handler": "claim",
+          "args": {
+            "id": 7,
+            "amount": 30,
+            "until": 200
+          },
+          "accounts": {
+            "wallet": "recipient"
+          }
+        }
+      ],
+      "expect": {},
+      "error": [
+        1,
+        7305
+      ]
+    },
+    {
+      "name": "collect once",
+      "calls": [
+        {
+          "handler": "claim",
+          "args": {
+            "id": 7,
+            "amount": 30,
+            "until": 200
+          },
+          "accounts": {
+            "wallet": "recipient"
+          }
+        }
+      ],
+      "expect": {
+        "recipient": 30,
+        "custody": 50,
+        "ticket": [
+          0
+        ],
+        "state": [
+          "@custody",
+          50,
+          50,
+          200,
+          0
+        ]
+      },
+      "cpi": [
+        "spl"
+      ]
+    },
+    {
+      "name": "reject repeat",
+      "calls": [
+        {
+          "handler": "claim",
+          "args": {
+            "id": 7,
+            "amount": 30,
+            "until": 200
+          },
+          "accounts": {
+            "wallet": "recipient"
+          }
+        }
+      ],
+      "expect": {},
+      "error": [
+        0,
+        7305
+      ]
+    }
+  ]
+}

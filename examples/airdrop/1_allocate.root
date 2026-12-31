@@ -1,0 +1,20 @@
+program drop_allocate
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker signer mut
+account state mut owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64
+account payee
+account ticket fresh mut amount:u64
+callee system "11111111111111111111111111111111"
+pda state = ["drop",maker.key,le64(id)]
+pda ticket = ["grant",state.key,payee.key]
+require tag == 1
+require state.closed == 0 else 7307
+require until == state.until else 7301
+require clock_slot() < until else 7303
+require amount > 0 else 7302
+require amount <= state.available else 7304
+state.available = state.available - amount
+create_pda(maker,ticket,system)
+ticket.amount = amount
+accept

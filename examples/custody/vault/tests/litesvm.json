@@ -1,0 +1,147 @@
+{
+  "keys": [
+    "maker"
+  ],
+  "pdas": {
+    "state": [
+      "vault",
+      "@maker",
+      7
+    ]
+  },
+  "mints": {
+    "mint": 100
+  },
+  "tokens": {
+    "wallet": [
+      "mint",
+      "maker",
+      100
+    ],
+    "custody": [
+      "mint",
+      "state",
+      0,
+      "ata"
+    ]
+  },
+  "owned": {},
+  "transactions": [
+    {
+      "name": "fund custody",
+      "calls": [
+        {
+          "handler": "open",
+          "args": {
+            "id": 7,
+            "amount": 80
+          }
+        }
+      ],
+      "expect": {
+        "state": [
+          "@custody",
+          80
+        ],
+        "wallet": 20,
+        "custody": 80
+      },
+      "rent": "maker",
+      "cpi": [
+        "system",
+        "spl"
+      ]
+    },
+    {
+      "name": "withdraw twice rolls back",
+      "calls": [
+        {
+          "handler": "withdraw",
+          "args": {
+            "id": 7,
+            "amount": 50
+          }
+        },
+        {
+          "handler": "withdraw",
+          "args": {
+            "id": 7,
+            "amount": 50
+          }
+        }
+      ],
+      "expect": {},
+      "error": [
+        1,
+        7004
+      ]
+    },
+    {
+      "name": "withdraw once",
+      "calls": [
+        {
+          "handler": "withdraw",
+          "args": {
+            "id": 7,
+            "amount": 50
+          }
+        }
+      ],
+      "expect": {
+        "state": [
+          "@custody",
+          30
+        ],
+        "wallet": 70,
+        "custody": 30
+      },
+      "cpi": [
+        "spl"
+      ]
+    },
+    {
+      "name": "withdraw remainder",
+      "calls": [
+        {
+          "handler": "withdraw",
+          "args": {
+            "id": 7,
+            "amount": 30
+          }
+        }
+      ],
+      "expect": {
+        "state": [
+          "@custody",
+          0
+        ],
+        "wallet": 100,
+        "custody": 0
+      },
+      "cpi": [
+        "spl"
+      ]
+    },
+    {
+      "name": "close and refund rent",
+      "calls": [
+        {
+          "handler": "close",
+          "args": {
+            "id": 7,
+            "amount": 0
+          }
+        }
+      ],
+      "expect": {
+        "state": null,
+        "custody": null
+      },
+      "rent": "maker",
+      "cpi": [
+        "spl",
+        "spl"
+      ]
+    }
+  ]
+}

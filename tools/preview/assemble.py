@@ -80,6 +80,12 @@ def main(out, app):
         copy("docs/" + filename, out / "licenses" / filename)
     copy("docs/manrope.woff2", out / "door/web/manrope.woff2")
     copy("tools/preview/start.py", out / "start.py")
+    copy("examples/custody/vault/tests/litesvm.json", out / "vault/tests/litesvm.json")
+    copy("docs/LITESVM.md", out / "LITESVM.md")
+    for pattern in ("*.root", "Rootbit.bundle.json", "README.md", "replay.py", "tests/litesvm.json"):
+        folder = ROOT / "examples/airdrop"
+        for path in folder.glob(pattern):
+            copy(path, out / "airdrop" / path.relative_to(folder))
     source = ROOT / "apps/door"
     tracked = subprocess.check_output(["git", "ls-files", "-z", "apps/door"], cwd=ROOT)
     for raw in tracked.split(b"\0"):

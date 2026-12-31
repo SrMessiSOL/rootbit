@@ -1,0 +1,73 @@
+# Run project transactions in LiteSVM
+
+Use the archive produced by this branch or the matching checkout. Start with
+the installed preview CLI in its Python 3.13 virtual environment. From the
+extracted directory install the optional pinned VM package.
+
+~~~sh
+python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+rootbit template vault demo_vault
+cd demo_vault
+rootbit test
+~~~
+
+Each token template comes with a small transaction suite. In the archive
+you can also run `rootbit test --vm litesvm` from `vault` or `airdrop`.
+These linked programs have several instructions and start with an empty PDA.
+The template uses a single handler and preloaded state. Both paths build
+the current source in memory with the unified profile. The CLI prints the
+ELF digest, outcome, CPI count, compute and fee for each run.
+
+The CLI selects `tests/litesvm.json` automatically when the project has
+no `tests/cases.json`. If both exist, use `--vm litesvm` for the VM suite.
+All keys are deterministic, public test fixtures. The VM never contacts an
+RPC endpoint. Never send assets to a fixture address.
+
+## Write a suite
+
+Use the vault fixture as a starting point. Each test run creates a fresh
+bank. The transactions within a run share committed state.
+
+* `keys` lists disposable system accounts that can sign. A separate payer
+  covers fees. `mints` maps classic SPL mint names to the initial supply.
+* `pdas` maps each address name to its ordered seeds. An integer encodes
+  a little-endian u64, a string encodes UTF-8, and `"@maker"` inserts a
+  previously defined public key. The VM derives the canonical address.
+* `tokens` maps a name to `[mint, authority, raw_amount]`. Append `"ata"`
+  to derive the associated address. These initialized accounts exist at
+  the start. The fixture author supplies consistent initial balances.
+* `owned` preloads a program account by name using the same packed fields
+  as PDA seeds. Omit an account here when an instruction will create it.
+* `transactions` lists named groups of `calls`. Each call takes named
+  `args`, an optional linked `handler`, and an optional `accounts` map
+  from ABI role to fixture name. Public key arguments use plain names.
+  Unsigned integer arguments support 8, 16, 32 and 64 bits. Use `unsigned`
+  to omit a signer role for a rejection case.
+
+A minimal transaction after the example vault deposit looks like this.
+
+~~~json
+{
+  "name": "withdraw twice rolls back",
+  "calls": [
+    {"handler": "withdraw", "args": {"id": 7, "amount": 50}},
+    {"handler": "withdraw", "args": {"id": 7, "amount": 50}}
+  ],
+  "expect": {},
+  "error": [1, 7004]
+}
+~~~
+
+The second instruction fails after the first succeeds. `error` specifies
+the zero-based instruction index and custom code. The complete transaction
+must roll back. Only the payer fee may change. On success `expect` lists
+all changed accounts using a raw SPL balance, packed program data or
+`null` for a closed account. Set `rent` to the system account paying or
+recovering rent. Other declared accounts must remain byte-for-byte equal.
+Optional `slot` sets the clock slot and Unix timestamp for that transaction.
+Optional `cpi` checks the ordered list of inner target programs (`system`
+and `spl`). It does not compare instruction payloads.
+
+This fixture format covers classic SPL and system calls, direct program
+accounts and distinct instruction roles. Token-2022, arbitrary external
+program setup and unrestricted account layouts need a separate harness.

@@ -1,7 +1,7 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow, experiment/custody-machine, experiment/consolidate-language]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile, experiment/escrow, experiment/custody-machine, experiment/consolidate-language, experiment/preview-project-tests]
 permissions:
   contents: read
 env:

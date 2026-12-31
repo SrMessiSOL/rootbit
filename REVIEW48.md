@@ -114,14 +114,18 @@ liveness result. A third Rootbit example records a branch-dependent marker
 but checks the original input for overflow. Dominance and error order
 alone cannot justify attributing the check to the marker.
 
-The graph assumes fixed register inputs and a private frame. It treats
+The forward join checker assumes fixed register inputs and a private frame. It treats
 external loads as fresh values, and traces no data through account memory.
 It excludes calls, backedges, escaping frame pointers and partial frame
 accesses. A missing frame definition on any path or an exceeded analysis
 budget stops the SSA check. The exact-image join checker rejects such a
 request. The compiler retains its previous behavior for unsupported bodies.
-This covers one scalar cleanup pass and the join checker. A general typed
-SSA pipeline for the language, loops and calls remains open.
+The shared machine graph also supports [declared loops and direct local
+calls](scale/SSA_CYCLES.md) under separate restrictions. A fixed point
+over unsigned intervals can remove redundant masks and remainders in
+loop bodies. Post-link call summaries are for inspection only. These
+checks leave a general typed language SSA pipeline and memory reasoning
+across calls open.
 
 ### Semantic checks on the emitted image
 
