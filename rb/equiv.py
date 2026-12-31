@@ -236,6 +236,13 @@ class Machine:
         check(target>=end and target+1<len(self.code) and self.code[target][:3]==(0xb7,0,0)
               and self.code[target][3]!=0 and self.code[target+1]==(0x95,0,0,0),'non-rejection jump')
 
+    def wide_constant(self,pc,end):
+        """Decode both slots inside this region. Each immediate is a raw word."""
+        _,ds,off,low=self.code[pc]
+        check(ds<=9 and off==0 and pc+1<end and self.code[pc+1][:3]==(0,0,0),
+              'invalid wide constant')
+        return (low & 0xffffffff) | ((self.code[pc+1][3] & 0xffffffff)<<32)
+
     def identities(self,rows,start,end):
         """Check the conjunction of guards, allowing shared-key scheduling."""
         expected=[]
@@ -253,13 +260,26 @@ class Machine:
                 expected.append(self.ref.comparison(test))
         any_word=[]
         guards=[]
-        for pc in range(start,end):
+        pc=start
+        while pc<end:
             op,ds,off,imm=self.code[pc]
             d,s=ds&15,ds>>4
             r=self.reg
             if op in READ:
                 check(d in (2,3,4,5) and (not any_word or d in (2,3)),'guard scratch register')
                 r[d]=self.read(r[s],off,READ[op])
+            elif op==0x7b:
+                # Scalar comparisons can spill their left operand before an
+                # lddw. Keep stores out of key joins and account memory.
+                check(not any_word and (d,s,imm)==(10,2,0) and off%8==0
+                      and pc+3<end and self.code[pc+1][:2]==(0x18,2)
+                      and self.code[pc+3]==(0x79,0xa3,off,0)
+                      and not isinstance(r[2],tuple),'unexpected guard spill')
+                self.write(r[10],off,8,r[2])
+            elif op==0x18:
+                check(not any_word and d in (2,3),'guard scratch register')
+                r[d]=self.wide_constant(pc,end)
+                pc+=1
             elif op==5 and pc==end-1 and any_word:
                 self.rejection(pc+1+off,end)
                 guards.append(z.Or(*any_word))
@@ -276,6 +296,7 @@ class Machine:
                     check(not any_word,'nested guard')
                     self.rejection(pc+1+off,end)
                     guards.append(z.Not(cond))
+            pc+=1
         check(not any_word,'incomplete key comparison')
         self.prove(z.And(*guards)==z.And(*expected),'identity guards')
         self.assume.extend(expected)
@@ -295,8 +316,7 @@ class Machine:
             elif op==0xbf:r[d]=r[s]
             elif op==0xb7:r[d]=imm%MOD
             elif op==0x18:
-                check(pc<end and self.code[pc][:3]==(0,0,0),'invalid wide constant')
-                r[d]=(imm%2**32)+(self.code[pc][3]%2**32)*2**32
+                r[d]=self.wide_constant(pc-1,end)
                 pc+=1
             elif op==0x85 and imm%2**32==INVOKE:self.invoke(row)
             elif op&~8 in CMP:

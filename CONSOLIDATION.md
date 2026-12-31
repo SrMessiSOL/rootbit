@@ -7,7 +7,30 @@ or change to `main` is part of this integration.
 
 ## Revision map
 
-The baseline for this review is [#131](https://github.com/SrMessiSOL/rootbit/pull/131)
+The follow-up in [#133](https://github.com/SrMessiSOL/rootbit/pull/133) starts at
+`c316489`. It carries the public cleanup behavior from [#132](https://github.com/SrMessiSOL/rootbit/pull/132)
+at `8b78fb60996ab2a9350a9756d59343a11396237d` without replacing the linked
+verifier from #126. The two lines shared a bounded zero-fill implementation.
+The integrated checker retains its fixed word views, checks the explicit
+clear policy, and accepts a single ABI base on either side of ADD64.
+See [the policy](scale/PUBLIC_BOUNTY.md) for the obligations of a program
+author and [the technical response to #48 and #17](REVIEW48.md) for limits.
+
+| Earlier review | Disposition on this line |
+| --- | --- |
+| #22 | Keep the historical design and analytics work on its branch. No change to analytics providers or deployment settings here. |
+| #29 | Independent [read-only simulation options](V15.md) based on JoeStrangeQ's proposal. [Mocked transport](tests/test_devnet_request.py) exercises decoded byte limits, URL handling, local rejection and simulation errors. No validator compatibility claim. |
+| #60 | Preserve the Rust counter overflow scenario in the [migration tests](tests/test_migration_review.py). A successful first write must roll back when the second addition overflows. The old translation experiment stays separate. |
+| #73 | Exercise the proposed 81-byte credit line and reject both a truncated record and an 89-byte legacy shape. The test adds an explicit record signer and checks a single draw operation. No account conversion, compatibility promise or replacement compiler. |
+| #4 and #27 | The [Ratum](interop/ratum/README.md) and [Crust](interop/crust/README.md) checks separate VM execution from symbolic checks and receipt comparisons. |
+
+For the signed migration cases, install the pinned LiteSVM dependencies in
+the [compatibility workflow](.github/workflows/interop.yml) and run
+`python -B -m unittest discover -s tests -p 'test_migration_review.py' -v`.
+These checks execute Rootbit ELF in LiteSVM. They do not reproduce an
+external Rust compiler or establish Anchor error parity.
+
+The baseline for the initial review is [#131](https://github.com/SrMessiSOL/rootbit/pull/131)
 at `2ef03425c13421145b0fc24e2ad89785360d8352`. Its history contains the
 reviewed heads of #99 through #131 except #126, including the side branches
 integrated in #125. Ancestry records provenance. It does not imply every

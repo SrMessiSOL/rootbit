@@ -6,6 +6,51 @@ on:
 permissions:
   contents: read
 jobs:
+  community:
+    name: Community / ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [crust, ratum, migration, devnet, immediates]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - if: matrix.suite == 'crust'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned dependencies
+        run: python -m pip install --no-deps --only-binary=':all:' --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock
+      - name: Run independent comparisons
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          export PYTHONPATH="$PWD:$PWD/tests"
+          case "$SUITE" in
+            crust) python -B -m interop.crust.check "$RUNNER_TEMP/crust" ;;
+            ratum)
+              python -B -m unittest -v test_ratum
+              python -B rootbit.py verify interop/ratum/ratum_withdraw.root --equivalence ;;
+            migration) python -B -m unittest -v test_migration_review ;;
+            devnet) python -B -m unittest -v test_devnet_request ;;
+            immediates) python -B -m unittest -v test_certify_immediates ;;
+            *) exit 2 ;;
+          esac
+      - if: always() && matrix.suite == 'crust'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: crust-${{ github.sha }}
+          path: ${{ runner.temp }}/crust
+          if-no-files-found: error
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

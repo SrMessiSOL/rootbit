@@ -117,15 +117,39 @@ def packages(restore,base):
         check(project.validate(project.read(path))==h,'invalid vendor file')
     print(json.dumps(deps))
 
-def devnet(tx):
+DEFAULT_RPC_URL = "https://api.devnet.solana.com"
+DEFAULT_TX_BYTES = 1232
+MAX_SIMULATION_BYTES = 12288
+
+
+def rpc_endpoint(url):
+    from urllib.parse import urlsplit
+    check(url and url.isascii() and not any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url)
+          and "\\" not in url and "#" not in url, "invalid rpc url")
+    try:
+        endpoint = urlsplit(url)
+        port = endpoint.port
+        host = endpoint.hostname
+    except ValueError:
+        raise ValueError("invalid rpc url") from None
+    check(endpoint.scheme in ("http", "https") and host and endpoint.username is None
+          and not endpoint.netloc.endswith(":") and port != 0 and "%" not in host,
+          "invalid rpc url")
+    return url
+
+
+def devnet(tx, rpc=DEFAULT_RPC_URL, max_tx_size=DEFAULT_TX_BYTES):
     from urllib.request import Request,urlopen
+    endpoint = rpc_endpoint(rpc)
+    check(type(max_tx_size) is int and 1 <= max_tx_size <= MAX_SIMULATION_BYTES,
+          "invalid max transaction size")
     body=dict(jsonrpc='2.0',id=1,method='getVersion',params=[])
-    if tx:
+    if tx is not None:
         raw=base64.b64decode(project.read(tx).strip(),validate=True)
-        check(0<len(raw)<=1232,'invalid transaction size')
+        check(0<len(raw)<=max_tx_size,'invalid transaction size')
         body.update(method='simulateTransaction',params=[base64.b64encode(raw).decode(),
                     dict(encoding='base64',sigVerify=False,replaceRecentBlockhash=True)])
-    req=Request('https://api.devnet.solana.com',json.dumps(body).encode(),{'Content-Type':'application/json'})
+    req=Request(endpoint,json.dumps(body).encode(),{'Content-Type':'application/json'})
     with urlopen(req,timeout=15) as f:result=json.load(f)
     check('result' in result,str(result))
     print(json.dumps(result['result'],indent=2))
@@ -199,10 +223,14 @@ def run(argv):
     p=sub.add_parser('template')
     p.add_argument('name',choices='counter transfer swap stake repay fill vault escrow'.split())
     p.add_argument('folder',type=Path)
-    sub.add_parser('devnet').add_argument('--simulate',type=Path)
+    p=sub.add_parser('devnet')
+    p.add_argument('--simulate',type=Path)
+    p.add_argument('--rpc',default=DEFAULT_RPC_URL,help='HTTP(S) RPC endpoint for this request')
+    p.add_argument('--max-tx-size',type=int,default=DEFAULT_TX_BYTES,
+                   help='local decoded simulation limit in bytes (1-12288, default 1232)')
     for name in ('restore','audit-deps'):sub.add_parser(name).add_argument('--registry',default='builtin')
     a=parser.parse_args(argv)
-    if a.cmd=='devnet':return devnet(a.simulate)
+    if a.cmd=='devnet':return devnet(a.simulate,rpc=a.rpc,max_tx_size=a.max_tx_size)
     if a.cmd=='template':return template(a.name, a.folder)
     if a.cmd in ('restore','audit-deps'):return packages(a.cmd=='restore',a.registry)
     if a.cmd=='trace':

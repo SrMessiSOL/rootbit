@@ -1,0 +1,23 @@
+program ordered_withdraw
+checked integers
+input disc:u64 amount:u64
+account authority signer
+account vault owned disc:u64 authority:pubkey token_account:pubkey unlock_slot:u64 bump:u8
+account src mut token
+account dst mut token
+account time clockvar
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda vault = ["vault", authority.key, src.key, explicit_bump(vault.bump)]
+require disc == 3627458478094960983
+require amount > 0
+require vault.disc == 3616443609480708434
+require vault.authority == authority.key
+require vault.token_account == src.key
+require src.authority == vault.key
+require src.mint == dst.mint
+require clock_slot() >= vault.unlock_slot
+validate_pda vault
+require src.balance >= amount
+require dst.balance <= 18446744073709551615 - amount
+invoke(spl, [write(src), write(dst), sign(vault)], [u8(3), u64(amount)])
+accept

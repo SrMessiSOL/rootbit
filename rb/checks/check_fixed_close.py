@@ -18,6 +18,7 @@ class Effect:
     width: int
     public: bool
     signed: bool
+    bounty: bool = False
 
 
 def packed(items, records):
@@ -53,38 +54,56 @@ def declaration(source, typed, program):
     require(len(calls) == len(effects) == len(physical) == 1 and
             ast.dump(calls[0]) == ast.dump(effects[0]) == ast.dump(physical[0]),
             "fixed close binding differs from source")
+    require(not calls[0].keywords, "unexpected fixed close keywords")
     src, dst, field = calls[0].args
-    public = isinstance(field, ast.Call)
-    if public:
-        require(isinstance(field.func, ast.Name) and field.func.id == "public_refund"
+    policy = None
+    if isinstance(field, ast.Call):
+        require(isinstance(field.func, ast.Name) and field.func.id in ("public_refund", "public_bounty")
                 and len(field.args) == 1 and not field.keywords, "unexpected refund policy")
+        policy = field.func.id
         field = field.args[0]
+    bounty = policy == "public_bounty"
     require(isinstance(src, ast.Name) and isinstance(dst, ast.Name) and src.id != dst.id
             and isinstance(field, ast.Attribute) and isinstance(field.value, ast.Name)
             and field.value.id == src.id and entry.writes == (src.id, dst.id)
             and {"mut", "owned"} <= set(accounts[src.id]) and "prefix" not in accounts[src.id]
             and "mut" in accounts[dst.id], "wrong fixed close roles")
     signed = "signer" in accounts[dst.id]
-    require((signed or public) and signed == ("signer" in program.accounts[dst.id].flags),
+    require((signed or policy is not None) and signed == ("signer" in program.accounts[dst.id].flags),
             "wrong fixed close signature policy")
     fields, width = packed(accounts[src.id], records)
     role = program.accounts[src.id]
-    require(32 <= width <= 4096 and role.size == width and field.attr in fields
-            and fields[field.attr].kind == "pubkey", "wrong fixed close layout")
+    kind, span = ("u8", 1) if bounty else ("pubkey", 32)
+    require({"mut", "owned"} <= role.flags <= {"mut", "owned", "signer"}
+            and {"mut"} <= program.accounts[dst.id].flags <= {"mut", "owned", "signer"},
+            "wrong physical fixed close roles")
+    require(span <= width <= 4096 and role.size == width and field.attr in fields
+            and fields[field.attr].kind == kind and field.attr not in ("key", "owner"),
+            "wrong fixed close layout")
     offset = 88 + fields[field.attr].offset
-    require(role.fields[field.attr] == (offset, "pubkey"), "wrong fixed close authority")
-    return Effect(src.id, dst.id, field.attr, offset, width, public, signed)
+    require(88 <= offset <= 88 + width - span and role.fields.get(field.attr) == (offset, kind),
+            "wrong fixed close authority")
+    return Effect(src.id, dst.id, field.attr, offset, width, policy == "public_refund", signed, bounty)
 
 
 @lru_cache(maxsize=256)
-def prove(width, authority, credit, clears):
+def prove(width, authority, credit, clears, *, public_bounty=False):
     """Compare the decoded stores to the write set at an arbitrary byte address."""
     import z3 as z
 
     limit = 1 << 64
     src, dst, length, a, b, at = z.Ints("src dst length debit balance address")
     old = z.Int("old_byte")
-    key = z.Bool("all_four_words_equal")
+    require(type(public_bounty) is bool, "invalid fixed close policy")
+    if public_bounty:
+        # LDXB returns an unsigned byte in a 64-bit register. JNE against
+        # the exact immediate 1 must reject every other byte, including 2.
+        flag = z.BitVec("stored_flag", 8)
+        rejected = z.ZeroExt(56, flag) != z.BitVecVal(1, 64)
+        allowed = flag == 1
+    else:
+        allowed = z.Bool("all_four_words_equal")
+        rejected = z.Not(allowed)
     end, other = src + 88 + width, dst + 88 + length
     domain = z.And(0 <= src, 0 <= dst, length >= 0, end < limit, other < limit,
                    z.Or(end <= dst, other <= src), 0 <= a, a < limit, 0 <= b, b < limit,
@@ -92,7 +111,7 @@ def prove(width, authority, credit, clears):
     # Two unsigned operands require at most one wrap.
     total = z.If(a + b < limit, a + b, a + b - limit)
     overflow = total < b
-    commit = z.And(key, z.Not(overflow))
+    commit = z.And(z.Not(rejected), z.Not(overflow))
 
     # Prove the frame for every byte projection, including little endian.
     # The exact opcode fixes the store width. Congruence relies on the
@@ -104,19 +123,22 @@ def prove(width, authority, credit, clears):
 
     hit = z.And(dst + credit <= at, at < dst + credit + 8)
     actual = z.If(hit, store_word(credit, total), old)
-    bounds = [88 <= authority, authority + 32 <= 88 + width,
+    span = 1 if public_bounty else 32
+    bounds = [span <= width <= 4096, 88 <= authority, authority + span <= 88 + width,
               72 <= credit, credit + 8 <= 80]
     for offset, count in clears:
         bounds.extend([40 <= offset, count > 0, offset + count <= 88 + width])
         actual = z.If(z.And(src + offset <= at, at < src + offset + count), 0, actual)
     expected = z.If(z.And(src + 40 <= at, at < end), 0,
                     z.If(z.And(dst + 72 <= at, at < dst + 80), store_word(72, a+b), old))
-    theorem = z.And(*bounds, overflow == (a+b >= limit),
-                    z.Implies(commit, z.And(total == a+b, actual == expected)))
+    should_commit = z.And(allowed, a+b < limit)
+    theorem = z.And(*bounds, overflow == (a+b >= limit), rejected == z.Not(allowed),
+                    commit == should_commit, z.Implies(commit, total == a+b),
+                    z.If(commit, actual, old) == z.If(should_commit, expected, old))
     solver = z.Solver()
     solver.set(timeout=5000)
     solver.add(domain)
-    for witness in (commit, z.And(key, overflow), z.Not(key)):
+    for witness in (commit, z.And(allowed, overflow), z.Not(allowed)):
         require(solver.check(witness) == z.sat, "missing fixed close witness")
     result = solver.check(z.Not(theorem))
     require(result == z.unsat, f"unproved fixed close effect ({result})")
@@ -150,11 +172,22 @@ def inspect_close(source, typed, compiler, code, incoming, *, start, size, retai
         instruction(code, fail, 0xb7, imm=error)
         instruction(code, fail+1, 0x95)
 
-    for i in range(0, 32, 8):
-        instruction(code, pc, 0x79, 2, x, spec.offset+i)
-        instruction(code, pc+1, 0x79, 3, y, 8+i)
+    authority_pc = pc
+    if spec.bounty:
+        # The sole entry into this linear effect is its first instruction.
+        # Both failure edges must leave it before the first store.
+        require(not any(incoming.get(dest) for dest in range(begin+1, ret)),
+                "jump inside fixed close bounty")
+        instruction(code, pc, 0x71, 2, x, spec.offset)
+        instruction(code, pc+1, 0xb7, 3, imm=1)
         guard(pc+2, 0x5d, 9)
         pc += 3
+    else:
+        for i in range(0, 32, 8):
+            instruction(code, pc, 0x79, 2, x, spec.offset+i)
+            instruction(code, pc+1, 0x79, 3, y, 8+i)
+            guard(pc+2, 0x5d, 9)
+            pc += 3
     instruction(code, pc, 0x79, 2, x, 72)
     instruction(code, pc+1, 0x79, 3, y, 72)
     instruction(code, pc+2, 0x0f, 2, 3)
@@ -201,9 +234,10 @@ def inspect_close(source, typed, compiler, code, incoming, *, start, size, retai
     require(pc+2 == ret, "unexpected fixed close suffix")
     instruction(code, pc, 0xb7)
     instruction(code, pc+1, 0x95)
-    prove(spec.width, spec.offset, credit, tuple(clears))
+    prove(spec.width, spec.offset, credit, tuple(clears), public_bounty=spec.bounty)
     return dict(account=spec.source, recipient=spec.recipient, authority=spec.field,
-                public_refund=spec.public, recipient_signer=spec.signed,
+                public_refund=spec.public, public_bounty=spec.bounty, recipient_signer=spec.signed,
+                authority_pc=authority_pc, authority_width=1 if spec.bounty else 32,
                 authority_offset=spec.offset, data_bytes=spec.width, start=begin, end=end,
                 credit_pc=credit_pc, stores=stores, memset_pc=memset,
                 zero_range=[40, 88+spec.width], credit_range=[72, 80])

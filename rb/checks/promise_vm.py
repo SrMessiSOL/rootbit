@@ -252,7 +252,7 @@ def execute_composed(code, memory, fields, **options):
 def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False, clear_regions=False,
             _cut=False, _initial=None, _visits=None, initial_guard=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
-    check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
+    check(type(clear_regions) is bool and type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
           "invalid syscall observation context")
     check(type(local_calls) is bool, "expected explicit local-call policy")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
@@ -429,9 +429,13 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                 check(pc < len(code) and code[pc][:3] == (0, 0, 0), "invalid wide immediate")
                 regs[dst] = word((imm & 0xffffffff) + (code[pc][3] << 32))
                 pc += 1
-            elif op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple):
-                kind, start = regs[dst]
-                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src]))
+            elif (op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple)
+                  or op == 0x0f and isinstance(regs[src], tuple)):
+                # ADD64 accepts either order for a single base and a
+                # concrete displacement. SUB64 requires the base on the left.
+                left = isinstance(regs[dst], tuple)
+                kind, start = regs[dst if left else src]
+                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src if left else dst]))
                 check(z.is_bv_value(delta), "symbolic pointer offset is outside fixed ABI proof")
                 n = delta.as_signed_long()
                 check(-(1 << 31) <= n < (1 << 31), "pointer offset outside fixed ABI proof")

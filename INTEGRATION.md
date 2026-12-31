@@ -5,6 +5,9 @@ for this round of compiler and application work. Its signed integration
 commit builds on [#131](https://github.com/SrMessiSOL/rootbit/pull/131)
 at `2ef0342` and brings in verifier work from
 [#126](https://github.com/SrMessiSOL/rootbit/pull/126) at `449fcdc`.
+The follow-up carries [#132](https://github.com/SrMessiSOL/rootbit/pull/132)
+from `8b78fb6` and includes [Ratum](interop/ratum/README.md),
+[Crust](interop/crust/README.md) and [migration cases](tests/test_migration_review.py).
 See the [consolidation record](CONSOLIDATION.md) for the ancestry and
 the [first program](README.md#run-the-counter-from-the-experimental-checkout)
 for checkout and CLI commands.

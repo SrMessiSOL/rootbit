@@ -92,7 +92,7 @@ See [binary architecture](BINARY.md), [editor support](editor/README.md) and the
 
 [4.0 dashboard](https://rootbit.org/4.0/#compute) · [Experimental compiler measurements](scale/matrix/OPERAND_REUSE.md) · [Dispatch costs](scale/matrix/SCAN_PROFILE.md)
 
-[Enter the community benchmark challenge](CHALLENGE.md) · [Interactive dashboard](https://rootbit.org/benchmarks/#full)
+[Historical benchmark methods](CHALLENGE.md) · [Interactive dashboard](https://rootbit.org/benchmarks/#full)
 
 **Rootbit 3.5** · [Full suite](https://rootbit.org/benchmarks/) and [verification](https://rootbit.org/verification/). The opt-in range build averages 139.963 CU over 140,000 accepted inputs. Its 8,392-byte ELF has linked acceptance and output proofs for all 14 finance operations under the [documented assumptions](compare/RANGE35.md).
 
@@ -106,7 +106,7 @@ The [32-operation study](compare/README.md) replays 10,000 paired inputs per ope
 | Rootbit 2.6 compact | 45.492 | 48 | 49 | 599 B |
 | Handwritten sBPF | 46.739 | 49 | 50 | 603 B |
 
-The historical v3.4 [14-operation comparison](compare/fused34-finance.json) uses 10,000 accepted inputs per operation across twelve implementations. Rootbit still leads the previous ten rivals on all 140,000 inputs. Crust averages 154.334 CU and leads on 28,123 paired cases. Rootbit has the smallest full ELF at 8,840 bytes. These are synthetic workloads. See the [challenge](CHALLENGE.md) to contribute a port.
+The historical v3.4 [14-operation comparison](compare/fused34-finance.json) uses 10,000 accepted inputs per operation across twelve implementations. Its synthetic workloads and pinned versions limit the conclusions to that study. See the [program matrix](scale/matrix/README.md) for the current experiments and [verification review](REVIEW48.md) for their limits.
 
 [Open the Playground](https://rootbit.org/playground/) to compile, profile and download an ELF in your browser. Supported examples run in a local LiteSVM worker. Measured CU appear separately from estimated instruction counts. The dashboard reports LiteSVM measurements.
 

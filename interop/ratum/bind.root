@@ -1,0 +1,17 @@
+program bind
+input unlock_slot:u64
+account authority signer
+account vault mut owned disc:u64 authority:pubkey token_account:pubkey unlock_slot:u64 bump:u8
+account src token
+pda vault = ["vault", authority.key, src.key]
+ensures vault.authority == authority.key
+ensures vault.token_account == src.key
+ensures vault.unlock_slot == unlock_slot
+ensures vault.disc == 3616443609480708434
+ensures vault.bump == old(vault.bump)
+require vault.disc == 0
+vault.authority = authority.key
+vault.token_account = src.key
+vault.unlock_slot = unlock_slot
+vault.disc = 3616443609480708434
+accept

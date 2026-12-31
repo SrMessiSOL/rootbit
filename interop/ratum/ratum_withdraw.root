@@ -1,0 +1,30 @@
+program ratum_withdraw
+input disc:u64 amount:u64
+account authority signer
+account vault owned disc:u64 authority:pubkey token_account:pubkey unlock_slot:u64 bump:u8
+account src mut token
+account dst mut token
+account time clockvar
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda vault = ["vault", authority.key, src.key]
+invariant src.balance + dst.balance == old(src.balance) + old(dst.balance)
+ensures signed(authority) == 1
+ensures derived(vault) == 1
+ensures calls() == 1
+ensures vault.authority == authority.key
+ensures vault.token_account == src.key
+ensures src.authority == vault.key
+ensures dst.balance == old(dst.balance) + amount
+ensures time.slot >= vault.unlock_slot
+require disc == 3627458478094960983
+require amount > 0
+require vault.disc == 3616443609480708434
+require vault.authority == authority.key
+require vault.token_account == src.key
+require src.authority == vault.key
+require src.mint == dst.mint
+require time.slot >= vault.unlock_slot
+require src.balance >= amount
+require dst.balance <= 18446744073709551615 - amount
+invoke(spl, [write(src), write(dst), sign(vault)], [u8(3), u64(amount)])
+accept
