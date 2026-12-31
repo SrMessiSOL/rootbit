@@ -47,8 +47,9 @@ def run(action, source, profile=None, **args):
         # source label from a promise as a local path or module.
         _, layout, statements = parse(raw)
         program = Program(blob)
-        sizes, views = match_layout(program, layout)
-        proof = establish(program, elf, statements, metadata_sizes=sizes, read_views=views)
+        sizes, views, tails, words = match_layout(program, layout)
+        proof = establish(program, elf, statements, metadata_sizes=sizes, read_views=views,
+                          tails=tails, word_views=words)
         report.update(verification=proof, ok=proof["status"] == "proved",
                       scope="ELF under the declared fixed ABI", promise_sha256=sha256(raw).hexdigest())
     elif action == "client":

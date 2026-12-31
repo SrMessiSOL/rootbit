@@ -24,6 +24,23 @@ async function devnetSlot() {
   return rpcNumber(await rpc<number>('getSlot', { commitment: 'confirmed' }))
 }
 
+function simulationFailure(error: unknown) {
+  // Instruction 0 creates an ATA. Only interpret the escrow handler's codes.
+  const issue = error && typeof error === 'object' && 'InstructionError' in error
+    ? error.InstructionError : null
+  if (Array.isArray(issue) && issue[0] === 1) {
+    const code = issue[1]?.Custom
+    const reasons = new Map([
+      [7001, 'The expiry differs from the stored deadline. Look up the escrow again.'],
+      [7002, 'Check the amount in raw token units.'],
+      [7003, 'Check the current slot against the expiry and review the available action again.'],
+      [7004, 'Check the remaining balance before settling or closing.'],
+    ])
+    if (reasons.has(code)) return 'Simulation failed. Escrow ' + code + '. ' + reasons.get(code)
+  }
+  return 'Simulation failed. ' + JSON.stringify(error)
+}
+
 async function confirmation(signature: string, check: () => void) {
   type Status = { confirmationStatus: string | null; err: unknown }
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -224,7 +241,7 @@ class EscrowModel {
           })
         check()
         if (result.value.err !== null) {
-          throw new Error('Simulation failed. ' + JSON.stringify(result.value.err))
+          throw new Error(simulationFailure(result.value.err))
         }
         if (result.value.unitsConsumed !== undefined) units = rpcNumber(result.value.unitsConsumed)
       }

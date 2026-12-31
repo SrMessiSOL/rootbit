@@ -44,8 +44,10 @@ export function decodeOwned<T>(
   account: { address: string; owner: string; data: Uint8Array } | null,
   decode: (data: Uint8Array) => T
 ): T {
-  if (!account || !expected.address || !expected.owner ||
-      account.address !== expected.address || account.owner !== expected.owner)
-    throw new Error('Unexpected Rootbit account or owner')
+  if (!account) throw new Error('Missing Rootbit account')
+  if (!expected.address || account.address !== expected.address)
+    throw new Error('Unexpected Rootbit account address')
+  if (!expected.owner || account.owner !== expected.owner)
+    throw new Error('Unexpected Rootbit account owner')
   return decode(account.data)
 }

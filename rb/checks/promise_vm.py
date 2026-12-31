@@ -1,10 +1,11 @@
 """Forward execution of a fixed-account ELF with relocatable ABI pointers."""
 import struct
+from dataclasses import dataclass
 import z3 as z
 
 from rb.branches import _fixed_abi, compare, math, word
 from rb.language import check
-from rb.sbpf import ALU, JUMPS, LOAD, STORE, LOG64, elf
+from rb.sbpf import ALU, JUMPS, LOAD, STORE, LOG64, MEMSET, elf
 
 CLOCK_SYSVAR = 0xd56b5fe9
 EVENT_KEY = (0, 0, 0)
@@ -16,13 +17,13 @@ BRANCH = {v: compare[k] for k, v in JUMPS.items()}
 ARITH = {v: math[k] for k, v in ALU.items()}
 
 
-def entry(program, image, *, context=False, metadata_sizes=None, read_views=None):
+def entry(program, image, *, context=False, metadata_sizes=None, read_views=None, tails=None, word_views=None):
     """Use a valid serialized layout, varying privileges independently of declarations."""
-    extended = context or bool(metadata_sizes) or bool(read_views) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
+    extended = context or bool(word_views) or bool(tails) or bool(metadata_sizes) or bool(read_views) or any(t == "pubkey" for a in program.accounts.values() for _,t in a.fields.values()) or any(t == "pubkey" for _,t in program.inputs.values()) or len(program.accounts) == 1 and (
         next(iter(program.accounts.values())).flags != {"signer", "mut", "owned"}
         or any(t not in ("u8","u64") for _,t in next(iter(program.accounts.values())).fields.values()))
     if len(program.accounts) > 1 or extended:
-        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes, read_views=read_views)
+        return fixed_multi_entry(program, image, metadata=extended, metadata_sizes=metadata_sizes, read_views=read_views, tails=tails, word_views=word_views)
     check(len(program.accounts) == 1 and next(iter(program.accounts.values())).flags == {"signer", "mut", "owned"},
           "expected one signer mut owned account")
     code, memory, env, _, fields = _fixed_abi(program, image, allow_functions=True)
@@ -42,7 +43,7 @@ def entry(program, image, *, context=False, metadata_sizes=None, read_views=None
 
 
 
-def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, read_views=None):
+def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, read_views=None, tails=None, word_views=None):
     """Symbolic scalar data on a valid, distinct, fixed-size loader ABI.
 
     Count, sizes, non-duplicate encoding and input extent are assumptions.
@@ -61,7 +62,12 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
     cursor = 8
     read_views=frozenset(read_views or ())
     matched_views=set()
+    word_views=dict(word_views or {})
+    matched_words=set()
+    check(not set(word_views)&read_views,"overlapping region/key views")
     metadata_sizes = dict(metadata_sizes or {})
+    tails=dict(tails or {})
+    check(set(tails)<=set(program.accounts) and not set(tails)&set(metadata_sizes),"unknown prefix extent")
     check(set(metadata_sizes) <= set(program.accounts), "unknown metadata-only account")
     def put(offset, width, value):
         loc = (1,offset,width)
@@ -80,11 +86,13 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
         env[key] = z.Concat(*reversed(values))
         return [put(at+8*i,8,value) for i,value in enumerate(values)]
     for name, a in program.accounts.items():
-        size = metadata_sizes.get(name,a.size)
+        size = a.minimum+tails[name] if name in tails else metadata_sizes.get(name,a.size)
         check(type(size) is int and 0 <= size <= 10*1024*1024
-              and (a.size == size and a.size > 0 and name not in metadata_sizes or
+              and (name in tails and "prefix" in a.flags and a.size is None and a.minimum>0 and a.minimum%8==0
+                   and type(tails[name]) is int and 8<=tails[name]<=4096 and tails[name]%8==0 or
+                   a.size == size and a.size > 0 and name not in metadata_sizes or
                    a.size is None and not a.fields and name in metadata_sizes and "mut" not in a.flags)
-              and a.flags <= {"signer","mut","owned"}
+              and a.flags <= ({"signer","mut","owned","prefix"} if name in tails else {"signer","mut","owned"})
               and not a.alias and not a.target and not a.pinned and not a.interface
               and ("mut" not in a.flags or "owned" in a.flags), "unsupported fixed account")
         put(cursor,1,word(255))
@@ -109,6 +117,16 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
         put(cursor+80,8,word(size))
         for field,(offset,kind) in a.fields.items():
             key = name+"."+field
+            if key in word_views:
+                extent=word_views[key]
+                check(type(extent) is int and 8<=extent<=4096 and extent%8==0 and offset%8==0
+                      and kind=="opaque"+str(extent),"invalid fixed word view")
+                matched_words.add(key)
+                for i in range(extent//8):
+                    lane=key+".__word"+str(i)
+                    loc=scalar_field(lane,cursor+offset+8*i,"u64")
+                    fields[loc]=lane
+                continue
             if key in read_views:
                 check(kind=="opaque32","expected exact read-only key view")
                 matched_views.add(key)
@@ -119,8 +137,15 @@ def fixed_multi_entry(program, image, *, metadata=False, metadata_sizes=None, re
             cells = key_field(key,cursor+offset) if kind == "pubkey" else [scalar_field(key,cursor+offset,kind)]
             for loc in cells:
                 fields[loc] = key
+        if name in tails:
+            for i in range(tails[name]//8):
+                key=name+".__tail"+str(i)
+                check(key not in env,"tail field name collision")
+                loc=scalar_field(key,cursor+88+a.minimum+8*i,"u64")
+                fields[loc]=key
         cursor += 10336 + ((size + 7) & ~7)
     check(matched_views==read_views,"unknown read-only key view")
+    check(matched_words==set(word_views),"unknown fixed word view")
     put(cursor,8,word(program.input_size))
     cursor += 8
     for name,(offset,kind) in program.inputs.items():
@@ -157,9 +182,77 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False):
+@dataclass
+class CallBoundary:
+    """An actual reached call entry, with the complete symbolic VM state."""
+    call_pc: int
+    state: tuple
+
+
+def guarded_goal(guard, violation):
+    """Specialize a violation using facts from its own path, never globally.
+
+    Keep the original guard in the solver formula, so every SAT witness
+    remains a witness of the original obligation. Concat equalities are
+    split into their component lanes (for any bit-vector aggregate).
+    """
+    guard = z.simplify(guard, split_concat_eq=True)
+    violation = z.simplify(violation, split_concat_eq=True)
+    facts = []
+    def flatten(term):
+        if z.is_and(term):
+            for child in term.children():
+                flatten(child)
+        else:
+            facts.append(term)
+    flatten(guard)
+    substitutions = {}
+    for fact in facts:
+        if z.is_not(fact):
+            atom = fact.arg(0)
+            substitutions[atom.get_id()] = (atom, z.BoolVal(False))
+        elif not z.is_true(fact) and not z.is_false(fact):
+            substitutions[fact.get_id()] = (fact, z.BoolVal(True))
+            if z.is_eq(fact):
+                left, right = fact.children()
+                if z.is_bv_value(left):
+                    left, right = right, left
+                if z.is_bv(left) and not z.is_bv_value(left) and z.is_bv_value(right):
+                    substitutions[left.get_id()] = (left, right)
+    if substitutions:
+        violation = z.substitute(violation, *substitutions.values())
+    return z.simplify(z.And(guard, violation), local_ctx=True, split_concat_eq=True)
+
+
+def execute_composed(code, memory, fields, **options):
+    """Split at reached first local calls, without recompiling or slicing ELF.
+
+    Returns direct prefix exits and (boundary, suffix exits) groups. The
+    caller must prove prefix coverage and coverage conditional on every
+    boundary guard. All state, including frame and return PC, is transferred.
+    A prefix may reject directly; no presumed route is introduced.
+    """
+    visits = [0]
+    direct, groups = [], []
+    for row in execute(code, memory, fields, _cut=True, _visits=visits, **options):
+        if isinstance(row, CallBoundary):
+            # The dispatcher/call prefix must not modify user-visible fields
+            # or emit events. All actual machine state still flows onward.
+            _, _, state, _, _, _ = row.state
+            check(all(z.eq(state[loc], memory[loc]) for loc in fields)
+                  and state.get(EVENT_KEY, ()) == memory.get(EVENT_KEY, ()),
+                  "call prefix modified observable state")
+            groups.append((row, list(execute(code, memory, fields, _initial=row.state,
+                                             _visits=visits, **options))))
+        else:
+            direct.append(row)
+    return direct, groups
+
+
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False, clear_regions=False,
+            _cut=False, _initial=None, _visits=None, initial_guard=None):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
-    check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
+    check(type(clear_regions) is bool and type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
           "invalid syscall observation context")
     check(type(local_calls) is bool, "expected explicit local-call policy")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
@@ -173,15 +266,21 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
         solver.add(guard)
         check(solver.check() == z.unsat, "inconclusive: feasible or unknown path exceeds backward-edge budget")
 
+    check(initial_guard is None or z.is_bool(initial_guard), "expected Boolean input partition")
     regs = {i: z.FreshConst(z.BitVecSort(64)) for i in range(10)}
     regs.update({1: (1, 0), 10: (10, 0)})
-    pending = [(0, regs, memory.copy(), z.BoolVal(True), 0, ())]
-    visits = 0
+    if _initial is not None:
+        pc, r, m, guard, budget, frames = _initial
+        pending = [(pc, r.copy(), m.copy(), guard, budget, frames)]
+    else:
+        pending = [(0, regs, memory.copy(), z.BoolVal(True) if initial_guard is None else initial_guard, 0, ())]
+    visits = _visits if _visits is not None else [0]
     while pending:
         pc, regs, mem, guard, back_edges, frames = pending.pop()
         while True:
-            visits += 1
-            check(0 <= pc < len(code) and visits <= 20000, "unsupported or excessive paths")
+            visits[0] += 1
+            check(0 <= pc < len(code), "program counter outside image")
+            check(visits[0] <= 20000, f"unsupported or excessive paths: symbolic path budget exhausted at pc {pc} with {len(pending)} pending states")
             op, pair, off, imm = code[pc]
             pc += 1
             dst, src = pair & 15, pair >> 4
@@ -218,6 +317,21 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                           and loc[1] % 8 == 0, "clock buffer outside private frame")
                     for i in range(5):
                         mem[loc[0],loc[1]+8*i,8] = clock if i == 0 else z.FreshConst(z.BitVecSort(64))
+                elif syscall == MEMSET and clear_regions:
+                    # A successful fixed-length zero fill of modeled writable
+                    # account cells only. No opaque bytes, stack, metadata,
+                    # partial cells or pointer escapes are admitted.
+                    dest=address(regs[1],0,8)
+                    value=z.simplify(scalar(regs[2]))
+                    count=z.simplify(scalar(regs[3]))
+                    check(dest[0]==1 and z.is_bv_value(value) and value.as_long()==0
+                          and z.is_bv_value(count) and 0<count.as_long()<=4096 and count.as_long()%8==0,
+                          "unsupported clear extent")
+                    for offset in range(0,count.as_long(),8):
+                        loc=(1,dest[1]+offset,8)
+                        check(loc in fields and writable_fields is not None and loc in writable_fields,
+                              "clear outside modeled writable cells")
+                        mem[loc]=word(0)
                 elif syscall == LOG64 and observe_event:
                     event = tuple(scalar(regs[i]) for i in range(1,6))
                     mem[EVENT_KEY] = (*mem.get(EVENT_KEY,()),event)
@@ -237,7 +351,11 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                       "unsupported external or local call")
                 frames += ((pc, tuple(regs[r] for r in range(6, 11))),)
                 regs[10] = (10 + len(frames), 0)
+                call_pc = pc - 1
                 pc += imm
+                if _cut and len(frames) == 1:
+                    yield CallBoundary(call_pc, (pc, regs, mem, guard, back_edges, frames))
+                    break
                 continue
             if op == 5 or base in BRANCH:
                 check((back_edge_limit is not None or off >= 0) and 0 <= pc + off < len(code),
@@ -260,14 +378,19 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                     pc += off
                     back_edges += cost
                 elif not z.is_false(take):
-                    taken = z.And(guard, take)
-                    if exhausted:
-                        # An exhausted branch may be dropped only if its complete
-                        # path condition is UNSAT. SAT and UNKNOWN fail closed.
-                        dead_path(taken)
-                    else:
-                        pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost, frames))
-                    guard = z.And(guard, z.Not(take))
+                    # A repeated or implied test may be constant under this
+                    # path. Keep the entire specialized guard; discard only
+                    # syntactic false, never SAT/UNKNOWN or a heuristic guess.
+                    taken = guarded_goal(guard, take)
+                    remaining = guarded_goal(guard, z.Not(take))
+                    if not z.is_false(taken):
+                        if exhausted:
+                            dead_path(taken)
+                        else:
+                            pending.append((pc + off, regs.copy(), mem.copy(), taken, back_edges + cost, frames))
+                    if z.is_false(remaining):
+                        break
+                    guard = remaining
                 continue
             if op in WRITE or op == 0x7a:
                 size = 8 if op == 0x7a else WRITE[op]
@@ -306,9 +429,13 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                 check(pc < len(code) and code[pc][:3] == (0, 0, 0), "invalid wide immediate")
                 regs[dst] = word((imm & 0xffffffff) + (code[pc][3] << 32))
                 pc += 1
-            elif op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple):
-                kind, start = regs[dst]
-                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src]))
+            elif (op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple)
+                  or op == 0x0f and isinstance(regs[src], tuple)):
+                # ADD64 accepts either order for a single base and a
+                # concrete displacement. SUB64 requires the base on the left.
+                left = isinstance(regs[dst], tuple)
+                kind, start = regs[dst if left else src]
+                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src if left else dst]))
                 check(z.is_bv_value(delta), "symbolic pointer offset is outside fixed ABI proof")
                 n = delta.as_signed_long()
                 check(-(1 << 31) <= n < (1 << 31), "pointer offset outside fixed ABI proof")

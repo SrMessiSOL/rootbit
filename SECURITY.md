@@ -5,6 +5,8 @@ Rootbit 4.1 RC1 is an unaudited development tool. Do not use it with valuable as
 Review the [verification assumptions](verified/README.md) before relying on a proof. The trusted base includes the IR model, compiler, solver, token behavior and runtime.
 ## Trust boundaries
 
+* [Explicit cleanup](scale/PUBLIC_BOUNTY.md) pays the entire record balance to any distinct writable destination when the stored byte is 1. The application must check the type, finality and absence of outstanding liabilities. Use a stored refund key when the funds belong to a specific party.
+
 * [Fixed retirement](scale/PUBLIC_REFUND.md) transfers the full balance to a stored public key. The three-argument `close` with a bare field requires that recipient to sign. Explicit `public_refund(field)` lets any caller initiate the operation unless the program separately requires a signer. Check the record type, final state, absence of liabilities and origin of the refund key in the application. A linked write check cannot establish eligibility to close.
 
 * Only compile trusted projects and binary IR. The binary decoder is an experimental format parser. The CLI reads local files and can overwrite its selected output. Use a disposable checkout for package and benchmark builds. The editor runs the configured compiler executable in trusted workspaces.

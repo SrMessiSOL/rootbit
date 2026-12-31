@@ -1,7 +1,6 @@
-# Can you beat Rootbit?
+# Archived community benchmark
 
-Try to lower the compute cost of a Solana program without changing what it does.
-Contributions to any implementation are welcome. The current [leaderboard](https://rootbit.org/#full) is maintained by the Rootbit project. An independent reproduction or a correction to the method is as useful as a faster entry.
+The [v2.3 challenge](https://github.com/SrMessiSOL/rootbit/issues/1) is retired. The instructions below preserve the subsequent v2.6 reproduction method. For current experiments, consult the [matrix](scale/matrix/README.md). Each comparison belongs to its own revision, workload and runtime.
 
 ## Pick a target
 
@@ -24,7 +23,7 @@ runner=$(realpath "${CARGO_TARGET_DIR:-suite/harness/target}/release/decisions")
 python3 compare/score.py "$DATA/candidate.csv"
 ```
 
-Use the slot matching your ABI. The example uses C. Rattle loads kernels.so. Anchor, Quasar and TypeSOL use an eight-byte header. The harness checks the complete output account on every successful input. Publish source and a deterministic build recipe. Reviewers should rebuild locally before running submissions.
+Use the slot matching your ABI. The example uses C. Rattle loads kernels.so. Anchor, Quasar and TypeSOL use an eight-byte header. The harness checks the complete output account on every successful input. Follow [the review process](CONTRIBUTING.md) for third-party sources.
 
 ## What counts
 
@@ -32,8 +31,4 @@ Preserve inputs, outputs, rounding, checked arithmetic, account validation and r
 
 The public corpus is for development. Before adopting a leaderboard change, rerun both versions with fresh seeds and check edge cases independently. Synthetic successes alone do not establish correctness. Report a counterexample if any port disagrees with the intended specification.
 
-## Send an entry
-
-[Open an issue](https://github.com/SrMessiSOL/rootbit/issues/new) with the operation, implementation, baseline commit, source, toolchain, commands, input seed, ELF SHA-256, raw results and a short explanation. Or open a pull request adding the implementation and tests. Keep the reference results unchanged for review. Please report security-sensitive findings privately via [SECURITY.md](SECURITY.md).
-
-This is an ongoing, non-commercial community challenge with no prize or deadline.
+Please report security-sensitive findings privately via [SECURITY.md](SECURITY.md).

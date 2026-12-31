@@ -42,6 +42,11 @@ for the ABI and calls establish with admission partitions enabled. All
 compilation happens in the candidate checkout. Both verifiers share
 ancestry and use Z3. Agreement cross-checks two revisions of the verifier.
 
+The consolidated tree includes the verifier logic from #126. The second
+checkout now exercises that same logic with a different admission schedule
+and independent process, pinned imports and raw inputs. This check can
+catch integration drift. Both sides can share a logic error.
+
 For each original contract both revisions must prove OnlyIf, Works and
 Effect. Changing one ELF byte must stop certification before claims are
 issued. Changing one declared effect must refute Effect while preserving

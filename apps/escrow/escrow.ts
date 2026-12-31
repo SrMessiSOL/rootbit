@@ -111,7 +111,10 @@ export async function positionAt(program: Address, maker: Address, id: string): 
 
 export function timing(action: Action, until: string, current: string) {
   const expired = u64(current, 'Slot') >= u64(until, 'Expiry')
-  if ((action === 'open' || action === 'pay') && expired) throw new Error('Expiry must be in the future.')
+  if (action === 'open' && expired) throw new Error('Choose an expiry after slot ' + current + '.')
+  if (action === 'pay' && expired) {
+    throw new Error('Payment expired at slot ' + until + '. Cancel this review and select Find escrow to review a refund.')
+  }
   if (action === 'refund' && !expired) throw new Error('Refunds are available at or after expiry.')
 }
 

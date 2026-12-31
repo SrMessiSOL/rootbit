@@ -167,10 +167,11 @@
     <ol>
       <li><strong>Open</strong> with a unique numeric ID, a classic SPL mint, a recipient and a future Solana slot. Enter the smallest token units. For a mint with six decimals, 1,000,000 units is one token.</li>
       <li><strong>Pay</strong> the full amount to the fixed recipient before expiry. Only the maker can release the tokens.</li>
-      <li><strong>Refund</strong> any unpaid deposit to the maker at or after expiry. Solana slots measure chain progress, so the deadline is not an exact wall-clock time.</li>
+      <li><strong>Refund</strong> any unpaid deposit to the maker at or after expiry. The maker must sign this step. Expiry alone never moves tokens.</li>
       <li><strong>Close</strong> the settled escrow to recover rent and sweep any additional tokens back to the maker.</li>
     </ol>
-    <p>The demo runs in this tab and resets when you reload or change networks. Devnet uses a connected test wallet and an independently deployed program.</p>
+    <p>Try both paths in Demo. Open an escrow and pay the recipient. Open another and choose <strong>Advance demo to expiry</strong> to refund it. Reloading or switching networks resets the demo.</p>
+    <p>Devnet requires a connected test wallet and a configured program. The downloadable preview keeps transaction submission disabled.</p>
   </dialog>
 </body>
 </html>

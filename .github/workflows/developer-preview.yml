@@ -1,0 +1,304 @@
+name: Rootbit Developer Preview
+on:
+  push:
+    branches: [experiment/consolidate-language]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build twice and replay both wallet paths from the installed CLI
+    outputs:
+      filename: ${{ steps.archive.outputs.filename }}
+      digest: ${{ steps.archive.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned build tools
+        run: python -m pip install --require-hashes --only-binary=':all:' --no-deps -r tools/security/distribution.lock -r tools/security/litesvm.lock
+      - name: Package the unmodified compiler sources
+        run: python -I -B tools/preview/build.py "$RUNNER_TEMP/preview"
+      - name: Generate the VSIX and compare installed wallet artifacts with the checkout
+        run: |
+          set -euo pipefail
+          python -B tools/package.py
+          python -m venv "$RUNNER_TEMP/installed"
+          export ROOTBIT_PREVIEW_CLI="$RUNNER_TEMP/installed/bin/rootbit"
+          (cd "$RUNNER_TEMP/preview" && "$RUNNER_TEMP/installed/bin/python" -m pip install --only-binary=:all: --require-hashes -r requirements.txt)
+          bash apps/escrow/ci.sh
+          python -I -B tools/preview/assemble.py "$RUNNER_TEMP/preview" "$RUNNER_TEMP/escrow"
+      - name: Seal the downloadable candidate
+        id: archive
+        run: python -I -B tools/preview/candidate.py "$RUNNER_TEMP/preview" "$RUNNER_TEMP/candidate"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: preview-wallet-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/escrow/browser-replay.json
+            ${{ runner.temp }}/escrow/browser-wire.json
+            ${{ runner.temp }}/escrow/generated/manifest.json
+            ${{ runner.temp }}/escrow/generated/program.so
+            ${{ runner.temp }}/escrow/screenshots/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+          if-no-files-found: error
+
+  fresh:
+    needs: build
+    name: ZIP only on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: preview-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify and extract in a new folder without a checkout
+        env:
+          FILENAME: ${{ needs.build.outputs.filename }}
+          EXPECTED: ${{ needs.build.outputs.digest }}
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, zipfile
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          (temp / "evidence").mkdir()
+          root = temp / "Fresh Preview"
+          root.mkdir()
+          path = temp / "candidate" / os.environ["FILENAME"]
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          assert not pathlib.Path(".git").exists() and digest(path) == os.environ["EXPECTED"]
+          with zipfile.ZipFile(path) as archive:
+              archive.extractall(root)
+          assert json.loads((root / "preview.json").read_bytes())["revision"] == os.environ["GITHUB_SHA"]
+          expected = {line[66:]:line[:64] for line in (root / "SHA256SUMS").read_text().splitlines()}
+          assert expected == {p.relative_to(root).as_posix():digest(p) for p in root.rglob("*")
+                              if p.is_file() and p != root / "SHA256SUMS"}
+          print(path.name, digest(path), len(expected), "verified files")
+      - name: Install, compile and exercise Door with the packaged launcher
+        working-directory: ${{ runner.temp }}/Fresh Preview
+        run: python -I -B start.py --check --report "${{ runner.temp }}/evidence/door.json"
+      - name: Follow the counter and Kit tutorials and exercise the browser
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/Fresh Preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+          rootbit doctor
+          rootbit template counter demo
+          (
+            cd demo
+            rootbit test
+            rootbit build --profile experimental
+            rootbit certify counter.promise --profile experimental --against build/main.so
+          )
+          (cd vault && rootbit bundle && rootbit bundle --check)
+          (cd door && rootbit bundle && rootbit bundle --check)
+          (
+            cd vault/client
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run check -- ../../door/client.ts
+            node demo.ts
+          )
+          python -I -B tools/preview/vault_replay.py vault "$RUNNER_TEMP/evidence/vault.json"
+          npm install --prefix "$RUNNER_TEMP" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          cd door
+          python -I -B -u door.py serve --port 8787 > "$RUNNER_TEMP/evidence/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8787/api
+          node browser.mjs "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: fresh-${{ matrix.os }}-${{ github.sha }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn
+
+  toolkit:
+    name: Check editor diagnostics and execute the packaged Kit client in LiteSVM
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+      - name: Verify the ZIP and install the preview
+        id: installed
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          cd "$RUNNER_TEMP/preview"
+          sha256sum --check SHA256SUMS
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+          rootbit doctor
+      - name: Run the VS Code extension with a test host
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          node --check editor/extension.js
+          node --test editor/preview.test.js
+      - name: Build three projects and sign and replay the vault with Kit
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          cd "$RUNNER_TEMP/preview"
+          for project in vault escrow vesting; do
+            (cd "$project" && rootbit bundle && rootbit bundle --check)
+          done
+          (
+            cd vault/client
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run check
+            node demo.ts
+            npm run check -- ../../escrow/build/index.ts ../../vesting/build/index.ts
+          )
+          python -I -B tools/preview/vault_replay.py vault "$RUNNER_TEMP/vault-replay.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-kit-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/vault-replay.json
+            ${{ runner.temp }}/preview/vault/build/
+            ${{ runner.temp }}/preview/escrow/build/
+            ${{ runner.temp }}/preview/vesting/build/
+          if-no-files-found: error
+
+  install:
+    needs: build
+    name: Clean install on ${{ matrix.os }} with Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: '3.10'
+          - os: ubuntu-24.04
+            python: '3.13'
+          - os: windows-2025
+            python: '3.13'
+          - os: macos-15
+            python: '3.13'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/preview
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+      - name: Install in two empty environments and certify the resulting program
+        run: python -I -B tools/preview/try_install.py "${{ runner.temp }}/preview" "${{ runner.temp }}/counter"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: counter-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/counter
+          if-no-files-found: error
+
+  replay:
+    name: Compare Door receipts and counter ELFs across hosts and replay the counter
+    needs: [install, fresh]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: counter-*
+          path: ${{ runner.temp }}/counters
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: fresh-*-${{ github.sha }}
+          path: ${{ runner.temp }}/fresh
+      - name: Require the same Door ELF and all signed execution receipts on every host
+        shell: python
+        run: |
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "fresh"
+          reference = None
+          for system in ("ubuntu-24.04", "windows-2025", "macos-15"):
+              report = root / f"fresh-{system}-{os.environ['GITHUB_SHA']}" / "door.json"
+              result = json.loads(report.read_bytes())
+              assert result["preview_commit"] == os.environ["GITHUB_SHA"]
+              assert len(result["cases"]) == 19 and sum(r["ok"] for r in result["cases"]) == 6
+              assert reference is None or reference == result, f"Door report changed on {system}"
+              print(system, result["elf_bytes"], result["elf_sha256"], len(result["cases"]))
+              reference = result
+      - name: Compare against the same checkout and replay the signed cases
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/litesvm.lock
+          reference="$RUNNER_TEMP/counters/counter-ubuntu-24.04-3.13/main.so"
+          python -B rootbit.py build rb/templates/counter.root --profile experimental -o "$RUNNER_TEMP/source.so"
+          images=("$RUNNER_TEMP"/counters/counter-*/main.so)
+          test "${#images[@]}" = 4
+          for image in "${images[@]}"; do
+            cmp "$RUNNER_TEMP/source.so" "$image"
+            sha256sum "$image"
+          done
+          python -I -B tools/preview/counter_replay.py "$reference" "$RUNNER_TEMP/counter-replay.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rootbit-Counter-Replay-${{ github.sha }}
+          path: ${{ runner.temp }}/counter-replay.json
+          if-no-files-found: error

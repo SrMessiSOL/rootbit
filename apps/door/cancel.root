@@ -1,0 +1,17 @@
+program door_cancel
+checked integers
+input tag:u8 revision:u64
+account actor signer
+account venue mut owned gate:pubkey capacity:u64 reserved:u64 admitted:u64 revision:u64
+account ticket mut owned venue:pubkey holder:pubkey phase:u64
+
+require tag == 1
+require ticket.venue == venue.key else 7208
+require actor.key == ticket.holder else 7201
+require revision == venue.revision else 7207
+require ticket.phase != 2 else 7206
+require ticket.phase == 1 else 7205
+venue.reserved = venue.reserved - 1
+ticket.phase = 0
+venue.revision = venue.revision + 1
+accept

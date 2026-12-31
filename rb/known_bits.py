@@ -5,6 +5,7 @@ negative offsets of aligned private words. An absent key is unconstrained.
 Branch instructions, traps, memory operations and their order stay intact.
 """
 from .frame_registers import TEMPS, _live
+from .machine_ssa import before_link
 from .registers import ARITH, BRANCH, READ, WRITE, protected, word
 from .sbpf import ALU, FP, JUMPS, LOAD, STORE
 from .schedule import compact
@@ -207,6 +208,12 @@ def _retire(c):
             if not live[end] & (1 << d):
                 erase.update(range(pc, end))
         if not erase:
+            return
+        # On supported bodies, independently account for all uses including
+        # phi operands. SSA can only veto the original liveness decision.
+        graph = before_link(c)
+        if graph is not None and any(version in graph.used for pc in erase
+                                     for version in graph.writes.get(pc, {}).values()):
             return
         compact(c, erase)
 

@@ -1,0 +1,8 @@
+{
+  "profile": "experimental",
+  "handlers": [
+    {"name": "reserve", "tag": 0, "source": "reserve.root"},
+    {"name": "cancel", "tag": 1, "source": "cancel.root"},
+    {"name": "admit", "tag": 2, "source": "admit.root"}
+  ]
+}

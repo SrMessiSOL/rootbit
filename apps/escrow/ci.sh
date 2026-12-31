@@ -10,9 +10,26 @@ cp sdk/index.ts "$app/sdk.ts"
 cp apps/escrow/*.ts apps/escrow/*.mjs "$app/"
 mkdir "$app/dist"
 cp apps/escrow/{index.html,style.css} docs/{manrope.woff2,ibm-plex-sans.woff2,mark.svg,favicon.svg} "$app/dist/"
-d=examples/custody/escrow
-python -B rootbit.py bundle --profile experimental -o "$app/generated" \
-  0="$d/0_open.root" 1="$d/1_pay.root" 2="$d/2_refund.root" 3="$d/3_close.root"
+d="$root/examples/custody/escrow"
+routes=(0="$d/0_open.root" 1="$d/1_pay.root" 2="$d/2_refund.root" 3="$d/3_close.root")
+if [[ -n "${ROOTBIT_PREVIEW_CLI:-}" ]]; then
+  # The app must use the installed clients. Compile outside the source tree.
+  python -B rootbit.py bundle --profile experimental -o "$app/checkout" "${routes[@]}"
+  (
+    cd "$app"
+    unset PYTHONPATH PYTHONHOME
+    export PYTHONNOUSERSITE=1
+    "$ROOTBIT_PREVIEW_CLI" doctor --json | python -I -c '
+import json, os, sys
+if json.load(sys.stdin)["preview_commit"] != os.environ["GITHUB_SHA"]:
+    raise SystemExit("Expected an installed preview of the workflow commit")'
+    "$ROOTBIT_PREVIEW_CLI" bundle --profile experimental -o generated "${routes[@]}"
+    diff -rq checkout generated
+    echo "Installed escrow ELF, manifest, IDLs and TypeScript clients match the checkout."
+  )
+else
+  python -B rootbit.py bundle --profile experimental -o "$app/generated" "${routes[@]}"
+fi
 cd "$app"
 npm ci --ignore-scripts --no-audit --no-fund
 # Install browser build tools outside the application's locked Kit package.

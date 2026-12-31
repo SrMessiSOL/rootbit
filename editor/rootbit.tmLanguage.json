@@ -4,8 +4,8 @@
  {"name":"comment.line.number-sign.rootbit","match":"#.*$"},
  {"name":"string.quoted.double.rootbit","begin":"\"","end":"\"","patterns":[{"name":"constant.character.escape.rootbit","match":"\\\\."}]},
  {"name":"keyword.control.rootbit","match":"\\b(program|type|error|checked|return|as|input|account|struct|enum|exhaustive|let|var|fn|use|pda|callee|if|match|case|else|end|for|in|done|accept|prove|invariant|ensures|require)\\b"},
- {"name":"storage.type.rootbit","match":"\\b(u8|u64|pubkey|signer|owned|mut|token|token2022)\\b"},
- {"name":"support.function.rootbit","match":"\\b(invoke|sign|write|write_sign|read|init|close|create|transfer_checked|transfer_fee_checked|mint_to_checked|burn_checked|program_id)\\b"},
+ {"name":"storage.type.rootbit","match":"\\b([iu](?:8|16|32|64|128|256)|pubkey|signer|owned|mut|fresh|token|token2022|mint2022|clockvar|rentvar)\\b"},
+ {"name":"support.function.rootbit","match":"\\b(invoke|sign|write|write_sign|read|init|close|create|create_pda|close_pda|clock_slot|le64|transfer_checked|transfer_fee_checked|mint_to_checked|burn_checked|program_id)\\b"},
  {"name":"constant.numeric.rootbit","match":"\\b(0x[0-9a-fA-F]+|0b[01]+|[0-9]+)\\b"}
  ]
 }

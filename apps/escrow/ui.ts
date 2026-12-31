@@ -125,9 +125,9 @@ function review(r: Review) {
   const d = dialog('review')
   text('review-title', titles[r.action])
   const explanation = {
-    open: 'Lock the deposit for this recipient until the expiry slot.',
-    pay: 'Release the entire unpaid balance to the recipient.',
-    refund: 'Return the unpaid balance to the maker.',
+    open: 'The maker can pay this recipient before expiry or sign a refund from the expiry slot onward.',
+    pay: 'Release the entire unpaid balance to the fixed recipient before expiry.',
+    refund: 'Return the unpaid balance to the maker. The original recipient receives no tokens.',
     close: 'Close both accounts and return rent and any surplus to the maker.',
   }[r.action]
   text('review-copy', explanation + (demo ? ' This demo stays in this tab.' :
@@ -135,20 +135,22 @@ function review(r: Review) {
   const lines = [
     row('Network', demo ? 'Local demo' : 'Solana Devnet'), row('Escrow ID', r.id),
     row(r.action === 'close' ? 'Surplus' : 'Amount', format(r.action === 'close' ? r.surplus : r.amount) + ' raw units'),
-    row('Recipient', r.action === 'refund' || r.action === 'close' ? r.maker : r.payee, true),
-    row('Token mint', r.mint, true), row('Expiry slot', format(r.until)),
+    r.action === 'refund' || r.action === 'close'
+      ? row('Return to maker', r.maker, true) : row('Recipient', r.payee, true),
+    row('Token mint', r.mint, true), row('Slot / expiry', format(state.slot) + ' / ' + format(r.until)),
   ]
   if (r.fee) lines.push(row('Network fee', format(r.fee) + ' lamports'))
   get('review-details').replaceChildren(...lines)
   get('wire-details').replaceChildren(
     row('Program', state.programId, true), row('Maker', r.maker, true), row('State', r.state, true),
-    row('Custody', r.custody, true), row('Token account', r.wallet, true),
+    row('Custody', r.custody, true), row(r.action === 'open' ? 'Source account' : 'Destination', r.wallet, true),
     row('Remaining', format(r.remaining)), row('Balance', format(r.balance)), row('Surplus', format(r.surplus)),
     row('Unsigned transaction · Base64', r.wire, true))
   text('simulate', r.simulated ? 'Simulated' : state.busy ? 'Simulating…' : 'Simulate')
   text('confirm', demo ? 'Confirm demo' : state.busy && r.simulated ? 'Awaiting wallet…' : 'Sign and send')
-  button('simulate').disabled = state.busy || r.simulated
-  button('confirm').disabled = state.busy || !r.simulated
+  const expired = (r.action === 'open' || r.action === 'pay') && BigInt(state.slot) >= BigInt(r.until)
+  button('simulate').disabled = state.busy || r.simulated || expired
+  button('confirm').disabled = state.busy || !r.simulated || expired
   button('cancel').disabled = state.busy
   message('review-error', state.error)
   const cost = r.units ? ' · ' + format(r.units) + ' CU' : ''

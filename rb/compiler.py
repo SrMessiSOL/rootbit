@@ -1862,7 +1862,7 @@ class Compiler(Assembler):
         return (len(row) == 2 and row[0] == "close" and isinstance(row[1], ast.Call)
                 and len(row[1].args) == 3)
 
-    def close_key_offset(self, call, src, dst):
+    def close_policy(self, call, src, dst):
         """Recheck the authority and effect boundary after physical lowering."""
         suffix = [row[0] for _, row in self.p.body[self.body_index+1:]]
         check(self.typed_integers and not self.blocks and not self.loops and not self.p.group
@@ -1873,26 +1873,30 @@ class Compiler(Assembler):
               "effect before stored-key close")
         key = call.args[2]
         public = isinstance(key, ast.Call)
+        bounty = False
         if public:
-            check(isinstance(key.func, ast.Name) and key.func.id == "public_refund"
-                  and len(key.args) == 1 and not key.keywords, "expected public_refund(source.field)")
+            check(isinstance(key.func, ast.Name) and key.func.id in ("public_refund", "public_bounty")
+                  and len(key.args) == 1 and not key.keywords,
+                  "expected public_refund(source.field) or public_bounty(source.flag)")
+            bounty = key.func.id == "public_bounty"
             key = key.args[0]
         check(src.flags <= {"owned", "mut", "signer"} and ("signer" in dst.flags or public)
               and dst.flags <= {"owned", "mut", "signer"},
               "stored-key close requires fixed source and signed recipient or public_refund")
         check(isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)
               and key.value.id == src.name and key.attr not in ("owner", "key")
-              and key.attr in src.fields and src.fields[key.attr][1] == "pubkey",
+              and key.attr in src.fields and src.fields[key.attr][1] == ("u8" if bounty else "pubkey"),
+              "public_bounty requires a stored source u8 field" if bounty else
               "close requires a stored source pubkey field")
         offset = src.fields[key.attr][0]
-        check(88 <= offset <= 88 + src.size - 32, "incomplete close authority")
+        check(88 <= offset <= 88 + src.size - (1 if bounty else 32), "incomplete close authority")
         # Permit compiler temporaries and read-only scans. In particular, no
         # preceding mutation can choose the refund key during this entry.
         for _, row in self.p.body[:self.body_index]:
             check(row[0] in ("", "let", "var", "require", "if", "else", "end", "for", "while", "done", "break")
                   or (len(row) == 3 and row[1] == "=" and isinstance(row[0], str) and row[0].isidentifier()),
                   "effect before stored-key close")
-        return offset
+        return offset, bounty
 
     def statement(self, words):
         head = words[0]
@@ -2180,9 +2184,13 @@ class Compiler(Assembler):
             elif not bound:check("signer" in src.flags,"close requires the state signature")
             check(src.size is not None and src.size<=4096,"close requires fixed layout up to 4096 bytes")
             if bound:
-                offset = self.close_key_offset(call, src, dst)
+                offset, bounty = self.close_policy(call, src, dst)
             x,y=self.base(src,4),self.base(dst,5)
-            if bound:
+            if bound and bounty:
+                self.load(2,x,offset,1)
+                self.const(3,1)
+                self.check("!=",2,3,9,reg=True)
+            elif bound:
                 self.compare_keys((x, offset), (y, 8), self.error(9))
             self.load(2,x,72)
             self.load(3,y,72)
