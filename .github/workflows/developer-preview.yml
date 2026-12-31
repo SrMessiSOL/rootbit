@@ -251,8 +251,8 @@ jobs:
           if-no-files-found: error
 
   replay:
-    name: Compare all four ELFs and execute the installed counter in LiteSVM
-    needs: install
+    name: Compare Door receipts and counter ELFs across hosts and replay the counter
+    needs: [install, fresh]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -266,6 +266,24 @@ jobs:
         with:
           pattern: counter-*
           path: ${{ runner.temp }}/counters
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: fresh-*-${{ github.sha }}
+          path: ${{ runner.temp }}/fresh
+      - name: Require the same Door ELF and all signed execution receipts on every host
+        shell: python
+        run: |
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "fresh"
+          reference = None
+          for system in ("ubuntu-24.04", "windows-2025", "macos-15"):
+              report = root / f"fresh-{system}-{os.environ['GITHUB_SHA']}" / "door.json"
+              result = json.loads(report.read_bytes())
+              assert result["preview_commit"] == os.environ["GITHUB_SHA"]
+              assert len(result["cases"]) == 19 and sum(r["ok"] for r in result["cases"]) == 6
+              assert reference is None or reference == result, f"Door report changed on {system}"
+              print(system, result["elf_bytes"], result["elf_sha256"], len(result["cases"]))
+              reference = result
       - name: Compare against the same checkout and replay the signed cases
         run: |
           set -euo pipefail

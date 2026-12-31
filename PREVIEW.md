@@ -4,13 +4,13 @@ Build a Solana counter, check four outcomes and verify the compiled program. You
 
 ## Get the preview
 
-Already extracted the archive? Start at step 1 for a counter, or try the interactive app first.
+Get the versioned download and SHA-256 from the [Developer Preview review](https://github.com/SrMessiSOL/rootbit/pull/133). Extract into an empty directory. Start at step 1 for a counter, or try the interactive app first.
 
 ## Run Door without cloning Rootbit
 
 Use Python 3.13 with pip and venv, Node.js 24 with npm and an internet connection. Open your terminal in the extracted directory containing `preview.json`. Run `python3 start.py` on Linux and macOS or `py -3.13 start.py` on Windows. Open http://127.0.0.1:8787/ once the server is ready.
 
-Reserve two places, try a third, cancel one and check in a guest. Inspect a signed transaction in Activity. A temporary local LiteSVM bank signs for all roles. Press Ctrl+C to stop. [Door walkthrough](door/README.md) covers the three handlers and replay command. In a source checkout see [the app directory](apps/door/README.md).
+Reserve two places, try a third, cancel one and check in a guest. Inspect a signed transaction in Activity. A temporary local LiteSVM bank signs for all roles. Press Ctrl+C to stop. The Door walkthrough covers the three handlers and replay command. Open `door/README.md` in the archive or [read it in the repository](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/apps/door/README.md).
 
 ## Rebuild or retrieve a CI artifact
 

@@ -64,8 +64,10 @@ def main(out, app):
                           "demo": "node demo.ts"}
     (client / "package.json").write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
     for path in ("tools/preview/vault_replay.py", "tools/custody/replay.py",
-                 "tools/custody/kit.py", "tools/security/litesvm.lock"):
+                 "tools/custody/kit.py"):
         copy(path, out / path)
+    # Keep the compiler matrix's frozen Linux-only reference unchanged.
+    copy("tools/preview/litesvm.lock", out / "tools/security/litesvm.lock")
     vsix, = (ROOT / "dist").glob("rootbit-*.vsix")
     with ZipFile(vsix) as archive:
         for path in ("extension.js", "package.json", "rootbit.tmLanguage.json", "README.md"):
