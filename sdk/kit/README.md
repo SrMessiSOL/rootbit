@@ -39,6 +39,56 @@ the writable state account must also sign. Account order and access roles
 come from the generated client. Amounts are raw integers, represented by
 `bigint` throughout the encoder.
 
+## Open an escrow with a generated bundle client
+
+From the repository root, build the [four escrow handlers](../../examples/custody/escrow)
+into a new directory on the GitHub Actions runner.
+
+```sh
+escrow=examples/custody/escrow
+python -B rootbit.py bundle --profile experimental -o out \
+  0="$escrow/0_open.root" 1="$escrow/1_pay.root" \
+  2="$escrow/2_refund.root" 3="$escrow/3_close.root"
+```
+
+The bundle includes `program.so`, `manifest.json`, an IDL and a TypeScript
+client for each selector. Use `0.ts` to open, `1.ts` to pay, `2.ts` to refund
+and `3.ts` to close. Place the following example beside `out/`, the
+[account helpers](accounts.ts), `adapter.ts` and the SDK entry point named
+`sdk.ts` in a Kit project.
+
+```ts
+import type { Address, BlockhashLifetimeConstraint } from '@solana/kit'
+import { createClassicAtaIdempotent, deriveStatePda } from './accounts.ts'
+import { compileLegacy, kitInstruction } from './adapter.ts'
+import { instruction } from './out/0.ts'
+
+export async function openEscrow(
+  programId: Address, feePayer: Address, lifetime: BlockhashLifetimeConstraint,
+  maker: Address, wallet: Address, mint: Address, payee: Address,
+  id: bigint, amount: bigint, until: bigint,
+) {
+  const [state] = await deriveStatePda(programId, 'escrow', maker, id)
+  const { account: custody, instruction: create } =
+    await createClassicAtaIdempotent(maker, state, mint)
+  const open = kitInstruction(instruction(
+    programId, { maker, state, custody, wallet, mint, payee },
+    { tag: 0, id, amount, until },
+  ))
+  return compileLegacy(feePayer, lifetime, [create, open])
+}
+```
+
+`wallet` is the maker's source token account. `payee` is the beneficiary's
+authority. Supply a unique unsigned 64-bit `id`, a positive amount in raw
+token units and a future slot for `until`. The maker funds rent and signs
+alongside the fee payer. The function returns an unsigned transaction.
+Both instructions execute atomically. Later handlers can recover the
+custody address with `await deriveClassicAta(state, mint)`. These helpers
+use the classic SPL Token program. The [custody replay](../../tools/custody/kit.py)
+checks the same helpers against independent PDA, account and instruction
+expectations in LiteSVM for escrow, vault and vesting.
+
 ## GitHub Actions fixture
 
 The [classic SPL example](spl.ts) uses the same adapter with a generated

@@ -25,7 +25,8 @@ SCAN_DISPATCH = MappingProxyType(dict(
     frame_values=True, flow_values=True, operand_reuse=True, decode_first=True,
     compact_scan=True, arity_fallthrough=True,
 ))
-DISPATCH = MappingProxyType(dict(SCAN_DISPATCH, shared_width=True))
+WIDTH_DISPATCH = MappingProxyType(dict(SCAN_DISPATCH, shared_width=True))
+DISPATCH = MappingProxyType(dict(WIDTH_DISPATCH, reuse_arity=True))
 
 
 def digest(raw):

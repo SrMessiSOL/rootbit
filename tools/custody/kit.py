@@ -27,7 +27,7 @@ def prepare(kit, name, clients):
     # Each temporary directory inherits the parent's locked npm dependencies.
     work = kit / ("custody-" + name)
     work.mkdir(exist_ok=True)
-    for file in ("sdk.ts", "adapter.ts", "custody.ts"):
+    for file in ("sdk.ts", "adapter.ts", "accounts.ts", "custody.ts"):
         copyfile(kit / file, work / file)
     imports, entries = [], []
     for tag, source in sorted(clients.items()):

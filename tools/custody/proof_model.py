@@ -110,6 +110,12 @@ class Route:
         self.transfer = None
         for s in analysis.entry.statements:
             check(s.index is None, "unexpected indexed operation")
+            if self.effects:
+                # An eventual guard failure cannot justify a call already made.
+                # Only direct initialization copies may follow state creation.
+                copy = (self.effects == ["create_pda(maker, state, system)"] and s.op == "store"
+                        and s.target.startswith("state.") and isinstance(s.value.node, (ast.Name, ast.Attribute)))
+                check(copy or s.op in ("invoke", "close_pda", "accept"), "late guard or write after CPI")
             if s.op == "require":
                 self.guards.append(z.Implies(self.active, self.value(s.value)))
             elif s.op == "if":

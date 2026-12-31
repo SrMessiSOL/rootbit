@@ -2,11 +2,14 @@
 import assert from 'node:assert/strict'
 import { createInterface } from 'node:readline'
 import {
-  address, blockhash, createKeyPairFromPrivateKeyBytes, getAddressEncoder,
-  getAddressFromPublicKey, getBase64EncodedWireTransaction, getProgramDerivedAddress,
+  address, blockhash, createKeyPairFromPrivateKeyBytes,
+  getAddressFromPublicKey, getBase64EncodedWireTransaction,
   isSignerRole, isWritableRole, signTransaction,
 } from '@solana/kit'
 import { compileLegacy, kitInstruction } from './adapter.ts'
+import {
+  CLASSIC_TOKEN_PROGRAM, createClassicAtaIdempotent, deriveClassicAta, deriveStatePda,
+} from './accounts.ts'
 import type { WireInstruction } from './sdk.ts'
 import { link } from './custody-clients.ts'
 
@@ -77,9 +80,6 @@ export function bind<const A extends Layout>(client: {
 }
 
 const clients = link(bind)
-const ata = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL')
-const spl = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')
-const key = (value: string) => getAddressEncoder().encode(address(value))
 const meta = (pubkey: string, isSigner = false, isWritable = false) => ({ pubkey, isSigner, isWritable })
 function le64(value: unknown) {
   const bytes = Buffer.alloc(8)
@@ -87,56 +87,41 @@ function le64(value: unknown) {
   return bytes
 }
 
-async function tokenAddress(owner: string, mint: string) {
-  const [derived] = await getProgramDerivedAddress({
-    programAddress: ata, seeds: [key(owner), key(spl), key(mint)],
-  })
-  return derived
-}
-
-async function build(request: Request, call: Call | Control): Promise<WireInstruction> {
+async function build(request: Request, call: Call | Control) {
   // Deliberately malformed controls have no typed representation.
   if (call.route === null) {
-    return { programId: call.programId, keys: call.keys, data: Buffer.from(call.data, 'hex') }
+    return kitInstruction({ programId: call.programId, keys: call.keys, data: Buffer.from(call.data, 'hex') })
   }
   const { accounts: a, fields } = call
   if (call.route === 'create_ata') {
-    assert.equal(call.programId, ata)
-    assert.equal(a.system, '11111111111111111111111111111111')
-    assert.equal(a.token, spl)
     assert.equal(a.mint, request.mint)
-    const account = await tokenAddress(a.owner, a.mint)
+    const { account, instruction } = await createClassicAtaIdempotent(
+      address(a.payer), address(a.owner), address(a.mint))
+    assert.equal(call.programId, instruction.programAddress)
     assert.equal(account, a.ata)
-    return {
-      programId: ata, data: Uint8Array.of(1),
-      keys: [meta(a.payer, true, true), meta(account, false, true), meta(a.owner),
-             meta(a.mint), meta(a.system), meta(spl)],
-    }
+    return instruction
   }
   if (call.route === 'donate') {
-    assert.equal(call.programId, spl)
-    return {
-      programId: spl, data: Uint8Array.of(3, ...le64(fields.amount)),
+    assert.equal(call.programId, CLASSIC_TOKEN_PROGRAM)
+    return kitInstruction({
+      programId: CLASSIC_TOKEN_PROGRAM, data: Uint8Array.of(3, ...le64(fields.amount)),
       keys: [meta(a.wallet, false, true), meta(a.custody, false, true), meta(a.maker, true)],
-    }
+    })
   }
   assert.equal(call.programId, request.programId)
-  const [state] = await getProgramDerivedAddress({
-    programAddress: address(request.programId),
-    seeds: [request.program, key(a.maker), le64(fields.id)],
-  })
-  const custody = await tokenAddress(state, request.mint)
+  const [state] = await deriveStatePda(
+    address(request.programId), request.program, address(a.maker), decimal(fields.id))
+  const custody = await deriveClassicAta(state, address(request.mint))
   assert.equal(state, a.state)
   assert.equal(custody, a.custody)
   assert(typeof fields.tag === 'number')
   const generate = clients.get(fields.tag)
   assert(generate)
-  return generate(request.program, { ...call, accounts: { ...a, state, custody } })
+  return kitInstruction(generate(request.program, { ...call, accounts: { ...a, state, custody } }))
 }
 
 async function sign(request: Request) {
-  const instructions = await Promise.all(request.instructions.map(async call =>
-    kitInstruction(await build(request, call))))
+  const instructions = await Promise.all(request.instructions.map(call => build(request, call)))
   const keys = await Promise.all(request.signers.map(async ({ pubkey, seed }) => {
     assert(Number.isInteger(seed) && seed >= 0 && seed <= 255)
     const pair = await createKeyPairFromPrivateKeyBytes(new Uint8Array(32).fill(seed))

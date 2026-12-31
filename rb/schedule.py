@@ -18,8 +18,9 @@ def layout(c):
     if offset+p.input_size+40>32767:return False
     # r1 stays at the loader buffer. In a single-record ABI the first account
     # cannot alias an earlier one. Data size is checked before using offsets.
-    c.load(2,1)
-    c.check("!=",2,1,1)
+    if c._entry_arity != 1:
+        c.load(2,1)
+        c.check("!=",2,1,1)
     c.record_bias=8
     a.reg=1
     for flag,i in (("signer",1),("mut",2)):

@@ -110,7 +110,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            skip_quotient_zeros=False, word_quotients=False, compact_words=False,
            frame_registers=False, source_reuse=False, frame_values=False, fused_borrow=False,
            shift_pairs=False, flow_values=False, operand_reuse=False, arity_fallthrough=False,
-           shared_width=False, _trace=None, _layout=None, _interfaces=None):
+           shared_width=False, reuse_arity=False, _trace=None, _layout=None, _interfaces=None):
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
     check(type(writable_after_guards) is bool and (not writable_after_guards or
@@ -153,6 +153,8 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
           "arity fallthrough requires compact scan and operand reuse")
     check(type(shared_width) is bool and (not shared_width or decode_first and typed_ranges),
           "shared width requires typed decode-first dispatch")
+    check(type(reuse_arity) is bool and (not reuse_arity or decode_first and typed_ranges),
+          "arity reuse requires typed decode-first dispatch")
     check(type(scalar_cleanup) is bool and (not scalar_cleanup or register_alloc and typed_ranges and not outline),
           "scalar cleanup requires registers and typed ranges without outlining")
     check(type(word_proofs) is bool and (not word_proofs or typed_ranges),
@@ -284,7 +286,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         metadata = {} if _interfaces is not None else None
-        blob, typed = ir.encode_typed(source, metadata, compact_predicates=compact_predicates,
+        blob, typed = ir.encode_typed(source, metadata=metadata, compact_predicates=compact_predicates,
                                       signed_word=signed_word, byte_stores=byte_stores,
                                       skip_quotient_zeros=skip_quotient_zeros, word_quotients=word_quotients,
                                       fused_borrow=fused_borrow)
@@ -294,7 +296,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             metadata = {} if _interfaces is not None else None
-            blob, typed = ir.encode_typed(source, metadata, compact_predicates=True, signed_word=signed_word,
+            blob, typed = ir.encode_typed(source, metadata=metadata, compact_predicates=True, signed_word=signed_word,
                                           byte_stores=byte_stores, skip_quotient_zeros=skip_quotient_zeros,
                                           word_quotients=word_quotients, fused_borrow=fused_borrow)
         p = Program(blob)
@@ -331,6 +333,12 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             from .cpi_writes import validate
             compiler.runtime_cpi_writes = validate(p, typed, runtime_cpi_writes[source])
         compiler.dispatch_tail = allow_extra_accounts
+        # select_accounts compares r2 to the exact count before jumping.
+        # Keep the full prologue for varying layouts and indirect calls.
+        if (reuse_arity and not (allow_extra_accounts or p.remaining or long_dispatch
+                                 or outline or wire_variants or header_guards
+                                 or allow_trailing_input or trailing_inputs)):
+            compiler._entry_arity = len(p.accounts)
         compiler.owner_before_size = owner_before_size
         if source in header_guards:
             from .header_guards import prepare

@@ -48,6 +48,9 @@ class Compiler(Assembler):
         self.unused_alias_pairs = None
         self.allow_trailing_input = False
         self.dispatch_tail = False
+        # Only the linker may supply this fact. A standalone entry must
+        # load and check the account count from the loader record itself.
+        self._entry_arity = None
         self.owner_before_size = False
         self.header_rules = ()
         self.header_rows = ()
@@ -284,12 +287,17 @@ class Compiler(Assembler):
         return not live
 
     def parse_input(self):
-        self.load(2, 1)
+        if self._entry_arity is None:
+            self.load(2, 1)
         self.tail_used=False
         if self.p.remaining or any(a.alias or a.pinned or a.interface or "token_interface" in a.flags for a in self.p.accounts.values()):
             check(self.typed_integers,"interfaces require checked integers")
         conflicts = self.size_conflicts()
-        if self.dispatch_tail:
+        if self._entry_arity is not None:
+            check(not self.insns and self._entry_arity == len(self.p.accounts)
+                  and not self.dispatch_tail and not self.p.remaining,
+                  "expected exact dispatcher arity at handler entry")
+        elif self.dispatch_tail:
             # The validated dispatcher passed the data length address in r3.
             self.store(FP, self.in_data, 3)
             self.check("<", 2, len(self.p.accounts), self.abi_errors.get("accounts", 1))

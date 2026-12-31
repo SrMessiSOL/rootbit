@@ -282,6 +282,7 @@ def exercise(bank):
         send("partial release", call("pay", TOTAL - 1), error=7004)
         send("early refund", call("refund"), slot=END - 1, error=7003)
         send("double payment rolls back", pay, pay, slot=END - 1, error=7004)
+        send("bad close rolls back payout", pay, call("close", 0, wallet=DEST), slot=END - 1, error=13)
         send("pay one slot before expiry", pay, slot=END - 1)
         send("replay payout", pay, slot=END - 1, error=7004)
     elif bank.name == "vault":
@@ -318,11 +319,16 @@ def run(name: str, elf: bytes, sign=None) -> dict:
         refund = second.call("refund")
         second.send("fund second order", second.create(), second.call("open"))
         second.send("release at expiry", second.call("pay"), slot=END, error=7003)
+        second.send("unsigned refund", second.call("refund", unsigned=True), slot=END, error=3)
         second.send("redirect refund", second.call("refund", wallet=DEST), slot=END, error=13)
         second.send("refund at expiry", refund, slot=END)
         second.send("replay refund", refund, slot=END, error=7004)
         second.send("close empty ATA", second.call("close", 0), slot=END)
         cases.extend(second.cases)
+        third = Bank(name, elf, sign, ORDER + 2)
+        third.send("fund third order", third.create(), third.call("open"))
+        third.send("atomic settlement and close", third.call("pay"), third.call("close", 0), slot=END - 1)
+        cases.extend(third.cases)
     accepted = sum(row["error"] is None for row in cases)
     return dict(name=name, cases=cases, accepted=accepted, rejected=len(cases) - accepted,
                 cu=sum(row["cu"] for row in cases), state_rent=bank.state_rent,

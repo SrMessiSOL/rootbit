@@ -11,8 +11,9 @@ from tempfile import TemporaryDirectory
 
 from mcp import Client, StdioServerParameters
 
-from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, digest
+from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH, digest
 from rb.dispatch import bundle
+from tools.custody.dispatch_proof import inspect, prove_dispatch
 from tools.custody.kit import run_kit
 from tools.custody.proofs import prove
 from tools.custody.replay import run
@@ -41,13 +42,22 @@ def compiled(name, out):
         failed = subprocess.run([*command, "--against", wrong], capture_output=True, timeout=45)
         assert failed.returncode and b"ELF differs" in failed.stderr
 
-    past, current = [], []
+    past, intermediate, current = [], [], []
     old = bundle(routes, **SCAN_DISPATCH, _layout=past)
+    width = bundle(routes, **WIDTH_DISPATCH, _layout=intermediate)
     assert image == bundle(routes, **DISPATCH, _layout=current)
-    assert old[120 + past[0][2] * 8:] == image[120 + current[0][2] * 8:]
-    assert len(old) - len(image) == 8 * len(routes)
-    print("linked", name, len(old), "->", len(image), "bytes", digest(image), flush=True)
-    return sources, old, image, manifest
+    # Derive arity and byte length from the intended instruction contract.
+    # Neither the generated IDL nor a dispatch table is used as the oracle.
+    opening = 7 if name == "vault" else 8
+    expected = {t: (opening if t == 0 else 5, 17 if name == "vault" else 25) for t in sources}
+    routing = prove_dispatch(old, width, past, intermediate, expected)
+    routing["final"] = inspect(image, current, expected, True)
+    assert routing["final"]["elf_sha256"] == manifest["elf_sha256"]
+    (out / "dispatch.json").write_text(json.dumps(routing, indent=2) + "\n")
+    assert len(old) - len(width) == 8 * len(routes)
+    assert len(width) - len(image) >= 16 * len(routes)
+    print("proved routing", name, len(old), "->", len(width), "->", len(image), "bytes", digest(image), flush=True)
+    return sources, old, width, image, manifest
 
 
 async def compare(session, sources, image, manifest, out):
@@ -80,18 +90,22 @@ def certify(name, sources, manifest, out):
           len(proof["negative_controls"]), "mutants refuted", flush=True)
 
 
-def replay(name, old, image, clients, kit, out):
-    control, trial = run(name, old), run(name, image)
+def replay(name, old, width, image, clients, kit, out):
+    control, shared, trial = run(name, old), run(name, width), run(name, image)
     def noncost(row):
         return {k: v for k, v in row.items() if k != "cu"}
-    for before, after in zip(control["cases"], trial["cases"], strict=True):
-        assert noncost(before) == noncost(after), (before, after)
-        assert after["cu"] <= before["cu"], (before, after)
-    assert control["cu"] > trial["cu"]
+    for before, middle, after in zip(control["cases"], shared["cases"], trial["cases"], strict=True):
+        assert noncost(before) == noncost(middle) == noncost(after), (before, middle, after)
+        assert after["cu"] <= middle["cu"] <= before["cu"], (before, middle, after)
+    assert control["cu"] > shared["cu"] > trial["cu"]
     print("signed", name, trial["accepted"], "accepted,", trial["rejected"], "rejected, CU",
-          control["cu"], "->", trial["cu"], flush=True)
+          control["cu"], "->", shared["cu"], "->", trial["cu"], flush=True)
+    for row in trial["cases"]:
+        if row["error"] is None:
+            print(name, row["label"], row["cu"], "CU", flush=True)
     signed = run_kit(name, image, kit, clients)
-    report = dict(control_elf=digest(old), elf=digest(image), control=control, trial=trial, kit=signed)
+    report = dict(control_elf=digest(old), width_elf=digest(width), elf=digest(image),
+                  control=control, width=shared, trial=trial, kit=signed)
     (out / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
@@ -107,10 +121,10 @@ async def main():
     async with Client(server) as session:
         for name in PROGRAMS:
             out = args.out / name
-            sources, old, image, manifest = compiled(name, out)
+            sources, old, width, image, manifest = compiled(name, out)
             clients = await compare(session, sources, image, manifest, out)
             print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
-            for fn, params in ((certify, (sources, manifest)), (replay, (old, image, clients, args.kit))):
+            for fn, params in ((certify, (sources, manifest)), (replay, (old, width, image, clients, args.kit))):
                 try:
                     fn(name, *params, out)
                 except Exception:
