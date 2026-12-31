@@ -40,7 +40,7 @@ jobs:
       - name: Check public and stored-key effects on linked machine code
         run: |
           export PYTHONPATH="$PWD:$PWD/tests"
-          python3 -m unittest -v test_fixed_close_effects test_lean_close test_public_bounty
+          python3 -m unittest -v test_fixed_close_effects test_lean_close test_public_bounty test_effect_addresses
       - name: Run compiler, transaction and binary regressions
         if: success() || failure()
         run: bash tools/regressions.sh

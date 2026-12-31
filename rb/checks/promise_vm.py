@@ -4,7 +4,7 @@ import z3 as z
 
 from rb.branches import _fixed_abi, compare, math, word
 from rb.language import check
-from rb.sbpf import ALU, JUMPS, LOAD, STORE, LOG64, elf
+from rb.sbpf import ALU, JUMPS, LOAD, STORE, LOG64, MEMSET, elf
 
 CLOCK_SYSVAR = 0xd56b5fe9
 EVENT_KEY = (0, 0, 0)
@@ -157,9 +157,9 @@ def branch_condition(base, left, right):
     return BRANCH[base](left, right)
 
 
-def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False):
+def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None, local_calls=False, clock=None, observe_event=False, clear_regions=False):
     """Paths are disjoint. Return the actual exit word and full state on each one."""
-    check(type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
+    check(type(clear_regions) is bool and type(observe_event) is bool and (clock is None or z.is_bv(clock) and clock.size() == 64),
           "invalid syscall observation context")
     check(type(local_calls) is bool, "expected explicit local-call policy")
     check(back_edge_limit is None or type(back_edge_limit) is int and 0 <= back_edge_limit <= 64,
@@ -218,6 +218,21 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                           and loc[1] % 8 == 0, "clock buffer outside private frame")
                     for i in range(5):
                         mem[loc[0],loc[1]+8*i,8] = clock if i == 0 else z.FreshConst(z.BitVecSort(64))
+                elif syscall == MEMSET and clear_regions:
+                    # A successful fixed-length zero fill of modeled writable
+                    # account cells only. No opaque bytes, stack, metadata,
+                    # partial cells or pointer escapes are admitted.
+                    dest=address(regs[1],0,8)
+                    value=z.simplify(scalar(regs[2]))
+                    count=z.simplify(scalar(regs[3]))
+                    check(dest[0]==1 and z.is_bv_value(value) and value.as_long()==0
+                          and z.is_bv_value(count) and 0<count.as_long()<=4096 and count.as_long()%8==0,
+                          "unsupported clear extent")
+                    for offset in range(0,count.as_long(),8):
+                        loc=(1,dest[1]+offset,8)
+                        check(loc in fields and writable_fields is not None and loc in writable_fields,
+                              "clear outside modeled writable cells")
+                        mem[loc]=word(0)
                 elif syscall == LOG64 and observe_event:
                     event = tuple(scalar(regs[i]) for i in range(1,6))
                     mem[EVENT_KEY] = (*mem.get(EVENT_KEY,()),event)
@@ -306,9 +321,13 @@ def execute(code, memory, fields, *, writable_fields=None, back_edge_limit=None,
                 check(pc < len(code) and code[pc][:3] == (0, 0, 0), "invalid wide immediate")
                 regs[dst] = word((imm & 0xffffffff) + (code[pc][3] << 32))
                 pc += 1
-            elif op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple):
-                kind, start = regs[dst]
-                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src]))
+            elif (op in (0x07, 0x17, 0x0f, 0x1f) and isinstance(regs[dst], tuple)
+                  or op == 0x0f and isinstance(regs[src], tuple)):
+                # ADD64 accepts either order for a single base and a
+                # concrete displacement. SUB64 requires the base on the left.
+                left = isinstance(regs[dst], tuple)
+                kind, start = regs[dst if left else src]
+                delta = word(imm) if not op & 8 else z.simplify(scalar(regs[src if left else dst]))
                 check(z.is_bv_value(delta), "symbolic pointer offset is outside fixed ABI proof")
                 n = delta.as_signed_long()
                 check(-(1 << 31) <= n < (1 << 31), "pointer offset outside fixed ABI proof")
