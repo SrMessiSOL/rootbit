@@ -1,7 +1,7 @@
 name: Rootbit browser checks
 on:
   push:
-    branches: [experiment/preview-project-tests, experiment/preview-developer-tools]
+    branches: [experiment/preview-project-tests, experiment/preview-developer-tools, experiment/native-layouts]
   pull_request:
     paths:
       - 'docs/**'

@@ -66,6 +66,15 @@ def run(server, directory):
     assert json.loads((out / "manifest.json").read_bytes()) == mapped["build_manifest"]
     print("MCP and CLI emitted the same remapped ELF and manifest")
 
+    guest = ROOT / "examples/guestbook/visit.root"
+    linked = call("bundle", routes=[dict(tag=7, source=guest.read_text(encoding="utf-8"))], include_elf=True)
+    assert linked["ok"], linked
+    out = directory / "guestbook"
+    subprocess.run([*CLI, "bundle", "7=" + str(guest), "--profile", "experimental", "-o", out], check=True)
+    assert (out / "program.so").read_bytes() == b64decode(linked["elf_base64"], validate=True)
+    assert json.loads((out / "manifest.json").read_bytes()) == linked["build_manifest"]
+    print("MCP and CLI emitted the same bounded Borsh ELF and manifest")
+
     fixture = call("example")
     source = fixture["source"]
     compiled = call("compile", source=source, include_elf=True)

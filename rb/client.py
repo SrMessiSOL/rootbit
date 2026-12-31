@@ -100,6 +100,9 @@ export function instruction(web3, programId, accounts, args) {
 def typed(abi,rust=False):
     """Generate dependency-free typed wire encoders with ordered account metadata."""
     fields=abi['inputs']
+    suffix=abi.get('borsh')
+    if suffix and rust:
+        raise UnsupportedClient("Borsh bundles currently generate TypeScript clients")
     acc=abi['accounts']
     if rust:
         from .language import address
@@ -142,11 +145,22 @@ def typed(abi,rust=False):
             if key in abi:out.append('export const '+key+' = '+json.dumps(abi[key])+' as const;')
         if abi.get('errors'):
             out.append("export function errorName(code:number){return Object.entries(errors).find(([,v])=>v===code)?.[0];}")
+        if suffix:
+            from .borsh import typescript
+            out.append(typescript(suffix))
         out.append('export type Args = {')
+        if suffix:
+            for f in suffix['fields']:
+                kind = 'string' if f['kind'] == 'string' else 'readonly string[]'
+                out.append(json.dumps(f['name'])+': '+kind+';')
         for f in fields:
             out.append(json.dumps(f['name'])+': '+dict(u8='number',u64='bigint',pubkey='Uint8Array')[f['type']]+';')
+        alloc = ('const suffix=writeSuffix(args);const data=new Uint8Array('
+                 +str(abi['fixedInstructionBytes'])+'+suffix.length);data.set(suffix,'
+                 +str(abi['fixedInstructionBytes'])+');' if suffix else
+                 'const data=new Uint8Array('+str(abi['instructionBytes'])+');')
         out+=['};','export type Accounts = {'+''.join(json.dumps(a['name'])+':string;' for a in acc if not a['address'])+'};',
-              'export function encode(args:Args){const data=new Uint8Array('+str(abi['instructionBytes'])+');const view=new DataView(data.buffer);']
+              'export function encode(args:Args){'+alloc+'const view=new DataView(data.buffer);']
         for f in fields:
             val='args['+json.dumps(f['name'])+']'
             pos=str(f['offset'])
@@ -182,7 +196,9 @@ def decoders(abi):
     out=['export const idl = '+json.dumps(abi,indent=2)+' as const;']
     def reader(name,size,fields):
         out.append(f'export function {name}(data:Uint8Array) {{')
-        out.append(f'if(data.byteLength!=={size}) throw RangeError("{name} length");')
+        dynamic = name == 'decodeInstruction' and 'borsh' in abi
+        op = '<' if dynamic else '!=='
+        out.append(f'if(data.byteLength{op}{size}) throw RangeError("{name} length");')
         if name == 'decodeInstruction' and 'linkedSelector' in abi:
             out.append('if(data[0]!=='+json.dumps(abi['linkedSelector'])+')throw RangeError("selector");')
         out.append('const v=new DataView(data.buffer,data.byteOffset,data.byteLength);')
@@ -199,8 +215,10 @@ def decoders(abi):
                 value={'u32':f'v.getUint32({pos},true)','u8':f'v.getUint8({pos})','u64':f'v.getBigUint64({pos},true)',
                        'pubkey':f'Uint8Array.from(data.subarray({pos},{pos+32}))'}[kind]
             out.append('['+json.dumps(field['name'])+']: '+value+',')
+        if dynamic:
+            out.append(f'...readSuffix(data.subarray({size})),')
         out.append('};}')
-    reader('decodeInstruction',abi['instructionBytes'],abi['inputs'])
+    reader('decodeInstruction',abi.get('fixedInstructionBytes',abi.get('instructionBytes')),abi['inputs'])
     for account in abi['accounts']:
         if account['size'] is not None and account['fields']:
             reader('decode_'+account['name'],account['size'],account['fields'])

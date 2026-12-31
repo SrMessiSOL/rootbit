@@ -1,0 +1,122 @@
+program page_allocate
+checked integers
+input tag:u8 id:u64 until:u64 number:u64 used:u8 grant0:u64 grant1:u64 grant2:u64 grant3:u64
+account maker signer mut
+account state mut owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64 last0:u64 last1:u64 last2:u64 last3:u64
+account page fresh mut key0:pubkey key1:pubkey key2:pubkey key3:pubkey value0:u64 value1:u64 value2:u64 value3:u64
+account user0
+account user1
+account user2
+account user3
+callee system "11111111111111111111111111111111"
+pda state = ["drop",maker.key,le64(id)]
+pda page = ["page",state.key,le64(number)]
+require tag == 1
+require state.closed == 0 else 7307
+require until == state.until else 7301
+require clock_slot() < until else 7303
+require used > 0 else 7311
+require used <= 4 else 7311
+# Strict tuple order across all active recipients, including earlier pages.
+require grant0 > 0 else 7302
+require grant0 <= state.available else 7304
+if key_word(user0,0) == state.last0
+    if key_word(user0,1) == state.last1
+        if key_word(user0,2) == state.last2
+            require key_word(user0,3) > state.last3 else 7310
+        else
+            require key_word(user0,2) > state.last2 else 7310
+        end
+    else
+        require key_word(user0,1) > state.last1 else 7310
+    end
+else
+    require key_word(user0,0) > state.last0 else 7310
+end
+state.last0 = key_word(user0,0)
+state.last1 = key_word(user0,1)
+state.last2 = key_word(user0,2)
+state.last3 = key_word(user0,3)
+state.available = state.available - grant0
+if used > 1
+    require grant1 > 0 else 7302
+    require grant1 <= state.available else 7304
+    if key_word(user1,0) == state.last0
+        if key_word(user1,1) == state.last1
+            if key_word(user1,2) == state.last2
+                require key_word(user1,3) > state.last3 else 7310
+            else
+                require key_word(user1,2) > state.last2 else 7310
+            end
+        else
+            require key_word(user1,1) > state.last1 else 7310
+        end
+    else
+        require key_word(user1,0) > state.last0 else 7310
+    end
+    state.last0 = key_word(user1,0)
+    state.last1 = key_word(user1,1)
+    state.last2 = key_word(user1,2)
+    state.last3 = key_word(user1,3)
+    state.available = state.available - grant1
+else
+    require grant1 == 0 else 7302
+end
+if used > 2
+    require grant2 > 0 else 7302
+    require grant2 <= state.available else 7304
+    if key_word(user2,0) == state.last0
+        if key_word(user2,1) == state.last1
+            if key_word(user2,2) == state.last2
+                require key_word(user2,3) > state.last3 else 7310
+            else
+                require key_word(user2,2) > state.last2 else 7310
+            end
+        else
+            require key_word(user2,1) > state.last1 else 7310
+        end
+    else
+        require key_word(user2,0) > state.last0 else 7310
+    end
+    state.last0 = key_word(user2,0)
+    state.last1 = key_word(user2,1)
+    state.last2 = key_word(user2,2)
+    state.last3 = key_word(user2,3)
+    state.available = state.available - grant2
+else
+    require grant2 == 0 else 7302
+end
+if used > 3
+    require grant3 > 0 else 7302
+    require grant3 <= state.available else 7304
+    if key_word(user3,0) == state.last0
+        if key_word(user3,1) == state.last1
+            if key_word(user3,2) == state.last2
+                require key_word(user3,3) > state.last3 else 7310
+            else
+                require key_word(user3,2) > state.last2 else 7310
+            end
+        else
+            require key_word(user3,1) > state.last1 else 7310
+        end
+    else
+        require key_word(user3,0) > state.last0 else 7310
+    end
+    state.last0 = key_word(user3,0)
+    state.last1 = key_word(user3,1)
+    state.last2 = key_word(user3,2)
+    state.last3 = key_word(user3,3)
+    state.available = state.available - grant3
+else
+    require grant3 == 0 else 7302
+end
+create_pda(maker,page,system)
+page.key0 = user0.key
+page.key1 = user1.key
+page.key2 = user2.key
+page.key3 = user3.key
+page.value0 = grant0
+page.value1 = grant1
+page.value2 = grant2
+page.value3 = grant3
+accept

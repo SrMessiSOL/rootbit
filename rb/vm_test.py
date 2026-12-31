@@ -162,12 +162,15 @@ def run(root=None, *, through=None):
         abi = handlers[handler]
         args, mapping, omit = call["args"], call.get("accounts", {}), call.get("unsigned", [])
         fields = abi["inputs"]
-        data = bytearray(abi["instructionBytes"])
+        suffix = abi.get("borsh")
+        data = bytearray(abi["fixedInstructionBytes"] if suffix else abi["instructionBytes"])
         if "linkedSelector" in abi:
             check(fields and fields[0]["type"] == "u8" and fields[0]["offset"] == 0, "missing selector")
             data[0] = abi["linkedSelector"]
             fields = fields[1:]
         required = {f["name"] for f in fields}
+        if suffix:
+            required.update(f["name"] for f in suffix["fields"])
         check(isinstance(args, dict), "expected named arguments")
         if args.keys() != required:
             raise ValueError(f"{handler} arguments: missing {sorted(required - args.keys())}, "
@@ -181,6 +184,9 @@ def run(root=None, *, through=None):
                 width = int(kind[1:]) // 8
                 encoded = uint(value, width * 8).to_bytes(width, "little")
             data[start:start+len(encoded)] = encoded
+        if suffix:
+            from .borsh import encode
+            data.extend(encode(suffix, args))
         schema(mapping, (), [a["name"] for a in abi["accounts"] if not a["address"]])
         check(isinstance(omit, list) and set(omit) <= {a["name"] for a in abi["accounts"] if a["signer"]},
               "unknown unsigned role")

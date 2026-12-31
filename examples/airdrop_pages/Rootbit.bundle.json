@@ -1,0 +1,10 @@
+{
+  "profile": "experimental",
+  "handlers": [
+    {"name": "fund", "tag": 0, "source": "0_fund.root"},
+    {"name": "allocate", "tag": 1, "source": "1_allocate.root"},
+    {"name": "claim", "tag": 2, "source": "2_claim.root"},
+    {"name": "settle", "tag": 3, "source": "3_settle.root"},
+    {"name": "retire", "tag": 4, "source": "4_retire.root"}
+  ]
+}

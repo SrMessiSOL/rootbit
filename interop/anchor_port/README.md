@@ -12,8 +12,9 @@ already present in that inventory. Count the programs once.
 | [PageVisits](https://github.com/solana-foundation/program-examples/tree/dbda10716155e8a00ca2023d8660c32035bf17c4/basics/program-derived-addresses/anchor/programs/anchor-program-example/src) | [Create](visits.root) a fresh canonical PDA and [increment](../../scale/foundation/transition_visits.root) it in the same transaction | Writable signer, writable page, System for creation. Increment takes the user and page. The 13 account bytes are the 8-byte discriminator, LE u32 count and u8 bump. |
 | [Favorites](https://github.com/solana-foundation/program-examples/blob/dbda10716155e8a00ca2023d8660c32035bf17c4/basics/favorites/anchor/programs/favorites/src/lib.rs) | [Create](favorites.root) a fresh canonical PDA with a number, a three-byte ASCII color and one three-byte ASCII hobby | Writable signer, writable favorites, System. After the discriminator, encode LE u64, length 3, color, count 1, length 3, hobby. Lengths and count are LE u32. The account has 34 populated bytes and 310 zero bytes. |
 
-For bounded UTF-8 strings and variable vectors on the client, see the
-[SDK Borsh exercise](BORSH.md). The Rootbit handlers below retain a fixed layout.
+For UTF-8 strings and variable vectors in both the SDK and the generated
+program, see [bounded Borsh in Favorites and Lever](BORSH.md). The Rootbit
+handlers below retain a fixed layout for comparison.
 
 ## Build via the CLI
 

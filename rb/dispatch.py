@@ -260,6 +260,16 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
+    from . import borsh
+    lowered = {s: borsh.lower(s) for s in sources}
+    schemas = {s: spec for s, (_, spec) in lowered.items() if spec}
+    if schemas:
+        check(decode_first and not (allow_trailing_input or allow_extra_accounts or outline
+              or wire_variants or counted_inputs or header_guards or trailing_inputs
+              or group_input_strides or _trace is not None)
+              and all(len(v) == 1 or schemas.keys().isdisjoint(v) for v in groups.values()),
+              "Borsh requires an unambiguous checked decode-first route")
+        trailing_inputs = frozenset(schemas)
     check(runtime_cpi_writes is None or type(runtime_cpi_writes) is dict,
           "expected per-handler CPI write policy")
     runtime_cpi_writes = dict(runtime_cpi_writes or {})
@@ -288,7 +298,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
               for variants in groups.values()), "ambiguous trailing input selector")
     for source in sources:
         metadata = {} if _interfaces is not None else None
-        blob, typed = ir.encode_typed(source, metadata=metadata, compact_predicates=compact_predicates,
+        blob, typed = ir.encode_typed(lowered[source][0], metadata=metadata, compact_predicates=compact_predicates,
                                       signed_word=signed_word, byte_stores=byte_stores,
                                       skip_quotient_zeros=skip_quotient_zeros, word_quotients=word_quotients,
                                       fused_borrow=fused_borrow)
@@ -298,13 +308,20 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 and len(typed.analysis.entry.statements) <= 4096 // 8
                 and sum(1 for row in ir.decode(blob) if row and row[0] in ("let", "var")) > 4096 // 8):
             metadata = {} if _interfaces is not None else None
-            blob, typed = ir.encode_typed(source, metadata=metadata, compact_predicates=True, signed_word=signed_word,
+            blob, typed = ir.encode_typed(lowered[source][0], metadata=metadata, compact_predicates=True, signed_word=signed_word,
                                           byte_stores=byte_stores, skip_quotient_zeros=skip_quotient_zeros,
                                           word_quotients=word_quotients, fused_borrow=fused_borrow)
         p = Program(blob)
+        spec = schemas.get(source)
+        if spec:
+            borsh.validate(p, spec)
         if _interfaces is not None:
             from .client import interface
-            _interfaces[source] = blob, interface(p, metadata)
+            abi = interface(p, metadata)
+            if spec:
+                abi.update(format="rootbit-borsh-1", borsh=spec,
+                           fixedInstructionBytes=abi.pop("instructionBytes"))
+            _interfaces[source] = blob, abi
         if unused_targets:
             seen_targets = set()
             for role in p.accounts.values():
@@ -399,6 +416,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         if alias_pairs or local_pairs:
             compiler.unused_alias_pairs = unused_pairs | local_pairs
         compiler.allow_trailing_input = allow_trailing_input or source in trailing_inputs
+        compiler.borsh = spec
         check(compiler.typed_integers, "expected checked handler")
         binary = compiler.build()[0]
         if compiler.unused_alias_pairs is not None:
@@ -622,7 +640,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
                 select_accounts(layouts_by_size[width])
                 a.mark(following)
             extensible = allow_trailing_input or variants[0] in trailing_inputs
-            if not common_width and variants[0] not in header_guards:
+            if variants[0] in schemas:
+                borsh.emit(a, sizes[-1], schemas[variants[0]], "bad_borsh")
+            elif not common_width and variants[0] not in header_guards:
                 a.branch("<" if extensible else "!=", 5, sizes[-1], "bad")
             last_fixed = (arity_fallthrough and tag == tags[-1] and len(variants) == 1
                           and variants[0] not in counted_inputs and variants[0] not in lookup_caps)
@@ -665,6 +685,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             a.mark(skip)
     a.mark("bad")
     a.finish(errors.get("instruction", 8))
+    if schemas:
+        a.mark("bad_borsh")
+        a.finish(102)
     if decode_first:
         if "arity" not in a.labels:
             reject_arity()

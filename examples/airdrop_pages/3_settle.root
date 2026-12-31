@@ -1,0 +1,26 @@
+program page_settle
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64
+account maker signer mut
+account state mut owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64 last0:u64 last1:u64 last2:u64 last3:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["drop",maker.key,le64(id)]
+require tag == 3
+require state.closed == 0 else 7307
+require until == state.until else 7301
+require clock_slot() >= until else 7303
+require amount == 0 else 7302
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == maker.key else 7308
+state.closed = 1
+state.remaining = 0
+state.available = 0
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(custody.balance)])
+invoke(spl,[write(custody),write(maker),sign(state)],[u8(9)])
+accept

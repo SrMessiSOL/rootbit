@@ -85,9 +85,10 @@ def main(out, app):
     copy("sdk/borsh.ts", out / "sdk/borsh.ts")
     copy("interop/anchor_port/BORSH.md", out / "interop/anchor_port/BORSH.md")
     for pattern in ("*.root", "Rootbit.bundle.json", "README.md", "replay.py", "tests/litesvm.json"):
-        folder = ROOT / "examples/airdrop"
-        for path in folder.glob(pattern):
-            copy(path, out / "airdrop" / path.relative_to(folder))
+        for example in ("airdrop", "guestbook"):
+            folder = ROOT / "examples" / example
+            for path in folder.glob(pattern):
+                copy(path, out / example / path.relative_to(folder))
     source = ROOT / "apps/door"
     tracked = subprocess.check_output(["git", "ls-files", "-z", "apps/door"], cwd=ROOT)
     for raw in tracked.split(b"\0"):

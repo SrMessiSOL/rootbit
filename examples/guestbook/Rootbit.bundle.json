@@ -1,0 +1,6 @@
+{
+  "profile": "experimental",
+  "handlers": [
+    {"name": "visit", "tag": 7, "source": "visit.root"}
+  ]
+}

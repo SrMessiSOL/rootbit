@@ -32,8 +32,9 @@ helpers, ambiguous relocations and incomplete analyses disable the pass.
 The typed VM layout separates external memory from private frames.
 
 All arguments start unconstrained. The interval includes every reachable
-return, including checked failures. The use of r2 must read the SSA
-definition of a call directly. A phi, copy or reload loses eligibility.
+return, including checked failures. The original rule reads the r2 SSA
+definition of a call directly. [Transport through copies and joins](SSA_TRANSPORT.md)
+extends this proof to eligible uses of r2 through r9.
 For a positive signed 32-bit immediate `k`, remove only the following
 unsigned operations.
 

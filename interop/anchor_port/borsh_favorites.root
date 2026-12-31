@@ -1,0 +1,14 @@
+program set_favorites
+checked integers
+input selector:u8 rest:u8[7] number:u64
+borsh color:string[50] hobbies:vec_string[5,50]
+account user signer mut
+account prefs fresh mut discriminator:u64 value:u64 payload:u8[328]
+callee system "11111111111111111111111111111111"
+pda prefs = ["favorites", user.key]
+require wire64(0) == 8699794089561262547 else 101
+create_pda(user, prefs, system)
+prefs.discriminator = 1959172130179435820
+prefs.value = number
+store_borsh prefs.payload
+accept

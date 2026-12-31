@@ -1,0 +1,14 @@
+program page_retire
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64 number:u64
+account maker signer mut
+account state owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64 last0:u64 last1:u64 last2:u64 last3:u64
+account page mut owned key0:pubkey key1:pubkey key2:pubkey key3:pubkey value0:u64 value1:u64 value2:u64 value3:u64
+pda state = ["drop",maker.key,le64(id)]
+pda page = ["page",state.key,le64(number)]
+require tag == 4
+require until == state.until else 7301
+require state.closed == 1 else 7307
+require amount == 0 else 7302
+close_pda(page,maker)
+accept

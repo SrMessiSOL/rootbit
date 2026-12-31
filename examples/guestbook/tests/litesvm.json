@@ -1,0 +1,28 @@
+{
+  "keys": ["book"],
+  "pdas": {},
+  "mints": {},
+  "tokens": {},
+  "owned": {"book": [0]},
+  "transactions": [
+    {
+      "name": "Unicode and an empty tag",
+      "calls": [{"handler": "visit", "args": {"expected": 0, "visitor": "Félix", "tags": ["東京", "", "🌱"]}}],
+      "expect": {"book": [1]}
+    },
+    {
+      "name": "Stale second visit rolls back the first",
+      "calls": [
+        {"handler": "visit", "args": {"expected": 1, "visitor": "Ana", "tags": []}},
+        {"handler": "visit", "args": {"expected": 1, "visitor": "Li", "tags": ["first"]}}
+      ],
+      "error": [1, 42],
+      "expect": {}
+    },
+    {
+      "name": "Empty vector after rollback",
+      "calls": [{"handler": "visit", "args": {"expected": 1, "visitor": "", "tags": []}}],
+      "expect": {"book": [2]}
+    }
+  ]
+}

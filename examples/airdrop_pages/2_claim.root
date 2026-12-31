@@ -1,0 +1,58 @@
+program page_claim
+checked integers
+input tag:u8 id:u64 amount:u64 until:u64 number:u64 position:u8
+account maker
+account state mut owned custody:pubkey remaining:u64 available:u64 until:u64 closed:u64 last0:u64 last1:u64 last2:u64 last3:u64
+account payee signer
+account page mut owned key0:pubkey key1:pubkey key2:pubkey key3:pubkey value0:u64 value1:u64 value2:u64 value3:u64
+account custody mut token
+account wallet mut token
+callee spl "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+pda state = ["drop",maker.key,le64(id)]
+pda page = ["page",state.key,le64(number)]
+require tag == 2
+require state.closed == 0 else 7307
+require until == state.until else 7301
+require clock_slot() < until else 7303
+require position < 4 else 7311
+var grant:u64 = 0
+if position == 0
+    require page.key0 == payee.key else 7309
+    grant = page.value0
+end
+if position == 1
+    require page.key1 == payee.key else 7309
+    grant = page.value1
+end
+if position == 2
+    require page.key2 == payee.key else 7309
+    grant = page.value2
+end
+if position == 3
+    require page.key3 == payee.key else 7309
+    grant = page.value3
+end
+require grant > 0 else 7305
+require amount == grant else 7306
+require amount <= state.remaining else 7304
+require custody.key == state.custody
+require custody.authority == state.key
+require custody.delegate_option == 0
+require custody.close_authority_option == 0
+require wallet.mint == custody.mint
+require wallet.authority == payee.key else 7308
+if position == 0
+    page.value0 = 0
+end
+if position == 1
+    page.value1 = 0
+end
+if position == 2
+    page.value2 = 0
+end
+if position == 3
+    page.value3 = 0
+end
+state.remaining = state.remaining - amount
+invoke(spl,[write(custody),write(wallet),sign(state)],[u8(3),u64(amount)])
+accept

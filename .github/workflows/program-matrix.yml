@@ -53,10 +53,12 @@ jobs:
         if: matrix.group == 'anchor'
         working-directory: rootbit
         run: python -B -m interop.anchor_port.replay --elf-dir ../elf --inventory ../report/foundation.json --out ../report
-      - name: Check bounded Borsh SDK messages against both upstream programs
+      - name: Compare native Borsh and both clients with upstream Anchor programs
         if: matrix.group == 'anchor' && !cancelled()
         working-directory: rootbit
-        run: python -B -m interop.anchor_port.borsh --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+        run: |
+          python -B -m interop.anchor_port.borsh --elf-dir ../elf --inventory ../report/foundation.json --out ../report
+          cat ../report/foundation-borsh.md >> "$GITHUB_STEP_SUMMARY"
       - name: Compare matching Rootbit subsets against the original ELFs
         if: matrix.group == 'core' && !cancelled()
         working-directory: rootbit

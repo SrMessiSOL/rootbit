@@ -47,6 +47,7 @@ class Compiler(Assembler):
         self.abi_errors={}
         self.unused_alias_pairs = None
         self.allow_trailing_input = False
+        self.borsh = None
         self.dispatch_tail = False
         # Only the linker may supply this fact. A standalone entry must
         # load and check the account count from the loader record itself.
@@ -2491,6 +2492,9 @@ class Compiler(Assembler):
             check(not self.loops, "missing done")
             check(not self.selection, "missing endlookup")
             check(not self.blocks, "missing end")
+            if self.borsh and self.borsh["store"]:
+                from .borsh import store
+                store(self, self.borsh)
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {line}: {exc}") from exc
         finally:

@@ -1,7 +1,7 @@
 name: Rootbit Developer Preview
 on:
   push:
-    branches: [experiment/consolidate-language, experiment/preview-project-tests, experiment/preview-developer-tools]
+    branches: [experiment/consolidate-language, experiment/preview-project-tests, experiment/preview-developer-tools, experiment/native-layouts]
   workflow_dispatch:
 permissions:
   contents: read
@@ -134,6 +134,12 @@ jobs:
           done
           (cd vault && rootbit bundle && rootbit bundle --check && rootbit test)
           (
+            cd guestbook
+            rootbit bundle
+            rootbit bundle --check
+            rootbit test --vm litesvm
+          )
+          (
             cd airdrop
             rootbit bundle
             rootbit bundle --check
@@ -203,6 +209,15 @@ jobs:
           set -euo pipefail
           source "$RUNNER_TEMP/installed/bin/activate"
           python -I -B apps/airdrop/scale.py "$RUNNER_TEMP/airdrop"
+      - name: Compare four grants per page against individual tickets
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/installed/bin/activate"
+          cp -R examples/airdrop_pages "$RUNNER_TEMP/airdrop-pages"
+          cd "$RUNNER_TEMP/airdrop-pages"
+          rootbit bundle
+          rootbit bundle --check
+          python -I -B "$GITHUB_WORKSPACE/examples/airdrop_pages/replay.py" "$RUNNER_TEMP/airdrop/evidence"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -212,6 +227,8 @@ jobs:
             ${{ runner.temp }}/airdrop/evidence/
             ${{ runner.temp }}/airdrop/generated/manifest.json
             ${{ runner.temp }}/airdrop/generated/program.so
+            ${{ runner.temp }}/airdrop-pages/build/manifest.json
+            ${{ runner.temp }}/airdrop-pages/build/program.so
           if-no-files-found: error
 
   toolkit:

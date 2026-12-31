@@ -1,0 +1,8 @@
+program guestbook
+checked integers
+input tag:u8 expected:u64
+borsh visitor:string[24] tags:vec_string[3,12]
+account book signer mut owned visits:u64
+require book.visits == expected else 42
+book.visits = book.visits + 1
+accept
