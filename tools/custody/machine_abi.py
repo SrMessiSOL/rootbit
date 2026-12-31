@@ -19,26 +19,27 @@ def put(mem, ptr, off, value, size=8):
     check(base == "input" or base == "stack" and -4096 <= start <= -size, "stack write out of range")
     if type(value) is int:
         value = z.BitVecVal(value, size * 8)
-    if isinstance(value, tuple):
-        check(size == 8, "partial pointer store")
-        for i in range(8):
-            mem[base, start + i] = (value, i)
-    else:
-        check(z.is_bv(value) and value.size() >= size * 8, "invalid store")
-        for i in range(size):
-            mem[base, start + i] = z.Extract(8*i+7, 8*i, value)
+    check(size == 8 if isinstance(value, tuple) else z.is_bv(value) and value.size() >= size * 8,
+          "invalid or partial pointer store")
+    for i in range(size):
+        mem[base, start + i] = (value, i)
 
 
 def read(mem, ptr, off=0, size=8):
     base, start = add(ptr, off)
     data = [mem[base, start+i] for i in range(size)]
-    if isinstance(data[0], tuple):
-        p = data[0][0]
-        check(size == 8 and all(isinstance(v, tuple) and v == (p, i) for i, v in enumerate(data)),
+    p, offset = data[0]
+    if isinstance(p, tuple):
+        check(size == 8 and all(isinstance(v, tuple) and v == p and j == i for i, (v, j) in enumerate(data)),
               "partial pointer read")
         return p
-    check(all(z.is_bv(v) for v in data), "mixed pointer and scalar")
-    x = data[0] if size == 1 else z.Concat(*reversed(data))
+    check(all(z.is_bv(v) for v, _ in data), "mixed pointer and scalar")
+    if all(v is p and j == offset+i for i, (v, j) in enumerate(data)):
+        # A contiguous read from a single intact store is the original
+        # expression, avoiding independent carries per extracted byte.
+        x = p if offset == 0 and p.size() == size*8 else z.Extract(8*(offset+size)-1, 8*offset, p)
+    else:
+        x = z.Concat(*[z.Extract(8*j+7, 8*j, v) for v, j in reversed(data)])
     return z.simplify(z.ZeroExt(max(0, 64 - size*8), x))
 
 

@@ -6,8 +6,10 @@ validating account roles. The accounts-first API keeps its existing error
 order and remains the default. The two modes can return different errors
 when more than one part of a request is invalid.
 
-The current experimental `DISPATCH` mapping additionally shares the exact
+The #130 `ARITY_DISPATCH` mapping additionally shares the exact
 instruction width and reuses the verified account count where applicable.
+The current experimental `DISPATCH` mapping adds `wire_seeds` and `cpi_slots`
+to that profile without changing the selector or account scan.
 See the [three-program comparison](../../examples/custody/README.md).
 
 ## Which branch changes

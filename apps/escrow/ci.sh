@@ -38,7 +38,7 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/ -o /dev/null
 export LITESVM_BLOCKHASH="$(python -B -c 'from solders.litesvm import LiteSVM; print(LiteSVM().latest_blockhash())')"
-SHOW_PREVIEW=1 node browser.mjs
+node browser.mjs
 python -B "$root/tools/custody/browser_replay.py" --wire browser-wire.json \
   --elf generated/program.so --out browser-replay.json
 sha256sum generated/program.so Rootbit-Escrow.html

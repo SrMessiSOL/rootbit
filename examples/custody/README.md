@@ -50,6 +50,8 @@ of lost signing keys, or a deployment policy.
 
 ## Build and reproduce in Actions
 
+The [escrow app](../../apps/escrow/README.md) includes a portable offline demo
+and a Wallet Standard flow tested in GitHub Actions.
 The [Kit guide](../../sdk/kit/README.md) shows a complete open transaction
 using the generated TypeScript. The [MCP tool](../../tools/agent/README.md)
 accepts the very same sources inline. The tool neither signs nor submits transactions.
@@ -85,20 +87,48 @@ Each generated client checks the selector during encoding and decoding.
   error precedence over the full input domains up to handler entry. Each
   width-only build has identical handler bytes to its control. Mutating the
   width guard exposes an invalid load on an empty input.
+- [Machine checks](../../tools/custody/machine.py) decode the linked bytes
+  from each handler entry. For the distinct serialized account records and
+  lengths in `machine.json`, the checker compares admission, CPI descriptors
+  and amounts, successful call order and local state changes with a separate
+  policy. Permission mutations in the ELF must expose a disallowed first
+  CPI request in the model. For linear vesting the caller must establish the
+  arithmetic inputs and bounds. The [floor checker](../../tools/custody/machine_ratio.py)
+  links decoded register transitions to the existing product and division
+  lemmas. A changed multiply must fail this check.
 - [Signed replay](../../tools/custody/replay.py) constructs the wire and
   ledger independently, including slot changes, raw token data, expected
   inner instructions, rent and fees. It verifies the failing instruction,
-  rollback, conservation and exact state across all three builds. The final
+  rollback, conservation and exact state across all builds. The final
   ELF also runs the original transactions signed by [Kit](../../tools/custody/kit.py).
   Order within account privilege groups may differ between message compilers.
   The harness checks the exact signed bytes in Kit order and all effects.
 
-These checks leave a gap between symbolic source semantics and full
-machine execution inside the handlers. The proof does not cover the
-implementation of Solana syscalls or SPL Token. The tests use disposable
-public seeds and LiteSVM. There has been no on-chain deployment.
+The handler model assumes a stable clock, unit rent multiplier with a
+positive rate, successful PDA lookups and successful System and classic
+SPL calls. It leaves the maker balance after token closure symbolic.
+The runtime, syscall internals, rollback, CU limits and arbitrary account
+layouts remain outside the proof. Signed tests exercise concrete runtime
+behavior in LiteSVM. There has been no on-chain deployment.
 
-## Same-input comparison
+## PDA and CPI comparison against #130
+
+The reference checkout is `542e5aa8ab029565c204ae90226eac12cf3fa593`.
+The runner reproduces the reference bytes before comparing four builds.
+See `codegen.json` for all receipts and individual changes. The compiler
+can point a little-endian u64 seed at immutable instruction data. Account
+fields still use copies. The CPI pass shortens signer setup and reuses
+eligible descriptor slots after a successful classic SPL transfer when the
+next call preserves their role, position and privileges. It retains the
+pre-close balance check and never reuses a balance or changes bump search.
+
+| Program | #130 bytes | Seeds only | CPI only | Both | #130 CU | Both CU | Lower / tied / higher CU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Escrow | 13,976 | 13,880 | 13,680 | 13,584 | 242,154 | 241,950 | 28 / 11 / 0 |
+| Vault | 10,456 | 10,384 | 10,168 | 10,096 | 189,884 | 189,791 | 17 / 10 / 0 |
+| Vesting | 12,624 | 12,552 | 12,336 | 12,264 | 119,093 | 118,987 | 21 / 9 / 0 |
+
+## Historical dispatch comparison through #130
 
 The [reference run](https://github.com/SrMessiSOL/rootbit/actions/runs/52875072854/job/163689749656)
 uses the #129 dispatch mapping, then a shared width guard, then exact
@@ -119,7 +149,7 @@ transfer used to test surplus. These are workload totals. PDA bump search
 costs vary with addresses. The runner rejects a per-case CU increase even
 when total CU falls. No cross-language comparison follows from this table.
 
-| Program | Linked ELF SHA-256 |
+| Program | #130 linked ELF SHA-256 |
 | --- | --- |
 | Escrow | `10a86adf9b967fb931e021817410a414aa4cedc795822c8c0c5f5531cd00afee` |
 | Vault | `a4af78858f517958d5bc523a4056f347ef355171dbf5211bef8929dd5afc981f` |

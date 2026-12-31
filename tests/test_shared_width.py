@@ -1,6 +1,6 @@
 """A common fixed data length is a sufficient guard for the selector load."""
 import unittest
-from rb.build_profile import ARITY_DISPATCH as DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH
+from rb.build_profile import ARITY_DISPATCH, SCAN_DISPATCH, WIDTH_DISPATCH
 from rb.bundle_cli import build
 from rb.dispatch import bundle
 from tests import test_dispatch_envelope as shop
@@ -12,7 +12,7 @@ FIXED = [(11, shop.FINISH), (13, shop.ACK)]
 class CommonWidth(unittest.TestCase):
     def test_profile_and_exclusions(self):
         self.assertEqual(dict(WIDTH_DISPATCH), dict(SCAN_DISPATCH, shared_width=True))
-        self.assertEqual(dict(DISPATCH), dict(WIDTH_DISPATCH, reuse_arity=True))
+        self.assertEqual(dict(ARITY_DISPATCH), dict(WIDTH_DISPATCH, reuse_arity=True))
         for opts in (dict(shared_width=1), dict(shared_width=True),
                      dict(shared_width=True, decode_first=True)):
             with self.assertRaisesRegex(ValueError, "shared width"):
@@ -28,7 +28,7 @@ class CommonWidth(unittest.TestCase):
                 bundle(FIXED, **change)
         for opts in (dict(allow_extra_accounts=True), dict(long_dispatch=True),
                      dict(wire_variants=True), dict(trailing_inputs={shop.FINISH})):
-            self.assertEqual(bundle(FIXED, **WIDTH_DISPATCH, **opts), bundle(FIXED, **DISPATCH, **opts))
+            self.assertEqual(bundle(FIXED, **WIDTH_DISPATCH, **opts), bundle(FIXED, **ARITY_DISPATCH, **opts))
 
     def test_inline_contract(self):
         single = dict(tag=11, source=shop.FINISH)
@@ -68,7 +68,7 @@ class CommonWidth(unittest.TestCase):
     @unittest.skipIf(shop.LiteSVM is None, "signed LiteSVM required")
     def test_count_reuse_across_mixed_lengths(self):
         call = shop.OnChainEnvelope().check_call
-        images = [bundle(shop.ROUTES, **opts, errors=shop.ERR) for opts in (WIDTH_DISPATCH, DISPATCH)]
+        images = [bundle(shop.ROUTES, **opts, errors=shop.ERR) for opts in (WIDTH_DISPATCH, ARITY_DISPATCH)]
         self.assertLess(len(images[1]), len(images[0]))
         for data, roles, error, saved, expected in (
             (shop.JOB, "T", "NotEnoughAccountKeys", 0, None),

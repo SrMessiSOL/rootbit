@@ -126,13 +126,10 @@ async function mockWallet(page) {
   await accounts(maker)
 }
 
-async function shot(page, name, preview = false) {
+async function shot(page, name) {
   await page.evaluate(() => document.fonts.ready.then(() => true))
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + ' overflows')
   await page.screenshot({ path: 'screenshots/' + name + '.png', fullPage: true, animations: 'disabled' })
-  if (preview && process.env.SHOW_PREVIEW) {
-    console.log('preview=' + (await page.screenshot({ type: 'jpeg', quality: 65 })).toString('base64'))
-  }
 }
 
 async function visible(page, selector, pattern) {
@@ -154,7 +151,7 @@ async function approve(page, id) {
 async function demo(page) {
   await page.goto(host)
   await page.waitForFunction(() => document.querySelector('#amount').value === '1000000')
-  await shot(page, 'desktop', true)
+  await shot(page, 'desktop')
   await page.click('#help')
   await visible(page, '#guide')
   await page.keyboard.press('Escape')
@@ -188,7 +185,7 @@ async function demo(page) {
   await page.click('#demo')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => window.scrollTo(0, 0))
-  await shot(page, 'mobile', true)
+  await shot(page, 'mobile')
   await approve(page, '#deposit')
   await page.click('#advance')
   await visible(page, '#slot', /^217$/)
@@ -218,6 +215,15 @@ async function devnet(page) {
   assert(await page.isDisabled('#confirm'))
   assert.equal(await page.evaluate(() => window.testWallet.attempts), 0)
   rejectSimulation = false
+  // An account change event invalidates even a successfully simulated review.
+  await page.click('#simulate')
+  await visible(page, '#simulation', /1,234 CU/)
+  await page.evaluate(() => window.testWallet.change({ accounts: [window.testWallet.account] }))
+  await page.locator('#review').waitFor({ state: 'hidden' })
+  assert.equal(await page.evaluate(() => window.testWallet.attempts), 0)
+  await page.click('#deposit')
+  await visible(page, '#review')
+  assert(await page.isDisabled('#confirm'))
   for (const [failure, pattern] of [['decline', /declined/], ['mutate', /changed the reviewed/]]) {
     await page.evaluate(value => { window.testWallet.failure = value }, failure)
     await page.click('#simulate')

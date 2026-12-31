@@ -114,6 +114,14 @@ def machine(name, sources, image, manifest, out):
         assert row["claims"] and set(row["claims"].values()) == {"proved"}
         print("machine handler", name, row["tag"], "slots", row["visited_slots"], "claims",
               len(row["claims"]), "cuts", row["cut_pcs"], "mutant rejected PC", control["pc"], flush=True)
+    ratio = proof["ratio"]
+    if name == "vesting":
+        assert ratio["status"] == "proved" and ratio["negative_control"]["status"] == "refuted"
+        assert ratio["sha256"] == digest(image[120 + 8 * ratio["entry_pc"]:])
+        print("machine floor", ratio["slots"], "slots, mutant rejected PC",
+              ratio["negative_control"]["pc"], ratio["sha256"], flush=True)
+    else:
+        assert ratio is None
     (out / "machine.json").write_text(json.dumps(proof, indent=2) + "\n")
 
 
@@ -160,9 +168,9 @@ def replay(name, old, width, image, clients, kit, ablation, out):
         if row["error"] is None:
             print(name, row["label"], row["cu"], "CU", flush=True)
     for accepted in (True, False):
-        deltas = [a["cu"] - b["cu"] for a, b in zip(control["cases"], trial["cases"], strict=True)
+        deltas = [a["cu"] - b["cu"] for a, b in zip(results["baseline"]["cases"], trial["cases"], strict=True)
                   if (a["error"] is None) == accepted]
-        print(name, "accepted" if accepted else "rejected", "CU saved", sum(deltas),
+        print(name, "accepted" if accepted else "rejected", "CU saved vs #130", sum(deltas),
               "cheaper", sum(d > 0 for d in deltas), "tied", deltas.count(0), flush=True)
     signed = run_kit(name, image, kit, clients)
     report = dict(control_elf=digest(old), width_elf=digest(width), elf=digest(image),

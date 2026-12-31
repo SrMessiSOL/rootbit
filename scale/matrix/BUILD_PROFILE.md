@@ -25,8 +25,11 @@ program. A digest identifies an artifact and carries no proof by itself.
 
 ## Policy and exclusions
 
-The [shared definition](../../rb/build_profile.py) uses the #128 standalone
-policy when the IR records `checked integers`. Other programs keep ordinary
+The [shared definition](../../rb/build_profile.py) extends the #128 standalone
+policy with immutable instruction seeds and CPI descriptor reuse when
+the IR records `checked integers`. Both are shared with experimental bundles.
+The [custody study](../../examples/custody/README.md) isolates each change
+against the exact #130 bundle profile. Other programs keep ordinary
 emission and report `standard`. Existing builds without the option are
 unchanged. CLI compilation policies cannot be combined with the profile.
 Pre-encoded input cannot establish the source lowering and is rejected.

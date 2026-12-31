@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Prove typed policies and replay linked programs with solders and Kit
+      - name: Prove typed policies and linked handlers, then replay with solders and Kit
         run: |
           set -euo pipefail
           python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
