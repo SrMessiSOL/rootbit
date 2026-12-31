@@ -1,0 +1,42 @@
+# One experimental source profile
+
+Given the same self-contained Rootbit program, the CLI, stdio MCP and
+standalone benchmark should produce identical binary IR and ELF. Where ABI 1
+applies, they should agree on the complete ABI, including account order,
+signer and write privileges, and the TypeScript generated from that ABI.
+The profile must never depend on program names, source paths or measurements.
+
+## Select a profile
+
+```sh
+python -B rootbit.py program.root --profile experimental --emit so -o program.so
+python -B rootbit.py program.root --profile experimental --emit json -o program.json
+python -B rootbit.py program.root --profile experimental --emit idl -o program.idl
+python -B rootbit.py program.root --profile experimental --emit ts -o program.ts
+```
+
+Pass the same source text and `"profile": "experimental"` to
+[the MCP tools](../../tools/agent/README.md). For project sources with imports
+use the expanded source. MCP never resolves arbitrary file paths.
+The JSON report includes `build_manifest` with version, lowering, policy,
+options and SHA-256 for the IR, ELF and ABI. The ABI digest covers CLI IDL
+bytes including the trailing LF. It is null when ABI 1 cannot express the
+program. A digest identifies an artifact and carries no proof by itself.
+
+## Policy and exclusions
+
+The [shared definition](../../rb/build_profile.py) uses the #128 standalone
+policy when the IR records `checked integers`. Other programs keep ordinary
+emission and report `standard`. Existing builds without the option are
+unchanged. CLI compilation policies cannot be combined with the profile.
+Pre-encoded input cannot establish the source lowering and is rejected.
+Bundles have a separate ABI with selectors and linker settings. Historical
+controls and native loop trials retain their original options.
+
+The benchmark rebuilds using explicit historical options and checks that
+its IR and ELF agree with the shared compiler. The [Actions parity
+check](../../tools/agent/check_profile.py) also uses an independent process
+for each front end. It verifies the standard path and the checked matrix
+against the reference configuration. The tests keep IR proof scope separate
+from machine-level claims. Source verification and ordinary simulation
+still reject unsupported input instead of downgrading the chosen policy.

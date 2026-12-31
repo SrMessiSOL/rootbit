@@ -46,6 +46,8 @@ def main():
     cmd=sys.argv[1] if len(sys.argv)>1 and sys.argv[1] in commands else None
     parser = argparse.ArgumentParser(description=f"Rootbit {__version__} direct sBPFv3 compiler. Commands: mcp, test, debug, trace, template, devnet, restore, audit-deps, verify FILE, verify-wide, effects RECIPE, certify CONTRACT, packages, install NAME@VERSION, new DIR, add LIB.root, remove NAME, deps, build [FILE], check [FILE]")
     parser.add_argument("--version", action="version",version=f"Rootbit {__version__}")
+    parser.add_argument("--profile", choices=["experimental"],
+                        help="use the shared experimental source build profile")
     parser.add_argument("src", type=Path, nargs="?" if cmd in ("build","check","deps","packages") else None,default=Path("src/main.root"))
     parser.add_argument("--compact-errors",action="store_true",help="merge built-in failure codes into status 1")
     parser.add_argument("--fast-returns",action=argparse.BooleanOptionalAction,default=None,help="inline success exits in optimized fixed-layout arithmetic programs with wide helpers")
@@ -86,6 +88,17 @@ def main():
     parser.add_argument("--emit", choices=["so","rbb","asm","bits","json","idl","mjs","ts","rs"], default="so")
     args = parser.parse_args(sys.argv[2:] if cmd else sys.argv[1:])
     try:
+        if args.profile:
+            if cmd not in (None, "build", "check", "verify") or args.src.suffix in (".rbb", ".bits"):
+                raise ValueError("--profile requires a source build, check or verify")
+            # Prevent a named policy from silently changing with a manual flag.
+            compatible = {"src", "profile", "emit", "o", "budget_bytes", "budget_cu",
+                          "external_cu", "against", "cpi_spec", "registry"}
+            for key, value in vars(args).items():
+                if key in compatible:
+                    continue
+                if value != parser.get_default(key):
+                    raise ValueError("--profile conflicts with --" + key.replace("_", "-"))
         if args.bounded_ratios and not args.path_bounds:
             raise ValueError("--bounded-ratios requires --path-bounds")
         if args.relational_bounds and (not args.optimize_checked or args.no_opt):
@@ -128,7 +141,10 @@ def main():
         if out.resolve() == p.resolve():
             raise ValueError("choose a different output")
         metadata={}
-        if p.suffix == ".rbb":
+        if args.profile:
+            from rb.build_profile import manifest, prepare
+            blob, compiler = prepare(project.source(p), metadata, args.profile)
+        elif p.suffix == ".rbb":
             blob = p.read_bytes()
         elif p.suffix == ".bits":
             blob = legacy.parse_bits(p.read_text())
@@ -138,7 +154,11 @@ def main():
             blob = ir.encode(text,metadata,native_loops=args.native_loops) if first == "program" else legacy.assemble(text)
         if args.optimize_checked and not blob.startswith(ir.FAMILIES):
             raise ValueError("--optimize-checked requires checked integers")
-        if blob.startswith((MAGIC,*ir.FAMILIES)):
+        if args.profile:
+            if args.cpi_spec:
+                compiler.p.cpi_spec = json.loads(args.cpi_spec.read_text())
+            elf, asm = compiler.build(verify_all=cmd == "verify")
+        elif blob.startswith((MAGIC,*ir.FAMILIES)):
             compiler = Compiler(Program(blob), not args.no_opt)
             if args.optimize_checked:
                 if not compiler.typed_integers:
@@ -194,6 +214,9 @@ def main():
             import hashlib
             report=dict(compiler.verification,ir_sha256=hashlib.sha256(blob).hexdigest(),
                         elf_sha256=hashlib.sha256(elf).hexdigest(),profile=analyze(compiler))
+            if args.profile:
+                report["build_manifest"] = manifest(blob, compiler, metadata, elf)
+                report["scope"] = "IR properties"
             if args.against:
                 if args.against.read_bytes()!=elf:raise ValueError("ELF differs from verified rebuild")
                 report["identical_rebuild"]=True
@@ -211,7 +234,10 @@ def main():
             abi = client.interface(compiler.p,metadata)
             result = (client.sdk(abi) if args.emit=="mjs" else client.typed(abi,args.emit=="rs") if args.emit in ("ts","rs") else json.dumps(abi,indent=2)+"\n").encode()
         elif args.emit=="json":
-            result = (json.dumps(analyze(compiler),indent=2)+"\n").encode()
+            report = analyze(compiler)
+            if args.profile:
+                report["build_manifest"] = manifest(blob, compiler, metadata, elf)
+            result = (json.dumps(report,indent=2)+"\n").encode()
         else:
             result = {"so":elf,"rbb":blob,"asm":asm.encode(),
                       "bits":" ".join(format(b,"08b") for b in blob).encode()}[args.emit]

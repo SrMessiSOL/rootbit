@@ -121,8 +121,14 @@ def run(server, directory):
         assert not call("simulate", **{**fixture, "inputs": inputs})["ok"]
     final = call("compile", source=source)
     assert final["elf_sha256"] == expected and "elf_base64" not in final
+    assert "build_manifest" not in final
+    profiled = call("compile", source=source, profile="experimental")
+    manifest = profiled["build_manifest"]
+    assert manifest["policy"] == "standard" and manifest["elf_sha256"] == expected
+    assert call("client", source=source, profile="experimental")["build_manifest"] == manifest
     return dict(protocol=handshake["protocolVersion"], tools=names, elf_bytes=len(image),
                 elf_sha256=expected, requests=count, success=success, rejected=rejected, batches=batches,
+                build_manifest=manifest,
                 verification=verified["verification"], counterexample=bad["verification"],
                 no_obligation=empty["verification"])
 

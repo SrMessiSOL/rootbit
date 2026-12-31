@@ -2541,6 +2541,18 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
                     fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
                     quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
                     shift_pairs=False, flow_values=False, operand_reuse=False):
+    """Keep the public option defaults visible and use the shared validation path."""
+    return configured_program(**locals()).build()
+
+
+def configured_program(blob, optimize=True, *, compact_math=False, register_alloc=False,
+                    typed_ranges=False, reuse_literals=False, word_proofs=False, prefix_loops=False,
+                    packed_loads=False, wide_ratio=False, tail_zero=False, private_spills=False,
+                    field_ranges=False, inline_bump=False, compact_cpi=False, compact_ratios=False,
+                    path_bounds=False, bounded_ratios=False, scalar_cleanup=False, relational_bounds=False,
+                    fixed_layout=False, result_words=False, compact_words=False, frame_registers=False,
+                    quotient_relations=False, source_reuse=False, extended_bounds=False, frame_values=False,
+                    shift_pairs=False, flow_values=False, operand_reuse=False):
     check(type(compact_math) is bool, "expected explicit compact arithmetic policy")
     check(type(register_alloc) is bool, "expected explicit register policy")
     compiler = Compiler(Program(blob), optimize)
@@ -2630,5 +2642,5 @@ def compile_program(blob, optimize=True, *, compact_math=False, register_alloc=F
     check(type(reuse_literals) is bool and (not reuse_literals or register_alloc and typed_ranges),
           "literal reuse requires registers and typed ranges")
     compiler.reuse_literals = reuse_literals
-    return compiler.build()
+    return compiler
 

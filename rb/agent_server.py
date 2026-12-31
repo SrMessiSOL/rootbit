@@ -6,6 +6,7 @@ import sys
 from typing import Any, Literal
 
 MAX_BYTES = 16 * 1024
+BuildProfile = Literal["experimental"] | None
 # Use our interpreter and package directory even if a client starts in another project.
 WORKER = "import sys; sys.path.insert(0, sys.argv[1]); from rb.agent_work import main; main()"
 
@@ -45,35 +46,38 @@ def serve():
                 "inputs": {"amount": 2}, "accounts": {"state": {"quote": 1}}}
 
     @server.tool()
-    def rootbit_compile(source: str, include_elf: bool = False) -> dict[str, Any]:
-        """Build one inline .root program. Return digests, byte count, static profile and optional ELF."""
-        return invoke("compile", source, include_elf=include_elf)
+    def rootbit_compile(source: str, include_elf: bool = False, profile: BuildProfile = None) -> dict[str, Any]:
+        """Build inline .root source. Use profile="experimental" for the shared benchmark manifest."""
+        return invoke("compile", source, include_elf=include_elf, profile=profile)
 
     @server.tool()
-    def rootbit_verify(source: str) -> dict[str, Any]:
+    def rootbit_verify(source: str, profile: BuildProfile = None) -> dict[str, Any]:
         """Check explicit prove/contract obligations on IR with Z3. Inspect verification.status."""
-        return invoke("verify", source)
+        return invoke("verify", source, profile=profile)
 
     @server.tool()
-    def rootbit_client(source: str) -> dict[str, Any]:
+    def rootbit_client(source: str, profile: BuildProfile = None) -> dict[str, Any]:
         """Generate the CLI's TypeScript client and ABI for a fixed account list."""
-        return invoke("client", source)
+        return invoke("client", source, profile=profile)
 
     @server.tool()
     def rootbit_simulate(source: str, inputs: dict[str, Any],
                          accounts: dict[str, dict[str, Any]],
-                         field_encoding: Literal["integer", "decimal"] = "integer") -> dict[str, Any]:
+                         field_encoding: Literal["integer", "decimal"] = "integer",
+                         profile: BuildProfile = None) -> dict[str, Any]:
         """Run once in fresh LiteSVM. Status zero means committed.
 
         Use field_encoding="decimal" for unsigned decimal strings in all u8/u64
         inputs and account fields, including returned accounts, to preserve precision.
         """
-        return invoke("simulate", source, inputs=inputs, accounts=accounts, field_encoding=field_encoding)
+        return invoke("simulate", source, inputs=inputs, accounts=accounts,
+                      field_encoding=field_encoding, profile=profile)
 
     @server.tool()
     def rootbit_simulate_batch(source: str, instructions: list[dict[str, Any]],
                                accounts: dict[str, dict[str, Any]],
-                               field_encoding: Literal["integer", "decimal"] = "integer") -> dict[str, Any]:
+                               field_encoding: Literal["integer", "decimal"] = "integer",
+                               profile: BuildProfile = None) -> dict[str, Any]:
         """Run 1–8 ordered inputs on one program in a signed atomic LiteSVM transaction.
 
         Use the same fixed account fixture as rootbit_simulate. A nonzero program status
@@ -82,6 +86,6 @@ def serve():
         inputs and account fields, including returned accounts, to preserve precision.
         """
         return invoke("simulate_batch", source, instructions=instructions, accounts=accounts,
-                      field_encoding=field_encoding)
+                      field_encoding=field_encoding, profile=profile)
 
     server.run(transport="stdio")

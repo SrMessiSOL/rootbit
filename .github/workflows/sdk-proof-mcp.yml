@@ -1,12 +1,36 @@
 name: Rootbit experimental compiler and MCP
 on:
   push:
-    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow]
+    branches: [experiment/sdk-proof-mcp, experiment/flow-values, experiment/kit-flow, experiment/unified-profile]
 permissions:
   contents: read
 env:
   PYTHONDONTWRITEBYTECODE: '1'
 jobs:
+  profile:
+    name: Source profile across CLI, stdio MCP and the signed benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compare artifacts and reject contradictory policies
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r tools/security/z3.lock -r tools/security/litesvm.lock -r tools/security/mcp.lock
+          python -m pip check
+          export PYTHONPATH="$PWD:$PWD/tests"
+          python -B -m unittest -v test_profile_defaults
+          python -B -u tools/agent/check_profile.py --out "$RUNNER_TEMP/profile.json" --matrix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-${{ github.sha }}
+          path: ${{ runner.temp }}/profile.json
+          if-no-files-found: error
   compare:
     name: Signed operand reuse vs original compiler builds
     runs-on: ubuntu-24.04

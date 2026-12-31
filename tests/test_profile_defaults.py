@@ -4,7 +4,7 @@ import unittest
 
 from rb import ir
 from rb.checks.effect_cli import OPTIONS
-from rb.compiler import Compiler, compile_program
+from rb.compiler import Compiler, compile_program, configured_program
 from rb.dispatch import bundle
 from rb.language import Program
 
@@ -22,6 +22,16 @@ LINK = dict(group_fallback=False, group_input_strides=None,
 
 
 class DefaultPolicy(unittest.TestCase):
+    def test_configuration_cannot_change_signature_or_defaults(self):
+        self.assertEqual(signature(compile_program), signature(configured_program))
+        from rb import build_profile
+        source = "program example\ninput amount:u64\naccount state signer mut owned value:u64\nstate.value = amount\naccept\n"
+        blob, compiler = build_profile.prepare(source, {})
+        self.assertEqual(blob, ir.encode(source))
+        self.assertEqual(compiler.build(), compile_program(blob))
+        with self.assertRaisesRegex(ValueError, "unknown compilation profile"):
+            build_profile.prepare(source, {}, "unknown")
+
     def test_scalar_and_relational_passes_are_opt_in(self):
         for api in (compile_program, bundle):
             self.assertIs(signature(api).parameters["scalar_cleanup"].default, False)

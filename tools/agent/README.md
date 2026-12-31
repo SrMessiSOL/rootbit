@@ -29,6 +29,14 @@ Python with `-B /absolute/path/to/rootbit.py mcp`. The optional SDK stays
 outside the ordinary CLI import path. CI uses the pinned Linux wheels in
 `tools/security/{litesvm,distribution,mcp}.lock`.
 
+## Select the shared build
+
+Pass `"profile": "experimental"` to compile, client, verify and simulation calls
+for the same source. Compare their `build_manifest` with the CLI's
+[`--profile experimental`](../../scale/matrix/BUILD_PROFILE.md) JSON output.
+Omitting the option keeps the previous behavior. Selecting a build profile
+does not extend the simulator's account layouts or the IR verifier's domain.
+
 ## Try one program
 
 Ask the agent to call `rootbit_example`, use its exact source with the next

@@ -10,13 +10,19 @@ from .language import Program
 from .profile import analyze
 
 
-def run(action, source, **args):
+def run(action, source, profile=None, **args):
     metadata = {}
-    blob = ir.encode(source, metadata)
-    compiler = Compiler(Program(blob))
+    if profile is None:
+        blob = ir.encode(source, metadata)
+        compiler = Compiler(Program(blob))
+    else:
+        from .build_profile import manifest, prepare
+        blob, compiler = prepare(source, metadata, profile)
     elf, _ = compiler.build(verify_all=action == "verify")
     report = dict(ok=True, version=__version__, ir_sha256=sha256(blob).hexdigest(),
                   elf_sha256=sha256(elf).hexdigest(), elf_bytes=len(elf))
+    if profile is not None:
+        report["build_manifest"] = manifest(blob, compiler, metadata, elf)
     if action == "compile":
         report["static_profile"] = analyze(compiler)
         if args["include_elf"]:

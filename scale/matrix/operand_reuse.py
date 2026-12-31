@@ -8,6 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
+from rb import build_profile
 from scale.matrix import flow_values as flow, frame_values as frame
 from scale.matrix.run import digest, require
 
@@ -71,7 +72,10 @@ def main():
     args = parser.parse_args()
     raw = args.reference.read_bytes()
     ref = json.loads(raw)
-    report = frame.compare(pair(frame.PROFILES[1]), pair(frame.ROUTES[1]))
+    control, prior = pair(frame.PROFILES[1])
+    require(prior == build_profile.CHECKED, "shared profile no longer reproduces #128 options")
+    report = frame.compare((control, dict(build_profile.CHECKED)), pair(frame.ROUTES[1]))
+    report["source_profile"] = build_profile.NAME
     report["reference"] = dict(revision=ref["revision"], sha256=digest(raw))
     report["largest_changes"] = dict(matrix=top(report["workloads"]), dispatch=top(report["dispatch"]),
                                      loops=top(report["loops"].values()))

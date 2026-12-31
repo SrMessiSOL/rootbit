@@ -23,7 +23,7 @@ import platform
 from runpy import run_path
 import subprocess
 
-from rb import ir
+from rb import build_profile, ir
 from rb.compiler import compile_program
 from scale.matrix import word_small
 from scale.matrix.run import ROOT, digest, inputs, measure_pair, require, summarize
@@ -51,7 +51,14 @@ def build(source, name, *, loop=False, profiles=None):
             rebuilt = ir.encode_typed(source.decode(), **lowering, fused_borrow=True)[0]
             require(current == rebuilt, f"{name}: non-reproducible candidate IR")
             hashes["candidate_ir_sha256"] = digest(current)
-        raw = compile_program(current, **opts)[0]
+        if opts == build_profile.CHECKED and not loop:
+            # Machine code from the same front end as CLI/MCP. The other
+            # build stays on the explicit historical lowering and options.
+            shared, compiler = build_profile.prepare(source.decode(), {})
+            require(shared == current, f"{name}: shared IR differs from benchmark")
+            raw = compiler.build()[0]
+        else:
+            raw = compile_program(current, **opts)[0]
         require(raw == compile_program(rebuilt, **opts)[0], f"{name}: non-reproducible ELF")
         images.append(raw)
     return images, hashes
