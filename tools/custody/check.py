@@ -6,12 +6,16 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import traceback
 from tempfile import TemporaryDirectory
 
 from mcp import Client, StdioServerParameters
 
 from rb.build_profile import NAME, DISPATCH, SCAN_DISPATCH, digest
 from rb.dispatch import bundle
+from tools.custody.kit import run_kit
+from tools.custody.proofs import prove
+from tools.custody.replay import run
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-B", str(ROOT / "rootbit.py")]
@@ -65,19 +69,55 @@ async def compare(session, sources, image, manifest, out):
     return clients
 
 
+def certify(name, sources, manifest, out):
+    proof = prove(name, sources)
+    for entry, handler in zip(proof["routes"], manifest["handlers"], strict=True):
+        for field in ("tag", "source_sha256", "ir_sha256"):
+            assert entry[field] == handler[field], (name, field)
+    proof["linked_manifest"] = manifest
+    (out / "proof.json").write_text(json.dumps(proof, indent=2) + "\n")
+    print("proved", name, sum(len(r["claims"]) for r in proof["routes"]), "claims,",
+          len(proof["negative_controls"]), "mutants refuted", flush=True)
+
+
+def replay(name, old, image, clients, kit, out):
+    control, trial = run(name, old), run(name, image)
+    def noncost(row):
+        return {k: v for k, v in row.items() if k != "cu"}
+    for before, after in zip(control["cases"], trial["cases"], strict=True):
+        assert noncost(before) == noncost(after), (before, after)
+        assert after["cu"] <= before["cu"], (before, after)
+    assert control["cu"] > trial["cu"]
+    print("signed", name, trial["accepted"], "accepted,", trial["rejected"], "rejected, CU",
+          control["cu"], "->", trial["cu"], flush=True)
+    signed = run_kit(name, image, kit, clients)
+    report = dict(control_elf=digest(old), elf=digest(image), control=control, trial=trial, kit=signed)
+    (out / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--kit", type=Path, required=True)
     args = parser.parse_args()
     assert __debug__
     args.out.mkdir(exist_ok=True, parents=True)
     server = StdioServerParameters(command=CLI[0], args=[*CLI[1:], "mcp"], cwd=str(args.out))
+    failures = []
     async with Client(server) as session:
         for name in PROGRAMS:
             out = args.out / name
             sources, old, image, manifest = compiled(name, out)
             clients = await compare(session, sources, image, manifest, out)
             print("matched CLI, MCP and benchmark", name, len(clients), "clients", flush=True)
+            for fn, params in ((certify, (sources, manifest)), (replay, (old, image, clients, args.kit))):
+                try:
+                    fn(name, *params, out)
+                except Exception:
+                    traceback.print_exc()
+                    failures.append((name, fn.__name__))
+    if failures:
+        raise RuntimeError(f"failed custody checks {failures}")
 
 
 if __name__ == "__main__":
