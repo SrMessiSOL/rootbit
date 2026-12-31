@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#061614">
+  <meta name="description" content="Open and manage a time-limited SPL token escrow with Rootbit. Try the local demo or connect a Solana Devnet wallet.">
+  <title>Token escrow · Rootbit</title>
+  <link rel="icon" href="./favicon.svg">
+  <link rel="preload" href="./manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./ibm-plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="wallet-icon" viewBox="0 0 24 24"><path d="M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v15a2 2 0 0 0 2 2h15v-5"/><path d="M21 10h-5a3 3 0 0 0 0 6h5z"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="blocks" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="./"><img src="./mark.svg" width="39" height="32" alt="">Rootbit</a>
+      <nav aria-label="Escrow settings">
+        <button id="help" type="button">How it works</button>
+        <div class="switch" role="group" aria-label="Network">
+          <button id="demo" aria-pressed="true">Demo</button>
+          <button id="devnet" aria-pressed="false">Devnet</button>
+        </div>
+        <button id="wallet" class="wallet"><svg aria-hidden="true"><use href="#wallet-icon"/></svg><span id="wallet-label">Demo wallet</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Token escrow</h1>
+        <p>Pay a fixed recipient before expiry or refund yourself from the expiry slot onward.</p>
+      </div>
+      <div class="slot"><svg aria-hidden="true"><use href="#blocks"/></svg><span id="slot-label">Demo slot</span><strong id="slot">—</strong></div>
+    </div>
+    <noscript>This escrow app requires JavaScript.</noscript>
+    <div id="network-info" class="message" hidden></div>
+    <div id="alert" class="message error" role="alert" hidden></div>
+    <div id="notice" class="message" role="status" hidden></div>
+    <div id="submitted" class="message" hidden><strong>Transaction signature</strong><code id="signature"></code></div>
+
+    <div class="workspace">
+      <section class="surface">
+        <div class="tabs" role="group" aria-label="Escrow task">
+          <button id="new" aria-pressed="true" aria-controls="open-form"><svg aria-hidden="true"><use href="#plus"/></svg>Open escrow</button>
+          <button id="manage" aria-pressed="false" aria-controls="management"><svg aria-hidden="true"><use href="#lens"/></svg>Manage escrow</button>
+        </div>
+        <form id="open-form" autocomplete="off">
+          <div class="field">
+            <label for="amount">Amount</label>
+            <div class="amount">
+              <input id="amount" name="amount" inputmode="numeric" placeholder="0" aria-describedby="raw" required>
+              <span id="raw">Raw units</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="mint">Token mint <small>Classic SPL</small></label>
+            <input id="mint" name="mint" class="address" placeholder="Mint address" spellcheck="false" autocapitalize="off" required>
+          </div>
+          <div class="field">
+            <label for="payee">Recipient wallet</label>
+            <input id="payee" name="payee" class="address" placeholder="Recipient’s Solana address" spellcheck="false" autocapitalize="off" required>
+          </div>
+          <div class="pair">
+            <div class="field"><label for="id">Escrow ID</label><input id="id" name="id" inputmode="numeric" placeholder="Unique number" required></div>
+            <div class="field"><label for="until">Expiry slot</label><input id="until" name="until" inputmode="numeric" placeholder="Future slot" required></div>
+          </div>
+          <button id="deposit" class="primary">Review deposit <svg aria-hidden="true"><use href="#right"/></svg></button>
+          <button id="open-connect" type="button" class="primary" hidden>Connect a wallet to continue</button>
+        </form>
+
+        <div id="management" hidden>
+          <form id="find-form" autocomplete="off">
+            <div class="field">
+              <label for="maker">Maker wallet <button id="mine" type="button" class="link">Use my wallet</button></label>
+              <input id="maker" name="maker" class="address" placeholder="Solana address that opened the escrow" spellcheck="false" autocapitalize="off" required>
+            </div>
+            <div class="lookup">
+              <div class="field"><label for="lookup-id">Escrow ID</label><input id="lookup-id" name="id" inputmode="numeric" placeholder="ID" required></div>
+              <button class="secondary" id="find">Find escrow</button>
+            </div>
+          </form>
+          <div class="position" id="position" hidden>
+            <div class="line"><h2 id="position-title"></h2><span class="status" id="position-status"></span></div>
+            <p id="position-note"></p>
+            <button class="primary" id="position-action"></button>
+            <button class="link" id="advance" hidden>Advance demo to expiry</button>
+          </div>
+          <p id="find-guide">Use the original maker address and escrow ID to look up a position. Only the maker can pay, refund or close it.</p>
+        </div>
+      </section>
+
+      <aside class="summary" aria-labelledby="summary-title">
+        <div class="line"><h2 id="summary-title">Escrow preview</h2><span class="pill" id="phase">Draft</span></div>
+        <svg class="art" viewBox="0 0 480 220" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="plate" x2=".25" y2="1"><stop stop-color="#19725a"/><stop offset="1" stop-color="#0d302a"/></linearGradient>
+            <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#e2ffdf"/><stop offset=".45" stop-color="#90ffbd"/><stop offset="1" stop-color="#4bde9b"/></linearGradient>
+            <linearGradient id="edge" x2="1" y2=".1"><stop stop-color="#174339"/><stop offset=".49" stop-color="#318267"/><stop offset=".5" stop-color="#205c4a"/><stop offset="1" stop-color="#0f4336"/></linearGradient>
+            <radialGradient id="aura"><stop stop-color="#52ffad" stop-opacity=".25"/><stop offset="1" stop-color="#52ffad" stop-opacity="0"/></radialGradient>
+            <pattern id="grid" width="44" height="22" patternUnits="userSpaceOnUse"><path d="m0 0 44 22m0-22L0 22" stroke="#62e5ad" stroke-opacity=".115" fill="none"/></pattern>
+            <g id="tile" stroke-linejoin="round">
+              <path d="m126 118 114 57 114-57v11l-114 57-114-57z" fill="url(#edge)" stroke="#478d70"/>
+              <path d="m126 118 114-57 114 57-114 57z" fill="url(#plate)" stroke="#7ee3ab"/>
+              <path d="m142 118 98-49 98 49-98 49z" fill="none" stroke="#88efc0" stroke-opacity=".35"/>
+              <path d="M240 175v10" stroke="#92f4c1"/>
+            </g>
+          </defs>
+          <rect width="480" height="220" fill="url(#grid)"/>
+          <ellipse cx="240" cy="115" rx="205" ry="105" fill="url(#aura)"/>
+          <g fill="none" stroke="#51ac83" stroke-width="1.2">
+            <path d="M-5 95h80l59 29m350-49h-66l-80 40M52 172l30-15h81m158-1h52l63 32"/>
+            <path d="m98 58 70 35m150-8 44-22h50" stroke-dasharray="3 4"/>
+          </g>
+          <g fill="#87efb3"><circle cx="75" cy="95" r="3"/><circle cx="418" cy="75" r="3"/><circle cx="82" cy="157" r="3"/><circle cx="373" cy="156" r="3"/></g>
+          <use href="#tile" y="21" opacity=".65"/>
+          <use href="#tile" y="5"/>
+          <use href="#tile" y="-12"/>
+          <path d="m140 118 33 16m4 2 10 5m114-4 15-8m5-2 8-4" stroke="#a1fec8" stroke-width="2"/>
+          <ellipse cx="240" cy="119" rx="74" ry="31" fill="url(#aura)"/>
+          <g id="lock">
+            <path d="M207 78V54a32 32 0 0 1 64 0v24" fill="none" stroke="#235e49" stroke-width="15"/>
+            <path d="M211 76V53a32 32 0 0 1 64 0v23" fill="none" stroke="url(#metal)" stroke-width="12"/>
+            <rect x="184" y="63" width="105" height="76" rx="12" fill="#288460" stroke="#55be8d"/>
+            <rect x="190" y="59" width="105" height="76" rx="12" fill="url(#metal)" stroke="#caffd8"/>
+            <path d="M243 82a10 10 0 0 1 5 18l2 15h-14l2-15a10 10 0 0 1 5-18" fill="#103e30"/>
+          </g>
+        </svg>
+        <div class="summary-amount"><span id="total">—</span><span>raw units</span></div>
+        <dl id="details"></dl>
+        <div class="summary-note"><svg aria-hidden="true"><use href="#info"/></svg><span id="scope">Local demo. No wallet or network required.</span></div>
+      </aside>
+    </div>
+    <footer><span>Rootbit · Experimental and unaudited</span><span>Use test tokens only.</span></footer>
+  </main>
+
+  <dialog id="review" aria-labelledby="review-title">
+    <div class="line"><h2 id="review-title"></h2><button id="cancel" aria-label="Cancel review" class="icon"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <p id="review-copy"></p>
+    <dl id="review-details"></dl>
+    <details><summary>Transaction details</summary><dl id="wire-details"></dl></details>
+    <div class="message" id="simulation" role="status" hidden></div>
+    <div class="message error" id="review-error" role="alert" hidden></div>
+    <div class="actions"><button id="simulate" class="secondary">Simulate</button><button id="confirm" class="primary" disabled>Confirm</button></div>
+  </dialog>
+
+  <dialog id="connection" aria-labelledby="wallet-title">
+    <div class="line"><h2 id="wallet-title">Wallet</h2><button class="icon dismiss" aria-label="Close wallet"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <p id="wallet-note"></p><div id="wallet-options"></div>
+  </dialog>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="line"><h2 id="guide-title">How escrow works</h2><button class="icon dismiss" aria-label="Close guide"><svg aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <ol>
+      <li><strong>Open</strong> with a unique numeric ID, a classic SPL mint, a recipient and a future Solana slot. Enter the smallest token units. For a mint with six decimals, 1,000,000 units is one token.</li>
+      <li><strong>Pay</strong> the full amount to the fixed recipient before expiry. Only the maker can release the tokens.</li>
+      <li><strong>Refund</strong> any unpaid deposit to the maker at or after expiry. Solana slots measure chain progress, so the deadline is not an exact wall-clock time.</li>
+      <li><strong>Close</strong> the settled escrow to recover rent and sweep any additional tokens back to the maker.</li>
+    </ol>
+    <p>The demo runs in this tab and resets when you reload or change networks. Devnet uses a connected test wallet and an independently deployed program.</p>
+  </dialog>
+</body>
+</html>

@@ -47,7 +47,14 @@ def equal(x, y):
         ok = isinstance(x, tuple) and isinstance(y, tuple) and x == y
     else:
         ok = z.is_true(z.simplify(x == y))
-    check(ok, f"descriptor mismatch {x} vs {y}")
+        if not ok:
+            # Reassembly of an unaligned field can expose low-word
+            # simplifications that obscure syntactic identity.
+            solver = z.SolverFor("QF_BV")
+            solver.set(timeout=5000)
+            ok = solver.check(x != y) == z.unsat
+    if not ok:
+        raise ValueError(f"descriptor mismatch {x} vs {y}")
 
 
 def key(text):
@@ -55,10 +62,12 @@ def key(text):
 
 
 class ABI:
-    def __init__(self, name, tag, analysis):
+    def __init__(self, name, tag, analysis, native):
         self.name, self.tag = name, tag
         self.timed = name != "vault"
         self.linear = name == "vesting" and tag == 1
+        self.native = native
+        self.quotient, self.div_status = z.BitVecs("muldiv_return muldiv_status", 64)
         inputs, fields = layout(name, tag, analysis)
         self.initial, self.base, self.fields = {}, {}, {}
         self.slot = z.BitVec("clock_slot", 64)

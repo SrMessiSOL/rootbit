@@ -3,7 +3,7 @@ import z3 as z
 
 from rb.checks.promise_vm import ARITH, BRANCH, CLOCK_SYSVAR, READ, WRITE, scalar
 from rb.sbpf import FIND_PDA, INVOKE
-from tools.custody.machine_abi import add, put, read, word
+from tools.custody.machine_abi import add, equal, put, read, word
 from tools.custody.proof_model import check
 
 
@@ -64,6 +64,20 @@ def execute(abi, code, entry, end):
                 check(ds == off == imm == 0, "bad exit")
                 exits.append((path, scalar(r[0]), history, mem))
                 break
+            if op == 0x85 and ds == 0x10:
+                check(abi.linear and off == 0 and pc + imm == abi.native > site and "muldiv" not in history,
+                      "unexpected local call")
+                b = abi.before
+                equal(r[2], b["amount"])
+                equal(r[3], abi.slot - b["state.start"])
+                equal(r[4], b["until"] - b["state.start"])
+                equal(r[5], 0)
+                cuts.append((site, path, history))
+                history += ("muldiv",)
+                for i in range(1, 5):
+                    r.pop(i, None)
+                r[0], r[5] = abi.quotient, abi.div_status
+                continue
             if op == 0x85:
                 check(ds == off == 0, "unexpected call")
                 kind, value = syscall(abi, imm & 0xffffffff, site, r, mem, history)
@@ -84,18 +98,6 @@ def execute(abi, code, entry, end):
                     for flag in ("maker.signer", "state.writable"):
                         if left.eq(abi.before[flag]):
                             guards[flag] = site
-                # Stop just the pre-expiry arm at the actual clock/deadline
-                # comparison. Do not assume a result for the wide divider.
-                if abi.linear and ((left.eq(abi.slot) and right.eq(abi.before["until"])) or
-                                   (right.eq(abi.slot) and left.eq(abi.before["until"]))):
-                    early = z.ULT(abi.slot, abi.before["until"])
-                    yes = z.simplify(condition == early)
-                    check(z.is_true(yes) or z.is_false(yes), "unrecognized vesting split")
-                    cuts.append((site, z.And(path, early), history))
-                    path = z.And(path, z.Not(early))
-                    if z.is_false(yes):
-                        pc += off
-                    continue
                 condition = z.simplify(condition)
                 if z.is_true(condition):
                     pc += off
