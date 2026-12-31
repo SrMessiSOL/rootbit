@@ -68,8 +68,6 @@ def main(out):
     manifest = dict(revision=revision, profile="experimental", wheel=name, wheel_sha256=digest,
                     repository="SrMessiSOL/rootbit", workflow_run=os.environ["GITHUB_RUN_ID"])
     (out / "preview.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    sums = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(out.iterdir()))
-    (out / "SHA256SUMS").write_text(sums, encoding="utf-8")
     print(f"Two identical wheel builds. SHA256 {digest}")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         print(f"Preview commit {revision}\n\nWheel SHA256 `{digest}`", file=summary)

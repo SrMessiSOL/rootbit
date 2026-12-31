@@ -1,7 +1,6 @@
-const vscode = require('vscode');
 const { spawn } = require('node:child_process');
 
-exports.activate = function (ctx) {
+exports.activate = function (ctx, vscode = require('vscode')) {
   if (!vscode.workspace.isTrusted) return;
   const exe = vscode.workspace.getConfiguration('rootbit').get('compiler', 'rootbit');
   const child = spawn(exe, ['lsp'], {shell:false, stdio:['pipe','pipe','ignore']});
@@ -25,6 +24,10 @@ exports.activate = function (ctx) {
     child.stdin.write('Content-Length: ' + Buffer.byteLength(body) + '\r\n\r\n' + body);
   }
   function receive(msg) {
+    if (msg.id === 0 && msg.result?.capabilities?.experimental?.rootbitProfile !== 'experimental') {
+      stop(new Error('Set rootbit.compiler to the Developer Preview executable and reload the window.'));
+      return;
+    }
     if (pending.has(msg.id)) {
       pending.get(msg.id)(msg.result || []);
       pending.delete(msg.id);
@@ -34,8 +37,11 @@ exports.activate = function (ctx) {
     const doc = docs.get(uri);
     if (!doc || doc.version !== version) return;
     collection.set(doc.uri, diagnostics.map(d => {
-      const range = doc.lineAt(Math.min(doc.lineCount-1, d.range.start.line)).range;
-      return new vscode.Diagnostic(range, d.message, vscode.DiagnosticSeverity.Error);
+      const {start, end} = d.range;
+      const range = doc.validateRange(new vscode.Range(start.line, start.character, end.line, end.character));
+      const problem = new vscode.Diagnostic(range, d.message, vscode.DiagnosticSeverity.Error);
+      problem.source = d.source;
+      return problem;
     }));
   }
   child.on('error', stop);
@@ -63,7 +69,7 @@ exports.activate = function (ctx) {
       pending.set(++id,resolve);
       send(method,{textDocument:{uri},position},id);
     });
-    return doc.version===version ? items : [];
+    return docs.get(uri)===doc && doc.version===version ? items : [];
   }
   function location(doc,item) {
     const {start,end}=item.range;
@@ -88,7 +94,7 @@ exports.activate = function (ctx) {
     else send('textDocument/didOpen',{textDocument:{...textDocument,languageId:'rootbit',text}});
     docs.set(uri,doc);
   }
-  send('initialize',{processId:process.pid,capabilities:{},rootUri:null},0);
+  send('initialize',{processId:process.pid,capabilities:{},rootUri:null,initializationOptions:{profile:'experimental'}},0);
   send('initialized',{});
   ctx.subscriptions.push({dispose:()=>stop()}, collection,
     vscode.workspace.onDidOpenTextDocument(sync),
@@ -112,17 +118,13 @@ exports.activate = function (ctx) {
     }),
     vscode.languages.registerCompletionItemProvider('rootbit',{
       async provideCompletionItems(doc, position) {
-        const uri = doc.uri.toString();
-        if (timers.has(uri)) sync(doc);
-        if (stopped || !docs.has(uri)) return [];
-        const version = doc.version;
-        const request = ++id;
-        const items = await new Promise(resolve=>{
-          pending.set(request,resolve);
-          send('textDocument/completion',{textDocument:{uri},position},request);
+        const items = await navigate('textDocument/completion', doc, position);
+        return items.map(i => {
+          const item = new vscode.CompletionItem(i.label);
+          item.detail = i.detail;
+          return item;
         });
-        return version === doc.version ? items.map(i=>new vscode.CompletionItem(i.label)) : [];
       }
-    }, '.'));
+    }, '.', ':'));
   vscode.workspace.textDocuments.forEach(sync);
 };

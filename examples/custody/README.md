@@ -50,6 +50,16 @@ of lost signing keys, or a deployment policy.
 
 ## Build and reproduce in Actions
 
+Each directory also contains a `Rootbit.bundle.json` project. From the
+vault, escrow or vesting directory, run `rootbit bundle` with the installed
+experimental CLI. `rootbit bundle --check` rebuilds in memory and checks
+every file in `build/`, including the named TypeScript entry points in
+`index.ts`. The project uses a leading u8 selector. Names are unique
+ASCII identifiers starting with a letter. Tags are unique integers from 0
+to 255. Source files are local to the project. The [Preview guide](../../PREVIEW.md#6-build-a-token-vault)
+shows how to use these entry points with Solana Kit. The explicit command
+below keeps its original per-selector output for existing integrations.
+
 The [escrow app](../../apps/escrow/README.md) includes a portable offline demo
 and a Wallet Standard flow tested in GitHub Actions.
 The [Kit guide](../../sdk/kit/README.md) shows a complete open transaction

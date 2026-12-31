@@ -2,6 +2,8 @@
 import json
 import re
 import sys
+from difflib import get_close_matches
+from . import build_profile
 from .compiler import Compiler
 from .ir import encode
 from .language import Program, META, TOKEN_FIELDS
@@ -29,9 +31,10 @@ def completions(text, prefix):
                 types[name]=(param,words[2:])
             if words[:2]==['account',root]:
                 fields.update(META)
-                if {'token','token2022'} & set(words):fields.update(TOKEN_FIELDS)
-                if 'clockvar' in words:fields.update(['slot','unix_timestamp'])
-                if 'mint2022' in words:fields.update(['supply','decimals'])
+                if {'token','token2022','token_any'} & set(words[2:]):fields.update(TOKEN_FIELDS)
+                if 'clockvar' in words[2:]:fields.update(['slot','epoch','unix_timestamp'])
+                if 'rentvar' in words[2:]:fields.add('per_byte')
+                if {'mint2022','mint_any'} & set(words[2:]):fields.update(['supply','decimals'])
                 members=dict(w.split(':',1) for w in words[2:] if ':' in w)
             if words[0]=='input':
                 for w in words[1:]:
@@ -50,6 +53,56 @@ def completions(text, prefix):
         return sorted(fields | set(members))
     return sorted(set(KEYWORDS + re.findall(r'^\s*(?:account|callee|let|var|fn|error|struct|enum|checked enum|type)\s+(\w+)',text,re.M)
                       +re.findall(r'\b(\w+)\s*:',text)))
+
+
+_FLAGS = {
+    'signer': 'Require a transaction signature.',
+    'mut': 'Require writable access.',
+    'owned': 'Require ownership by this program.',
+    'token': 'Check the classic SPL Token owner and layout.',
+    'token2022': 'Check the Token-2022 owner and base layout.',
+    'fresh': 'Create this writable PDA before storing data.',
+    'clockvar': 'Read the Clock sysvar.',
+    'rentvar': 'Read the Rent sysvar.',
+}
+
+
+def preview_items(text, prefix):
+    """Guide edits in incomplete buffers. The compiler still validates each declaration."""
+    from .semantics import INTS
+    from .solana import FORMS
+    code = re.sub(r'"(?:[^"\\]|\\.)*"', '""', prefix)
+    if '#' in code or code.count('"') % 2:
+        return []
+    fragment = re.search(r'\w*$', code)[0]
+    checked = bool(re.search(r'(?m)^\s*checked integers\s*(?:#.*)?$', text))
+    if re.match(r'\s*(?:input|account)\s+.*\w:\w*$', code):
+        types = (INTS if checked else {'u8', 'u64'}) | {'pubkey'}
+        choices = {k: 'Solana public key' if k == 'pubkey' else
+                   f"{k[1:]}-bit {'unsigned' if k[0]=='u' else 'signed'} integer" for k in types}
+    elif re.match(r'\s*require\s+.*\belse\s+\w*$', code):
+        choices = {k: f'Error {v}' for k, v in re.findall(r'(?m)^\s*error\s+(\w+)\s*=\s*(\d+)', text)}
+    elif re.match(r'\s*account\s+\w+\s+(?:\w+\s+)*\w*$', code):
+        flags = set(code[:len(code)-len(fragment)].split()[2:])
+        layouts = [{'mut','owned','signer'}, {'mut','signer','token'}, {'mut','signer','token2022'},
+                   {'clockvar'}, {'rentvar'}]
+        if checked:
+            layouts.append({'mut','fresh'})
+        choices = {k: _FLAGS[k] for layout in layouts if flags <= layout for k in layout - flags}
+    elif re.search(r'\bsolana\.\w*$', code):
+        choices = {k: f"solana.{k}({', '.join(args)})" for k, (args, _) in FORMS.items()}
+    else:
+        choices = dict.fromkeys(completions(text, code), '')
+        member = re.search(r'\b(\w+)\.\w*$', code)
+        if member:
+            obj = member[1]
+            row = re.search(r'(?m)^\s*account\s+' + re.escape(obj) + r'\b([^#\n]*)', text)
+            if row:
+                fields = dict(re.findall(r'\b(\w+):([^\s]+)', row[1]))
+                for name in choices:
+                    kind = fields.get(name) or (META.get(name) or TOKEN_FIELDS.get(name) or (0, ''))[1]
+                    choices[name] = f'{obj}.{name}' + (f' · {kind}' if kind else '')
+    return [dict(label=k, detail=choices[k]) for k in sorted(choices) if k.startswith(fragment)]
 
 
 def symbols(text):
@@ -87,21 +140,79 @@ def definition(text,uri,pos):
     return []
 
 
-def diagnostics(text):
+_HINTS = {
+    'missing final accept': 'End the program with accept after the final guard or state update.',
+    'missing done': 'Close the loop with done.',
+    'missing end': 'Close the conditional with end.',
+    'unknown error': 'Declare a named error before the statements, for example error InvalidAmount = 7002.',
+    'unknown variable': 'Check the input and local names. Qualify a field with its account name.',
+    'field assignment requires a writable': 'Check the target field and its account permissions. Only writable program-owned data can be assigned.',
+    'cannot write immutable': 'Check the declaration. Inputs and let bindings cannot be reassigned. Account writes require writable data.',
+    'unknown Solana library call': 'Use completion after solana. to inspect the supported calls and parameters.',
+}
+
+
+def explain(text, issue):
+    """Add advice only to a real compiler error. Never infer a diagnostic from a completion."""
+    message = issue['message']
+    lines = text.split('\n')
+    line = issue['range']['start']['line']
+    hint = next((v for k, v in _HINTS.items() if k in message), '')
+    if 'missing final accept' in message:
+        line = max((i for i, s in enumerate(lines) if s.partition('#')[0].strip()), default=0)
+    marker = re.search(r"\bunknown (?:field|value|integer|variable|account|error|function) '?(\w+(?:\.\w+)*)", message)
+    row = lines[line].rstrip('\r')
+    start, end = len(row) - len(row.lstrip()), len(row)
+    if marker:
+        name = marker[1]
+        # Some lowered lines do not match the source. Recover only an unambiguous use.
+        token = re.compile(r'\b' + re.escape(name) + r'\b')
+        found = token.search(row.partition('#')[0])
+        if not found:
+            hits = [(i, match) for i, s in enumerate(lines) if (match := token.search(s.partition('#')[0]))]
+            if len(hits) == 1:
+                line, found = hits[0]
+                row = lines[line].rstrip('\r')
+        if found:
+            start, end = found.span()
+        obj, dot, field = name.rpartition('.')
+        if dot and len(name) <= 255:
+            fields = completions(text, obj + '.')
+            close = get_close_matches(field, fields, n=1, cutoff=0.7)
+            if close and field not in fields:
+                hint = f'Did you mean {obj}.{close[0]}?'
+            else:
+                hint = f'Check the layout and request completion after {obj}.'
+    if hint:
+        issue['message'] += '\n' + hint
+    def point(col):
+        return dict(line=line, character=len(row[:col].encode('utf-16-le')) // 2)
+    issue['range'] = dict(start=point(start), end=point(end))
+
+
+def diagnostics(text, profile=None):
     try:
         if len(text)>65536: raise ValueError('editor source limit exceeded')
-        Compiler(Program(encode(text))).build()
+        if profile:
+            _, compiler = build_profile.prepare(text, {}, profile)
+            compiler.build()
+        else:
+            Compiler(Program(encode(text))).build()
         return []
     except Exception as exc:
         m=re.search(r'line (\d+)',str(exc))
         line=max(0,min(text.count('\n'),int(m[1])-1 if m else 0))
         point=dict(line=line,character=0)
-        return [dict(range=dict(start=point,end=point),severity=1,source='rootbit',message=str(exc))]
+        issue = dict(range=dict(start=point,end=point),severity=1,source='rootbit',message=str(exc))
+        if profile and len(text)<=65536:
+            explain(text, issue)
+        return [issue]
 
 def serve(inp=None,out=None):
     inp=inp or sys.stdin.buffer
     out=out or sys.stdout.buffer
     docs={}
+    profile=None
     def send(**msg):
         body=json.dumps(dict(jsonrpc='2.0',**msg)).encode()
         out.write(f'Content-Length: {len(body)}\r\n\r\n'.encode()+body)
@@ -121,7 +232,15 @@ def serve(inp=None,out=None):
         uri=doc.get('uri')
         result=None
         if method=='initialize':
-            result={'capabilities':{'textDocumentSync':1,'definitionProvider':True,'documentSymbolProvider':True,'completionProvider':{'triggerCharacters':['.']}}}
+            options = p.get('initializationOptions')
+            profile = options.get('profile') if isinstance(options,dict) else None
+            if profile not in (None, build_profile.NAME):
+                send(id=msg['id'],error=dict(code=-32602,message='Unsupported Rootbit profile'))
+                return
+            triggers = ['.', ':'] if profile else ['.']
+            result={'capabilities':{'textDocumentSync':1,'definitionProvider':True,'documentSymbolProvider':True,'completionProvider':{'triggerCharacters':triggers}}}
+            if profile:
+                result['capabilities']['experimental'] = dict(rootbitProfile=profile)
         elif method=='exit':return
         elif method in ('textDocument/didOpen','textDocument/didChange','textDocument/didClose'):
             if method.endswith('didClose'):
@@ -129,7 +248,7 @@ def serve(inp=None,out=None):
                 issues=[]
             else:
                 docs[uri]=doc['text'] if 'text' in doc else p['contentChanges'][-1]['text']
-                issues=diagnostics(docs[uri])
+                issues=diagnostics(docs[uri], profile)
             send(method='textDocument/publishDiagnostics',params=dict(uri=uri,version=doc.get('version'),diagnostics=issues))
         elif method=='textDocument/definition':
             result=definition(docs.get(uri,''),uri,p['position'])
@@ -141,7 +260,7 @@ def serve(inp=None,out=None):
             lines=text.split('\n')
             line=lines[pos['line']] if 0<=pos['line']<len(lines) else ''
             prefix=line.encode('utf-16-le')[:2*pos['character']].decode('utf-16-le','ignore')
-            result=[{'label':k} for k in completions(text,prefix)]
+            result=preview_items(text,prefix) if profile else [{'label':k} for k in completions(text,prefix)]
         elif method!='shutdown' and 'id' in msg:
             send(id=msg['id'],error=dict(code=-32601,message='Unsupported method'))
             continue

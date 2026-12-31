@@ -8,7 +8,53 @@ permissions:
 
 jobs:
   build:
-    name: Build the preview twice
+    name: Build twice and replay both wallet paths from the installed CLI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned build tools
+        run: python -m pip install --require-hashes --only-binary=':all:' --no-deps -r tools/security/distribution.lock -r tools/security/litesvm.lock
+      - name: Package the unmodified compiler sources
+        run: python -I -B tools/preview/build.py "$RUNNER_TEMP/preview"
+      - name: Generate the VSIX and compare installed wallet artifacts with the checkout
+        run: |
+          set -euo pipefail
+          python -B tools/package.py
+          python -m venv "$RUNNER_TEMP/installed"
+          export ROOTBIT_PREVIEW_CLI="$RUNNER_TEMP/installed/bin/rootbit"
+          (cd "$RUNNER_TEMP/preview" && "$RUNNER_TEMP/installed/bin/python" -m pip install --only-binary=:all: --require-hashes -r requirements.txt)
+          bash apps/escrow/ci.sh
+          python -I -B tools/preview/assemble.py "$RUNNER_TEMP/preview" "$RUNNER_TEMP/escrow"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: preview-wallet-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/escrow/browser-replay.json
+            ${{ runner.temp }}/escrow/browser-wire.json
+            ${{ runner.temp }}/escrow/generated/manifest.json
+            ${{ runner.temp }}/escrow/generated/program.so
+            ${{ runner.temp }}/escrow/screenshots/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Rootbit-Developer-Preview-${{ github.sha }}
+          path: ${{ runner.temp }}/preview
+          if-no-files-found: error
+
+  toolkit:
+    name: Check editor diagnostics and execute the packaged Kit client in LiteSVM
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -18,14 +64,55 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
-      - name: Install pinned build tools
-        run: python -m pip install --require-hashes --only-binary=':all:' --no-deps -r tools/security/distribution.lock
-      - name: Package the unmodified compiler sources
-        run: python -I -B tools/preview/build.py "$RUNNER_TEMP/preview"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: Rootbit-Developer-Preview-${{ github.sha }}
           path: ${{ runner.temp }}/preview
+      - name: Verify the ZIP and install the preview
+        id: installed
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          cd "$RUNNER_TEMP/preview"
+          sha256sum --check SHA256SUMS
+          python -m pip install --only-binary=:all: --require-hashes -r requirements.txt -r tools/security/litesvm.lock
+          rootbit doctor
+      - name: Run the VS Code extension with a test host
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          node --check editor/extension.js
+          node --test editor/preview.test.js
+      - name: Build three projects and sign and replay the vault with Kit
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/venv/bin/activate"
+          cd "$RUNNER_TEMP/preview"
+          for project in vault escrow vesting; do
+            (cd "$project" && rootbit bundle && rootbit bundle --check)
+          done
+          (
+            cd vault/client
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run check
+            node demo.ts
+            npm run check -- ../../escrow/build/index.ts ../../vesting/build/index.ts
+          )
+          python -I -B tools/preview/vault_replay.py vault "$RUNNER_TEMP/vault-replay.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-kit-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/vault-replay.json
+            ${{ runner.temp }}/preview/vault/build/
+            ${{ runner.temp }}/preview/escrow/build/
+            ${{ runner.temp }}/preview/vesting/build/
           if-no-files-found: error
 
   install:

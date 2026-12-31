@@ -38,6 +38,8 @@ jobs:
           name: wallet-evidence-${{ github.sha }}
           path: |
             ${{ runner.temp }}/escrow/browser-replay.json
+            ${{ runner.temp }}/escrow/browser-wire.json
+            ${{ runner.temp }}/escrow/generated/program.so
             ${{ runner.temp }}/escrow/screenshots/
             ${{ runner.temp }}/escrow/generated/manifest.json
           if-no-files-found: error

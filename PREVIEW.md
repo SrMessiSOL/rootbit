@@ -10,7 +10,7 @@ From [GitHub Actions](https://github.com/SrMessiSOL/rootbit/actions?query=workfl
 
 ## 1. Install in an isolated directory
 
-Use Python 3.13 on Linux x64, Windows x64 or macOS on Apple Silicon. The workflow also exercises Python 3.10 on Linux. The solver is the only additional download needed for the full walkthrough.
+Use Python 3.13 on Linux x64, Windows x64 or macOS on Apple Silicon. The workflow also exercises Python 3.10 on Linux. Only certification needs Z3. The TypeScript walkthrough in step 7 uses Node 24 and npm. To try the escrow immediately, open `Rootbit-Escrow.html` in Chrome and follow step 8.
 
 **Linux and macOS**
 
@@ -93,5 +93,103 @@ The scope assumes a correctly serialized account, sufficient compute and the mod
 In the first row of `tests/cases.json`, change the input amount from 1 to 2. Run `rootbit test` with the old expectation. It should identify the first case and show 43 instead of 42. Set the expected value to 43 and run again. Only the test data changed. If you edit `src/main.root`, rebuild before certifying.
 
 For per-case JSON, use `rootbit test src/main.root tests/cases.json --profile experimental`. Run `rootbit build --profile experimental --emit idl` to inspect the client interface in `build/main.idl`.
+
+## 6. Build a token vault
+
+Return to the extracted directory. The `vault` folder holds three short
+handlers. The maker signs one deposit of classic SPL tokens and each
+withdrawal. A separate payer covers transaction fees. The maker can recover
+rent once the recorded balance is zero. Use only disposable accounts.
+
+~~~sh
+cd ..
+cd vault
+rootbit bundle
+rootbit bundle --check
+~~~
+
+Read `0_open.root`, then `1_pay.root`. Find the checks on the maker,
+the custody account and the destination. Look for error 7004 when the
+withdrawal exceeds the balance. In `3_close.root`, the same error protects
+outstanding deposits. Amounts are raw token units.
+
+`Rootbit.bundle.json` maps names to selectors and files and selects the
+shared experimental profile. The CLI emits `build/program.so`, a manifest,
+an IDL and TypeScript for each handler, and `build/index.ts`. The index
+provides typed calls with the selector already set. Run `rootbit bundle --check`
+to compare every generated file with a fresh in-memory build. If you edit a
+handler, use `rootbit bundle -o next` to inspect the new output separately.
+The CLI preserves an existing build. The example client imports `build/`.
+
+This project uses a PDA and makes SPL calls, so the counter's fixed-account
+simulator cannot run it. Use LiteSVM for the lifecycle. The older
+`rootbit template vault` command has a different ABI and expects preloaded
+accounts. Use the folder from this ZIP for the linked example.
+
+## 7. Generate and use a Kit client
+
+From the vault folder, run the following with Node 24. The pinned dependencies
+include @solana/kit 8.7.0. The install needs registry access.
+
+~~~sh
+cd client
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+node demo.ts
+~~~
+
+The demo prints the addresses and bytes for a deposit of 100 units, withdrawals
+of 25 and 75, and closure. It builds messages offline. In `vault.ts`,
+follow `instructions.withdraw` to the generated index. The SDK adapter
+converts the ordered account permissions to Kit roles. See `client/README.md`
+inside the vault folder for the complete transaction example.
+
+To execute the signed cases on Linux x64 with Python 3.13, return from
+`vault/client` to the extracted directory and use the pinned LiteSVM wheels.
+The report path must be new.
+
+~~~sh
+cd ../..
+python -m pip install --only-binary=:all: --require-hashes -r tools/security/litesvm.lock
+python -I -B tools/preview/vault_replay.py vault vault-replay.json
+~~~
+
+Look for eight transactions. A failed deposit must leave both new accounts
+absent. After withdrawing 25, a transaction that withdraws 15 then 61 must
+leave all 75 units in custody. A missing maker signature and an overdraft
+also leave the balance intact. Final closure returns both rents.
+
+## 8. Try both escrow outcomes
+
+Open `Rootbit-Escrow.html` in Chrome. Stay in **Demo**. Review the deposit,
+simulate, confirm and use **Pay recipient** before expiry. Close the escrow.
+Reset from **Demo wallet**, deposit again and use **Advance demo to expiry**.
+Refund to the maker and close. This offline walkthrough uses no wallet or RPC.
+The maker authorizes payment to the fixed beneficiary before expiry and
+can refund from the first expiry slot. Settlement always needs a transaction.
+
+From the extracted directory, compare the escrow and vesting programs.
+
+~~~sh
+cd escrow
+rootbit bundle
+cd ../vesting
+rootbit bundle
+cd ..
+~~~
+
+The Preview workflow builds the app using clients from the installed CLI.
+It checks the wallet flow separately in Chrome with disposable Wallet Standard
+signers and intercepted RPC, then executes those signed bytes in LiteSVM.
+The distributed HTML has no configured deployment and cannot submit a transaction.
+
+## 9. Edit a program in VS Code
+
+Install the included VSIX using **Extensions → Install from VSIX**. Set
+`rootbit.compiler` to the full path of the virtual environment's executable
+and reload the window. Open a trusted project. In the counter, change
+`state.value` on the left of the assignment to `state.vlaue`. Check the
+suggestion, restore the field, then type `state.` to list the available
+fields. See `EDITOR.md` in the ZIP for setup and limits.
 
 The [integration guide](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/INTEGRATION.md) covers the SDK, MCP and escrow example. See [verification scope](https://github.com/SrMessiSOL/rootbit/blob/experiment/consolidate-language/REVIEW48.md) before extrapolating from this example. The preview is experimental and unaudited. Do not fund test accounts or supply production keys.

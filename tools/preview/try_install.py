@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 import venv
@@ -46,6 +47,14 @@ def exercise(bundle, output, parent, offline):
     require(info["preview_commit"] == os.environ["GITHUB_SHA"], "wrong preview wheel")
     require((info["solver"] is None) if offline else info["solver"] == "4.13.4", "unexpected Z3 version")
     print(run(cli, "doctor", cwd=bundle))
+    for name, expected in json.loads((bundle / "preview.json").read_bytes())["projects"].items():
+        project = parent / (target.name + "-" + name)
+        shutil.copytree(bundle / name, project)
+        run(cli, "bundle", cwd=project)
+        print(run(cli, "bundle", "--check", cwd=project))
+        files = {p.name: digest(p) for p in (project / "build").iterdir()}
+        require(files == expected, f"{name} linked program or client differs")
+        print(f"{name} matched {len(files)} files including ELF {files['program.so']}")
     run(cli, "template", "counter", demo.name, cwd=parent)
     summary = run(cli, "test")
     print(summary)
@@ -103,9 +112,15 @@ def main(bundle, output):
     meta = json.loads((bundle / "preview.json").read_bytes())
     require(meta["revision"] == os.environ["GITHUB_SHA"], "wrong preview artifact")
     require(digest(bundle / meta["wheel"]) == meta["wheel_sha256"], "wheel digest mismatch")
+    checkfiles = set()
     for row in (bundle / "SHA256SUMS").read_text().splitlines():
         wanted, name = row.split("  ", 1)
-        require(Path(name).name == name and digest(bundle / name) == wanted, f"changed artifact {name}")
+        path = bundle / name
+        require(name not in checkfiles and path.resolve().is_relative_to(bundle.resolve())
+                and path.is_file() and digest(path) == wanted, f"changed artifact {name}")
+        checkfiles.add(name)
+    require(checkfiles == {p.relative_to(bundle).as_posix() for p in bundle.rglob("*")
+                           if p.is_file()} - {"SHA256SUMS"}, "incomplete preview inventory")
     with TemporaryDirectory(prefix="rootbit preview ") as folder:
         parent = Path(folder)
         offline = exercise(bundle, output, parent, True)

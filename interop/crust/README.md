@@ -59,6 +59,26 @@ The Actions artifact `crust-<commit>` contains the following files.
 | `peer-inputs.json` and `vault.json` | Original ABI fixture and manifest. Their SHA-256 digests appear in the pilot inputs. |
 | `runtime-rootbit.json` | Rootbit's observed results in the shared receipt format. |
 | `report.json` | Provenance, tool versions, CU observations and negative controls. |
+| `input-audit.json` | Signed message decoding, both peer comparisons and predicted outcomes before looking at runtime results. |
+
+### Check the input before running either VM
+
+The [input audit](audit-inputs.mjs) pins the original
+[35-case pilot](https://github.com/SrMessiSOL/rootbit/issues/27#issuecomment-8242761797)
+and both v2 encoding receipts. It uses only Node 24 built-ins and reads no
+runtime result. In the extracted Actions directory run this command.
+
+```sh
+node audit-inputs.mjs .
+```
+
+Expect 35 signed messages, 36 instructions, 70 signature checks and ten
+rejected changes. The parser checks roles and privileges on the exact
+signed bytes, with fixture keys replaced by disposable account addresses.
+It independently calculates expected debit outcomes for this one fixed
+legacy layout. The last transaction must fail on its second instruction
+and leave the starting unit available. These are predictions. A Crust
+execution receipt and its own reproducible run are still required.
 
 ### Reproduce on the Crust side
 

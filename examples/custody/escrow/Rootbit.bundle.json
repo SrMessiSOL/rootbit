@@ -1,0 +1,9 @@
+{
+  "profile": "experimental",
+  "handlers": [
+    {"name": "open", "tag": 0, "source": "0_open.root"},
+    {"name": "pay", "tag": 1, "source": "1_pay.root"},
+    {"name": "refund", "tag": 2, "source": "2_refund.root"},
+    {"name": "close", "tag": 3, "source": "3_close.root"}
+  ]
+}

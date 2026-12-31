@@ -17,7 +17,8 @@ const program = fixture(91), mint = fixture(83), payee = fixture(84)
 const token = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA')
 const ata = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL')
 const payload = { amount: '1000000', id: '1', mint, payee, until: '217' }
-const transactions = [], errors = [], requests = []
+const errors = [], requests = []
+let transactions, settlement, slot
 let stateKey, custodyKey, simulated, rejectSimulation = true
 
 async function accounts(maker) {
@@ -45,9 +46,9 @@ function accountInfo(key) {
 
 function rpc(method, params) {
   requests.push(method)
-  const context = { slot: 200 }
+  const context = { slot }
   switch (method) {
-    case 'getSlot': return 200
+    case 'getSlot': return slot
     case 'getBlockHeight': return 100
     case 'getAccountInfo': return { context, value: accountInfo(params[0]) }
     case 'getLatestBlockhash': return { context, value: { blockhash, lastValidBlockHeight: 99999 } }
@@ -65,7 +66,7 @@ function rpc(method, params) {
       assert.equal(tx[0], 1)
       assert(simulated && tx.subarray(65).equals(simulated.subarray(65)), 'sent an unreviewed message')
       simulated = null
-      const action = ['open', 'pay', 'close'][transactions.length]
+      const action = ['open', settlement, 'close'][transactions.length]
       assert(action, 'unexpected submission')
       transactions.push({ action, wire, slot: String(context.slot) })
       return getBase58Decoder().decode(tx.subarray(1, 65))
@@ -124,6 +125,7 @@ async function mockWallet(page) {
   const maker = decode(Uint8Array.from(raw))
   await page.evaluate(key => { window.testWallet.account.address = key }, maker)
   await accounts(maker)
+  return maker
 }
 
 async function shot(page, name) {
@@ -197,21 +199,9 @@ async function demo(page) {
   assert.deepEqual(requests, [], 'demo should never make RPC calls')
 }
 
-async function devnet(page) {
-  await page.setViewportSize({ width: 1440, height: 960 })
-  await page.goto(host + '/mock/')
-  await page.waitForFunction(() => document.querySelector('#amount').value === '1000000')
-  await mockWallet(page)
-  await page.click('#devnet')
-  assert((await page.innerText('#network-info')).includes(program), 'wrong mock build')
-  await page.click('#wallet')
-  await page.getByRole('button', { name: 'Offline wallet' }).click()
-  await page.waitForFunction(() => document.querySelector('#slot').textContent === '200')
-  for (const [name, value] of Object.entries(payload)) await page.fill('#' + name, value)
-  await page.click('#deposit')
-  await visible(page, '#review-details', /5,000 lamports/)
+async function refusals(page) {
   await page.click('#simulate')
-  await visible(page, '#review-error', /Simulation failed/)
+  await visible(page, '#review-error', /Simulation failed.*7003.*expiry/)
   assert(await page.isDisabled('#confirm'))
   assert.equal(await page.evaluate(() => window.testWallet.attempts), 0)
   rejectSimulation = false
@@ -233,12 +223,61 @@ async function devnet(page) {
     assert(await page.isDisabled('#confirm'))
     assert.equal(transactions.length, 0)
   }
+}
+
+async function expireReview(page) {
+  await page.click('#find')
+  await visible(page, '#position-action', /Pay recipient/)
+  await page.click('#position-action')
+  await visible(page, '#review-details', /216 \/ 217/)
+  await page.click('#simulate')
+  await visible(page, '#simulation', /passed/i)
+  const attempts = await page.evaluate(() => window.testWallet.attempts)
+  slot = 217
+  await page.click('#confirm')
+  await visible(page, '#review-error', /Payment expired at slot 217.*Find escrow/)
+  assert(await page.isDisabled('#confirm'))
+  assert(await page.isDisabled('#simulate'))
+  assert.equal(await page.evaluate(() => window.testWallet.attempts), attempts)
+  assert.equal(transactions.length, 1)
+  await page.click('#cancel')
+}
+
+async function devnet(page, outcome) {
+  transactions = []
+  settlement = outcome
+  slot = 200
+  simulated = null
+  rejectSimulation = outcome === 'pay'
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto(host + '/mock/')
+  await page.waitForFunction(() => document.querySelector('#amount').value === '1000000')
+  const maker = await mockWallet(page)
+  await page.click('#devnet')
+  assert((await page.innerText('#network-info')).includes(program), 'wrong mock build')
+  await page.click('#wallet')
+  await page.getByRole('button', { name: 'Offline wallet' }).click()
+  await page.waitForFunction(() => document.querySelector('#slot').textContent === '200')
+  for (const [name, value] of Object.entries(payload)) await page.fill('#' + name, value)
+  await page.click('#deposit')
+  await visible(page, '#review-details', /5,000 lamports/)
+  if (outcome === 'pay') await refusals(page)
   await page.evaluate(() => { window.testWallet.failure = '' })
-  for (const action of ['open', 'pay', 'close']) {
+  for (const action of ['open', outcome, 'close']) {
     if (action !== 'open') {
+      slot = action === 'close' ? 217 : 216
+      if (action === 'refund') await expireReview(page)
       await page.click('#find')
-      await visible(page, '#position-action', action === 'pay' ? /Pay recipient/ : /Close escrow/)
+      const labels = { pay: /Pay recipient/, refund: /Refund deposit/, close: /Close escrow/ }
+      await visible(page, '#position-action', labels[action])
       await page.click('#position-action')
+      await visible(page, '#review-details', new RegExp(slot + ' / 217'))
+      const details = await page.textContent('#review-details')
+      assert(details.includes(action === 'pay' ? payee : maker), 'incorrect recipient in wallet review')
+      if (action === 'refund') {
+        assert(!details.includes(payee), 'unexpected original recipient in refund review')
+        await shot(page, 'wallet-refund')
+      }
     }
     await approve(page)
     await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('confirmed'))
@@ -249,7 +288,7 @@ async function devnet(page) {
   await page.click('#wallet')
   await page.getByRole('button', { name: 'Disconnect wallet' }).click()
   await visible(page, '#wallet-label', /Connect wallet/)
-  await writeFile('browser-wire.json', JSON.stringify({ transactions }, null, 2) + '\n')
+  return transactions
 }
 
 await mkdir('screenshots', { recursive: true })
@@ -261,9 +300,12 @@ page.setDefaultTimeout(9000)
 page.on('pageerror', e => { errors.push(String(e)); console.error(e) })
 try {
   await demo(page)
-  await devnet(page)
+  const pay = await devnet(page, 'pay')
+  const refund = await devnet(page, 'refund')
   assert.deepEqual(errors, [])
-  console.log('Escrow UI passed. Offline signatures for LiteSVM', transactions.length)
+  await writeFile('browser-wire.json', JSON.stringify({ pay, refund }, null, 2) + '\n')
+  console.log('Escrow UI passed. Offline signatures for LiteSVM', pay.length + refund.length)
+  console.log('Expired payment stopped before signing. Refund reviewed at the expiry slot.')
 } catch (e) {
   console.error(await page.locator('body').innerText())
   await page.screenshot({ path: 'screenshots/failure.png', fullPage: true })

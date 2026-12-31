@@ -22,6 +22,11 @@ rootbit certify counter.promise --profile experimental --against build/main.so
 
 Expect `41 -> 42`, three rejected calls and a certificate for the exact ELF under the fixed-account assumptions. [The guide](PREVIEW.md) explains what each result means, how to change a case and how to use the compiler offline.
 
+Next, [build a token vault](PREVIEW.md#6-build-a-token-vault), generate the
+[TypeScript client](sdk/kit/preview/README.md) and try both settlement paths
+in the [escrow app](apps/escrow/README.md). The same ZIP includes a
+[VS Code extension](editor/README.md) and the vault, escrow and vesting sources.
+
 ## Choose a version
 
 | Version | Where to start |

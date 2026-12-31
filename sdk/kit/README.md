@@ -1,5 +1,11 @@
 # Rootbit clients with Solana Kit
 
+Start with the [vault walkthrough](preview/README.md) for a runnable
+example from the [Developer Preview ZIP](../../PREVIEW.md#6-build-a-token-vault).
+The CLI supplies the selector-specific clients and a typed instruction
+index. The example derives the token accounts, checks decoded ownership
+and signs transactions only for a disposable bank.
+
 For the same blockhash, key ordering, fee payer and ordered amounts, a client generated
 by Rootbit should produce the exact instruction metadata, message and signed
 transaction bytes expected by an independent Solana implementation. An invalid
