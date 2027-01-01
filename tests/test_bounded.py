@@ -22,7 +22,7 @@ TAIL = """program fillrows
 checked integers
 input at:u64
 account book mut owned prefix total:u64
-require data_len(book) == 32 else 7
+require data_len(book) == 32 else 37
 for i in 0..2
     store64(tail(book), at + i * 8, i + 19)
 done
