@@ -2259,8 +2259,6 @@ class Compiler(Assembler):
         record_loops = {a.loop for a in self.record_accesses.values()}
         self.selection = None
         self.verify_all = verify_all or bool(self.p.contracts)
-        if self.typed_integers:
-            check(not self.verify_all, "typed integer verification is not supported")
         from .ir import is_tail_store
         # Retain pairs of section indices, not raw PCs. Load forwarding
         # relocates sections, and tracing may add markers within a statement.
@@ -2270,9 +2268,12 @@ class Compiler(Assembler):
         from .collections import key_intervals
         key_lines = key_intervals(self.p.body) if self.indexed and self.typed_integers else set()
         writes = {line for line, row in self.p.body if is_tail_store(row)}
-        if writes:
-            check(not self.verify_all and not any(row[0] == "prove" for _, row in self.p.body),
-                  "tail store verification is not supported")
+        # Use the bounded IR verifier through the same build entry point.
+        # Unsupported effects fail in verify.paths before the image returns.
+        if self.native_loops or writes:
+            self.verify_all |= any(row[0] == "prove" for _, row in self.p.body)
+        elif self.typed_integers:
+            check(not self.verify_all, "typed integer verification is not supported")
         closures = {line for line, row in self.p.body
                     if row[0] == "__rbi_close_owned" or self.stored_key_close(row)}
         if closures:
@@ -2286,9 +2287,6 @@ class Compiler(Assembler):
         if self.indexed:
             check(not self.verify_all and not any(w[0]=="prove" for _,w in self.p.body),
                   "indexed collection verification is not supported")
-        if self.native_loops:
-            check(not self.verify_all and not any(w[0]=="prove" for _,w in self.p.body),
-                  "native loop verification is not supported")
         if self.verify_all:
             from copy import deepcopy
             original = deepcopy(self.p)

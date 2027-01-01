@@ -12,13 +12,13 @@ import re
 from dataclasses import dataclass
 import z3 as z
 
-from .language import check, expression, META, SIZES
+from .language import check, expression, META, SIZES, MAX_ACCOUNT_DATA
 from .verify import State, COMPARE, VerificationError, solve
 
 TRUE = z.BoolVal(True)
 ZERO = z.IntVal(0)
 WIDTH = dict(SIZES,u16=2,u128=16)
-MAX_DATA = 10*1024*1024
+MAX_DATA = MAX_ACCOUNT_DATA
 
 
 def both(a,b):
@@ -426,9 +426,10 @@ class Trace(State):
         check(tail and all(a.func.id=="u64" for a in payload.elts[:-1]),"unsupported owner payload")
         count = self.term(tail[0])[0]
         self.guard(z.And(count>=0,count<=len(tail)-1))
-        self.guard(z.FreshInt("status")==0)
+        status,reported = z.FreshInt("status"),z.FreshInt("returned_length")
+        self.guard(status==0)
         self.calls.append(dict(operation="owner_program",program=program,writer=writer,
-                          roles=ast.unparse(accounts),count=count,
+                          roles=ast.unparse(accounts),count=count,status=status,reported=reported,
                           fixed=tuple(self.term(a)[0] for a in payload.elts[:-1]),
                           words=tuple(self.term(a)[0] for a in tail[1:])))
         for name in ("owner","size","lamports"):
@@ -437,7 +438,7 @@ class Trace(State):
         if self.owner_reply != (program,writer):
             self.guard(self.env[writer+".owner"]==key)
         size = self.env[writer+".size"]
-        self.guard(z.And(size==z.FreshInt("returned_length"),size>=self.prefix[writer],size<=MAX_DATA))
+        self.guard(z.And(size==reported,size>=self.prefix[writer],size<=MAX_DATA))
         reply = z.FreshConst(self.memory[writer].sort(),"reply")
         self.put(writer,reply,table="memory")
         for name,(at,kind) in self.layout[writer].items():
@@ -457,6 +458,7 @@ class Trace(State):
         alive = TRUE
         for i in range(limit):
             self.budget -= 1
+            check(self.budget>=0,"bounded verification expansion limit")
             if group:
                 self.active[self.group_role] = f"{self.group_role}[{i}]"
             gate = alive if stop is None else both(alive,i<bound)

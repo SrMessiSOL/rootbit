@@ -4,6 +4,7 @@ import unittest
 import z3 as z
 
 from rb import ir
+from rb.compiler import Compiler
 from rb.bounded_paths import execute, read_bytes
 from rb.language import Program
 from rb.verify import verify, VerificationError
@@ -38,6 +39,14 @@ def check(source,prop):
 
 
 class Bounded(unittest.TestCase):
+    def test_compiler_path(self):
+        for source,prop in [(LOOP,"book.total == old(book.total) + delta * 3"),(TAIL,"book.total == 19")]:
+            p = Program(ir.encode(source,native_loops=True))
+            p.contracts.append((1,"ensures",ast.parse(prop,mode="eval").body))
+            c = Compiler(p)
+            c.build(verify_all=True)
+            self.assertEqual(c.verification["status"],"proved")
+
     def test_carried_state(self):
         prop = "book.total == old(book.total) + delta * 3"
         self.assertEqual(check(LOOP,prop)["status"],"proved")
@@ -71,6 +80,31 @@ class Bounded(unittest.TestCase):
         s.add(read_bytes(t.memory["book"],z.IntVal(8),8)!=
               read_bytes(t.entry_memory["book"],z.IntVal(8),8))
         self.assertEqual(s.check(),z.unsat)
+
+    def test_symbolic_trip_count(self):
+        src = LOOP.replace("input delta:u64","input delta:u64 count:u64")
+        src = src.replace("for i in 0..3","let seen = count\nfor i in 0..seen limit 3")
+        self.assertEqual(check(src,"book.total == old(book.total) + delta * count")["status"],"proved")
+        with self.assertRaises(VerificationError) as e:
+            check(src,"count > 0")
+        self.assertEqual(e.exception.result["status"],"counterexample")
+
+    def test_while_checks_final_predicate(self):
+        src = """program advance
+checked integers
+input n:u64
+account book mut owned total:u64
+book.total = 0
+while book.total < n limit 3
+    book.total = book.total + 1
+done
+accept
+"""
+        self.assertEqual(check(src,"book.total == n")["status"],"proved")
+        self.assertEqual(check(src,"n <= 3")["status"],"proved")
+        with self.assertRaises(VerificationError) as e:
+            check(src,"n < 3")
+        self.assertEqual(e.exception.result["status"],"counterexample")
 
     def test_no_accepting_path(self):
         src = LOOP.replace("for i","require delta == 18446744073709551615 else 5\nfor i")
