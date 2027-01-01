@@ -28,7 +28,7 @@
  const sections = [
    ['Build', [['/docs/','Documentation'],['/learn/','Learn Rootbit'],['/playground/','LiteSVM playground'],['/playground/wasm/','WebAssembly playground'],['/packages/','Packages']]],
    ['Inspect', [['/verification/','Verification'],['/benchmarks/','Benchmarks'],['/settlement/','Settlement replays'],['/cloud/','Compare builds'],['/explore/','Observatory']]],
-   ['Project', [['/4.0/','Version 4.0'],['/releases/','Release notes'],['/builders/','Built with Rootbit'],['/community-token/','Community token'],['/beta/cli/','CLI study']]]
+   ['Project', [['/4.0/','Version 4.0'],['/releases/','Release notes'],['/builders/','Built with Rootbit'],['/mint/','Rootbits'],['/community-token/','Community token'],['/beta/cli/','CLI study']]]
  ];
  const searchLabels = {
    '/verification/':'Verification and proofs',

@@ -3,3 +3,4 @@
 # Keep generated experiment data out of the default source review.
 experiments/solana-examples/*.lock linguist-generated=true
 experiments/solana-examples/*.json linguist-generated=true
+docs/collection/catalog.json -text

@@ -1,0 +1,15 @@
+{
+  "name": "Rootbits",
+  "description": "A collection of 1,024 unique portraits on Solana. After sellout, an on-chain draw pairs each NFT with its final number and portrait.",
+  "image": "https://rootbit.org/mint/cover.webp",
+  "external_url": "https://rootbit.org/mint/",
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://rootbit.org/mint/cover.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}

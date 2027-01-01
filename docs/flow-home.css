@@ -209,3 +209,12 @@ body.start #content{font-family:M,Arial,sans-serif}
 .start .controls i:after{content:'';width:5px;height:5px;border:solid #65977e;border-width:1px 1px 0 0;position:absolute;right:1px;top:50%;transform:translateY(-50%) rotate(45deg)}
 .start .controls span[aria-current]+i:after{border-color:#adffd0}
 @media(max-width:380px){.start .controls{gap:6px}.start .controls span{padding-inline:6px}}
+
+.start .collection-notice{display:inline-flex;align-items:center;gap:14px;max-width:100%;margin-top:30px;padding:14px 0 2px;border-top:1px solid var(--line);text-decoration:none}
+.collection-notice img{border-radius:4px;flex:none}
+.collection-notice strong,.collection-notice small{display:block}
+.collection-notice strong{font:700 17px/1.35 M,sans-serif;letter-spacing:-.025em}
+.collection-notice small{margin-top:3px;color:#b3c9bd;font:13px/1.5 var(--mono)}
+.collection-notice>span:last-child{font:22px var(--mono);color:var(--mint);margin-left:12px}
+.start .collection-notice:is(:focus-visible,:hover){color:var(--mint);border-color:var(--mint)}
+@media(max-width:380px){.start .collection-notice{gap:10px}.collection-notice>span:last-child{margin-left:0}.collection-notice small{font-size:12px}}
