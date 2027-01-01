@@ -1,0 +1,17 @@
+program rootbit_counter
+checked integers
+input op:u8
+account buyer signer mut
+account counter mut
+callee system "11111111111111111111111111111111"
+pda counter = ["rootbit-limit-v1",buyer.key]
+require op == 5 else 6181
+require counter.owner == system.key else 6182
+require counter.size == 0 else 6183
+let needed:u64 = rent_minimum(1)
+var topup:u64 = 0
+if counter.lamports < needed
+    topup = needed - counter.lamports
+end
+invoke(system,[write_sign(counter),write_sign(buyer)],[u8(13),u8(0),u8(0),u8(0),u64(topup),u64(1),u64(11316278640702294205),u64(15447142520406104377),u64(3587877986829867285),u64(9847552219630703889)])
+accept

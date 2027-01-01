@@ -1,0 +1,60 @@
+program rootbit_payment
+checked integers
+input op:u8 quantity:u8
+account buyer signer mut
+account source mut token2022
+account currency pinned "EPtvcFkQw2pU3U8xG9yvQ88NJQwEwAj2zN5YB8e2KRby"
+account destination mut token2022
+account treasury pinned "Dx92jhW3bxBTCCdQndK6ZS4xpRV9FgmhggaWRKhfuSR6"
+callee token_program "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+account txlog pinned "Sysvar1nstructions1111111111111111111111111"
+account counter mut owned purchases:u8
+pda counter = ["rootbit-limit-v1",buyer.key]
+pda destination = [program_id("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),treasury.key,token_program.key,currency.key]
+require op == 2 else 6132
+let position:u64 = load16(txlog,txlog.size - 2)
+let count:u64 = load16(txlog,0)
+require position < count else 6130
+require quantity >= 1 else 6184
+require quantity <= 8 else 6184
+require position + u64(quantity) < count else 6130
+let pay_begin:u64 = load16(txlog,2 + position * 2)
+require load16(txlog,pay_begin) == 8 else 6140
+require key_at(txlog,pay_begin + 3,buyer) == 1 else 6142
+require load64(txlog,pay_begin + 266 + 0) == 11316278640702294205 else 6141
+require load64(txlog,pay_begin + 266 + 8) == 15447142520406104377 else 6141
+require load64(txlog,pay_begin + 266 + 16) == 3587877986829867285 else 6141
+require load64(txlog,pay_begin + 266 + 24) == 9847552219630703889 else 6141
+require load16(txlog,pay_begin + 298) == 2 else 6144
+require load8(txlog,pay_begin + 300) == 2 else 6145
+require load8(txlog,pay_begin + 301) == u64(quantity) else 6185
+var distance:u64 = 1
+while distance <= u64(quantity) limit 8
+    let mint_begin:u64 = load16(txlog,2 + (position + distance) * 2)
+    require load16(txlog,mint_begin) == 13 else 6140
+    require key_at(txlog,mint_begin + 3,buyer) == 1 else 6142
+    require load64(txlog,mint_begin + 431 + 0) == 11316278640702294205 else 6141
+    require load64(txlog,mint_begin + 431 + 8) == 15447142520406104377 else 6141
+    require load64(txlog,mint_begin + 431 + 16) == 3587877986829867285 else 6141
+    require load64(txlog,mint_begin + 431 + 24) == 9847552219630703889 else 6141
+    require load16(txlog,mint_begin + 463) == 2 else 6144
+    require load8(txlog,mint_begin + 465) == 0 else 6145
+    require load64(txlog,mint_begin + 69 + 0) == 10466987942026633410 else 6146
+    require load64(txlog,mint_begin + 69 + 8) == 4066570834781788087 else 6146
+    require load64(txlog,mint_begin + 69 + 16) == 7670966260810349015 else 6146
+    require load64(txlog,mint_begin + 69 + 24) == 13346603000620919835 else 6146
+    require load8(txlog,mint_begin + 466) == distance else 6186
+    distance = distance + 1
+done
+require buyer.key != treasury.key else 6147
+require source.key != destination.key else 6148
+require source.authority == buyer.key else 6114
+require source.mint == currency.key else 6115
+require destination.mint == currency.key else 6116
+require destination.authority == treasury.key else 6117
+let total:u64 = u64(quantity) * 100000000000
+require source.balance >= total else 6118
+require u64(counter.purchases) + u64(quantity) <= 8 else 6180
+counter.purchases = counter.purchases + quantity
+invoke(token_program,[write(source),read(currency),write(destination),sign(buyer)],[u8(12),u64(total),u8(6)])
+accept

@@ -1,0 +1,103 @@
+program rootbit_mint
+checked integers
+input op:u8 distance:u8
+account buyer signer mut
+account asset signer mut
+account collection mut prefix collection_layout:opaque272
+account authority pinned "EMddrZE7HfZHgaByP9GEFh7QozSiNeh8549fceMt5Yf9"
+account team pinned "5zk5popDoxcRAnDb7jftY2PCp5iuU1FqZAJWajYsDK47"
+callee core "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+callee system "11111111111111111111111111111111"
+callee omitted_one "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+callee omitted_two "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+callee omitted_three "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+account txlog pinned "Sysvar1nstructions1111111111111111111111111"
+account treasury pinned "Dx92jhW3bxBTCCdQndK6ZS4xpRV9FgmhggaWRKhfuSR6"
+account control pinned "7nvWawthZuZ8vUgaLTpgAeCAMXCijy8zhgFMkviFgKzW"
+pda authority = ["rootbit-v1",collection.key,team.key,"fda2c0be38be35b43cc4ed414469f8a2","68e788cae4e58e6032bc104c9c808064"]
+require collection.owner == core.key else 6101
+require collection.size == 272 else 6102
+require load8(collection,0) == 5 else 6103
+require key_at(collection,1,authority) == 1 else 6104
+require load64(collection,33) == 8390047028792524808 else 6105
+require load64(collection,41) == 199505504610 else 6105
+require load64(collection,49) == 3400000511170344040 else 6105
+require load64(collection,57) == 3347416294624292722 else 6105
+require load64(collection,65) == 7812741925368722031 else 6105
+require load64(collection,73) == 7147052558449927013 else 6105
+require load64(collection,81) == 8028075781016808559 else 6105
+require load32(collection,89) == 1936338542 else 6105
+require load16(collection,93) == 28271 else 6105
+require load64(collection,103) == 64771 else 6107
+require load64(collection,111) == 4311351296 else 6107
+require load64(collection,119) == 6202503487998422208 else 6107
+require load64(collection,127) == 10071718753967841544 else 6107
+require load64(collection,135) == 14469613443016341502 else 6107
+require load64(collection,143) == 17989072359953837194 else 6107
+require load64(collection,151) == 196964 else 6107
+require load64(collection,159) == 0 else 6107
+require load64(collection,167) == 0 else 6107
+require load64(collection,175) == 0 else 6107
+require load64(collection,183) == 13044113370725220352 else 6107
+require load64(collection,191) == 1759839282370294255 else 6107
+require load64(collection,199) == 9320496406654706170 else 6107
+require load64(collection,207) == 8335431861288134340 else 6107
+require load64(collection,215) == 2379553234058571459 else 6107
+require load64(collection,223) == 18123892088618256799 else 6107
+require load64(collection,231) == 1994127661142523225 else 6107
+require load64(collection,239) == 4477668707967087418 else 6107
+require load64(collection,247) == 73234886198166437 else 6107
+require load64(collection,255) == 123153892245504 else 6107
+require load64(collection,263) == 0 else 6107
+require load8(collection,271) == 0 else 6107
+let sold:u64 = load32(collection,95)
+require load32(collection,99) <= sold else 6108
+require owned_by_key(control,"DkrgwnoijggWG6377VpJQeifdZ1YnT8RtXpXJ3VJRe5V") == 1 else 6156
+require control.size == 34 else 6156
+let sale_status:u64 = load8(control,0)
+require sale_status == 1 else 6157
+require load8(control,1) == 0 else 6160
+require op == 0 else 6111
+require sold < 1024 else 6112
+require key_at(collection,119,treasury) == 1 else 6113
+let position:u64 = load16(txlog,txlog.size - 2)
+let count:u64 = load16(txlog,0)
+require position < count else 6130
+require distance >= 1 else 6186
+require distance <= 8 else 6186
+require position >= u64(distance) else 6131
+let pay_begin:u64 = load16(txlog,2 + (position - u64(distance)) * 2)
+require load16(txlog,pay_begin) == 8 else 6140
+require key_at(txlog,pay_begin + 3,buyer) == 1 else 6142
+require load64(txlog,pay_begin + 266 + 0) == 11316278640702294205 else 6141
+require load64(txlog,pay_begin + 266 + 8) == 15447142520406104377 else 6141
+require load64(txlog,pay_begin + 266 + 16) == 3587877986829867285 else 6141
+require load64(txlog,pay_begin + 266 + 24) == 9847552219630703889 else 6141
+require load16(txlog,pay_begin + 298) == 2 else 6144
+require load8(txlog,pay_begin + 300) == 2 else 6145
+let quantity:u64 = load8(txlog,pay_begin + 301)
+require quantity >= u64(distance) else 6185
+require quantity <= 8 else 6185
+let mint_begin:u64 = load16(txlog,2 + position * 2)
+require load16(txlog,mint_begin) == 13 else 6140
+require key_at(txlog,mint_begin + 3,buyer) == 1 else 6142
+require load64(txlog,mint_begin + 431 + 0) == 11316278640702294205 else 6141
+require load64(txlog,mint_begin + 431 + 8) == 15447142520406104377 else 6141
+require load64(txlog,mint_begin + 431 + 16) == 3587877986829867285 else 6141
+require load64(txlog,mint_begin + 431 + 24) == 9847552219630703889 else 6141
+require load16(txlog,mint_begin + 463) == 2 else 6144
+require load8(txlog,mint_begin + 465) == 0 else 6145
+require load64(txlog,mint_begin + 69 + 0) == 10466987942026633410 else 6146
+require load64(txlog,mint_begin + 69 + 8) == 4066570834781788087 else 6146
+require load64(txlog,mint_begin + 69 + 16) == 7670966260810349015 else 6146
+require load64(txlog,mint_begin + 69 + 24) == 13346603000620919835 else 6146
+require key_at(txlog,mint_begin + 36,asset) == 1 else 6143
+require load8(txlog,mint_begin + 466) == u64(distance) else 6186
+require asset.size == 0 else 6119
+let first:u64 = sold / 32
+let second:u64 = sold % 32
+let encoded_first:u64 = first + 65 - first / 26 * 43
+let encoded_second:u64 = second + 65 - second / 26 * 43
+let ref_word:u64 = 594440051 + encoded_first * 4294967296 + encoded_second * 1099511627776
+invoke(core,[write_sign(asset),write(collection),sign(authority),write_sign(buyer),read(omitted_one),read(omitted_two),read(system),read(omitted_three)],[u64(7950260717193134100),u64(7234307542010455410),u64(8103229619571785777),u64(8390047167023102579),u64(3415824664230127970),u64(7598807758542761827),u64(8531350887861284463),u8(101),u8(97),u8(108),u8(101),u8(100),u8(46),u8(106),u64(ref_word)])
+accept
