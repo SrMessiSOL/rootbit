@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from statistics import median
 
-NAMES = ["full", "rootbit", "native", "anchor", "candy"]
+NAMES = ["full", "rootbit", "native", "anchor", "candy", "hidden"]
 SIZES = [1, 2, 4, 8]
 CASES = ["buy", "edge", "limit", "short", "supply", "paused"]
 
@@ -19,7 +19,7 @@ def index(report):
     for (n, case, _, split), row in rows.items():
         parts = row["parts"]
         if parts[0]["status"] == "oversize":
-            assert n == 8 and report["kind"] == "candy" and parts[0]["min_bytes"] > 1232
+            assert n == 8 and report["kind"] in ("candy", "hidden") and parts[0]["min_bytes"] > 1232
             continue
         assert all(p["bytes"] <= 1232 for p in parts)
         if case in ("buy", "edge"):
@@ -71,10 +71,11 @@ def main(folder):
                   f"{median(units)/n:.1f} | {sizes} | {costs(parts,'signatures')} | "
                   f"{costs(parts,'fee')} | {costs(parts,'debit')} | {costs(parts,'payments')} |")
     print("\n## Custom ELF sizes\n")
-    for name in NAMES[:-1]:
+    for name in NAMES[:4]:
         print(f"- {name} {reports[name]['elf_bytes']} bytes, SHA-256 `{reports[name]['elf_sha256']}`")
     print("\nFull includes reveal, draw and administration. The other three implement only the purchase path.")
     print("Candy Machine and Guard are shared deployments and have no comparable custom ELF size.")
+    print("Candy uses exact sequential Rootbits URIs. Hidden is an extra control with decimal suffixes.")
     print("\n## Rejections\n")
     print("CU through the failed transaction, including any successful first half. Parentheses show NFTs retained.\n")
     print("| NFTs | implementation | short by 1 raw unit | wallet limit | paused | supply |")

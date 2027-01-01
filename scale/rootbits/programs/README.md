@@ -26,4 +26,6 @@ The shared program images contain the ProgramData payload after the 45-byte upgr
 
 `rootbits.so` comes from the local production release for program `DkrgwnoijggWG6377VpJQeifdZ1YnT8RtXpXJ3VJRe5V`. It was built with the unified `experimental` profile of [Rootbit at 9d1caca](https://github.com/SrMessiSOL/rootbit/tree/9d1caca8c5b6dab9183741f267bab4fc4ea2abd5). Its size covers all six routes, including mint, reveal, payment, administration, draw and counter initialization. Keep this distinction when comparing sizes with implementations limited to the purchase path.
 
+At finalized slot 488755261 the public ProgramData account `uptGx1HWEPcCkKXCQBktxkgTAmkxjCokZAZ5ybAswHx` had 37,269 bytes. Its last deployment slot was 488715552. The SHA-256 of its entire payload after the 45-byte loader header matched the release image above. This observation fixes the deployed reference at that slot.
+
 See [CANDY.md](CANDY.md) for the separate Core Candy Machine and Candy Guard images, account addresses, slots, hashes and license.

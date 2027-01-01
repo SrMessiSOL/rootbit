@@ -40,7 +40,7 @@ jobs:
         run: |
           case "$TARGET" in
             rootbit) names="full rootbit" ;;
-            candy) names="candy" ;;
+            candy) names="candy hidden" ;;
             ports) names="native anchor" ;;
           esac
           rc=0

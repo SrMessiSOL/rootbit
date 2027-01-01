@@ -113,7 +113,7 @@ class Candy:
         ])
 
 
-def prepare(vm, buyer, collection, currency, destination, sold, prior, paused):
+def prepare(vm, buyer, collection, currency, destination, sold, prior, paused, exact=False):
     machine = Keypair.from_seed(sha256(b"rootbits:machine").digest()).pubkey()
     admin = Keypair.from_seed(sha256(b"rootbits:admin").digest()).pubkey()
     authority, _ = Pubkey.find_program_address([b"candy_machine", bytes(machine)], MACHINE)
@@ -123,17 +123,33 @@ def prepare(vm, buyer, collection, currency, destination, sold, prior, paused):
     )
     source, _ = Pubkey.find_program_address([bytes(buyer), bytes(TOKEN), bytes(currency)], ATA)
 
-    # Wrapped CandyMachine with hidden settings. $ID$ expands to the
-    # zero-based decimal mint number. The initial 0 yields the same two
-    # suffix bytes in length as a Rootbits base32 index on the 0..7 runs.
-    machine_data = (
+    header = (
         _discriminator("account:CandyMachine") + bytes(admin) + bytes(guard) + bytes(collection)
-        + pack("<QQQBBB", sold, 1024, 0, 1, 0, 1)
-        + _string(b"Unrevealed")
-        + _string(b"https://rootbit.org/collection/unrevealed.json#0$ID$")
-        + COMMITMENT
+        + pack("<QQQB", sold, 1024, 0, 1)
     )
-    _install(vm, machine, MACHINE, machine_data.ljust(HIDDEN_SECTION, b"\x00"))
+    name = b"Unrevealed"
+    uri = b"https://rootbit.org/collection/unrevealed.json#"
+    if exact:
+        # Sequential ConfigLineSettings. Prefixes hold the complete name
+        # and common URI. Each line contains only the two base32 suffix bytes.
+        settings = (
+            b"\x01" + _string(name) + pack("<I", 0) + _string(uri)
+            + pack("<IBB", 2, 1, 0)  # URI length, sequential, no hidden settings
+        )
+        alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+        lines = b"".join(bytes((a, b)) for a in alphabet for b in alphabet)
+        # State after add_config_lines on all 1024 entries, including the
+        # bitmap sentinel and the index table even for sequential mode.
+        bitmap = b"\xff" * 128 + b"\x00"
+        indices = pack("<1024I", *range(1024))
+        tail = pack("<I", 1024) + lines + bitmap + indices
+    else:
+        # HiddenSettings substitutes decimal $ID$. Prefixing a zero keeps
+        # the length equal to the Rootbits suffix on the 0..7 runs.
+        settings = b"\x00\x01" + _string(name) + _string(uri + b"0$ID$") + COMMITMENT
+        tail = b""
+    machine_data = (header + settings).ljust(HIDDEN_SECTION, b"\x00") + tail
+    _install(vm, machine, MACHINE, machine_data)
     _delegate_collection(vm, collection, authority)
 
     # StartDate, MintLimit, Token2022Payment. A future start models a

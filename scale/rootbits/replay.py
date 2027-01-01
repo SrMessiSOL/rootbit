@@ -54,7 +54,7 @@ def digest(data):
 
 
 def program(kind, out):
-    if kind == "candy":
+    if kind in ("candy", "hidden"):
         return None
     if kind == "full":
         image = (PROGRAMS / "rootbits.so").read_bytes()
@@ -157,7 +157,7 @@ def run(kind, image, sample, n, case, split=False):
     vm.set_rent(Rent(2575))
     vm.warp_to_slot(100)
     assert vm.get_sigverify() and vm.minimum_balance_for_rent_exemption(170) == 767350
-    machine = kind == "candy"
+    machine = kind in ("candy", "hidden")
     programs = [(TOKEN, "token"), (CORE, "core")]
     if machine:
         programs += [(candy.MACHINE, "machine"), (candy.GUARD, "guard")]
@@ -181,7 +181,8 @@ def run(kind, image, sample, n, case, split=False):
     data[95:103] = pack("<II", sold, sold)
     vm.set_account(COLLECTION, Account(1030000, bytes(data), CORE))
     if machine:
-        cm = candy.prepare(vm, buyer, COLLECTION, CURRENCY, DEST, sold, prior, paused)
+        cm = candy.prepare(vm, buyer, COLLECTION, CURRENCY, DEST, sold, prior, paused,
+                           exact=kind == "candy")
         counter = cm.counter
     else:
         counter = Pubkey.find_program_address([b"rootbit-limit-v1", bytes(buyer)], PID)[0]
@@ -226,7 +227,10 @@ def run(kind, image, sample, n, case, split=False):
         response = vm.send_transaction(tx)
         failed = isinstance(response, FailedTransactionMetadata)
         meta = response.meta() if failed else response
-        assert failed == (case in FAILURES), (kind, n, case, response if failed else "unexpected success")
+        # Shortfall, wallet cap and sellout only affect item eight. With two
+        # packets the first four must stay committed. A pause blocks both.
+        expect_failure = case in FAILURES and (not split or done > 0 or case == "paused")
+        assert failed == expect_failure, (kind, n, case, done, response if failed else "unexpected success")
         calls = trace(meta, keys)
         transfers = [row for row in calls if row[2] == str(TOKEN)]
         creates = [row for row in calls if row[2] == str(CORE)]
@@ -249,7 +253,8 @@ def run(kind, image, sample, n, case, split=False):
         for row in transfers:
             assert row[3] == list(map(str, (source, CURRENCY, DEST, buyer)))
             assert row[4] == pack("<BQB", 12, PRICE * chunk // expected, 6).hex()
-        rent = sum(asset_check(vm, k, buyer, sold + done + i, machine) for i, k in enumerate(ids))
+        rent = sum(asset_check(vm, k, buyer, sold + done + i, kind == "hidden")
+                   for i, k in enumerate(ids))
         done += chunk
         assert vm.get_account(source).data == token_data(buyer, amount - PRICE * done)
         assert vm.get_account(DEST).data == token_data(TREASURY, PRICE * done)
