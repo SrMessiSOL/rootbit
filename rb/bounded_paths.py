@@ -153,7 +153,7 @@ class Trace(State):
         self.checked,self.path,self.loops,self.line = 0,TRUE,(),0
         self.memory,self.layout,self.prefix,self.roles = {},{},{},{}
         self.active,self.group_name,self.group_size = {},None,0
-        self.guard_sites = []
+        self.guard_sites,self.guard_kinds = [],[]
         self.program_id = self.symbol("@program","pubkey")
         self.mutations = {}
         self.budget = 300000
@@ -262,7 +262,8 @@ class Trace(State):
                 mem = write_bytes(mem,z.IntVal(at-base),v,WIDTH[kind])
         self.memory[key] = mem
 
-    def guard(self,test):
+    def guard(self,test,kind="setup"):
+        self.guard_kinds.append(kind)
         self.conditions.append(test if z.is_true(self.path) else z.Implies(self.path,test))
         self.guard_sites.append((self.line,self.loops))
         self.checked += 1
@@ -278,7 +279,7 @@ class Trace(State):
         return self.role(role)+sep+field
 
     def fit(self,v,kind):
-        self.guard(z.And(v>=0,v<1<<(8*WIDTH[kind])))
+        self.guard(z.And(v>=0,v<1<<(8*WIDTH[kind])),"arithmetic")
         return v
 
     @property
@@ -342,7 +343,7 @@ class Trace(State):
             elif isinstance(n.op,ast.Mult):
                 v = x*y
             elif isinstance(n.op,(ast.Div,ast.Mod)):
-                self.guard(y>0)
+                self.guard(y>0,"arithmetic")
                 v = x/y if isinstance(n.op,ast.Div) else x%y
             elif isinstance(n.op,(ast.BitAnd,ast.BitOr,ast.BitXor)):
                 l,r = z.Int2BV(x,8*WIDTH[kind]),z.Int2BV(y,8*WIDTH[kind])
@@ -364,7 +365,7 @@ class Trace(State):
         if f in ("wire8","wire64") and len(args)==1:
             off = self.term(args[0])[0]
             width = 1 if f=="wire8" else 8
-            self.guard(z.And(off>=0,off+width<=self.wire_len))
+            self.guard(z.And(off>=0,off+width<=self.wire_len),"read")
             return read_bytes(self.wire,off,width),"u64"
         if f in ("load8","load16","load32","load64","is_zero","key_matches","key_word","data_len"):
             role = self.role(args[0].id)
@@ -380,7 +381,7 @@ class Trace(State):
                      32 if f=="key_matches" else int(f[4:])//8)
             check(1<=width<=256 and len(args)==(3 if f in ("key_matches","is_zero") else 2),
                   "invalid raw read")
-            self.guard(z.And(off>=0,off+width<=self.env[role+".size"]))
+            self.guard(z.And(off>=0,off+width<=self.env[role+".size"]),"read")
             v = read_bytes(self.memory[role],off-self.prefix[role],width)
             if f=="key_matches":
                 v = z.If(v==self.env[self.role(args[2].id)+".key"],1,0)
@@ -401,7 +402,7 @@ class Trace(State):
         check({"prefix","owned","mut"}<=self.roles[key].flags,"tail requires writable owned prefix")
         off = self.term(offset)[0]
         value = self.fit(self.term(rhs)[0],"u64")
-        self.guard(z.And(off>=0,off+8<=self.env[key+".size"]-self.prefix[key]))
+        self.guard(z.And(off>=0,off+8<=self.env[key+".size"]-self.prefix[key]),"write")
         old = self.memory[key]
         new = write_bytes(old,off,value,8)
         self.put(key,new,table="memory")
@@ -418,16 +419,18 @@ class Trace(State):
               "owned" in self.roles[field.value.id].flags and not self.roles[program].flags,
               "invalid owner roles")
         key = self.env[program+".key"]
-        self.guard(self.term(field)[0]==self.env[writer+".key"])
-        self.guard(self.env[writer+".owner"]==key)
-        self.guard(z.And(key!=self.program_id,key!=int.from_bytes(address(SPL),"little"),
+        def check_cpi(pred):
+            self.guard(pred,"cpi")
+        check_cpi(self.term(field)[0]==self.env[writer+".key"])
+        check_cpi(self.env[writer+".owner"]==key)
+        check_cpi(z.And(key!=self.program_id,key!=int.from_bytes(address(SPL),"little"),
                          key!=int.from_bytes(address(SPL22),"little")))
         tail = prefix_words(payload.elts[-1])
         check(tail and all(a.func.id=="u64" for a in payload.elts[:-1]),"unsupported owner payload")
         count = self.term(tail[0])[0]
-        self.guard(z.And(count>=0,count<=len(tail)-1))
+        check_cpi(z.And(count>=0,count<=len(tail)-1))
         status,reported = z.FreshInt("status"),z.FreshInt("returned_length")
-        self.guard(status==0)
+        check_cpi(status==0)
         self.calls.append(dict(operation="owner_program",program=program,writer=writer,
                           roles=ast.unparse(accounts),count=count,status=status,reported=reported,
                           fixed=tuple(self.term(a)[0] for a in payload.elts[:-1]),
@@ -436,9 +439,9 @@ class Trace(State):
             k = writer+"."+name
             self.put(k,self.fit(z.FreshInt(k),self.types[k]))
         if self.owner_reply != (program,writer):
-            self.guard(self.env[writer+".owner"]==key)
+            check_cpi(self.env[writer+".owner"]==key)
         size = self.env[writer+".size"]
-        self.guard(z.And(size==reported,size>=self.prefix[writer],size<=MAX_DATA))
+        check_cpi(z.And(size==reported,size>=self.prefix[writer],size<=MAX_DATA))
         reply = z.FreshConst(self.memory[writer].sort(),"reply")
         self.put(writer,reply,table="memory")
         for name,(at,kind) in self.layout[writer].items():
@@ -453,7 +456,7 @@ class Trace(State):
             check(not self.active,"nested groups")
         elif stop is not None:
             bound = self.env[self.key(stop)]
-            self.guard(z.And(bound>=0,bound<=limit))
+            self.guard(z.And(bound>=0,bound<=limit),"bound")
         check(0<limit<=self.budget,"bounded verification expansion limit")
         alive = TRUE
         for i in range(limit):
@@ -514,7 +517,7 @@ class Trace(State):
                 self.repeat(*args)
             elif op=="require":
                 c = self.test(args[0])
-                self.guard(c)
+                self.guard(c,"require")
                 self.event("require","",c)
             elif op=="prove":
                 c = self.comparison(args[0],True)

@@ -83,14 +83,19 @@ account page mut owned prefix count:u32
         with self.assertRaisesRegex(ValueError, "tail store operands"):
             ir.decode(damaged)
 
-    def test_proof_requires_support_for_suffix_writes(self):
+    def test_suffix_writes_are_modeled_before_contracts(self):
         from rb.compiler import Compiler
-        from rb.verify import paths
+        from rb.verify import paths, solve
+        from rb.bounded_paths import ZERO, read_bytes
 
         program = Program(physical("__rbi_store64(tail(row), 0)"))
-        with self.assertRaisesRegex(ValueError, "tail store verification is not supported"):
-            list(paths(program))
-        with self.assertRaisesRegex(ValueError, "verification is not supported"):
+        state, = paths(program)
+        value = read_bytes(state.memory["row"],ZERO,8)
+        self.assertIsNotNone(solve(state))
+        self.assertIsNone(solve(state,value==17))
+        self.assertIsNotNone(solve(state,value==18))
+        self.assertIsNone(solve(state,state.env["row.size"]>=16))
+        with self.assertRaisesRegex(ValueError, "verification needs a contract"):
             Compiler(program).build(verify_all=True)
 
     def test_previous_bytes(self):
