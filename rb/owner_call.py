@@ -103,11 +103,29 @@ def check_owner(c, target, writer):
                    c.error(c.abi_errors.get("owner." + writer.name, 18 << 32)))
 
 
+def reply_policy(program, roles):
+    """Opt one owner-bound CPI into consuming its returned bytes.
+
+    The caller must treat these bytes as an untrusted response, independently
+    validate the response and make no subsequent use of ownership as authority.
+    This never changes the account, signer, owner or key checks in prepare.
+    """
+    check(type(roles) is tuple and len(roles) == 2 and all(type(k) is str for k in roles),
+          "expected a (program, context) reply binding")
+    calls = [row[1] for _, row in program.body if row[0] == "invoke"]
+    check(len(calls) == 1 and isinstance(calls[0], ast.Call) and len(calls[0].args) == 3,
+          "reply binding needs one owner invocation")
+    bound = binding(*calls[0].args[:2])
+    check(bound and bound[:2] == roles, "reply policy does not match owner invocation")
+    return roles
+
+
 def resume(c, target, writer, info):
     # SolAccountInfo.data_len and the serialized account header must agree.
     # Reload the prefix bound before any following field access. The cursor
     # for subsequent accounts was saved before CPI, never recomputed here.
-    check_owner(c, target, writer)
+    if getattr(c, "owner_reply", None) != (target.name, writer.name):
+        check_owner(c, target, writer)
     bad = c.abi_errors.get("size." + writer.name, 4 << 32)
     c.load(2, c.base(writer, 4), 80)
     c.load(3, FP, info + 16)

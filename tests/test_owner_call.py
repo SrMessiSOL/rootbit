@@ -40,6 +40,27 @@ accept
 
 
 class OwnerCall(unittest.TestCase):
+    def test_reply_only_is_explicit_and_scoped(self):
+        from unittest.mock import patch
+        from rb import owner_call
+        routes = [(1, SOURCE)]
+        flags = dict(decode_first=True, register_alloc=True, typed_ranges=True)
+        policy = {SOURCE: ("provider", "meter")}
+        with patch.object(owner_call, "check_owner", wraps=owner_call.check_owner) as guard:
+            ordinary = bundle(routes, **flags)
+            self.assertEqual(guard.call_count, 2)
+            guard.reset_mock()
+            reply = bundle(routes, owner_replies=policy, **flags)
+            self.assertEqual(guard.call_count, 1)
+            self.assertNotEqual(ordinary, reply)
+        self.assertEqual(ordinary, bundle(routes, owner_replies={}, **flags))
+        for bad in (True, {SOURCE: True}, {SOURCE: ("provider", "registry")},
+                    {SOURCE: ("meter", "provider")}, {"unknown": ("provider", "meter")}):
+            with self.subTest(policy=bad), self.assertRaises(ValueError):
+                bundle(routes, owner_replies=bad, **flags)
+        with self.assertRaises(ValueError):
+            bundle(routes + [(2, SOURCE)], owner_replies=policy, **flags)
+
     def test_invalid_roles(self):
         for old, new in (
             ("write(meter)", "sign(meter)"),

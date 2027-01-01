@@ -111,7 +111,7 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
            frame_registers=False, source_reuse=False, frame_values=False, fused_borrow=False,
            shift_pairs=False, flow_values=False, operand_reuse=False, arity_fallthrough=False,
            shared_width=False, reuse_arity=False, wire_seeds=False, cpi_slots=False,
-           _trace=None, _layout=None, _interfaces=None):
+           owner_replies=None, _trace=None, _layout=None, _interfaces=None):
     check(type(wire_seeds) is bool and type(cpi_slots) is bool, "expected explicit seed and CPI policy")
     check(type(inline_bump) is bool, "expected explicit bump policy")
     check(type(compact_cpi) is bool, "expected CPI compaction policy")
@@ -260,6 +260,15 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
         check(not choices, "decode_first requires one-byte selectors")
     layouts={}
     sources = dict.fromkeys(s for items in groups.values() for s in items)
+    # A reply-only binding belongs to exactly one source in one route.
+    # The caller authenticates the external writer before invocation.
+    check(owner_replies is None or type(owner_replies) is dict, "expected a per-handler reply policy")
+    owner_replies = dict(owner_replies or {})
+    check(not owner_replies or (decode_first and not allow_extra_accounts
+          and owner_replies.keys() <= sources.keys()), "unknown or ambiguous reply handler")
+    for source in owner_replies:
+        selected = [v for v in groups.values() if source in v]
+        check(len(selected) == 1 and len(selected[0]) == 1, "reply binding needs a unique route")
     check(runtime_cpi_writes is None or type(runtime_cpi_writes) is dict,
           "expected per-handler CPI write policy")
     runtime_cpi_writes = dict(runtime_cpi_writes or {})
@@ -331,6 +340,9 @@ def bundle(routes, *, errors=None, share=True, allow_trailing_input=False, outli
             check(not p.remaining or source in lookup_caps, "decode_first requires fixed declared accounts")
             widths[source] = p.input_size
         compiler = Compiler(p) if _trace is None else _trace.compiler(source, blob, typed, p)
+        if source in owner_replies:
+            from .owner_call import reply_policy
+            compiler.owner_reply = reply_policy(p, owner_replies[source])
         if source in runtime_cpi_writes:
             from .cpi_writes import validate
             compiler.runtime_cpi_writes = validate(p, typed, runtime_cpi_writes[source])
