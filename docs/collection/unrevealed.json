@@ -1,0 +1,16 @@
+{
+  "name": "Unrevealed",
+  "description": "One of 1,024 unique portraits in the Rootbits collection on Solana. After sellout, an on-chain draw assigns the final number and portrait together.",
+  "image": "https://rootbit.org/mint/cover.webp",
+  "external_url": "https://rootbit.org/mint/",
+  "attributes": [],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://rootbit.org/mint/cover.webp",
+        "type": "image/webp"
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+<!-- Inactive Wallet Standard panel for the Rootbits page.
+     Keep this file outside docs until the mainnet balance proxy is verified.
+     For integration, insert the section after #sale-info. Use the matching
+     versioned wallet-head.html and the two local assets from the same build. -->
+<section id="rb-wallet" aria-label="Wallet balances" hidden>
+  <button type="button" id="wallet-connect" aria-haspopup="dialog" aria-controls="wallet-picker">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8V5a2 2 0 0 0-2-2H5a3 3 0 0 0 0 6h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6"/><path d="M22 13h-5a2 2 0 0 0 0 4h5"/></svg>
+    Connect wallet
+  </button>
+  <div id="wallet-account" hidden>
+    <div class="wb-line">
+      <span id="wallet-provider"></span>
+      <button type="button" id="wallet-disconnect">Disconnect</button>
+    </div>
+    <div id="wallet-address"></div>
+    <label id="wallet-accounts" hidden>Account <select id="wallet-select"></select></label>
+    <dl class="wb-amounts">
+      <div><dt>ROOTBIT</dt><dd id="wallet-rootbit">&mdash;</dd></div>
+      <div><dt>SOL</dt><dd id="wallet-sol">&mdash;</dd></div>
+    </dl>
+    <div class="wb-line wb-network">
+      <span>Solana mainnet</span>
+      <button type="button" id="wallet-refresh">Refresh balances</button>
+    </div>
+  </div>
+  <p id="wallet-status" role="status" aria-live="polite">Connect to view your ROOTBIT and SOL balances.</p>
+  <dialog id="wallet-picker" aria-labelledby="wallet-title" aria-describedby="wallet-intro">
+    <div class="wb-line">
+      <h2 id="wallet-title">Choose a wallet</h2>
+      <button type="button" id="wallet-close" aria-label="Close wallet selection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <p id="wallet-intro">View balances on Solana mainnet. No signature or payment required.</p>
+    <div id="wallet-list"></div>
+    <p id="wallet-help" role="status" aria-live="polite"></p>
+    <button type="button" id="wallet-again" hidden>Check again</button>
+  </dialog>
+</section>

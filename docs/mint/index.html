@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- rb-policy -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://rootbits-rpc39.vercel.app">
+<!-- /rb-policy -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rootbits · Mint is currently closed</title>
+<meta name="description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rootbit">
+<meta property="og:url" content="https://rootbit.org/mint/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@rootbitlang">
+<meta property="og:title" content="Rootbits · Mint is currently closed">
+<meta name="twitter:title" content="Rootbits · Mint is currently closed">
+<meta property="og:description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
+<meta name="twitter:description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
+<meta property="og:image" content="https://rootbit.org/cards/mint-v1.png">
+<meta name="twitter:image" content="https://rootbit.org/cards/mint-v1.png">
+<meta property="og:image:alt" content="Rootbits. A hooded figure with the Rootbit mark against a tropical sunset.">
+<meta name="twitter:image:alt" content="Rootbits. A hooded figure with the Rootbit mark against a tropical sunset.">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="600">
+<meta name="theme-color" content="#080e0b">
+
+<link rel="icon" href="/favicon.svg">
+<link rel="canonical" href="https://rootbit.org/mint/">
+<link rel="preload" as="font" href="/manrope.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/flow.css">
+<link rel="stylesheet" href="./mint.css?v=37">
+<script defer src="/flow.js"></script>
+<script defer src="./cover.js?v=27"></script>
+<!-- rb-head -->
+<link rel="stylesheet" href="./wallet.css?v=fd7b45ef83d5">
+<script defer src="./wallet.js?v=fd7b45ef83d5"></script>
+<!-- /rb-head -->
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="mint-defs">
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<header><nav class="wrap" aria-label="Main navigation">
+  <a class="brand" href="https://rootbit.org/"><img src="/mark.svg" width="38" height="31" alt="">Rootbit</a>
+  <div class="links"><a href="#mint" aria-current="location">Mint</a><a href="#history">Mint history</a><a href="#faq">FAQ</a></div>
+  <a class="follow" href="https://x.com/rootbitlang" target="_blank" rel="noopener noreferrer" aria-label="Follow @rootbitlang on X"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M18.9 2H22l-7.3 8.4L23.3 22h-6.7l-5.2-6.9L5.4 22H2.2l7.7-8.9L1.6 2h6.9l4.7 6.3L18.9 2ZM17.7 20h1.9L7.5 3.9h-2Z"/></svg><span>@rootbitlang</span></a>
+</nav></header>
+<main class="wrap">
+  <section id="mint" aria-label="Rootbits mint details">
+    <figure>
+      <div class="art">
+        <img alt="A hooded figure with the Rootbit mark against a tropical sunset" src="./cover.webp" width="1254" height="1254" fetchpriority="high">
+        <span class="badge"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Unrevealed</span>
+        <button id="expand" class="circle" aria-label="View full cover" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+      </div>
+      <figcaption><a download="Rootbits-Cover.webp" href="./cover.webp">Download cover<svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a></figcaption>
+    </figure>
+    <div class="sale">
+      <div class="network"><i aria-hidden="true"></i>Solana <span>/</span> Metaplex Core</div>
+      <h1>Rootbits</h1>
+      <p class="intro">1,024 unique NFTs. After sellout, an on-chain draw assigns each NFT its number and portrait.</p>
+      <div class="stats">
+        <div class="row"><span>Mint price</span><strong><img src="/mark.svg" alt="" width="24" height="20">100,000 <small>ROOTBIT</small></strong></div>
+        <div class="row"><span>Wallet limit</span><b>8 NFTs</b></div>
+        <div class="row"><span>Minted</span><b><span id="minted">0</span> <span>/ 1,024</span></b></div>
+        <progress value="0" max="1024" aria-label="NFTs minted"></progress>
+      </div>
+      <div class="availability">
+        <strong id="sale-state">Mint is currently closed</strong>
+        <a href="https://explorer.solana.com/address/EPtvcFkQw2pU3U8xG9yvQ88NJQwEwAj2zN5YB8e2KRby" target="_blank" rel="noopener noreferrer">Verify ROOTBIT <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <p class="notice" id="sale-info">Never send tokens directly to a wallet.</p>
+<!-- rb-panel -->
+      <section id="rb-wallet" aria-label="Wallet balances" hidden>
+        <button type="button" id="wallet-connect" aria-haspopup="dialog" aria-controls="wallet-picker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8V5a2 2 0 0 0-2-2H5a3 3 0 0 0 0 6h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6"/><path d="M22 13h-5a2 2 0 0 0 0 4h5"/></svg>
+          Connect wallet
+        </button>
+        <div id="wallet-account" hidden>
+          <div class="wb-line">
+            <span id="wallet-provider"></span>
+            <button type="button" id="wallet-disconnect">Disconnect</button>
+          </div>
+          <div id="wallet-address"></div>
+          <label id="wallet-accounts" hidden>Account <select id="wallet-select"></select></label>
+          <dl class="wb-amounts">
+            <div><dt>ROOTBIT</dt><dd id="wallet-rootbit">&mdash;</dd></div>
+            <div><dt>SOL</dt><dd id="wallet-sol">&mdash;</dd></div>
+          </dl>
+          <div class="wb-line wb-network">
+            <span>Solana mainnet</span>
+            <button type="button" id="wallet-refresh">Refresh balances</button>
+          </div>
+        </div>
+        <p id="wallet-status" role="status" aria-live="polite">Connect to view your ROOTBIT and SOL balances.</p>
+        <dialog id="wallet-picker" aria-labelledby="wallet-title" aria-describedby="wallet-intro">
+          <div class="wb-line">
+            <h2 id="wallet-title">Choose a wallet</h2>
+            <button type="button" id="wallet-close" aria-label="Close wallet selection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+          </div>
+          <p id="wallet-intro">View balances on Solana mainnet. No signature or payment required.</p>
+          <div id="wallet-list"></div>
+          <p id="wallet-help" role="status" aria-live="polite"></p>
+          <button type="button" id="wallet-again" hidden>Check again</button>
+        </dialog>
+      </section>
+<!-- /rb-panel -->
+    </div>
+  </section>
+  <section id="history" class="block">
+    <div class="section-title"><h2>Mint history</h2><span id="mint-count">0 mints</span></div>
+    <div class="empty"><svg aria-hidden="true" viewBox="0 0 300 112"><use href="/flow.svg#trace"/></svg><p>Each mint will appear here with the Rootbits cover until reveal.</p></div>
+  </section>
+  <section id="faq" class="block faq">
+    <h2>FAQ</h2>
+    <div class="answers">
+      <details><summary>What do I need to mint?</summary>
+        <p>You need 100,000 ROOTBIT per NFT and enough SOL for rent and network fees. When minting opens, use the mint button on this page.</p>
+        <a href="https://explorer.solana.com/address/EPtvcFkQw2pU3U8xG9yvQ88NJQwEwAj2zN5YB8e2KRby" target="_blank" rel="noopener noreferrer">Verify the ROOTBIT token <svg><use href="#external"/></svg></a>
+      </details>
+      <details><summary>How many can I mint?</summary><p>Choose a quantity or tap MAX for the most you can mint in one transaction. Each wallet can mint up to 8 in total. If you’ve minted 3, you can mint 5 more. Transferring an NFT doesn’t reset the limit.</p></details>
+      <details><summary>Does minting early give me a lower number?</summary><p>No. Every NFT starts as Unrevealed with the same cover. After all 1,024 sell out, the team requests verifiable randomness from ORAO on Solana. The mint program uses that result to assign each NFT a unique number and its matching portrait. Nobody can pick either one.</p></details>
+      <details><summary>Do I need to claim my portrait?</summary><p>No. The Rootbit team runs the reveal after sellout. Your NFT stays in your wallet and updates automatically. You won’t need to connect, sign or pay again.</p></details>
+      <details><summary>How are payments and royalties handled?</summary><p>The mint and payment will happen in one Solana transaction. Sending ROOTBIT directly will not mint an NFT. The mint program is written in Rootbit and issues Metaplex Core NFTs. Marketplaces that honor the collection’s royalty pay 2.5% on secondary sales.</p>
+        <a href="https://explorer.solana.com/address/Dx92jhW3bxBTCCdQndK6ZS4xpRV9FgmhggaWRKhfuSR6" target="_blank" rel="noopener noreferrer">Payment wallet · Dx92…uSR6 <svg><use href="#external"/></svg></a>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="bottom wrap"><a class="brand" href="https://rootbit.org/"><img alt="" src="/mark.svg" width="30" height="24">Rootbit</a><a href="https://rootbit.org/docs/">Documentation <svg><use href="#external"/></svg></a></footer>
+<dialog aria-label="Rootbits cover" id="cover"><button id="close-cover" class="circle" aria-label="Close cover" autofocus><svg><use href="#close"/></svg></button><img src="./cover.webp" width="1254" height="1254" alt="Rootbits cover"></dialog>
+</body>
+</html>
