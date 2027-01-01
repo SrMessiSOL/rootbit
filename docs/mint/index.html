@@ -6,15 +6,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://rootbits-rpc39.vercel.app">
 <!-- /rb-policy -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rootbits · Mint is currently closed</title>
+<title>Rootbits · 1,024 avatars on Solana</title>
 <meta name="description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rootbit">
 <meta property="og:url" content="https://rootbit.org/mint/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@rootbitlang">
-<meta property="og:title" content="Rootbits · Mint is currently closed">
-<meta name="twitter:title" content="Rootbits · Mint is currently closed">
+<meta property="og:title" content="Rootbits · 1,024 avatars on Solana">
+<meta name="twitter:title" content="Rootbits · 1,024 avatars on Solana">
 <meta property="og:description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
 <meta name="twitter:description" content="Rootbits is a collection of 1,024 unique NFTs on Solana. Each mint costs 100,000 ROOTBIT. The Rootbit team reveals all portraits after sellout.">
 <meta property="og:image" content="https://rootbit.org/cards/mint-v1.png">
@@ -34,8 +34,8 @@
 <script defer src="/flow.js"></script>
 <script defer src="./cover.js?v=27"></script>
 <!-- rb-head -->
-<link rel="stylesheet" href="./wallet.css?v=fd7b45ef83d5">
-<script defer src="./wallet.js?v=fd7b45ef83d5"></script>
+<link rel="stylesheet" href="./wallet.css?v=8f12261b3573">
+<script defer src="./wallet.js?v=8f12261b3573"></script>
 <!-- /rb-head -->
 </head>
 <body>
@@ -51,7 +51,7 @@
 <main class="wrap">
   <section id="mint" aria-label="Rootbits mint details">
     <figure>
-      <div class="art">
+      <div class="art" data-mint-stage>
         <img alt="A hooded figure with the Rootbit mark against a tropical sunset" src="./cover.webp" width="1254" height="1254" fetchpriority="high">
         <span class="badge"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Unrevealed</span>
         <button id="expand" class="circle" aria-label="View full cover" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
@@ -65,8 +65,8 @@
       <div class="stats">
         <div class="row"><span>Mint price</span><strong><img src="/mark.svg" alt="" width="24" height="20">100,000 <small>ROOTBIT</small></strong></div>
         <div class="row"><span>Wallet limit</span><b>8 NFTs</b></div>
-        <div class="row"><span>Minted</span><b><span id="minted">0</span> <span>/ 1,024</span></b></div>
-        <progress value="0" max="1024" aria-label="NFTs minted"></progress>
+        <div class="row"><span>Minted</span><b><span id="minted">1</span> <span>/ 1,024</span></b></div>
+        <progress value="1" max="1024" aria-label="NFTs minted"></progress>
       </div>
       <div class="availability">
         <strong id="sale-state">Mint is currently closed</strong>
@@ -74,7 +74,7 @@
       </div>
       <p class="notice" id="sale-info">Never send tokens directly to a wallet.</p>
 <!-- rb-panel -->
-      <section id="rb-wallet" aria-label="Wallet balances" hidden>
+      <section id="rb-wallet" aria-label="Wallet and mint" hidden>
         <button type="button" id="wallet-connect" aria-haspopup="dialog" aria-controls="wallet-picker">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8V5a2 2 0 0 0-2-2H5a3 3 0 0 0 0 6h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6"/><path d="M22 13h-5a2 2 0 0 0 0 4h5"/></svg>
           Connect wallet
@@ -96,12 +96,36 @@
           </div>
         </div>
         <p id="wallet-status" role="status" aria-live="polite">Connect to view your ROOTBIT and SOL balances.</p>
+        <!-- checkout -->
+        <div id="mint-checkout" hidden>
+          <div id="mint-choice" hidden>
+            <div class="rb-quantity">
+              <div><label for="mint-qty">Quantity</label><small id="mint-limit"></small></div>
+              <div class="rb-step">
+                <button type="button" id="mint-minus" aria-label="Decrease quantity">−</button>
+                <input id="mint-qty" type="number" min="1" max="8" step="1" inputmode="numeric" value="1" aria-describedby="mint-limit">
+                <button type="button" id="mint-plus" aria-label="Increase quantity">+</button>
+                <button type="button" id="mint-max">MAX</button>
+              </div>
+            </div>
+            <div class="rb-total"><span>Total</span><strong id="mint-total" aria-live="polite"></strong></div>
+            <p id="mint-cost"></p>
+            <button type="button" id="mint-submit" disabled>Mint</button>
+          </div>
+          <p id="mint-note" role="status"></p>
+          <div id="mint-result" role="status" hidden>
+            <strong id="mint-message"></strong>
+            <a id="mint-tx" target="_blank" rel="noreferrer noopener" hidden>View transaction ↗</a>
+          </div>
+          <button type="button" id="mint-check" hidden>Check transaction</button>
+        </div>
+        <!-- /checkout -->
         <dialog id="wallet-picker" aria-labelledby="wallet-title" aria-describedby="wallet-intro">
           <div class="wb-line">
             <h2 id="wallet-title">Choose a wallet</h2>
             <button type="button" id="wallet-close" aria-label="Close wallet selection"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
           </div>
-          <p id="wallet-intro">View balances on Solana mainnet. No signature or payment required.</p>
+          <p id="wallet-intro">Connecting shares your public address. You approve purchases separately in your wallet.</p>
           <div id="wallet-list"></div>
           <p id="wallet-help" role="status" aria-live="polite"></p>
           <button type="button" id="wallet-again" hidden>Check again</button>
@@ -111,20 +135,20 @@
     </div>
   </section>
   <section id="history" class="block">
-    <div class="section-title"><h2>Mint history</h2><span id="mint-count">0 mints</span></div>
-    <div class="empty"><svg aria-hidden="true" viewBox="0 0 300 112"><use href="/flow.svg#trace"/></svg><p>Each mint will appear here with the Rootbits cover until reveal.</p></div>
+    <div class="section-title"><h2>Mint history</h2><span id="mint-count">1 mint</span></div>
+    <article class="first-mint" data-asset="HnsTv1bHA87xrY3RUYnaUcvQMsPtkBMmy8EvMtj3tv4s"><img src="./cover.webp" width="96" height="96" alt=""><div><h3>Unrevealed</h3></div><div class="receipt-links"><a target="_blank" rel="noopener noreferrer" href="https://explorer.solana.com/address/HnsTv1bHA87xrY3RUYnaUcvQMsPtkBMmy8EvMtj3tv4s">View NFT <svg aria-hidden="true"><use href="#external"/></svg></a></div></article>
   </section>
   <section id="faq" class="block faq">
-    <h2>FAQ</h2>
+    <div><h2>FAQ</h2><svg class="faq-trace" aria-hidden="true" viewBox="0 0 300 112"><use href="/flow.svg#trace"/></svg></div>
     <div class="answers">
       <details><summary>What do I need to mint?</summary>
-        <p>You need 100,000 ROOTBIT per NFT and enough SOL for rent and network fees. When minting opens, use the mint button on this page.</p>
+        <p>You need 100,000 ROOTBIT per NFT and enough SOL for rent and network fees. Choose a quantity and confirm one transaction in your wallet when the mint is open.</p>
         <a href="https://explorer.solana.com/address/EPtvcFkQw2pU3U8xG9yvQ88NJQwEwAj2zN5YB8e2KRby" target="_blank" rel="noopener noreferrer">Verify the ROOTBIT token <svg><use href="#external"/></svg></a>
       </details>
       <details><summary>How many can I mint?</summary><p>Choose a quantity or tap MAX for the most you can mint in one transaction. Each wallet can mint up to 8 in total. If you’ve minted 3, you can mint 5 more. Transferring an NFT doesn’t reset the limit.</p></details>
       <details><summary>Does minting early give me a lower number?</summary><p>No. Every NFT starts as Unrevealed with the same cover. After all 1,024 sell out, the team requests verifiable randomness from ORAO on Solana. The mint program uses that result to assign each NFT a unique number and its matching portrait. Nobody can pick either one.</p></details>
       <details><summary>Do I need to claim my portrait?</summary><p>No. The Rootbit team runs the reveal after sellout. Your NFT stays in your wallet and updates automatically. You won’t need to connect, sign or pay again.</p></details>
-      <details><summary>How are payments and royalties handled?</summary><p>The mint and payment will happen in one Solana transaction. Sending ROOTBIT directly will not mint an NFT. The mint program is written in Rootbit and issues Metaplex Core NFTs. Marketplaces that honor the collection’s royalty pay 2.5% on secondary sales.</p>
+      <details><summary>How are payments and royalties handled?</summary><p>The mint and payment happen in one Solana transaction. Sending ROOTBIT directly will not mint an NFT. The mint program is written in Rootbit and issues Metaplex Core NFTs. Marketplaces that honor the collection’s royalty pay 2.5% on secondary sales.</p>
         <a href="https://explorer.solana.com/address/Dx92jhW3bxBTCCdQndK6ZS4xpRV9FgmhggaWRKhfuSR6" target="_blank" rel="noopener noreferrer">Payment wallet · Dx92…uSR6 <svg><use href="#external"/></svg></a>
       </details>
     </div>
