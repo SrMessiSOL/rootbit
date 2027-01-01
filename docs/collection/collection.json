@@ -1,6 +1,6 @@
 {
   "name": "Rootbits",
-  "description": "A collection of 1,024 unique portraits on Solana. After sellout, an on-chain draw pairs each NFT with its final number and portrait.",
+  "description": "Rootbits is a collection of 1,024 unique PFPs on Solana representing the Rootbit community. Each Rootbit is minted through a program written in Rootbit.",
   "image": "https://rootbit.org/mint/cover.webp",
   "external_url": "https://rootbit.org/mint/",
   "properties": {
