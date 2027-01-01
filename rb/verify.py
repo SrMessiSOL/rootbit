@@ -276,7 +276,7 @@ def paths(program):
     check(not any("runtime_data" in a.flags for a in program.accounts.values()),
           "runtime_data verification is not supported")
     if any(is_tail_store(row) or row[0] in ("for", "while", "break") for _,row in program.body):
-        from .bounded import ir_paths
+        from .bounded_paths import ir_paths
         return ir_paths(program)
     active=[State(program)]
     stack=[]

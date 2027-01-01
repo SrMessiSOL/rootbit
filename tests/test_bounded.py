@@ -4,7 +4,7 @@ import unittest
 import z3 as z
 
 from rb import ir
-from rb.bounded import execute, read_bytes
+from rb.bounded_paths import execute, read_bytes
 from rb.language import Program
 from rb.verify import verify, VerificationError
 
