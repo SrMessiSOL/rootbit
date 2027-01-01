@@ -265,8 +265,6 @@ class State:
 
 def paths(program):
     from .ir import is_tail_store
-    check(not any(is_tail_store(row) for _, row in program.body),
-          "tail store verification is not supported")
     check(not any(row[0] == "__rbi_call" for _, row in program.body),
           "wide native verification is not supported")
     check(not any(row[0] == "__rbi_log64" for _, row in program.body),
@@ -277,8 +275,9 @@ def paths(program):
           "close_owned verification is not supported")
     check(not any("runtime_data" in a.flags for a in program.accounts.values()),
           "runtime_data verification is not supported")
-    if any(row[0] in ("for", "while", "break") for _,row in program.body):
-        raise ValueError("native loop verification is not supported")
+    if any(is_tail_store(row) or row[0] in ("for", "while", "break") for _,row in program.body):
+        from .bounded import ir_paths
+        return ir_paths(program)
     active=[State(program)]
     stack=[]
     for line,row in program.body[:-1]:
