@@ -11,9 +11,9 @@ a:hover,button:hover,summary:hover{color:var(--mint)}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--mint);outline-offset:5px}
 svg{display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;width:1.12em;height:1.12em}
-.wrap{width:min(1140px,88%);margin-inline:auto}
+.wrap{width:min(1180px,92%);margin-inline:auto}
 header{border-bottom:1px solid var(--line)}
-nav,footer,.links,.brand,.follow,figcaption,.network,.section-title,.row,.row strong,.availability,.empty,.badge,figcaption a,footer a,.answers a{display:flex;align-items:center}
+nav,footer,.links,.brand,.follow,figcaption,.section-title,.row,.row strong,.availability,.empty,.badge,figcaption a,footer a,.answers a{display:flex;align-items:center}
 nav,footer,.section-title,.row{justify-content:space-between}
 nav{height:82px;gap:20px}
 .brand{font:800 26px/1 var(--heading);letter-spacing:-.055em;gap:11px}
@@ -23,7 +23,9 @@ nav{height:82px;gap:20px}
 .links a[aria-current]::after{content:"";height:2px;background:var(--mint);position:absolute;inset:auto 0 -1px}
 .follow{gap:9px;font-size:15px;color:#d1e3d8}
 .follow svg{width:17px}
-#mint{display:grid;grid-template-columns:1.045fr 1fr;gap:clamp(38px,6.8vw,105px);align-items:center;padding:clamp(44px,7.8vh,88px) 0 clamp(55px,8vh,98px)}
+#mint{display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(36px,5vw,78px);align-items:center;
+  margin:clamp(24px,3vw,44px) 0;padding:clamp(32px,3.7vw,52px);
+  border:1px solid var(--line);border-radius:12px;background:linear-gradient(125deg,#102f25,#091b16)}
 figure,h1,h2,p{margin:0}
 figure{min-width:0}
 .art{position:relative;isolation:isolate}
@@ -37,15 +39,12 @@ button.circle{display:grid;place-items:center;height:40px;width:40px;top:17px;ri
 figcaption{justify-content:flex-end;margin-top:22px;color:var(--muted);font-size:15px}
 figcaption a{gap:8px;color:#d4e3da}
 .sale{position:relative;min-width:0}
-.network{gap:13px;color:#c1d3c6;letter-spacing:.09em;font:500 13px/1.3 var(--type);text-transform:uppercase}
-.network i{margin-left:3px;width:21px;height:13px;transform:skew(-25deg);background:repeating-linear-gradient(90deg,var(--mint) 0 4px,transparent 4px 8px)}
-.network span{color:#5b7566}
 h1,h2{font-family:var(--heading)}
-h1{color:var(--mint);font-size:clamp(72px,8vw,106px);line-height:1.02;letter-spacing:-.065em;font-weight:780;margin:20px 0 21px}
+h1{font-size:clamp(60px,7.2vw,88px);line-height:1.06;letter-spacing:-.055em;font-weight:780;margin:0 0 14px}
 .intro{font-size:clamp(17px,1.38vw,20px);line-height:1.52;color:#b9ccbe;max-width:44ch;letter-spacing:-.012em}
-.stats{margin:27px 0 24px;padding-top:20px;border-top:1px solid var(--line)}
+.stats{margin:21px 0;padding-top:16px;border-top:1px solid var(--line)}
 .row{font-size:16px;color:var(--muted)}
-.row+.row{margin-top:15px}
+.row+.row{margin-top:11px}
 .row b{letter-spacing:-.02em;font:650 17px var(--heading);color:var(--ink)}
 .row b span{color:var(--muted);font-weight:500}
 #minted{color:var(--ink);font-weight:750}
@@ -56,14 +55,36 @@ progress{display:block;appearance:none;width:100%;height:6px;margin-top:11px;bor
 progress::-webkit-progress-bar{background:#23362c}
 progress::-webkit-progress-value{background:var(--mint)}
 progress::-moz-progress-bar{background:var(--mint)}
-.availability{justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px}
+.availability{justify-content:space-between;gap:8px 14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px;container-type:inline-size}
+.mint-schedule{width:100%}
+.launch-date{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.launch-date span{font:700 17px/1.4 var(--heading);letter-spacing:-.025em}
+.launch-date time{font:14px/1.5 var(--type);color:#c3d9cd}
+.countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 8px}
+.countdown span{position:relative;text-align:center;font:500 11px/1.4 var(--type);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.countdown span+span{border-left:1px solid #385448}
+.countdown b{display:block;margin-bottom:6px;color:var(--mint);font:720 clamp(32px,9cqw,45px)/1.05 var(--heading);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+@container (max-width:385px){
+  .launch-date{justify-content:center;flex-direction:column;align-items:center}
+  .launch-date time{font-size:13px}
+  .countdown span{font-size:10px;letter-spacing:.04em}
+}
+@container (max-width:265px){.countdown span{font-size:9px;letter-spacing:0}.countdown b{font-size:27px}}
 .availability strong{display:flex;align-items:center;gap:10px;font:700 19px/1.5 var(--heading);letter-spacing:-.03em}
 .availability strong::before{content:"";width:8px;height:8px;border-radius:50%;background:#ffbc77}
-.availability a{display:inline-flex;align-items:center;gap:6px;color:var(--mint);font-size:16px;min-height:42px}
+.availability a{order:2;display:inline-flex;align-items:center;gap:6px;color:var(--mint);font-size:16px;min-height:42px}
 .availability a:hover{text-decoration:underline;text-underline-offset:4px}
-.notice{color:var(--muted);font-size:15px;line-height:1.5;margin-top:7px}
+.notice{order:3;flex-basis:100%;color:var(--muted);font-size:14px;line-height:1.5}
+/* Only the wallet can indicate an open sale. Always defer to an early opening or sellout. */
+#mint:has(#sale-state[data-open],progress[value="1024"]) .mint-schedule{display:none}
+#mint:not(:has(#sale-state[data-open],progress[value="1024"])) .mint-schedule:not([hidden]) ~ #sale-state{display:none}
+#mint:not(:has(#sale-state[data-open],progress[value="1024"])) .mint-schedule:not([hidden]) ~ .notice{order:1;flex-basis:auto}
+@container (max-width:390px){
+  .mint-schedule:not([hidden]) ~ .notice{font-size:13px}
+  .availability a{font-size:14px;min-height:32px}
+}
 @media(max-width:410px){.availability{gap:0}.availability strong{font-size:17px}.availability a{font-size:14px}}
-.block{border-top:1px solid var(--line);padding:42px 0 50px}
+.block{border-top:1px solid var(--line);padding:42px clamp(18px,3.7vw,52px) 50px}
 h2{font-size:clamp(30px,2.75vw,42px);letter-spacing:-.057em;line-height:1.13;font-weight:720}
 .section-title>span{font:14px var(--type);color:var(--muted)}
 .empty{margin-top:30px;min-height:100px;justify-content:center;gap:12px;background:#0d1711;color:var(--muted);font-size:16px;padding:25px;text-align:center}
@@ -81,7 +102,7 @@ h2{font-size:clamp(30px,2.75vw,42px);letter-spacing:-.057em;line-height:1.13;fon
   .first-mint p{font-size:15px}.first-mint h3{font-size:18px}
   .receipt-links{grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px;justify-content:space-between;gap:6px}
 }
-.faq{display:grid;grid-template-columns:30% 1fr;gap:6%;padding:55px 0 70px}
+.faq{display:grid;grid-template-columns:30% 1fr;gap:6%;padding-block:50px 64px}
 .faq-trace{width:min(75%,190px);height:auto;color:var(--mint);margin-top:28px}
 @media(max-width:760px){.faq-trace{display:none}}
 summary{display:flex;justify-content:space-between;align-items:center;list-style:none;gap:15px;padding:23px 0;font:650 18px/1.4 var(--heading);letter-spacing:-.025em}
@@ -99,26 +120,26 @@ footer a:not(.brand){font-size:15px;gap:7px;color:var(--muted)}
 #cover::backdrop{background:#030905ed;backdrop-filter:blur(7px)}
 body:has(#cover[open]){overflow:hidden}
 @media(max-width:960px) and (min-width:761px){
-  .wrap{width:91%}#mint{gap:5%;grid-template-columns:1fr 1.1fr}
-  h1{font-size:8.4vw}.intro{font-size:16px}.row strong{font-size:21px}.stats{margin:21px 0}.network{font-size:12px}
+  .wrap{width:93%}#mint{gap:32px;grid-template-columns:1fr 1.16fr;padding:30px}
+  h1{font-size:7vw}.intro{font-size:16px}.row strong{font-size:21px}.stats{margin:18px 0}
 }
 @media(max-width:760px){
-  .wrap{width:min(89%,535px)}
+  .wrap{width:min(92%,550px)}
   nav{height:68px;gap:12px}.brand{font-size:21px;gap:7px}.brand img{width:29px;height:auto}
   .follow span{display:none}.follow{margin-left:4px;padding:5px}
   .links{font-size:14px;gap:18px;margin-left:auto}.links a:first-child{display:none}
-  #mint{display:flex;flex-direction:column;gap:28px;padding:35px 0 43px}
-  .sale,figure{width:100%}.network{font-size:11px;gap:10px}
-  h1{font-size:clamp(48px,16vw,84px);margin:13px 0 15px}
+  #mint{display:flex;flex-direction:column;gap:22px;margin:20px 0 30px;padding:clamp(20px,5.8vw,32px)}
+  .sale,figure{width:100%}
+  h1{font-size:clamp(44px,14vw,72px);margin:0 0 12px}
   .intro{font-size:16px}.stats{margin:20px 0;padding-top:15px}
   .row strong{font-size:21px}.row small{font-size:13px}.row{font-size:15px}
   .badge{font-size:10px;bottom:12px;left:12px;padding:8px 10px}
   .circle{top:12px;right:12px;width:37px;height:37px}
   figcaption{font-size:14px;margin-top:15px;gap:10px}
-  .block{padding:32px 0}.faq{display:block}.answers{margin-top:22px}
+  .block{padding:32px 6px}.faq{display:block}.answers{margin-top:22px}
   .empty{margin-top:22px;flex-direction:column;font-size:15px}
   summary{font-size:16px;padding:19px 0}
   .answers p{font-size:16px;padding-right:0}
 }
-@media(max-width:380px){figcaption{font-size:12px}figcaption a{gap:4px}.links{font-size:13px;gap:12px}.follow{display:none}.row strong img{display:none}}
+@media(max-width:380px){figcaption{font-size:12px}figcaption a{gap:4px}.links{font-size:13px;gap:12px}.follow{display:none}.row strong img{display:none}.row strong{font-size:18px;gap:4px}.row small{font-size:12px}.row{font-size:14px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
